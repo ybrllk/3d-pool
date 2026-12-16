@@ -1,0 +1,116 @@
+cmake_minimum_required(VERSION 3.22)
+project(wpbsa_snooker_3d VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(SNOOKER_BUILD_APP "Build the 3D Snooker OpenGL application" ON)
+option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
+
+if(CMAKE_CROSSCOMPILING)
+    set(SNOOKER_BUILD_TESTS OFF CACHE BOOL "Disable tests when cross-compiling" FORCE)
+endif()
+
+include(FetchContent)
+
+# ---------------------------------------------------------------------------
+# snooker_core: Pure C++20 deterministic WPBSA physics, geometry & rules
+# ---------------------------------------------------------------------------
+add_library(snooker_core STATIC
+    src/core/table_geometry.cpp
+    src/core/physics_solver.cpp
+    src/core/snooker_rules.cpp
+    src/core/match_controller.cpp
+)
+target_include_directories(snooker_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(snooker_core PRIVATE /W4 /fp:precise)
+else()
+    target_compile_options(snooker_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---------------------------------------------------------------------------
+# snooker: Windows / Linux OpenGL 3.3 Application (Raylib 5.5 + Dear ImGui)
+# ---------------------------------------------------------------------------
+if(SNOOKER_BUILD_APP)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
+    set(OPENGL_VERSION "3.3" CACHE STRING "" FORCE)
+    set(USE_AUDIO OFF CACHE BOOL "" FORCE)
+
+    FetchContent_Declare(
+        raylib
+        GIT_REPOSITORY https://github.com/raysan5/raylib.git
+        GIT_TAG 5.5
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_Declare(
+        imgui
+        GIT_REPOSITORY https://github.com/ocornut/imgui.git
+        GIT_TAG v1.91.6
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(raylib imgui)
+
+    add_library(imgui_lib STATIC
+        ${imgui_SOURCE_DIR}/imgui.cpp
+        ${imgui_SOURCE_DIR}/imgui_draw.cpp
+        ${imgui_SOURCE_DIR}/imgui_tables.cpp
+        ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    )
+    target_include_directories(imgui_lib PUBLIC ${imgui_SOURCE_DIR})
+
+    add_executable(snooker
+        src/app/main.cpp
+        src/app/renderer/club_scene.cpp
+        src/app/renderer/table_mesh.cpp
+        src/app/renderer/ball_renderer.cpp
+        src/app/renderer/cue_renderer.cpp
+        src/app/input/camera_rig.cpp
+        src/app/input/stroke_controller.cpp
+        src/app/ui/imgui_raylib.cpp
+        src/app/ui/hud.cpp
+        src/app/ui/spin_widget.cpp
+        src/app/ui/menus.cpp
+    )
+    target_link_libraries(snooker PRIVATE snooker_core raylib imgui_lib)
+    target_include_directories(snooker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+    if(WIN32)
+        if(MINGW)
+            # Standalone single-file Windows .exe with zero external runtime DLLs
+            target_link_options(snooker PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+            target_link_libraries(snooker PRIVATE opengl32 gdi32 winmm)
+        elseif(MSVC)
+            set_property(TARGET snooker PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+            set_property(TARGET snooker_core PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+            set_property(TARGET raylib PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+            set_property(TARGET imgui_lib PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+            target_link_options(snooker PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+        endif()
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# snooker_tests: Catch2 deterministic physics & WPBSA rules verification
+# ---------------------------------------------------------------------------
+if(SNOOKER_BUILD_TESTS)
+    FetchContent_Declare(
+        Catch2
+        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+        GIT_TAG v3.7.1
+        GIT_SHALLOW TRUE
+    )
+    FetchContent_MakeAvailable(Catch2)
+
+    enable_testing()
+    add_executable(snooker_tests
+        tests/test_physics.cpp
+        tests/test_rules.cpp
+    )
+    target_link_libraries(snooker_tests PRIVATE snooker_core Catch2::Catch2WithMain)
+    include(CTest)
+    include(Catch)
+    catch_discover_tests(snooker_tests)
+endif()

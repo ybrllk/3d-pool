@@ -1,0 +1,15 @@
+build/
+build-win/
+build-linux/
+cmake-build-*/
+out/
+dist/
+*.exe
+*.zip
+*.o
+*.obj
+*.pdb
+*.ilk
+.vscode/
+.idea/
+.DS_Store

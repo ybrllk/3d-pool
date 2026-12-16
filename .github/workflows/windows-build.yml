@@ -1,0 +1,48 @@
+name: Build Windows Release & Run Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test-linux:
+    name: Physics & WPBSA Rules Tests (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build Tests
+        run: |
+          cmake -S . -B build-tests -G Ninja -DSNOOKER_BUILD_APP=OFF -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-tests --parallel
+      - name: Run Catch2 Suite
+        run: ctest --test-dir build-tests --output-on-failure
+
+  build-windows:
+    name: Build Windows x64 .exe (MSVC)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure CMake (MSVC Release)
+        run: |
+          cmake -S . -B build-win -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+      - name: Build Windows Binary & Tests
+        run: |
+          cmake --build build-win --config Release --parallel
+      - name: Run Windows Unit Tests
+        run: |
+          ctest --test-dir build-win -C Release --output-on-failure
+      - name: Package Standalone Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build-win/Release/snooker.exe dist/snooker.exe
+          Copy-Item README.md dist/README.md -ErrorAction SilentlyContinue
+          Compress-Archive -Path dist/* -DestinationPath snooker-3d-windows-x64.zip -Force
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: snooker-3d-windows-x64
+          path: snooker-3d-windows-x64.zip
