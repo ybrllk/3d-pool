@@ -3,6 +3,7 @@
 #include "app/input/stroke_controller.hpp"
 #include "app/renderer/ball_renderer.hpp"
 #include "app/renderer/club_scene.hpp"
+#include "app/renderer/club_shader.hpp"
 #include "app/renderer/cue_renderer.hpp"
 #include "app/renderer/table_mesh.hpp"
 #include "app/ui/hud.hpp"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 
 using namespace snooker;
 
@@ -87,6 +89,7 @@ double computeHelpfulAimYaw(const MatchController& match) {
 
 int main(int argc, char** argv) {
     std::string screenshotPath;
+    std::string captureScenario;
     bool hideMenuForCapture = false;
     int captureView = 0;
     for (int i = 1; i < argc; ++i) {
@@ -97,17 +100,20 @@ int main(int argc, char** argv) {
             hideMenuForCapture = true;
         } else if (arg == "--view" && i + 1 < argc) {
             captureView = std::stoi(argv[++i]);
+        } else if (arg == "--scenario" && i + 1 < argc) {
+            captureScenario = argv[++i];
         }
     }
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
-    InitWindow(1280, 760, "Classic Snooker Club 3D — WPBSA Competition Edition");
-    SetExitKey(KEY_NULL); // Esc opens Pause Menu or cancels armed stroke rather than hard-quitting
+    InitWindow(1280, 760, "Classic Snooker Club 3D - WPBSA Competition Edition");
+    SetExitKey(KEY_NULL);
 
     app::AppSettings settings{};
     applyFpsSettings(settings);
 
     MatchController match;
+    renderer::ClubLitShader litShader;
     renderer::ClubScene clubScene;
     renderer::TableMesh tableMesh;
     renderer::BallRenderer ballRenderer;
@@ -119,15 +125,38 @@ int main(int argc, char** argv) {
     ui::Hud hud;
     ui::Menus menus;
 
-    clubScene.init(match.geometry());
-    tableMesh.init(match.geometry());
+    litShader.init();
+    clubScene.init(match.geometry(), litShader);
+    tableMesh.init(match.geometry(), litShader);
     ballRenderer.init(match.geometry().spec().ballRadius);
+    cueRenderer.init(litShader);
     imgui.init();
 
     if (hideMenuForCapture) {
         menus.setMainMenuOpen(false);
         match.confirmCueBallPlacement();
         strokeCtrl.resetForNewTurn(match.table(), computeHelpfulAimYaw(match));
+    }
+    if (captureScenario == "side_elevated") {
+        // Test case reported by user: cue ball tight against right side cushion aiming toward top-left pocket with high elevation!
+        double R = match.geometry().spec().ballRadius;
+        double hw = match.geometry().spec().halfWidth();
+        match.tableMutable().cueBall().pos = {hw - R - 0.008, R, -0.45};
+        // Place a red lined up for a cut into the Top-Left corner pocket
+        match.tableMutable().balls[kFirstRedId].pos = {-0.46, R, -1.36};
+        Vec2 cueXZ{match.table().cueBall().pos.x, match.table().cueBall().pos.z};
+        Vec2 redXZ{-0.46, -1.36};
+        Vec2 toRed = (redXZ - cueXZ).normalized();
+        strokeCtrl.resetForNewTurn(match.table(), std::atan2(toRed.x, -toRed.z));
+        // Also simulate steep 28 deg elevation
+        strokeCtrl.setTipOffset(0.35, -0.45);
+    } else if (captureScenario == "pot_shot") {
+        // Classic crisp blue-to-middle or red-to-corner pot shot showing pockets clearly
+        double R = match.geometry().spec().ballRadius;
+        match.tableMutable().cueBall().pos = {0.22, R, -0.58};
+        match.tableMutable().balls[kFirstRedId].pos = {0.56, R, -1.38};
+        Vec2 toRed = (Vec2{0.56, -1.38} - Vec2{0.22, -0.58}).normalized();
+        strokeCtrl.resetForNewTurn(match.table(), std::atan2(toRed.x, -toRed.z));
     }
     if (captureView == 1) cameraRig.setView(input::CameraView::FreeOrbit);
     else if (captureView == 2) cameraRig.setView(input::CameraView::Overhead);
@@ -291,8 +320,11 @@ int main(int argc, char** argv) {
         }
 
         // Update Camera Rig
+        double camElev = (captureScenario == "side_elevated")
+                             ? std::max(28.0, strokeCtrl.effectiveElevationDeg())
+                             : strokeCtrl.effectiveElevationDeg();
         cameraRig.update(
-            match.table(), strokeCtrl.aimYaw(), strokeCtrl.effectiveElevationDeg(),
+            match.table(), strokeCtrl.aimYaw(), camElev,
             match.frame().phase == TurnPhase::Simulating,
             strokeCtrl.isStrokeActive(), uiMouse || modalOpen, dt
         );
@@ -312,8 +344,9 @@ int main(int argc, char** argv) {
         ClearBackground(Color{18, 12, 9, 255});
 
         BeginMode3D(cameraRig.camera());
-        clubScene.draw(settings, cameraRig.view() == input::CameraView::Overhead);
-        tableMesh.draw(match.geometry(), match.frame().phase == TurnPhase::PlaceCueInD, settings);
+        litShader.beginFrame(cameraRig.camera());
+        clubScene.draw(litShader, settings, cameraRig.view() == input::CameraView::Overhead);
+        tableMesh.draw(match.geometry(), litShader, match.frame().phase == TurnPhase::PlaceCueInD, settings);
         ballRenderer.draw(match.table(), cameraRig.camera(), highlightBallId, settings);
 
         if (showAimingOverlays) {
@@ -321,8 +354,11 @@ int main(int argc, char** argv) {
                 match.table(), preview, strokeCtrl.aimYaw(),
                 settings.aimAssist, match.geometry().spec().ballRadius
             );
+            double drawElev = (captureScenario == "side_elevated")
+                                  ? std::max(28.0, strokeCtrl.effectiveElevationDeg())
+                                  : strokeCtrl.effectiveElevationDeg();
             cueRenderer.drawCue(
-                match.table(), strokeCtrl.aimYaw(), strokeCtrl.effectiveElevationDeg(),
+                match.table(), litShader, strokeCtrl.aimYaw(), drawElev,
                 strokeCtrl.tipOffsetX(), strokeCtrl.tipOffsetY(),
                 strokeCtrl.pullBackMeters(), true
             );
@@ -412,9 +448,11 @@ int main(int argc, char** argv) {
     }
 
     imgui.shutdown();
+    cueRenderer.shutdown();
     ballRenderer.shutdown();
     tableMesh.shutdown();
     clubScene.shutdown();
+    litShader.shutdown();
     CloseWindow();
     return 0;
 }

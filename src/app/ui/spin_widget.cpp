@@ -10,8 +10,8 @@ namespace snooker::ui {
 
 void SpinWidget::draw(input::StrokeController& stroke, bool canEdit) {
     ImGuiIO& io = ImGui::GetIO();
-    const float panelW = 196.0f;
-    const float panelH = 258.0f;
+    const float panelW = 218.0f;
+    const float panelH = 260.0f;
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - panelW - 14.0f, io.DisplaySize.y - panelH - 14.0f),
                             ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(panelW, panelH), ImGuiCond_Always);

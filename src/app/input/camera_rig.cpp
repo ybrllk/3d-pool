@@ -25,7 +25,6 @@ void CameraRig::setView(CameraView view) {
 void CameraRig::update(const TableState& state, double aimYaw, double elevationDeg,
                        bool isSimulating, bool strokeActive, bool uiCapturesMouse, float dt) {
     if (view_ == CameraView::Overhead) {
-        // Full 12ft table cleanly framed top-down with clear margin below the top scoreboard
         camera_.position = {0.0f, 5.75f, -0.22f};
         camera_.target = {0.0f, 0.0f, -0.222f};
         camera_.up = {0.0f, 0.0f, -1.0f};
@@ -35,7 +34,7 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
     }
 
     camera_.up = {0.0f, 1.0f, 0.0f};
-    camera_.fovy = 44.0f;
+    camera_.fovy = 45.0f;
 
     if (view_ == CameraView::FreeOrbit) {
         hasFrozenCuePose_ = false;
@@ -45,7 +44,6 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
                 orbitYaw_ += delta.x * 0.0065f;
                 orbitPitch_ = std::clamp(orbitPitch_ + delta.y * 0.0055f, 0.14f, 1.42f);
             }
-            // Zoom via Ctrl+Scroll or +/- keys (keeps plain scroll free for aim micro-adjust)
             bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
             float wheel = GetMouseWheelMove();
             if (ctrl && std::abs(wheel) > 0.001f) {
@@ -57,7 +55,6 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
             if (IsKeyDown(KEY_MINUS) || IsKeyDown(KEY_KP_SUBTRACT)) {
                 orbitDist_ = std::clamp(orbitDist_ + 1.8f * dt, 1.1f, 5.4f);
             }
-            // Gentle WASD pan when Alt is not held (Alt+WASD is tip spin)
             if (!IsKeyDown(KEY_LEFT_ALT) && !IsKeyDown(KEY_RIGHT_ALT)) {
                 float panSpeed = 1.4f * dt;
                 float sinY = std::sin(orbitYaw_);
@@ -81,12 +78,32 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
         return;
     }
 
-    // View == CueAimPOV
+    // -----------------------------------------------------------------------
+    // View == CueAimPOV: Clear, unobstructed sightline even near rails or at high elevation!
+    // -----------------------------------------------------------------------
     if (isSimulating && hasFrozenCuePose_) {
-        // Keep camera steady while balls roll (per user preference)
         camera_.position = frozenPos_;
         camera_.target = frozenTarget_;
         return;
+    }
+
+    // Allow player to smoothly raise/lower head height (RMB drag up/down) and zoom back/in (W/S)
+    if (!uiCapturesMouse && !strokeActive) {
+        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
+            Vector2 delta = GetMouseDelta();
+            // Dragging mouse down raises camera view taller to inspect the pot; up crouches lower
+            cueEyeHeightOffset_ = std::clamp(cueEyeHeightOffset_ + delta.y * 0.0028f, -0.06f, 0.72f);
+        }
+        bool altDown = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
+        if (!altDown) {
+            if (IsKeyDown(KEY_W)) cueBackDist_ = std::clamp(cueBackDist_ - 1.1f * dt, 0.88f, 2.15f);
+            if (IsKeyDown(KEY_S)) cueBackDist_ = std::clamp(cueBackDist_ + 1.1f * dt, 0.88f, 2.15f);
+            // Reset Cue POV height & zoom to default with Home or Tab
+            if (IsKeyPressed(KEY_HOME)) {
+                cueEyeHeightOffset_ = 0.0f;
+                cueBackDist_ = 1.24f;
+            }
+        }
     }
 
     const auto& cue = state.cueBall();
@@ -97,19 +114,35 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
     const float dirX = static_cast<float>(std::sin(aimYaw));
     const float dirZ = static_cast<float>(-std::cos(aimYaw));
 
+    const float elevRad = static_cast<float>(std::clamp(elevationDeg, 0.0, 60.0) * (kPi / 180.0));
     const float elevFactor = static_cast<float>(std::clamp(elevationDeg / 60.0, 0.0, 1.0));
-    const float backDist = 1.08f - 0.12f * elevFactor;
-    const float eyeHeight = 0.255f + 0.34f * elevFactor;
 
-    Vector3 desiredPos{cx - dirX * backDist, cy + eyeHeight, cz - dirZ * backDist};
-    Vector3 desiredTarget{cx + dirX * 0.85f, cy + 0.01f, cz + dirZ * 0.85f};
+    // Step slightly back when cue is steeply elevated so the player sees the cue ball AND distant pot clearly
+    const float backDist = cueBackDist_ + 0.30f * elevFactor;
+
+    // CRITICAL FIX: Compute the exact height of the elevated cue shaft at camera distance (up to cue length 1.45 m)
+    // and ensure the camera eye ALWAYS sits comfortably ABOVE the cue shaft (+0.22 m clearance) so the
+    // cue butt NEVER blocks the lens when near a side cushion or at high elevation!
+    const float cueLenAtCam = std::min(backDist, 1.35f);
+    const float cueShaftYAtCam = cy + cueLenAtCam * std::sin(elevRad);
+    const float baseEyeY = cy + 0.34f + cueEyeHeightOffset_;
+    const float minClearEyeY = cueShaftYAtCam + 0.22f;
+    const float eyeY = std::clamp(std::max(baseEyeY, minClearEyeY), cy + 0.22f, 1.65f);
+
+    // Clamp camera inside the Classic Snooker Club room walls so side-rail shots never clip through walls
+    float camX = std::clamp(cx - dirX * backDist, -3.55f, 3.55f);
+    float camZ = std::clamp(cz - dirZ * backDist, -4.45f, 4.45f);
+
+    // Look well down the shot line (1.50 m ahead of cue ball) so both the cue ball AND target pocket stay framed
+    const float lookAhead = 1.50f;
+    Vector3 desiredPos{camX, eyeY, camZ};
+    Vector3 desiredTarget{cx + dirX * lookAhead, cy + 0.015f, cz + dirZ * lookAhead};
 
     if (!hasFrozenCuePose_) {
         camera_.position = desiredPos;
         camera_.target = desiredTarget;
         hasFrozenCuePose_ = true;
     } else {
-        // Smooth crisp tracking with zero sluggish lag
         float alpha = std::clamp(1.0f - std::exp(-24.0f * dt), 0.0f, 1.0f);
         camera_.position.x += (desiredPos.x - camera_.position.x) * alpha;
         camera_.position.y += (desiredPos.y - camera_.position.y) * alpha;
@@ -121,7 +154,6 @@ void CameraRig::update(const TableState& state, double aimYaw, double elevationD
 
     frozenPos_ = camera_.position;
     frozenTarget_ = camera_.target;
-    (void)kPi;
 }
 
 std::optional<Vec2> CameraRig::screenToSlateXZ(Vector2 screenPos, double planeY) const {

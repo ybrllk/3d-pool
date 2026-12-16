@@ -215,7 +215,7 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
     // 5. BOTTOM-LEFT CAMERA SWITCHER & TOUCHPAD/MOUSE QUICK GUIDE
     // -----------------------------------------------------------------------
     ImGui::SetNextWindowPos(ImVec2(14.0f, io.DisplaySize.y - 88.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(530.0f, 74.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(710.0f, 74.0f), ImGuiCond_Always);
     if (ImGui::Begin("##BottomBar", nullptr, fixedFlags)) {
         auto camBtn = [&](const char* label, input::CameraView v) {
             bool active = (activeView == v);
@@ -237,7 +237,7 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
             ImGui::TextColored(ImVec4(0.96f, 0.84f, 0.36f, 1.0f),
                                "Move cursor in D (or Arrows) -> Click or Enter to place cue ball");
         } else {
-            ImGui::TextDisabled("Aim: RMB/Q/E/A/D | Micro: Scroll or L/R Arrows | Stroke: LMB or Space");
+            ImGui::TextDisabled("Aim: RMB/Q/E/A/D | Height: RMB Up/Dn | Zoom: W/S | Micro: Scroll/Arrows | Stroke: LMB/Space");
         }
     }
     ImGui::End();

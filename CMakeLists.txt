@@ -68,6 +68,7 @@ if(SNOOKER_BUILD_APP)
 
     add_executable(snooker
         src/app/main.cpp
+        src/app/renderer/club_shader.cpp
         src/app/renderer/club_scene.cpp
         src/app/renderer/table_mesh.cpp
         src/app/renderer/ball_renderer.cpp

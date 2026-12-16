@@ -1,94 +1,129 @@
 #include "app/renderer/club_scene.hpp"
 
-#include <cmath>
+#include <raymath.h>
 
 namespace snooker::renderer {
 
-void ClubScene::init(const TableGeometry& geom) {
+void ClubScene::init(const TableGeometry& geom, const ClubLitShader& litShader) {
+    if (initialized_) return;
     halfW_ = geom.spec().halfWidth();
     halfL_ = geom.spec().halfLength();
+
+    unitCube_ = LoadModelFromMesh(GenMeshCube(1.0f, 1.0f, 1.0f));
+    unitCube_.materials[0].shader = litShader.shader();
+
+    unitCyl_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 18));
+    unitCyl_.materials[0].shader = litShader.shader();
     initialized_ = true;
 }
 
 void ClubScene::shutdown() {
+    if (!initialized_) return;
+    UnloadModel(unitCube_);
+    UnloadModel(unitCyl_);
     initialized_ = false;
 }
 
-void ClubScene::draw(const app::AppSettings& settings, bool hideOverheadFixtures) const {
+void ClubScene::drawLitBox(const ClubLitShader& lit, Vector3 center, Vector3 size,
+                           Color color, float roughness, float metallic, int matType) const {
+    lit.setMaterial(color, roughness, metallic, matType);
+    Matrix mat = MatrixMultiply(MatrixScale(size.x, size.y, size.z),
+                                MatrixTranslate(center.x, center.y, center.z));
+    Model m = unitCube_;
+    m.transform = mat;
+    DrawModel(m, {0.0f, 0.0f, 0.0f}, 1.0f, WHITE);
+}
+
+void ClubScene::drawLitCyl(const ClubLitShader& lit, Vector3 bottomCenter, float radius, float height,
+                           Color color, float roughness, float metallic, int matType) const {
+    lit.setMaterial(color, roughness, metallic, matType);
+    Matrix mat = MatrixMultiply(MatrixScale(radius, height, radius),
+                                MatrixTranslate(bottomCenter.x, bottomCenter.y, bottomCenter.z));
+    Model m = unitCyl_;
+    m.transform = mat;
+    DrawModel(m, {0.0f, 0.0f, 0.0f}, 1.0f, WHITE);
+}
+
+void ClubScene::draw(const ClubLitShader& litShader, const app::AppSettings& settings,
+                     bool hideOverheadFixtures) const {
     if (!initialized_) return;
 
-    // Room floor sits 0.85 m below the playing slate surface (WPBSA table height = 851..876 mm)
     const float floorY = -0.86f;
-    const float roomW = 7.4f;
-    const float roomL = 9.2f;
+    const float roomW = 7.8f;
+    const float roomL = 9.6f;
     const float wallH = 3.25f;
 
-    // Warm dark burgundy/charcoal club carpet floor
-    DrawCube({0.0f, floorY - 0.05f, 0.0f}, roomW, 0.10f, roomL, Color{34, 20, 18, 255});
-
-    // Subtle warm spotlight pool on the floor underneath the table
-    DrawCylinder({0.0f, floorY + 0.002f, 0.0f}, 2.4f, 2.4f, 0.003f, 24, Color{46, 28, 22, 255});
+    // Rich burgundy-charcoal woven snooker hall carpet (lit softly by overhead pendant pool)
+    drawLitBox(litShader, {0.0f, floorY - 0.05f, 0.0f}, {roomW, 0.10f, roomL}, Color{62, 30, 26, 255}, 0.92f, 0.0f, 0);
 
     if (settings.quality != app::GraphicsQuality::Low) {
-        // Warm mahogany wood-paneled club walls (wainscoting + darker upper plaster)
-        const Color wainscot{56, 32, 19, 255};
-        const Color upperWall{40, 25, 18, 255};
-        const Color brassRail{184, 146, 66, 255};
-        const Color darkTrim{30, 16, 10, 255};
+        const Color wainscot{86, 46, 26, 255};
+        const Color upperWall{52, 34, 26, 255};
+        const Color brassRail{210, 170, 76, 255};
+        const Color darkTrim{42, 22, 13, 255};
 
         const float wainscotH = 1.25f;
         const float upperH = wallH - wainscotH;
         const float wCenterY = floorY + wainscotH * 0.5f;
         const float uCenterY = floorY + wainscotH + upperH * 0.5f;
 
-        // North (-Z) and South (+Z) walls
+        // North (-Z) and South (+Z) wood-paneled club walls
         for (float sign : {-1.0f, 1.0f}) {
             float z = sign * (roomL * 0.5f);
-            DrawCube({0.0f, wCenterY, z}, roomW, wainscotH, 0.12f, wainscot);
-            DrawCube({0.0f, uCenterY, z}, roomW, upperH, 0.12f, upperWall);
-            DrawCube({0.0f, floorY + wainscotH, z - sign * 0.07f}, roomW, 0.045f, 0.04f, brassRail);
-            DrawCube({0.0f, floorY + 0.08f, z - sign * 0.07f}, roomW, 0.16f, 0.04f, darkTrim);
+            drawLitBox(litShader, {0.0f, wCenterY, z}, {roomW, wainscotH, 0.12f}, wainscot, 0.45f, 0.04f, 2);
+            drawLitBox(litShader, {0.0f, uCenterY, z}, {roomW, upperH, 0.12f}, upperWall, 0.88f, 0.0f, 0);
+            drawLitBox(litShader, {0.0f, floorY + wainscotH, z - sign * 0.07f}, {roomW, 0.045f, 0.04f}, brassRail, 0.25f, 0.85f, 3);
+            drawLitBox(litShader, {0.0f, floorY + 0.08f, z - sign * 0.07f}, {roomW, 0.16f, 0.04f}, darkTrim, 0.45f, 0.04f, 2);
+
+            // Vertical mahogany wall pilasters for architectural depth
+            for (float px : {-2.6f, -0.9f, +0.9f, +2.6f}) {
+                drawLitBox(litShader, {px, wCenterY, z - sign * 0.06f}, {0.14f, wainscotH, 0.05f}, darkTrim, 0.42f, 0.04f, 2);
+            }
         }
 
-        // West (-X) and East (+X) walls
+        // West (-X) and East (+X) wood-paneled walls
         for (float sign : {-1.0f, 1.0f}) {
             float x = sign * (roomW * 0.5f);
-            DrawCube({x, wCenterY, 0.0f}, 0.12f, wainscotH, roomL, wainscot);
-            DrawCube({x, uCenterY, 0.0f}, 0.12f, upperH, roomL, upperWall);
-            DrawCube({x - sign * 0.07f, floorY + wainscotH, 0.0f}, 0.04f, 0.045f, roomL, brassRail);
-            DrawCube({x - sign * 0.07f, floorY + 0.08f, 0.0f}, 0.04f, 0.16f, roomL, darkTrim);
+            drawLitBox(litShader, {x, wCenterY, 0.0f}, {0.12f, wainscotH, roomL}, wainscot, 0.45f, 0.04f, 2);
+            drawLitBox(litShader, {x, uCenterY, 0.0f}, {0.12f, upperH, roomL}, upperWall, 0.88f, 0.0f, 0);
+            drawLitBox(litShader, {x - sign * 0.07f, floorY + wainscotH, 0.0f}, {0.04f, 0.045f, roomL}, brassRail, 0.25f, 0.85f, 3);
+            drawLitBox(litShader, {x - sign * 0.07f, floorY + 0.08f, 0.0f}, {0.04f, 0.16f, roomL}, darkTrim, 0.45f, 0.04f, 2);
+
+            for (float pz : {-3.0f, -1.0f, +1.0f, +3.0f}) {
+                drawLitBox(litShader, {x - sign * 0.06f, wCenterY, pz}, {0.05f, wainscotH, 0.14f}, darkTrim, 0.42f, 0.04f, 2);
+            }
         }
 
         if (!hideOverheadFixtures) {
-            DrawCube({0.0f, floorY + wallH, 0.0f}, roomW, 0.10f, roomL, Color{24, 15, 11, 255});
+            drawLitBox(litShader, {0.0f, floorY + wallH, 0.0f}, {roomW, 0.10f, roomL}, Color{30, 19, 14, 255}, 0.90f, 0.0f, 0);
         }
 
-        // Traditional Club Wall Scoreboard & Cue Rack on the East wall (+X)
+        // Traditional wooden scoreboard & cue rack on the East wall (+X)
         const float rackX = roomW * 0.5f - 0.10f;
-        DrawCube({rackX, floorY + 1.55f, -0.35f}, 0.06f, 0.72f, 1.25f, Color{42, 22, 12, 255});
-        DrawCube({rackX - 0.035f, floorY + 1.55f, -0.35f}, 0.01f, 0.62f, 1.15f, Color{18, 22, 18, 255});
+        drawLitBox(litShader, {rackX, floorY + 1.58f, -0.35f}, {0.06f, 0.72f, 1.25f}, darkTrim, 0.40f, 0.05f, 2);
+        drawLitBox(litShader, {rackX - 0.035f, floorY + 1.58f, -0.35f}, {0.01f, 0.62f, 1.15f}, Color{20, 26, 20, 255}, 0.90f, 0.0f, 0);
         for (int i = 0; i < 4; ++i) {
             float cz = 1.05f + i * 0.22f;
-            DrawCylinder({rackX - 0.06f, floorY + 0.40f, cz}, 0.008f, 0.014f, 1.45f, 8, Color{208, 174, 120, 255});
+            drawLitCyl(litShader, {rackX - 0.06f, floorY + 0.40f, cz}, 0.011f, 1.45f, Color{220, 188, 134, 255}, 0.35f, 0.05f, 4);
         }
     }
 
     if (!hideOverheadFixtures) {
-        // Classic overhead Snooker Club pendant lamp canopy (3 green-enamel & brass shades)
-        const float canopyY = 1.18f;
-        const Color brassRod{192, 154, 70, 255};
-        const Color lampShadeGreen{20, 78, 42, 255};
-        const Color warmBulbGlow{255, 240, 200, 255};
+        const float canopyY = 1.24f;
+        const Color brassRod{212, 172, 76, 255};
+        const Color lampShadeGreen{22, 96, 50, 255};
+        const Color warmBulbGlow{255, 244, 212, 255};
 
-        DrawCube({0.0f, canopyY + 0.18f, 0.0f}, 0.045f, 0.045f, 2.55f, brassRod);
+        drawLitBox(litShader, {0.0f, canopyY + 0.18f, 0.0f}, {0.045f, 0.045f, 2.55f}, brassRod, 0.22f, 0.88f, 3);
         for (float rz : {-0.95f, +0.95f}) {
-            DrawCylinder({0.0f, canopyY + 0.20f, rz}, 0.014f, 0.014f, 1.05f, 8, brassRod);
+            drawLitCyl(litShader, {0.0f, canopyY + 0.18f, rz}, 0.014f, 1.05f, brassRod, 0.22f, 0.88f, 3);
         }
 
         for (float lz : {-0.96f, 0.0f, +0.96f}) {
-            DrawCylinder({0.0f, canopyY, lz}, 0.09f, 0.24f, 0.18f, 16, lampShadeGreen);
-            DrawCylinder({0.0f, canopyY - 0.005f, lz}, 0.245f, 0.245f, 0.014f, 16, brassRod);
-            DrawSphere({0.0f, canopyY + 0.02f, lz}, 0.065f, warmBulbGlow);
+            DrawCylinder({0.0f, canopyY, lz}, 0.09f, 0.24f, 0.18f, 18, lampShadeGreen);
+            drawLitCyl(litShader, {0.0f, canopyY - 0.008f, lz}, 0.245f, 0.014f, brassRod, 0.22f, 0.88f, 3);
+            // Emissive warm bulb (drawn unlit so it actually glows!)
+            DrawSphere({0.0f, canopyY + 0.02f, lz}, 0.062f, warmBulbGlow);
         }
     }
 

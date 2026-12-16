@@ -164,23 +164,22 @@ double TableGeometry::computeMinCueElevationDeg(const TableState& state, double 
     const double R = spec_.ballRadius;
     const double hw = spec_.halfWidth();
     const double hl = spec_.halfLength();
-    // Cushion top sits slightly above ball center (~0.015m above equator)
-    const double cushionTopHeight = spec_.cushionHeight + 0.006;
+    // Cushion nose sits ~13 mm above ball equator; player bridges over rail only when within ~0.38 m
+    const double cushionTopHeight = spec_.cushionHeight + 0.004;
     const double cueTipHeight = R;
-    const double shaftHalfRadius = 0.0055; // ~11mm ferrule/shaft tapering
+    const double shaftHalfRadius = 0.0050;
 
     double minElevRad = 0.0;
 
     // 1. Check distance backward along shaft to table cushion rail surround
-    // Cushions rise above the playing surface outside |x| > hw or |z| > hl
     auto checkRail = [&](double coord, double dirComp, double bound) {
         if (std::abs(dirComp) < 1e-6) return;
         double t = (bound - coord) / dirComp;
-        if (t > 0.005 && t < 0.85) {
+        if (t > 0.005 && t < 0.38) {
             double clearanceY = (cushionTopHeight + shaftHalfRadius) - cueTipHeight;
             if (clearanceY > 0.0) {
-                double reqAngle = std::atan2(clearanceY, t);
-                minElevRad = std::max(minElevRad, reqAngle);
+                double reqAngle = std::atan2(clearanceY, std::max(0.055, t));
+                minElevRad = std::max(minElevRad, std::min(reqAngle, 18.0 * (kPi / 180.0)));
             }
         }
     };

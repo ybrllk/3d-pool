@@ -55,9 +55,9 @@ void main() {
     float microPole = smoothstep(0.92, 0.99, abs(normalize(localPos).y));
     vec3 baseCol = mix(ballColor, ballColor * 0.94 + vec3(0.03), microPole * 0.35);
 
-    // Hemisphere ambient: warm pendant canopy from above, subtle green baize bounce from below
-    vec3 skyAmb = vec3(0.32, 0.29, 0.24);
-    vec3 feltBounce = vec3(0.06, 0.17, 0.09);
+    // Hemisphere ambient: warm overhead canopy from above, subtle green baize bounce from below
+    vec3 skyAmb = vec3(0.42, 0.39, 0.34);
+    vec3 feltBounce = vec3(0.09, 0.22, 0.12);
     vec3 ambient = mix(feltBounce, skyAmb, N.y * 0.5 + 0.5) * baseCol;
 
     vec3 diffuseSum = vec3(0.0);
@@ -68,33 +68,33 @@ void main() {
     lamps[0] = vec3(0.0, 1.18, -0.96);
     lamps[1] = vec3(0.0, 1.18,  0.00);
     lamps[2] = vec3(0.0, 1.18, +0.96);
-    vec3 lampCol = vec3(1.00, 0.94, 0.82);
+    vec3 lampCol = vec3(1.00, 0.95, 0.85);
 
     for (int i = 0; i < 3; ++i) {
         vec3 toL = lamps[i] - fragPos;
         float dist2 = dot(toL, toL);
         vec3 L = toL * inversesqrt(max(dist2, 0.001));
-        float atten = 1.15 / (1.0 + 0.38 * dist2);
+        float atten = 1.30 / (1.0 + 0.30 * dist2);
 
         float ndl = max(dot(N, L), 0.0);
-        diffuseSum += baseCol * lampCol * ndl * atten * 0.58;
+        diffuseSum += baseCol * lampCol * ndl * atten * 0.66;
 
         // Sharp phenolic resin specular highlight (Blinn-Phong)
         vec3 H = normalize(L + V);
-        float specSharp = pow(max(dot(N, H), 0.0), 110.0);
-        float specBroad = pow(max(dot(N, H), 0.0), 22.0);
-        specSum += lampCol * (specSharp * 0.85 + specBroad * 0.14) * atten;
+        float specSharp = pow(max(dot(N, H), 0.0), 120.0);
+        float specBroad = pow(max(dot(N, H), 0.0), 24.0);
+        specSum += lampCol * (specSharp * 0.95 + specBroad * 0.18) * atten;
     }
 
     // Subtle grazing Fresnel reflection of warm club room
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.5);
-    vec3 fresnelCol = vec3(0.28, 0.25, 0.19) * fresnel * 0.45;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+    vec3 fresnelCol = vec3(0.32, 0.29, 0.23) * fresnel * 0.45;
 
     vec3 col = ambient + diffuseSum + specSum + fresnelCol;
     col += vec3(0.25, 0.22, 0.08) * highlightGlow;
 
-    // Gentle Reinhard-like tone rolloff so bright highlights stay crisp
-    col = col / (col + vec3(0.85)) * 1.48;
+    // Crisp filmic rolloff so ivory white stays luminous and reds stay rich
+    col = col / (col + vec3(0.68)) * 1.48;
     finalColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
 )";

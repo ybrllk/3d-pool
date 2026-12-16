@@ -9,7 +9,7 @@
 namespace snooker::input {
 
 enum class CameraView : uint8_t {
-    CueAimPOV = 0, // [1] Low behind cue stick down the line of aim
+    CueAimPOV = 0, // [1] Sightline behind cue with adjustable standing/crouched pitch & zoom
     FreeOrbit = 1, // [2] 3D walk-around orbit around the 12ft table
     Overhead = 2   // [3] Crisp full-table top-down tactical view
 };
@@ -33,10 +33,14 @@ private:
     CameraView view_ = CameraView::CueAimPOV;
     Camera3D camera_{};
 
+    // Cue POV user-adjustable height/pitch & distance (RMB drag up/down, W/S zoom)
+    float cueEyeHeightOffset_ = 0.0f; // Added to base eye height (-0.08 .. +0.65 m)
+    float cueBackDist_ = 1.24f;       // Distance behind cue ball (0.90 .. 2.10 m)
+
     // Free Orbit parameters
-    float orbitYaw_ = 0.45f;
-    float orbitPitch_ = 0.58f;
-    float orbitDist_ = 3.15f;
+    float orbitYaw_ = 0.52f;
+    float orbitPitch_ = 0.56f;
+    float orbitDist_ = 3.20f;
     Vector3 orbitTarget_ = {0.0f, 0.05f, 0.0f};
 
     // Cue POV cached steady pose (freezes during shot simulation)
