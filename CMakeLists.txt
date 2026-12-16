@@ -5,6 +5,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Use static CRT (/MT) across all targets & FetchContent deps on MSVC for a standalone .exe
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
 option(SNOOKER_BUILD_APP "Build the 3D Snooker OpenGL application" ON)
 option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
 
@@ -83,10 +88,6 @@ if(SNOOKER_BUILD_APP)
             target_link_options(snooker PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
             target_link_libraries(snooker PRIVATE opengl32 gdi32 winmm)
         elseif(MSVC)
-            set_property(TARGET snooker PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-            set_property(TARGET snooker_core PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-            set_property(TARGET raylib PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-            set_property(TARGET imgui_lib PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
             target_link_options(snooker PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
         endif()
     endif()
