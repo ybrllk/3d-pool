@@ -56,7 +56,7 @@ void MatchController::concedeFrame() {
     int winner = 1 - frame_.activePlayer;
     frame_.frameWinner = winner;
     frame_.phase = TurnPhase::FrameOver;
-    frame_.statusBanner = config_.playerNames[frame_.activePlayer] + " conceded — " +
+    frame_.statusBanner = config_.playerNames[frame_.activePlayer] + " conceded - " +
                           config_.playerNames[winner] + " wins Frame " +
                           std::to_string(currentFrameNumber_);
     onFrameEnded();
@@ -87,7 +87,7 @@ bool MatchController::confirmCueBallPlacement() {
     frame_.phase = TurnPhase::Aiming;
     rules_.updatePreShotState(frame_, table_);
     frame_.statusBanner = (config_.mode == GameMode::SoloPractice)
-                              ? "Ready — Aim & deliver stroke"
+                              ? "Ready - Aim & deliver stroke"
                               : config_.playerNames[frame_.activePlayer] + " to play";
     return true;
 }

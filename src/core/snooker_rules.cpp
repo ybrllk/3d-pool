@@ -63,17 +63,17 @@ void SnookerRules::startPracticeDrill(FrameState& frame, TableState& table, Prac
         frame.specificColorOn = BallColor::Yellow;
         frame.phase = TurnPhase::PlaceCueInD;
         frame.isBreakOffShot = false;
-        frame.statusBanner = "Colors Clearance Drill — Place cue ball in D (Yellow on)";
+        frame.statusBanner = "Colors Clearance Drill - Place cue ball in D (Yellow on)";
     } else if (drill == PracticeDrill::LineUpDrill) {
         frame.ballOn = BallOnType::Red;
         frame.phase = TurnPhase::Aiming;
         frame.isBreakOffShot = false;
-        frame.statusBanner = "Line-Up Drill — Pot Red, then nominate a Color";
+        frame.statusBanner = "Line-Up Drill - Pot Red, then nominate a Color";
     } else {
         frame.ballOn = BallOnType::Red;
         frame.phase = TurnPhase::PlaceCueInD;
         frame.isBreakOffShot = true;
-        frame.statusBanner = "Solo Practice — Place cue ball in the D";
+        frame.statusBanner = "Solo Practice - Place cue ball in the D";
     }
     updatePreShotState(frame, table);
 }
@@ -333,7 +333,7 @@ void SnookerRules::triggerRespottedBlack(FrameState& frame, TableState& table,
     cue.dropAnim = 0.0;
 
     frame.phase = TurnPhase::PlaceCueInD;
-    frame.statusBanner = "SCORES TIED — Re-Spotted Black! Place cue ball in D";
+    frame.statusBanner = "SCORES TIED - Re-Spotted Black! Place cue ball in D";
 }
 
 void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
@@ -504,7 +504,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
                 frame.phase = TurnPhase::FrameOver;
                 frame.frameWinner = (frame.scores[0] > frame.scores[1]) ? 0 : 1;
                 frame.lastFoul = foul;
-                frame.statusBanner = foul.reason + " — Frame won by Player " +
+                frame.statusBanner = foul.reason + " - Frame won by Player " +
                                      std::to_string(frame.frameWinner + 1);
                 return;
             }
@@ -531,7 +531,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
                 frame.lastFoul = foul;
                 frame.phase = TurnPhase::FrameOver;
                 frame.frameWinner = opponent;
-                frame.statusBanner = "3 Consecutive Misses (un-snookered) — Frame forfeited to Player " +
+                frame.statusBanner = "3 Consecutive Misses (un-snookered) - Frame forfeited to Player " +
                                      std::to_string(opponent + 1);
                 return;
             }
@@ -579,7 +579,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
             }
             frame.phase = TurnPhase::FrameOver;
             frame.frameWinner = (frame.scores[0] > frame.scores[1]) ? 0 : 1;
-            frame.statusBanner = "Final Black potted — Player " +
+            frame.statusBanner = "Final Black potted - Player " +
                                  std::to_string(frame.frameWinner + 1) + " wins the frame!";
             return;
         }
@@ -588,31 +588,31 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         if (frame.ballOn == BallOnType::Red) {
             frame.ballOn = BallOnType::AnyColor;
             frame.nominatedColor = BallColor::Black;
-            frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) + " — Color on";
+            frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) + " - Color on";
         } else if (frame.ballOn == BallOnType::AnyColor) {
             advanceNextBallOnAfterClearance(frame, table);
             frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) +
                                  (frame.ballOn == BallOnType::Red
-                                      ? " — Red on"
-                                      : std::string(" — ") + ballColorName(frame.specificColorOn) + " on");
+                                      ? " - Red on"
+                                      : std::string(" - ") + ballColorName(frame.specificColorOn) + " on");
         } else {
             // Clearance color potted
             advanceNextBallOnAfterClearance(frame, table);
             frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) +
-                                 " — " + ballColorName(frame.specificColorOn) + " on";
+                                 " - " + ballColorName(frame.specificColorOn) + " on";
         }
 
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
     } else {
-        // Legal safety / miss — turn passes to opponent
+        // Legal safety / miss - turn passes to opponent
         frame.currentBreak = 0;
         frame.activePlayer = opponent;
         advanceNextBallOnAfterClearance(frame, table);
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
 
-        frame.statusBanner = "Player " + std::to_string(opponent + 1) + "'s turn — " +
+        frame.statusBanner = "Player " + std::to_string(opponent + 1) + "'s turn - " +
                              (frame.ballOn == BallOnType::Red
                                   ? std::string("Red on")
                                   : std::string(ballColorName(frame.specificColorOn)) + " on");

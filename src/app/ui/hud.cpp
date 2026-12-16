@@ -82,7 +82,7 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
                                         : (cfg.practiceDrill == PracticeDrill::ColorsClearance
                                                ? "Colors Clearance"
                                                : "Standard 15-Red");
-            ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.38f, 1.0f), "SOLO PRACTICE  —  %s", drillName);
+            ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.38f, 1.0f), "SOLO PRACTICE - %s", drillName);
             ImGui::SameLine(340.0f);
             ImGui::Text("Break: %d   |   High: %d   |   Rem: %d",
                         frame.currentBreak, frame.highestBreak[0], ptsRem);
@@ -148,7 +148,7 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
     // 3. TOP-LEFT SOLO PRACTICE TOOLBAR (or Top-Left Menu shortcut in 2P)
     // -----------------------------------------------------------------------
     ImGui::SetNextWindowPos(ImVec2(14.0f, 12.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(cfg.mode == GameMode::SoloPractice ? 228.0f : 168.0f, 0.0f),
+    ImGui::SetNextWindowSize(ImVec2(cfg.mode == GameMode::SoloPractice ? 268.0f : 185.0f, 0.0f),
                              ImGuiCond_Always);
     if (ImGui::Begin("##TopLeftTools", nullptr, fixedFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         if (ImGui::SmallButton("Menu [Esc]")) actions.openPauseMenu = true;
@@ -195,8 +195,8 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
     // 4. TOP-RIGHT FPS & AIM ASSIST STATUS
     // -----------------------------------------------------------------------
     if (settings.showFpsCounter) {
-        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 172.0f, 12.0f), ImGuiCond_Always);
-        ImGui::SetNextWindowSize(ImVec2(158.0f, 0.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 210.0f, 12.0f), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(196.0f, 0.0f), ImGuiCond_Always);
         if (ImGui::Begin("##FpsBadge", nullptr, fixedFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
             const char* assistStr = (settings.aimAssist == app::AimAssistMode::FullAssist)
                                         ? "Full Assist"
@@ -214,8 +214,8 @@ HudActions Hud::draw(const MatchController& match, input::CameraView activeView,
     // -----------------------------------------------------------------------
     // 5. BOTTOM-LEFT CAMERA SWITCHER & TOUCHPAD/MOUSE QUICK GUIDE
     // -----------------------------------------------------------------------
-    ImGui::SetNextWindowPos(ImVec2(14.0f, io.DisplaySize.y - 86.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(415.0f, 72.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowPos(ImVec2(14.0f, io.DisplaySize.y - 88.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(530.0f, 74.0f), ImGuiCond_Always);
     if (ImGui::Begin("##BottomBar", nullptr, fixedFlags)) {
         auto camBtn = [&](const char* label, input::CameraView v) {
             bool active = (activeView == v);

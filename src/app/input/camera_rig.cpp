@@ -25,9 +25,9 @@ void CameraRig::setView(CameraView view) {
 void CameraRig::update(const TableState& state, double aimYaw, double elevationDeg,
                        bool isSimulating, bool strokeActive, bool uiCapturesMouse, float dt) {
     if (view_ == CameraView::Overhead) {
-        // Full 12ft table cleanly framed top-down with Black cushion at top (-Z) and Baulk/D at bottom (+Z)
-        camera_.position = {0.0f, 4.95f, 0.002f};
-        camera_.target = {0.0f, 0.0f, 0.0f};
+        // Full 12ft table cleanly framed top-down with clear margin below the top scoreboard
+        camera_.position = {0.0f, 5.75f, -0.22f};
+        camera_.target = {0.0f, 0.0f, -0.222f};
         camera_.up = {0.0f, 0.0f, -1.0f};
         camera_.fovy = 44.0f;
         hasFrozenCuePose_ = false;

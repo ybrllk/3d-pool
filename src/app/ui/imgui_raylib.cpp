@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 
 namespace snooker::ui {
 
@@ -41,6 +42,37 @@ ImGuiKey mapRaylibKey(int key) {
         default:                return ImGuiKey_None;
     }
 }
+
+void loadCrispUIFont(ImGuiIO& io) {
+    constexpr const char* kCandidateFonts[] = {
+#ifdef _WIN32
+        "C:\\Windows\\Fonts\\segoeui.ttf",
+        "C:\\Windows\\Fonts\\arial.ttf",
+        "C:\\Windows\\Fonts\\calibri.ttf",
+#else
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+#endif
+    };
+
+    ImFontConfig cfg{};
+    cfg.OversampleH = 2;
+    cfg.OversampleV = 2;
+    cfg.PixelSnapH = true;
+
+    for (const char* path : kCandidateFonts) {
+        std::error_code ec;
+        if (std::filesystem::exists(path, ec)) {
+            if (io.Fonts->AddFontFromFileTTF(path, 16.5f, &cfg) != nullptr) {
+                return;
+            }
+        }
+    }
+
+    // Fallback to built-in ProggyClean at clean native size
+    io.Fonts->AddFontDefault();
+}
 } // namespace
 
 void ImGuiRaylibBackend::init() {
@@ -49,11 +81,11 @@ void ImGuiRaylibBackend::init() {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    io.IniFilename = nullptr; // Keep workspace clean (no imgui.ini clutter)
+    io.IniFilename = nullptr;
 
     setupClassicClubStyle();
+    loadCrispUIFont(io);
 
-    // Build default font atlas and upload to GPU via Raylib
     unsigned char* pixels = nullptr;
     int width = 0, height = 0;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
@@ -95,27 +127,27 @@ void ImGuiRaylibBackend::setupClassicClubStyle() {
 
     // Warm mahogany, antique brass, and deep snooker baize palette
     ImVec4* c = style.Colors;
-    c[ImGuiCol_Text]                 = ImVec4(0.95f, 0.92f, 0.84f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.60f, 0.56f, 0.48f, 1.00f);
-    c[ImGuiCol_WindowBg]             = ImVec4(0.11f, 0.08f, 0.06f, 0.91f);
+    c[ImGuiCol_Text]                 = ImVec4(0.96f, 0.94f, 0.87f, 1.00f);
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.68f, 0.64f, 0.56f, 1.00f);
+    c[ImGuiCol_WindowBg]             = ImVec4(0.10f, 0.07f, 0.05f, 0.92f);
     c[ImGuiCol_ChildBg]              = ImVec4(0.08f, 0.06f, 0.05f, 0.65f);
     c[ImGuiCol_PopupBg]              = ImVec4(0.12f, 0.08f, 0.06f, 0.96f);
-    c[ImGuiCol_Border]               = ImVec4(0.66f, 0.52f, 0.25f, 0.65f); // Antique brass trim
-    c[ImGuiCol_FrameBg]              = ImVec4(0.19f, 0.13f, 0.09f, 0.90f);
-    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.27f, 0.19f, 0.13f, 0.95f);
+    c[ImGuiCol_Border]               = ImVec4(0.72f, 0.57f, 0.28f, 0.72f);
+    c[ImGuiCol_FrameBg]              = ImVec4(0.19f, 0.13f, 0.09f, 0.92f);
+    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.27f, 0.19f, 0.13f, 0.96f);
     c[ImGuiCol_FrameBgActive]        = ImVec4(0.35f, 0.24f, 0.15f, 1.00f);
     c[ImGuiCol_TitleBg]              = ImVec4(0.16f, 0.10f, 0.06f, 1.00f);
     c[ImGuiCol_TitleBgActive]        = ImVec4(0.24f, 0.15f, 0.08f, 1.00f);
-    c[ImGuiCol_Button]               = ImVec4(0.13f, 0.34f, 0.20f, 0.92f); // Baize green action button
-    c[ImGuiCol_ButtonHovered]        = ImVec4(0.18f, 0.46f, 0.27f, 1.00f);
-    c[ImGuiCol_ButtonActive]         = ImVec4(0.23f, 0.56f, 0.33f, 1.00f);
-    c[ImGuiCol_Header]               = ImVec4(0.20f, 0.36f, 0.23f, 0.85f);
-    c[ImGuiCol_HeaderHovered]        = ImVec4(0.26f, 0.48f, 0.30f, 0.95f);
-    c[ImGuiCol_HeaderActive]         = ImVec4(0.32f, 0.58f, 0.36f, 1.00f);
-    c[ImGuiCol_CheckMark]            = ImVec4(0.88f, 0.72f, 0.34f, 1.00f); // Brass accent
-    c[ImGuiCol_SliderGrab]           = ImVec4(0.76f, 0.60f, 0.28f, 1.00f);
-    c[ImGuiCol_SliderGrabActive]     = ImVec4(0.92f, 0.75f, 0.38f, 1.00f);
-    c[ImGuiCol_Separator]            = ImVec4(0.55f, 0.42f, 0.20f, 0.55f);
+    c[ImGuiCol_Button]               = ImVec4(0.13f, 0.36f, 0.21f, 0.94f);
+    c[ImGuiCol_ButtonHovered]        = ImVec4(0.18f, 0.48f, 0.28f, 1.00f);
+    c[ImGuiCol_ButtonActive]         = ImVec4(0.23f, 0.58f, 0.34f, 1.00f);
+    c[ImGuiCol_Header]               = ImVec4(0.20f, 0.38f, 0.24f, 0.88f);
+    c[ImGuiCol_HeaderHovered]        = ImVec4(0.26f, 0.50f, 0.31f, 0.96f);
+    c[ImGuiCol_HeaderActive]         = ImVec4(0.32f, 0.60f, 0.37f, 1.00f);
+    c[ImGuiCol_CheckMark]            = ImVec4(0.92f, 0.76f, 0.36f, 1.00f);
+    c[ImGuiCol_SliderGrab]           = ImVec4(0.78f, 0.62f, 0.29f, 1.00f);
+    c[ImGuiCol_SliderGrabActive]     = ImVec4(0.94f, 0.78f, 0.40f, 1.00f);
+    c[ImGuiCol_Separator]            = ImVec4(0.60f, 0.46f, 0.22f, 0.60f);
 }
 
 void ImGuiRaylibBackend::updateInput() {
@@ -124,8 +156,8 @@ void ImGuiRaylibBackend::updateInput() {
     int w = GetScreenWidth();
     int h = GetScreenHeight();
     io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
-    Vector2 dpi = GetWindowScaleDPI();
-    io.DisplayFramebufferScale = ImVec2(dpi.x > 0.0f ? dpi.x : 1.0f, dpi.y > 0.0f ? dpi.y : 1.0f);
+    // Raylib 2D coordinates are already in logical screen units (same space as GetScreenWidth/Height)
+    io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
 
     float dt = GetFrameTime();
     io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);
@@ -141,7 +173,6 @@ void ImGuiRaylibBackend::updateInput() {
         io.AddMouseWheelEvent(wheel.x, wheel.y);
     }
 
-    // Modifiers
     io.AddKeyEvent(ImGuiMod_Shift, IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT));
     io.AddKeyEvent(ImGuiMod_Ctrl,  IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL));
     io.AddKeyEvent(ImGuiMod_Alt,   IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT));
@@ -185,12 +216,7 @@ void ImGuiRaylibBackend::renderDrawData(ImDrawData* drawData) {
     rlDisableBackfaceCulling();
     rlDisableDepthTest();
 
-    const int fbW = static_cast<int>(drawData->DisplaySize.x * drawData->FramebufferScale.x);
-    const int fbH = static_cast<int>(drawData->DisplaySize.y * drawData->FramebufferScale.y);
-    if (fbW <= 0 || fbH <= 0) return;
-
     const ImVec2 clipOff = drawData->DisplayPos;
-    const ImVec2 clipScale = drawData->FramebufferScale;
 
     for (int n = 0; n < drawData->CmdListsCount; ++n) {
         const ImDrawList* cmdList = drawData->CmdLists[n];
@@ -204,27 +230,33 @@ void ImGuiRaylibBackend::renderDrawData(ImDrawData* drawData) {
                 continue;
             }
 
-            const float clipX1 = (pcmd->ClipRect.x - clipOff.x) * clipScale.x;
-            const float clipY1 = (pcmd->ClipRect.y - clipOff.y) * clipScale.y;
-            const float clipX2 = (pcmd->ClipRect.z - clipOff.x) * clipScale.x;
-            const float clipY2 = (pcmd->ClipRect.w - clipOff.y) * clipScale.y;
+            const float clipX1 = pcmd->ClipRect.x - clipOff.x;
+            const float clipY1 = pcmd->ClipRect.y - clipOff.y;
+            const float clipX2 = pcmd->ClipRect.z - clipOff.x;
+            const float clipY2 = pcmd->ClipRect.w - clipOff.y;
             if (clipX2 <= clipX1 || clipY2 <= clipY1) continue;
 
             BeginScissorMode(
-                static_cast<int>(clipX1 / clipScale.x),
-                static_cast<int>(clipY1 / clipScale.y),
-                static_cast<int>((clipX2 - clipX1) / clipScale.x),
-                static_cast<int>((clipY2 - clipY1) / clipScale.y)
+                static_cast<int>(std::floor(clipX1)),
+                static_cast<int>(std::floor(clipY1)),
+                static_cast<int>(std::ceil(clipX2 - clipX1)),
+                static_cast<int>(std::ceil(clipY2 - clipY1))
             );
 
             unsigned int texId = static_cast<unsigned int>(pcmd->GetTexID());
             if (texId == 0) texId = fontTexture_.id;
 
             rlSetTexture(texId);
-            rlBegin(RL_TRIANGLES);
+            // NOTE: In Raylib's rlgl, rlSetTexture() ONLY applies to RL_QUADS batches!
+            // Emit each ImGui triangle as a degenerate quad (v0, v1, v2, v2) so the font texture binds.
+            rlBegin(RL_QUADS);
             for (unsigned int i = 0; i < pcmd->ElemCount; i += 3) {
-                for (int corner = 0; corner < 3; ++corner) {
-                    const ImDrawVert& v = vtxBuf[idxBuf[pcmd->IdxOffset + i + corner]];
+                if (rlCheckRenderBatchLimit(4)) {
+                    rlSetTexture(texId);
+                }
+                const int corners[4] = {0, 1, 2, 2};
+                for (int c = 0; c < 4; ++c) {
+                    const ImDrawVert& v = vtxBuf[idxBuf[pcmd->IdxOffset + i + corners[c]]];
                     uint8_t r = static_cast<uint8_t>((v.col >> 0) & 0xFF);
                     uint8_t g = static_cast<uint8_t>((v.col >> 8) & 0xFF);
                     uint8_t b = static_cast<uint8_t>((v.col >> 16) & 0xFF);
@@ -235,6 +267,7 @@ void ImGuiRaylibBackend::renderDrawData(ImDrawData* drawData) {
                 }
             }
             rlEnd();
+            rlDrawRenderBatchActive();
             rlSetTexture(0);
             EndScissorMode();
         }

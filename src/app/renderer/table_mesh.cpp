@@ -81,14 +81,14 @@ void TableMesh::generateBaizeTexture(const TableGeometry& geom) {
             double grain = (weaveNoise(px, py) - 0.5) * 0.045;
             double shade = light * cushionAO + grain;
 
-            // Rich Strachan No. 10 tournament green baize
-            double r = 24.0 * shade;
-            double g = 112.0 * shade;
-            double b = 56.0 * shade;
+            // Rich luminous Strachan No. 10 tournament green baize
+            double r = 22.0 * shade;
+            double g = 132.0 * shade;
+            double b = 64.0 * shade;
 
             // Crisp chalk-white WPBSA markings (Baulk line, "D" semicircle, and spots)
             bool isMarking = false;
-            const double lineHalfW = 0.0022;
+            const double lineHalfW = 0.0024;
             // Baulk line spanning playing width
             if (std::abs(wz - baulkZ) <= lineHalfW && std::abs(wx) <= hw) {
                 isMarking = true;
@@ -100,7 +100,7 @@ void TableMesh::generateBaizeTexture(const TableGeometry& geom) {
                     isMarking = true;
                 }
             }
-            // Official spot markers (small 5 mm chalk dots)
+            // Official spot markers (small 6 mm chalk dots)
             constexpr BallColor kSpots[] = {
                 BallColor::Yellow, BallColor::Green, BallColor::Brown,
                 BallColor::Blue, BallColor::Pink, BallColor::Black
@@ -115,9 +115,9 @@ void TableMesh::generateBaizeTexture(const TableGeometry& geom) {
             }
 
             if (isMarking) {
-                r = 218.0 * std::min(1.0, light);
-                g = 228.0 * std::min(1.0, light);
-                b = 212.0 * std::min(1.0, light);
+                r = 224.0 * std::min(1.05, light);
+                g = 234.0 * std::min(1.05, light);
+                b = 218.0 * std::min(1.05, light);
             }
 
             size_t idx = (static_cast<size_t>(py) * texW + px) * 4;
@@ -165,24 +165,24 @@ void TableMesh::draw(const TableGeometry& geom, bool highlightDZone,
         for (int i = 0; i < segs; ++i) {
             float a0 = kPi * static_cast<float>(i) / segs;
             float a1 = kPi * static_cast<float>(i + 1) / segs;
-            rlVertex3f(0.0f, 0.0015f, bz);
-            rlVertex3f(std::cos(a0) * dr, 0.0015f, bz + std::sin(a0) * dr);
-            rlVertex3f(std::cos(a1) * dr, 0.0015f, bz + std::sin(a1) * dr);
+            rlVertex3f(0.0f, 0.0018f, bz);
+            rlVertex3f(std::cos(a0) * dr, 0.0018f, bz + std::sin(a0) * dr);
+            rlVertex3f(std::cos(a1) * dr, 0.0018f, bz + std::sin(a1) * dr);
         }
         rlEnd();
         rlEnableBackfaceCulling();
     }
 
-    // 2. Dark recessed pocket drop wells (drawn just above slate plane inside pocket holes)
+    // 2. Dark recessed pocket drop wells (flush above cloth inside pocket mouth, zero Z-fighting)
     for (const auto& p : geom.pockets()) {
         float px = static_cast<float>(p.dropCenter.x);
         float pz = static_cast<float>(p.dropCenter.z);
         float pr = static_cast<float>(p.dropRadius + 0.008);
-        DrawCylinder({px, -0.055f, pz}, pr, pr, 0.058f, 20, Color{8, 6, 5, 255});
+        DrawCylinder({px, -0.055f, pz}, pr, pr, 0.0575f, 20, Color{8, 6, 5, 255});
     }
 
     // 3. Baize-covered rubber cushions (matching exact straight rails + curved knuckles)
-    const Color cushionGreen{19, 92, 46, 255};
+    const Color cushionGreen{20, 108, 52, 255};
     const float cushDepth = 0.052f;
     const float cushCenterY = cushH * 0.5f;
 
@@ -202,15 +202,15 @@ void TableMesh::draw(const TableGeometry& geom, bool highlightDZone,
 
     // 12 Curved WPBSA pocket knuckles (exact cylinders matching TableGeometry::knuckles)
     for (const auto& k : geom.knuckles()) {
-        DrawCylinder({static_cast<float>(k.center.x), 0.0f, static_cast<float>(k.center.z)},
+        DrawCylinder({static_cast<float>(k.center.x), 0.0005f, static_cast<float>(k.center.z)},
                      static_cast<float>(k.radius), static_cast<float>(k.radius),
                      cushH, 18, cushionGreen);
     }
 
     // 4. Polished Mahogany Wood Rails, Skirt & Antique Brass Pocket Plates
-    const Color mahoganyTop{88, 42, 20, 255};
-    const Color mahoganySkirt{62, 28, 14, 255};
-    const Color brassPlate{196, 158, 72, 255};
+    const Color mahoganyTop{96, 46, 22, 255};
+    const Color mahoganySkirt{66, 30, 15, 255};
+    const Color brassPlate{204, 166, 76, 255};
     const Color leatherNet{46, 24, 14, 255};
 
     const float railW = 0.115f;
@@ -234,21 +234,21 @@ void TableMesh::draw(const TableGeometry& geom, bool highlightDZone,
         if (p.isCorner) {
             float sx = (bx >= 0.0f) ? 1.0f : -1.0f;
             float sz = (bz >= 0.0f) ? 1.0f : -1.0f;
-            DrawCylinder({sx * (hw + 0.055f), railY - 0.022f, sz * (hl + 0.055f)},
-                         0.095f, 0.095f, railH + 0.004f, 16, brassPlate);
+            DrawCylinder({sx * (hw + 0.095f), 0.002f, sz * (hl + 0.095f)},
+                         0.088f, 0.088f, railH - 0.002f, 16, brassPlate);
             DrawCylinder({bx, -0.18f, bz}, 0.052f, 0.044f, 0.17f, 14, leatherNet);
         } else {
             float sx = (bx >= 0.0f) ? 1.0f : -1.0f;
-            DrawCylinder({sx * (hw + 0.088f), railY - 0.022f, 0.0f},
-                         0.072f, 0.072f, railH + 0.004f, 16, brassPlate);
+            DrawCylinder({sx * (hw + 0.125f), 0.002f, 0.0f},
+                         0.068f, 0.068f, railH - 0.002f, 16, brassPlate);
             DrawCylinder({bx, -0.18f, bz}, 0.048f, 0.040f, 0.17f, 14, leatherNet);
         }
     }
 
-    // Under-slate mahogany bed skirt & 8 traditional turned tournament snooker legs
+    // Under-slate mahogany bed skirt (top face at y = -0.025, cleanly below y = 0 slate to prevent Z-fighting!)
     const float skirtW = (hw + cushDepth + railW) * 2.0f - 0.04f;
     const float skirtL = (hl + cushDepth + railW) * 2.0f - 0.04f;
-    DrawCube({0.0f, -0.12f, 0.0f}, skirtW, 0.24f, skirtL, mahoganySkirt);
+    DrawCube({0.0f, -0.145f, 0.0f}, skirtW, 0.24f, skirtL, mahoganySkirt);
 
     // 8 heavyweight snooker table legs (WPBSA full-size 12ft slate tables stand on 8 legs!)
     const float legX = hw + 0.06f;

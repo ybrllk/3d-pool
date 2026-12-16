@@ -85,7 +85,21 @@ double computeHelpfulAimYaw(const MatchController& match) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    std::string screenshotPath;
+    bool hideMenuForCapture = false;
+    int captureView = 0;
+    for (int i = 1; i < argc; ++i) {
+        std::string arg = argv[i];
+        if (arg == "--screenshot" && i + 1 < argc) {
+            screenshotPath = argv[++i];
+        } else if (arg == "--nomenu") {
+            hideMenuForCapture = true;
+        } else if (arg == "--view" && i + 1 < argc) {
+            captureView = std::stoi(argv[++i]);
+        }
+    }
+
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(1280, 760, "Classic Snooker Club 3D — WPBSA Competition Edition");
     SetExitKey(KEY_NULL); // Esc opens Pause Menu or cancels armed stroke rather than hard-quitting
@@ -110,9 +124,18 @@ int main() {
     ballRenderer.init(match.geometry().spec().ballRadius);
     imgui.init();
 
+    if (hideMenuForCapture) {
+        menus.setMainMenuOpen(false);
+        match.confirmCueBallPlacement();
+        strokeCtrl.resetForNewTurn(match.table(), computeHelpfulAimYaw(match));
+    }
+    if (captureView == 1) cameraRig.setView(input::CameraView::FreeOrbit);
+    else if (captureView == 2) cameraRig.setView(input::CameraView::Overhead);
+
     bool practiceBallDragMode = false;
     int draggedBallId = -1;
     bool shouldQuit = false;
+    int renderedFrames = 0;
     TurnPhase prevPhase = match.frame().phase;
 
     while (!WindowShouldClose() && !shouldQuit) {
@@ -289,7 +312,7 @@ int main() {
         ClearBackground(Color{18, 12, 9, 255});
 
         BeginMode3D(cameraRig.camera());
-        clubScene.draw(settings);
+        clubScene.draw(settings, cameraRig.view() == input::CameraView::Overhead);
         tableMesh.draw(match.geometry(), match.frame().phase == TurnPhase::PlaceCueInD, settings);
         ballRenderer.draw(match.table(), cameraRig.camera(), highlightBallId, settings);
 
@@ -380,6 +403,12 @@ int main() {
 
         imgui.endFrame();
         EndDrawing();
+
+        ++renderedFrames;
+        if (!screenshotPath.empty() && renderedFrames >= 3) {
+            TakeScreenshot(screenshotPath.c_str());
+            shouldQuit = true;
+        }
     }
 
     imgui.shutdown();

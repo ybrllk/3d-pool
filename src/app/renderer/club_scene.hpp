@@ -12,7 +12,7 @@ class ClubScene {
 public:
     void init(const TableGeometry& geom);
     void shutdown();
-    void draw(const app::AppSettings& settings) const;
+    void draw(const app::AppSettings& settings, bool hideOverheadFixtures = false) const;
 
 private:
     bool initialized_ = false;

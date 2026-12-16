@@ -26,7 +26,7 @@ MenuActions Menus::draw(const MatchController& match, app::AppSettings& settings
     if (frame.phase == TurnPhase::FoulDecision && !showMainMenu_) {
         ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(480.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("WPBSA Referee Decision — Foul Committed", nullptr,
+        if (ImGui::Begin("WPBSA Referee Decision - Foul Committed", nullptr,
                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
             const auto& f = frame.lastFoul;
             const auto& names = match.config().playerNames;
@@ -64,7 +64,7 @@ MenuActions Menus::draw(const MatchController& match, app::AppSettings& settings
 
             if (f.isMissEligible) {
                 ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.68f, 0.42f, 0.14f, 1.0f));
-                if (ImGui::Button("FOUL & A MISS — Restore Exact Positions & Make Opponent Replay",
+                if (ImGui::Button("FOUL & A MISS - Restore Exact Positions & Make Opponent Replay",
                                   ImVec2(-1.0f, 34.0f))) {
                     actions.resolveFoul = true;
                     actions.foulChoice = FoulChoice::RestoreAndReplay;
@@ -115,7 +115,7 @@ MenuActions Menus::draw(const MatchController& match, app::AppSettings& settings
     if (showMainMenu_) {
         ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(460.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("CLASSIC SNOOKER CLUB — WPBSA 3D", nullptr,
+        if (ImGui::Begin("CLASSIC SNOOKER CLUB - WPBSA 3D", nullptr,
                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
             ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.38f, 1.0f),
                                "Official 12ft International Competition Snooker");
@@ -184,7 +184,7 @@ MenuActions Menus::draw(const MatchController& match, app::AppSettings& settings
     if (showSettings_) {
         ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(470.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("Settings — Gameplay, Touchpad & Performance", &showSettings_,
+        if (ImGui::Begin("Settings - Gameplay, Touchpad & Performance", &showSettings_,
                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
             int assist = static_cast<int>(settings.aimAssist);
             const char* assistOpts[] = {
