@@ -12,9 +12,11 @@ endif()
 
 option(SNOOKER_BUILD_APP "Build the 3D Snooker OpenGL application" ON)
 option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
+option(POOL_BUILD_E2E_TESTS "Build E2E tests" OFF)
 
 if(CMAKE_CROSSCOMPILING)
     set(SNOOKER_BUILD_TESTS OFF CACHE BOOL "Disable tests when cross-compiling" FORCE)
+    set(POOL_BUILD_E2E_TESTS OFF CACHE BOOL "Disable E2E tests when cross-compiling" FORCE)
 endif()
 
 include(FetchContent)
@@ -115,4 +117,8 @@ if(SNOOKER_BUILD_TESTS)
     include(CTest)
     include(Catch)
     catch_discover_tests(snooker_tests)
+endif()
+
+if(POOL_BUILD_E2E_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/tests/e2e/e2e_tests.cmake")
+    include("${CMAKE_SOURCE_DIR}/tests/e2e/e2e_tests.cmake")
 endif()

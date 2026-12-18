@@ -4,7 +4,9 @@
 #include "core/physics_solver.hpp"
 #include "core/table_geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <vector>
 
 using namespace snooker;
 using Catch::Approx;
@@ -21,6 +23,10 @@ TableState emptyTableWithCue(const TableGeometry& geom, Vec2 cuePos) {
     s.balls[kCueBallId].pos = {cuePos.x, geom.spec().ballRadius, cuePos.z};
     s.balls[kCueBallId].vel = {0, 0, 0};
     s.balls[kCueBallId].angVel = {0, 0, 0};
+    s.balls[kCueBallId].orientation = {1, 0, 0, 0};
+    s.balls[kCueBallId].pocketIndex = -1;
+    s.balls[kCueBallId].dropAnim = 0.0;
+    s.balls[kCueBallId].pocketEntryVel = {0, 0, 0};
     return s;
 }
 
@@ -30,11 +36,39 @@ void placeBall(TableState& s, const TableGeometry& geom, int id, Vec2 pos) {
     s.balls[id].pos = {pos.x, geom.spec().ballRadius, pos.z};
     s.balls[id].vel = {0, 0, 0};
     s.balls[id].angVel = {0, 0, 0};
+    s.balls[id].orientation = {1, 0, 0, 0};
+    s.balls[id].pocketIndex = -1;
+    s.balls[id].dropAnim = 0.0;
+    s.balls[id].pocketEntryVel = {0, 0, 0};
+}
+
+void checkAllFinite(const TableState& state) {
+    REQUIRE(std::isfinite(state.simTime));
+    for (const auto& b : state.balls) {
+        REQUIRE(std::isfinite(b.pos.x));
+        REQUIRE(std::isfinite(b.pos.y));
+        REQUIRE(std::isfinite(b.pos.z));
+        REQUIRE(std::isfinite(b.vel.x));
+        REQUIRE(std::isfinite(b.vel.y));
+        REQUIRE(std::isfinite(b.vel.z));
+        REQUIRE(std::isfinite(b.angVel.x));
+        REQUIRE(std::isfinite(b.angVel.y));
+        REQUIRE(std::isfinite(b.angVel.z));
+        REQUIRE(std::isfinite(b.orientation.w));
+        REQUIRE(std::isfinite(b.orientation.x));
+        REQUIRE(std::isfinite(b.orientation.y));
+        REQUIRE(std::isfinite(b.orientation.z));
+        REQUIRE(std::isfinite(b.dropAnim));
+    }
 }
 } // namespace
 
+// ===========================================================================
+// Existing WPBSA 12-ft Snooker Physics & Geometry Tests
+// ===========================================================================
+
 TEST_CASE("WPBSA Official Table Dimensions and Spots", "[geometry]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     const auto& spec = geom.spec();
 
     REQUIRE(spec.playWidth == Approx(1.778));
@@ -65,42 +99,62 @@ TEST_CASE("WPBSA Official Table Dimensions and Spots", "[geometry]") {
 }
 
 TEST_CASE("Straight screw (backspin) shot reverses cue ball after head-on impact", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
-    TableState state = emptyTableWithCue(geom, {0.0, 0.40});
-    placeBall(state, geom, kFirstRedId, {0.0, 0.0});
+    // Line up straight into Top-Right corner pocket so the red pots cleanly instead of rebounding off top rail
+    const Vec2 pk = geom.pockets()[1].mouthCenter;
+    const Vec2 inDir{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
+    const Vec2 redPos = pk + inDir * 0.55;
+    const Vec2 cuePos = redPos + inDir * 0.38;
 
+    TableState state = emptyTableWithCue(geom, cuePos);
+    placeBall(state, geom, kFirstRedId, redPos);
+
+    const Vec2 aim = (redPos - cuePos).normalized();
     ShotInput shot{};
-    shot.aimYaw = 0.0;        // Straight toward -Z
+    shot.aimYaw = std::atan2(aim.x, -aim.z);
     shot.cueSpeed = 2.6;
-    shot.tipOffsetY = -0.65;  // Strong screw / draw
+    shot.tipOffsetY = -0.65; // Strong screw / draw
 
     auto telemetry = solver.simulateShotToRest(state, shot);
     REQUIRE(telemetry.firstHitBallId == kFirstRedId);
-    // Red should travel forward (-Z), cue ball should draw backward past its impact point (z > 0.15)
-    REQUIRE(state.balls[kFirstRedId].pos.z < -0.5);
-    REQUIRE(state.cueBall().pos.z > 0.20);
+    // Red pots forward into corner pocket; cue ball draws backward behind its impact point
+    REQUIRE(state.balls[kFirstRedId].pocketed);
+    const Vec2 cueFinal{state.cueBall().pos.x, state.cueBall().pos.z};
+    const double signedForward = (cueFinal - redPos).dot(aim);
+    REQUIRE(signedForward < -0.25);
 }
 
 TEST_CASE("Topspin (follow) shot carries cue ball forward past impact point", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
-    TableState state = emptyTableWithCue(geom, {0.0, 0.40});
-    placeBall(state, geom, kFirstRedId, {0.0, 0.0});
+    // Line up straight into Top-Right corner pocket so red pots cleanly without rebounding into cue ball
+    const Vec2 pk = geom.pockets()[1].mouthCenter;
+    const Vec2 inDir{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
+    const Vec2 redPos = pk + inDir * 0.75;
+    const Vec2 cuePos = redPos + inDir * 0.38;
 
+    TableState state = emptyTableWithCue(geom, cuePos);
+    placeBall(state, geom, kFirstRedId, redPos);
+
+    const Vec2 aim = (redPos - cuePos).normalized();
     ShotInput shot{};
-    shot.aimYaw = 0.0;
-    shot.cueSpeed = 2.2;
+    shot.aimYaw = std::atan2(aim.x, -aim.z);
+    shot.cueSpeed = 2.0;
     shot.tipOffsetY = +0.65; // Strong follow / topspin
 
-    solver.simulateShotToRest(state, shot);
-    REQUIRE(state.cueBall().pos.z < -0.25);
+    auto telemetry = solver.simulateShotToRest(state, shot);
+    REQUIRE(telemetry.firstHitBallId == kFirstRedId);
+    REQUIRE(state.balls[kFirstRedId].pocketed);
+    const Vec2 cueFinal{state.cueBall().pos.x, state.cueBall().pos.z};
+    const double signedForward = (cueFinal - redPos).dot(aim);
+    REQUIRE(signedForward > 0.25);
 }
 
 TEST_CASE("Sidespin produces running/check side rebound off top cushion", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
     // Hit top cushion straight-on with right-hand side (+tipOffsetX)
@@ -125,7 +179,7 @@ TEST_CASE("Sidespin produces running/check side rebound off top cushion", "[phys
 }
 
 TEST_CASE("Spin-induced throw deflects straight-on object ball opposite to cue side", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
     // Compensate for squirt by setting direct impact with pure right side
@@ -145,7 +199,7 @@ TEST_CASE("Spin-induced throw deflects straight-on object ball opposite to cue s
 }
 
 TEST_CASE("Elevated cue with side spin swerves cue ball laterally", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
     TableState state = emptyTableWithCue(geom, {0.0, 0.8});
@@ -160,7 +214,7 @@ TEST_CASE("Elevated cue with side spin swerves cue ball laterally", "[physics]")
 }
 
 TEST_CASE("Full-power 15-red break shot has zero tunneling or overlap", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
     TableState state = geom.createStandardRack();
@@ -193,7 +247,7 @@ TEST_CASE("Full-power 15-red break shot has zero tunneling or overlap", "[physic
 }
 
 TEST_CASE("Auto cue elevation raises cue when tight to cushion or behind blocking ball", "[geometry]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
 
     // Cue ball tight on the right cushion, aiming straight left (butt over right cushion)
     TableState nearRail = emptyTableWithCue(geom, {geom.spec().halfWidth() - geom.spec().ballRadius - 0.002, 0.0});
@@ -206,22 +260,15 @@ TEST_CASE("Auto cue elevation raises cue when tight to cushion or behind blockin
 }
 
 TEST_CASE("Center-pocket pot drops cleanly into top-right corner pocket", "[physics]") {
-    TableGeometry geom;
+    TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
 
-    // Place a red lined up directly into Top-Right corner pocket (+hw, -hl)
-    const Vec2 pocketMouth = geom.pockets()[1].mouthCenter;
-    TableState state = emptyTableWithCue(geom, {0.40, -1.25});
-    placeBall(state, geom, kFirstRedId, {0.65, -1.55});
-
-    Vec2 toRed{0.65 - 0.40, -1.55 - (-1.25)};
-    (void)pocketMouth;
-    // Actually align cue -> red -> corner pocket drop center exactly along 45 deg diagonal
+    // Align cue -> red -> corner pocket drop center exactly along 45 deg diagonal
     const Vec2 drop = geom.pockets()[1].dropCenter;
     Vec2 diag = Vec2{-1.0, +1.0}.normalized();
     Vec2 redPos = drop + diag * 0.25;
     Vec2 cuePos = drop + diag * 0.60;
-    state = emptyTableWithCue(geom, cuePos);
+    TableState state = emptyTableWithCue(geom, cuePos);
     placeBall(state, geom, kFirstRedId, redPos);
 
     Vec2 aim = (redPos - cuePos).normalized();
@@ -233,4 +280,557 @@ TEST_CASE("Center-pocket pot drops cleanly into top-right corner pocket", "[phys
     REQUIRE(state.balls[kFirstRedId].pocketed);
     REQUIRE(state.balls[kFirstRedId].pocketIndex == 1);
     REQUIRE_FALSE(tel.cueBallPocketed);
+}
+
+// ===========================================================================
+// Milestone M1: JOY Q8 Geometry, Swept TOI CCD, Pockets, Spin, Determinism
+// ===========================================================================
+
+TEST_CASE("JOY Q8 9-ft dimensions, non-overlapping pocket jaws on all 4 presets, and racks", "[geometry][joyq8]") {
+    TableGeometry geom; // Default = TableSpec::joyQ8Heyball()
+    const auto& spec = geom.spec();
+
+    REQUIRE(spec.isJoyQ8);
+    REQUIRE(spec.playWidth == Approx(1.260));
+    REQUIRE(spec.playLength == Approx(2.540));
+    REQUIRE(spec.outerWidth == Approx(1.540));
+    REQUIRE(spec.outerLength == Approx(2.820));
+    REQUIRE(spec.totalHeight == Approx(0.850));
+    REQUIRE(spec.ballRadius * 2.0 == Approx(0.05715));
+    REQUIRE(spec.cornerMouthWidth == Approx(0.085));
+    REQUIRE(spec.middleMouthWidth == Approx(0.082));
+    REQUIRE(spec.headStringZ == Approx(+0.635));
+    REQUIRE(spec.footSpotZ == Approx(-0.635));
+
+    REQUIRE(geom.rails().size() == 6);
+    REQUIRE(geom.knuckles().size() == 12);
+    REQUIRE(geom.throatWalls().size() == 12);
+    REQUIRE(geom.pocketBackArcs().size() == 6);
+    REQUIRE(geom.pockets().size() == 6);
+
+    // Verify strictly non-overlapping knuckle exclusion circles vs drop circles (+4.0 mm clearance)
+    // and cabinet containment across ALL 4 presets!
+    const std::array<TableSpec, 4> presets = {{
+        TableSpec::joyQ8Heyball(),
+        TableSpec::joyQ8NineBall(),
+        TableSpec::joyQ8Snooker(),
+        TableSpec::wpbsa12ftSnooker()
+    }};
+    for (const auto& preset : presets) {
+        TableGeometry g(preset);
+        const double R = preset.ballRadius;
+        for (int p = 0; p < 6; ++p) {
+            const auto& pk = g.pockets()[p];
+            const auto& k0 = g.knuckles()[2 * p + 0];
+            const auto& k1 = g.knuckles()[2 * p + 1];
+            const double mouthGap = (k0.center - k1.center).length() - 2.0 * k0.radius;
+            const double expectedW = pk.isCorner ? preset.cornerMouthWidth : preset.middleMouthWidth;
+            REQUIRE(mouthGap == Approx(expectedW).margin(1e-5));
+
+            const double d0 = (k0.center - pk.dropCenter).length();
+            const double d1 = (k1.center - pk.dropCenter).length();
+            const double sumR = (k0.radius + R) + pk.dropRadius;
+            REQUIRE(d0 >= sumR + 0.0039);
+            REQUIRE(d1 >= sumR + 0.0039);
+
+            // Back-liner arc must be watertight inside drop circle and inside outer cabinet
+            const auto& arc = g.pocketBackArcs()[p];
+            REQUIRE(arc.radius - R < pk.dropRadius);
+            const Vec2 backApex = arc.center + arc.outwardDir * arc.radius;
+            REQUIRE(std::abs(backApex.x) <= 0.5 * preset.outerWidth + 1e-4);
+            REQUIRE(std::abs(backApex.z) <= 0.5 * preset.outerLength + 1e-4);
+        }
+    }
+
+    // Verify Heyball rack: 16 active balls, 8-ball at center, 1 solid + 1 stripe on rear corners, apex on footSpotZ
+    TableState heyball = geom.createHeyballRack(42);
+    int activeHeyball = 0;
+    for (int i = 0; i < kMaxBalls; ++i) {
+        if (heyball.balls[i].inTable && !heyball.balls[i].pocketed) ++activeHeyball;
+    }
+    REQUIRE(activeHeyball == 16);
+    REQUIRE(geom.isBehindHeadString({heyball.cueBall().pos.x, heyball.cueBall().pos.z}));
+    REQUIRE(heyball.balls[8].group == BallGroup::Eight);
+    const double spacing = 2.0 * spec.ballRadius + 0.0002;
+    const double rowDz = 0.5 * std::sqrt(3.0) * spacing;
+    REQUIRE(heyball.balls[8].pos.x == Approx(0.0).margin(1e-6));
+    REQUIRE(heyball.balls[8].pos.z == Approx(spec.footSpotZ - 2.0 * rowDz).margin(1e-6));
+
+    // Check rear corners have 1 solid and 1 stripe
+    int leftCornerId = -1;
+    int rightCornerId = -1;
+    const Vec2 leftCornerPos{-2.0 * spacing, spec.footSpotZ - 4.0 * rowDz};
+    const Vec2 rightCornerPos{+2.0 * spacing, spec.footSpotZ - 4.0 * rowDz};
+    for (int i = 1; i <= 15; ++i) {
+        Vec2 p{heyball.balls[i].pos.x, heyball.balls[i].pos.z};
+        if ((p - leftCornerPos).length() < 1e-4) leftCornerId = i;
+        if ((p - rightCornerPos).length() < 1e-4) rightCornerId = i;
+    }
+    REQUIRE(leftCornerId != -1);
+    REQUIRE(rightCornerId != -1);
+    const bool oneSolidOneStripe =
+        (heyball.balls[leftCornerId].group == BallGroup::Solid &&
+         heyball.balls[rightCornerId].group == BallGroup::Stripe) ||
+        (heyball.balls[leftCornerId].group == BallGroup::Stripe &&
+         heyball.balls[rightCornerId].group == BallGroup::Solid);
+    REQUIRE(oneSolidOneStripe);
+
+    // Verify 9-Ball diamond rack: 10 active balls, 1 at apex, 9 at center
+    TableState nineBall = geom.createNineBallRack(42);
+    int activeNine = 0;
+    for (int i = 0; i < kMaxBalls; ++i) {
+        if (nineBall.balls[i].inTable && !nineBall.balls[i].pocketed) ++activeNine;
+    }
+    REQUIRE(activeNine == 10);
+    REQUIRE(nineBall.balls[1].pos.x == Approx(0.0).margin(1e-6));
+    REQUIRE(nineBall.balls[1].pos.z == Approx(spec.footSpotZ).margin(1e-6));
+    REQUIRE(nineBall.balls[9].group == BallGroup::Nine);
+    REQUIRE(nineBall.balls[9].pos.x == Approx(0.0).margin(1e-6));
+    REQUIRE(nineBall.balls[9].pos.z == Approx(spec.footSpotZ - 2.0 * rowDz).margin(1e-6));
+
+    // Verify head-string clamp & BIH spot finder
+    Vec2 clamped = geom.clampBehindHeadString({5.0, -5.0});
+    REQUIRE(geom.isBehindHeadString(clamped));
+    Vec2 bihSpot = geom.findValidCueBallSpot(true, false, heyball);
+    REQUIRE(geom.isBehindHeadString(bihSpot));
+    REQUIRE(geom.isPositionFree(heyball, bihSpot, kCueBallId));
+}
+
+TEST_CASE("High-velocity 10 m/s JOY Q8 15-ball break shot has zero tunneling, overlap, or NaN", "[physics][joyq8][ccd]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+
+    TableState state = geom.createHeyballRack(1337);
+    ShotInput breakShot{};
+    breakShot.aimYaw = 0.008; // Tiny asymmetry into apex ball
+    breakShot.cueSpeed = 10.0; // Full 10 m/s tournament power break
+    breakShot.tipOffsetY = 0.15;
+
+    auto tel = solver.simulateShotToRest(state, breakShot);
+
+    REQUIRE_FALSE(tel.timedOut);
+    REQUIRE_FALSE(tel.ballOffTable);
+    REQUIRE(tel.firstHitBallId != -1);
+    REQUIRE(tel.cushionHitAfterFirstContact);
+    REQUIRE(tel.simulatedSeconds > 0.5);
+    REQUIRE(tel.simulatedSeconds < 35.0);
+    REQUIRE(solver.isAtRest(state));
+    checkAllFinite(state);
+
+    const double R = geom.spec().ballRadius;
+    const double maxX = geom.spec().halfWidth() - R + 0.001;
+    const double maxZ = geom.spec().halfLength() - R + 0.001;
+    const double minDist = 2.0 * R - 0.0005;
+
+    for (int i = 0; i < kMaxBalls; ++i) {
+        const auto& a = state.balls[i];
+        if (!a.inTable || a.pocketed) continue;
+        REQUIRE(std::abs(a.pos.x) <= maxX);
+        REQUIRE(std::abs(a.pos.z) <= maxZ);
+        for (int j = i + 1; j < kMaxBalls; ++j) {
+            const auto& b = state.balls[j];
+            if (!b.inTable || b.pocketed) continue;
+            const double dx = a.pos.x - b.pos.x;
+            const double dz = a.pos.z - b.pos.z;
+            REQUIRE(std::sqrt(dx * dx + dz * dz) >= minDist);
+        }
+    }
+}
+
+TEST_CASE("Ball-ball elastic conservation and rail-sandwiched cluster separation", "[physics][ccd]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    const double e = geom.spec().eBallBall;
+
+    // Part A: Head-on elastic impulse transfer
+    {
+        TableState state = emptyTableWithCue(geom, {0.0, 0.25});
+        placeBall(state, geom, 1, {0.0, 0.0});
+        const double v0 = 3.0;
+        state.cueBall().vel = {0.0, 0.0, -v0};
+        // Set pure roll so cloth friction is minimal before contact
+        state.cueBall().angVel = {-v0 / R, 0.0, 0.0};
+
+        ShotTelemetry tel{};
+        // Step just past impact (distance = 0.25 - 2R ~= 0.193 m -> ~0.064 s; run 20 ticks = 0.083 s)
+        for (int i = 0; i < 20; ++i) {
+            solver.stepFixed(state, tel);
+            if (tel.firstHitBallId == 1) break;
+        }
+        REQUIRE(tel.firstHitBallId == 1);
+        const double vObj = -state.balls[1].vel.z;
+        const double expectedObj = 0.5 * (1.0 + e) * v0;
+        REQUIRE(vObj == Approx(expectedObj).margin(0.08));
+    }
+
+    // Part B: 4-ball train pressed tight against top rail struck at 8 m/s
+    {
+        TableState state = emptyTableWithCue(geom, {0.0, -0.50});
+        const double hl = geom.spec().halfLength();
+        const double twoR = 2.0 * R;
+        // 4 balls stacked tightly from the top cushion (-hl + R) inward along +Z
+        for (int k = 0; k < 4; ++k) {
+            placeBall(state, geom, k + 1, {0.0, -hl + R + k * (twoR + 0.0001)});
+        }
+
+        ShotInput shot{};
+        shot.aimYaw = 0.0;
+        shot.cueSpeed = 8.0;
+        auto tel = solver.simulateShotToRest(state, shot);
+
+        REQUIRE_FALSE(tel.ballOffTable);
+        REQUIRE_FALSE(tel.timedOut);
+        checkAllFinite(state);
+
+        for (int i = 0; i < kMaxBalls; ++i) {
+            const auto& a = state.balls[i];
+            if (!a.inTable || a.pocketed) continue;
+            REQUIRE(a.pos.z >= -hl + R - 0.0005);
+            REQUIRE(std::abs(a.pos.x) <= geom.spec().halfWidth() - R + 0.0005);
+            for (int j = i + 1; j < kMaxBalls; ++j) {
+                const auto& b = state.balls[j];
+                if (!b.inTable || b.pocketed) continue;
+                const double dx = a.pos.x - b.pos.x;
+                const double dz = a.pos.z - b.pos.z;
+                REQUIRE(std::sqrt(dx * dx + dz * dz) >= twoR - 0.0002);
+            }
+        }
+    }
+}
+
+TEST_CASE("JOY Q8 rounded pocket jaws pocket center-line shots and reject severe off-center jaw clips", "[physics][joyq8][pockets]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+
+    // 1. Corner pocket (85 mm) straight center-line shot -> pots cleanly with preserved entry velocity
+    {
+        const auto& pk = geom.pockets()[1]; // Top-Right corner
+        Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z};
+        Vec2 objPos = pk.mouthCenter + inDir * 0.28;
+        Vec2 cuePos = pk.mouthCenter + inDir * 0.65;
+        TableState state = emptyTableWithCue(geom, cuePos);
+        placeBall(state, geom, 1, objPos);
+
+        Vec2 aim = (objPos - cuePos).normalized();
+        ShotInput shot{};
+        shot.aimYaw = std::atan2(aim.x, -aim.z);
+        shot.cueSpeed = 2.4;
+
+        auto tel = solver.simulateShotToRest(state, shot);
+        REQUIRE(state.balls[1].pocketed);
+        REQUIRE(state.balls[1].pocketIndex == 1);
+        REQUIRE(state.balls[1].pocketEntryVel.length() > 0.1);
+        REQUIRE_FALSE(tel.cueBallPocketed);
+    }
+
+    // 2. Side pocket (82 mm) straight center-line shot -> pots cleanly into pocket 3
+    {
+        const auto& pk = geom.pockets()[3]; // Middle-Right side pocket
+        Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z}; // (-1, 0)
+        Vec2 objPos = pk.mouthCenter + inDir * 0.26;
+        Vec2 cuePos = pk.mouthCenter + inDir * 0.62;
+        TableState state = emptyTableWithCue(geom, cuePos);
+        placeBall(state, geom, 1, objPos);
+
+        Vec2 aim = (objPos - cuePos).normalized();
+        ShotInput shot{};
+        shot.aimYaw = std::atan2(aim.x, -aim.z);
+        shot.cueSpeed = 2.2;
+
+        auto tel = solver.simulateShotToRest(state, shot);
+        REQUIRE(state.balls[1].pocketed);
+        REQUIRE(state.balls[1].pocketIndex == 3);
+        REQUIRE(state.balls[1].pocketEntryVel.length() > 0.1);
+        REQUIRE_FALSE(tel.cueBallPocketed);
+    }
+
+    // 3. Severe off-center fast jaw clip into corner pocket -> hits jaw, rattles, and rejects onto cloth
+    {
+        const auto& pk = geom.pockets()[1];
+        Vec2 u = pk.outwardDir;
+        Vec2 v{-u.z, u.x}; // Transverse pocket axis
+        // Offset by +28 mm off pocket centerline so ball clips the rounded knuckle jaw hard
+        Vec2 startPos = pk.mouthCenter - u * 0.35 + v * 0.028;
+        TableState state = emptyTableWithCue(geom, startPos);
+        state.cueBall().vel = {u.x * 4.5, 0.0, u.z * 4.5};
+
+        ShotTelemetry tel{};
+        for (int i = 0; i < 4000; ++i) {
+            if (!solver.stepFixed(state, &tel)) break;
+        }
+        bool hadJawHit = std::any_of(tel.events.begin(), tel.events.end(), [](const ImpactEvent& ev) {
+            return ev.type == ImpactType::BallJaw;
+        });
+        REQUIRE(hadJawHit);
+        REQUIRE_FALSE(state.cueBall().pocketed);
+        REQUIRE(std::abs(state.cueBall().pos.x) <= geom.spec().halfWidth());
+        REQUIRE(std::abs(state.cueBall().pos.z) <= geom.spec().halfLength());
+    }
+
+    // 4. Severe off-center fast jaw clip into side pocket -> hits jaw, rattles, and rejects onto cloth
+    {
+        const auto& pk = geom.pockets()[3];
+        Vec2 u = pk.outwardDir; // (+1, 0)
+        Vec2 v{0.0, 1.0};
+        // Severe +35 mm lateral offset clips the rounded 30 mm side knuckle above critical rejection angle
+        Vec2 startPos = pk.mouthCenter - u * 0.35 + v * 0.035;
+        TableState state = emptyTableWithCue(geom, startPos);
+        state.cueBall().vel = {u.x * 4.2, 0.0, u.z * 4.2};
+
+        ShotTelemetry tel{};
+        for (int i = 0; i < 4000; ++i) {
+            if (!solver.stepFixed(state, &tel)) break;
+        }
+        bool hadJawHit = std::any_of(tel.events.begin(), tel.events.end(), [](const ImpactEvent& ev) {
+            return ev.type == ImpactType::BallJaw;
+        });
+        REQUIRE(hadJawHit);
+        REQUIRE_FALSE(state.cueBall().pocketed);
+        REQUIRE(std::abs(state.cueBall().pos.x) <= geom.spec().halfWidth());
+        REQUIRE(std::abs(state.cueBall().pos.z) <= geom.spec().halfLength());
+    }
+}
+
+TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw, swerve, and cushion passivity", "[physics][joyq8][spin]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+
+    // Draw reversal (straight into Top-Right corner pocket so object ball pots cleanly)
+    {
+        const Vec2 pk = geom.pockets()[1].mouthCenter;
+        const Vec2 inDir{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
+        const Vec2 objPos = pk + inDir * 0.50;
+        const Vec2 cuePos = objPos + inDir * 0.35;
+        TableState s = emptyTableWithCue(geom, cuePos);
+        placeBall(s, geom, 1, objPos);
+        const Vec2 aim = (objPos - cuePos).normalized();
+        ShotInput shot{};
+        shot.aimYaw = std::atan2(aim.x, -aim.z);
+        shot.cueSpeed = 2.8;
+        shot.tipOffsetY = -0.65;
+        solver.simulateShotToRest(s, shot);
+        REQUIRE(s.balls[1].pocketed);
+        const Vec2 cueFinal{s.cueBall().pos.x, s.cueBall().pos.z};
+        REQUIRE((cueFinal - objPos).dot(aim) < -0.25);
+    }
+
+    // Follow carry (straight into Top-Right corner pocket so object ball pots cleanly without double-kiss)
+    {
+        const Vec2 pk = geom.pockets()[1].mouthCenter;
+        const Vec2 inDir{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
+        const Vec2 objPos = pk + inDir * 0.65;
+        const Vec2 cuePos = objPos + inDir * 0.35;
+        TableState s = emptyTableWithCue(geom, cuePos);
+        placeBall(s, geom, 1, objPos);
+        const Vec2 aim = (objPos - cuePos).normalized();
+        ShotInput shot{};
+        shot.aimYaw = std::atan2(aim.x, -aim.z);
+        shot.cueSpeed = 2.0;
+        shot.tipOffsetY = +0.65;
+        solver.simulateShotToRest(s, shot);
+        REQUIRE(s.balls[1].pocketed);
+        const Vec2 cueFinal{s.cueBall().pos.x, s.cueBall().pos.z};
+        REQUIRE((cueFinal - objPos).dot(aim) > 0.25);
+    }
+
+    // Rail English deflection + energy passivity
+    {
+        TableState sR = emptyTableWithCue(geom, {0.0, -0.75});
+        ShotInput shotR{};
+        shotR.aimYaw = 0.0;
+        shotR.cueSpeed = 2.8;
+        shotR.tipOffsetX = +0.65;
+        solver.simulateShotToRest(sR, shotR);
+
+        TableState sL = emptyTableWithCue(geom, {0.0, -0.75});
+        ShotInput shotL = shotR;
+        shotL.tipOffsetX = -0.65;
+        solver.simulateShotToRest(sL, shotL);
+
+        REQUIRE(sR.cueBall().pos.x > 0.08);
+        REQUIRE(sL.cueBall().pos.x < -0.08);
+
+        // Energy passivity on stun cushion rebound
+        TableState sPass = emptyTableWithCue(geom, {0.0, -geom.spec().halfLength() + geom.spec().ballRadius + 0.02});
+        sPass.cueBall().vel = {0.0, 0.0, -5.0};
+        sPass.cueBall().angVel = {0.0, 0.0, 0.0};
+        const double m = geom.spec().ballMass;
+        const double I = geom.spec().ballInertia();
+        const double keBefore = 0.5 * m * sPass.cueBall().vel.lengthSq() +
+                                0.5 * I * sPass.cueBall().angVel.lengthSq();
+        ShotTelemetry tel{};
+        for (int i = 0; i < 4; ++i) solver.stepFixed(sPass, tel);
+        REQUIRE(sPass.cueBall().vel.z > 0.0); // Rebounded
+        const double keAfter = 0.5 * m * sPass.cueBall().vel.lengthSq() +
+                               0.5 * I * sPass.cueBall().angVel.lengthSq();
+        REQUIRE(keAfter <= keBefore + 1e-9);
+    }
+
+    // Spin-induced throw
+    {
+        TableState s = emptyTableWithCue(geom, {0.0, 0.14});
+        placeBall(s, geom, 1, {0.0, 0.0});
+        s.cueBall().vel = {0.0, 0.0, -1.8};
+        s.cueBall().angVel = {0.0, +45.0, 0.0};
+        ShotTelemetry tel{};
+        for (int i = 0; i < 4000; ++i) {
+            if (!solver.stepFixed(s, &tel)) break;
+        }
+        REQUIRE(tel.firstHitBallId == 1);
+        REQUIRE(s.balls[1].pos.x < -0.008);
+    }
+
+    // Elevated-cue swerve
+    {
+        TableState s = emptyTableWithCue(geom, {0.0, 0.65});
+        ShotInput shot{};
+        shot.aimYaw = 0.0;
+        shot.elevationDeg = 35.0;
+        shot.cueSpeed = 2.0;
+        shot.tipOffsetX = +0.60;
+        solver.simulateShotToRest(s, shot);
+        REQUIRE(s.cueBall().pos.x > 0.025);
+    }
+}
+
+TEST_CASE("Fixed-step 1/240s accumulator produces identical results at 60Hz, 120Hz, and 144Hz", "[physics][determinism]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+
+    auto runWithFrameHz = [&](double hz) -> TableState {
+        TableState state = geom.createHeyballRack(99);
+        ShotInput shot{};
+        shot.aimYaw = 0.01;
+        shot.cueSpeed = 8.5;
+        shot.tipOffsetY = 0.2;
+
+        ShotTelemetry tel{};
+        solver.applyCueStrike(state, shot, &tel.events);
+
+        const double frameDt = 1.0 / hz;
+        double accum = 0.0;
+        for (int frame = 0; frame < static_cast<int>(hz * 20.0); ++frame) {
+            accum += frameDt;
+            while (accum >= PhysicsSolver::kFixedDt - 1e-12) {
+                solver.stepFixed(state, tel);
+                accum -= PhysicsSolver::kFixedDt;
+            }
+            if (state.simTime > 0.1 && solver.isAtRest(state)) break;
+        }
+        return state;
+    };
+
+    TableState s60  = runWithFrameHz(60.0);
+    TableState s120 = runWithFrameHz(120.0);
+    TableState s144 = runWithFrameHz(144.0);
+
+    for (int i = 0; i < kMaxBalls; ++i) {
+        REQUIRE(s60.balls[i].pocketed == s120.balls[i].pocketed);
+        REQUIRE(s60.balls[i].pocketed == s144.balls[i].pocketed);
+        REQUIRE((s60.balls[i].pos - s120.balls[i].pos).length() < 1e-9);
+        REQUIRE((s60.balls[i].pos - s144.balls[i].pos).length() < 1e-9);
+    }
+}
+
+TEST_CASE("PhysicsSolver::interpolate performs linear position lerp and shortest-arc Quat slerp", "[physics][interpolation]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    TableState prev = emptyTableWithCue(geom, {0.0, 0.0});
+    TableState curr = prev;
+
+    prev.simTime = 1.0;
+    curr.simTime = 2.0;
+
+    // Smooth ball 0 movement + 90 deg rotation around +Y with negated (antipodal) quaternion sign
+    curr.cueBall().pos = {0.10, geom.spec().ballRadius, -0.20};
+    curr.cueBall().dropAnim = 0.8;
+    Quat q90 = Quat::fromAxisAngle({0.0, 1.0, 0.0}, 3.14159265358979323846 * 0.5);
+    curr.cueBall().orientation = {-q90.w, -q90.x, -q90.y, -q90.z}; // Antipodal equivalent
+
+    TableState mid = PhysicsSolver::interpolate(prev, curr, 0.5);
+    REQUIRE(mid.simTime == Approx(1.5));
+    REQUIRE(mid.cueBall().pos.x == Approx(0.05));
+    REQUIRE(mid.cueBall().pos.z == Approx(-0.10));
+    REQUIRE(mid.cueBall().dropAnim == Approx(0.4));
+
+    // Midpoint of shortest-arc 90-deg rotation must be 45 deg around +Y (cos(22.5 deg), sin(22.5 deg))
+    Quat expected45 = Quat::fromAxisAngle({0.0, 1.0, 0.0}, 3.14159265358979323846 * 0.25);
+    double dot = std::abs(mid.cueBall().orientation.w * expected45.w +
+                          mid.cueBall().orientation.x * expected45.x +
+                          mid.cueBall().orientation.y * expected45.y +
+                          mid.cueBall().orientation.z * expected45.z);
+    REQUIRE(dot == Approx(1.0).margin(1e-9));
+
+    // Teleport / respot snap guard (> 0.25 m jump snaps to curr instead of lerping across slate)
+    placeBall(prev, geom, 1, {0.0, 0.50});
+    placeBall(curr, geom, 1, {0.0, -0.50});
+    TableState snapped = PhysicsSolver::interpolate(prev, curr, 0.5);
+    REQUIRE(snapped.balls[1].pos.z == Approx(-0.50));
+}
+
+TEST_CASE("computeAimPreview hits touching ball when aiming into it and clears when aiming away", "[physics][aim]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const double twoR = 2.0 * geom.spec().ballRadius;
+
+    TableState state = emptyTableWithCue(geom, {0.0, 0.0});
+    placeBall(state, geom, 1, {0.0, -twoR}); // Exactly touching along -Z
+
+    // Aim straight into touching ball (-Z, aimYaw = 0)
+    AimPreview into = solver.computeAimPreview(state, 0.0);
+    REQUIRE(into.hitBall);
+    REQUIRE(into.hitBallId == 1);
+    REQUIRE(into.distance == Approx(0.0).margin(1e-9));
+
+    // Aim directly away (+Z, aimYaw = pi)
+    AimPreview away = solver.computeAimPreview(state, 3.14159265358979323846);
+    REQUIRE_FALSE(away.hitBall);
+    REQUIRE(away.hitCushion);
+    REQUIRE(away.distance > 0.5);
+}
+
+TEST_CASE("ShotTelemetry accurately tracks objectBallsHitRailMask, cushionHitAfterFirstContact, and reset() capacity", "[physics][telemetry]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+
+    // 1. Cushion hit BEFORE first ball contact must NOT set cushionHitAfterFirstContact or objectBallsHitRailMask
+    {
+        TableState state = emptyTableWithCue(geom, {0.0, -0.95});
+        ShotInput shot{};
+        shot.aimYaw = 0.0; // Hits top cushion, no object balls on table
+        shot.cueSpeed = 2.0;
+        auto tel = solver.simulateShotToRest(state, shot);
+        REQUIRE(tel.firstHitBallId == -1);
+        REQUIRE_FALSE(tel.cushionHitAfterFirstContact);
+        REQUIRE(tel.objectBallsHitRailMask == 0u);
+    }
+
+    // 2. Object ball driven to top rail AFTER first contact sets mask bit (1 << 5) and cushionHitAfterFirstContact
+    {
+        TableState state = emptyTableWithCue(geom, {0.0, -0.40});
+        placeBall(state, geom, 5, {0.0, -0.90});
+        ShotInput shot{};
+        shot.aimYaw = 0.0;
+        shot.cueSpeed = 3.0;
+        auto tel = solver.simulateShotToRest(state, shot);
+
+        REQUIRE(tel.firstHitBallId == 5);
+        REQUIRE(tel.cushionHitAfterFirstContact);
+        REQUIRE((tel.objectBallsHitRailMask & (1u << 5)) != 0u);
+        REQUIRE((tel.objectBallsHitRailMask & (1u << kCueBallId)) == 0u);
+
+        // Verify reset() clears entries while retaining allocated vector capacity
+        const std::size_t evCap = tel.events.capacity();
+        REQUIRE(evCap > 0);
+        tel.reset();
+        REQUIRE(tel.events.empty());
+        REQUIRE(tel.events.capacity() == evCap);
+        REQUIRE(tel.firstHitBallId == -1);
+        REQUIRE(tel.objectBallsHitRailMask == 0u);
+        REQUIRE_FALSE(tel.cushionHitAfterFirstContact);
+        REQUIRE(tel.simulatedSeconds == 0.0);
+        REQUIRE(tel.duration == 0.0);
+        REQUIRE_FALSE(tel.timedOut);
+        REQUIRE_FALSE(tel.ballOffTable);
+    }
 }

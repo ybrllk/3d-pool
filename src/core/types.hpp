@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -78,6 +79,56 @@ struct Quat {
         }
     }
 
+    static Quat fromAxisAngle(const Vec3& axis, double angleRad) {
+        Vec3 u = axis.normalized();
+        double half = 0.5 * angleRad;
+        double s = std::sin(half);
+        Quat q{std::cos(half), u.x * s, u.y * s, u.z * s};
+        q.normalize();
+        return q;
+    }
+
+    static Quat slerp(const Quat& a, const Quat& b, double t) {
+        t = std::clamp(t, 0.0, 1.0);
+        Quat qa = a;
+        Quat qb = b;
+        qa.normalize();
+        qb.normalize();
+
+        double dot = qa.w * qb.w + qa.x * qb.x + qa.y * qb.y + qa.z * qb.z;
+        if (dot < 0.0) {
+            qb.w = -qb.w;
+            qb.x = -qb.x;
+            qb.y = -qb.y;
+            qb.z = -qb.z;
+            dot = -dot;
+        }
+
+        if (dot > 0.9995) {
+            Quat res{
+                qa.w + t * (qb.w - qa.w),
+                qa.x + t * (qb.x - qa.x),
+                qa.y + t * (qb.y - qa.y),
+                qa.z + t * (qb.z - qa.z)
+            };
+            res.normalize();
+            return res;
+        }
+
+        double theta0 = std::acos(std::clamp(dot, -1.0, 1.0));
+        double sinTheta0 = std::sin(theta0);
+        double s0 = std::sin((1.0 - t) * theta0) / sinTheta0;
+        double s1 = std::sin(t * theta0) / sinTheta0;
+        Quat res{
+            s0 * qa.w + s1 * qb.w,
+            s0 * qa.x + s1 * qb.x,
+            s0 * qa.y + s1 * qb.y,
+            s0 * qa.z + s1 * qb.z
+        };
+        res.normalize();
+        return res;
+    }
+
     // Integrate quaternion by angular velocity vector omega (rad/s) over dt
     void integrate(const Vec3& omega, double dt) {
         double speed = omega.length();
@@ -98,7 +149,7 @@ struct Quat {
 };
 
 // ---------------------------------------------------------------------------
-// WPBSA Ball Identity & Values
+// Ball Identity, Groups & WPBSA Values
 // ---------------------------------------------------------------------------
 enum class BallColor : uint8_t {
     Cue = 0,
@@ -109,6 +160,16 @@ enum class BallColor : uint8_t {
     Blue = 5,
     Pink = 6,
     Black = 7
+};
+
+enum class BallGroup : uint8_t {
+    Cue = 0,
+    Solid = 1,
+    Stripe = 2,
+    Eight = 3,
+    Nine = 4,
+    SnookerRed = 5,
+    SnookerColor = 6
 };
 
 constexpr int ballPointValue(BallColor c) {
@@ -146,7 +207,9 @@ constexpr bool isColorBall(BallColor c) {
 }
 
 // Standard 22-ball indexing:
-// 0 = Cue, 1..15 = Reds, 16 = Yellow, 17 = Green, 18 = Brown, 19 = Blue, 20 = Pink, 21 = Black
+// Snooker: 0 = Cue, 1..15 = Reds, 16 = Yellow, 17 = Green, 18 = Brown, 19 = Blue, 20 = Pink, 21 = Black
+// Heyball: 0 = Cue, 1..7 = Solids, 8 = Eight, 9..15 = Stripes (16..21 inactive)
+// 9-Ball:  0 = Cue, 1..9 = Object balls (10..21 inactive)
 constexpr int kMaxBalls = 22;
 constexpr int kCueBallId = 0;
 constexpr int kFirstRedId = 1;
@@ -161,68 +224,140 @@ constexpr int kBlackId = 21;
 struct BallState {
     int id = 0;
     BallColor color = BallColor::Red;
+    int number = 0;                         // 0=cue, 1..15 pool, 1..21 snooker
+    BallGroup group = BallGroup::SnookerRed;
     Vec3 pos{};          // Center position (meters); resting on slate => pos.y == radius
     Vec3 vel{};          // Linear velocity (m/s)
     Vec3 angVel{};       // Angular velocity (rad/s)
     Quat orientation{};  // Visual orientation quaternion
     bool pocketed = false;
-    bool inTable = true; // False if removed from play (e.g. practice drill)
+    bool inTable = true; // False if removed from play (e.g. practice drill / unused pool slots)
     int pocketIndex = -1;
     double dropAnim = 0.0; // 0 = on slate, 0..1 = falling into pocket
+    Vec3 pocketEntryVel{}; // Preserved linear velocity upon crossing pocket drop shelf
 };
 
 // ---------------------------------------------------------------------------
-// Official WPBSA International Competition Table & Physics Constants
+// Table & Physics Specification (Default = JOY Q8 9-Foot Heyball)
 // ---------------------------------------------------------------------------
 struct TableSpec {
-    // Playing surface between cushion faces (meters)
-    double playWidth = 1.778;    // 5 ft 10 in
-    double playLength = 3.569;   // 11 ft 8.5 in
+    // Playing surface between cushion noses (meters)
+    double playWidth = 1.260;    // 1,260 mm JOY Q8 playing width
+    double playLength = 2.540;   // 2,540 mm JOY Q8 playing length
 
-    // Official Snooker Ball
-    double ballRadius = 0.02625; // 52.5 mm diameter
-    double ballMass = 0.142;     // 142 g
+    // Outer cabinet dimensions & vertical references (meters, slate top at y = 0)
+    double outerWidth = 1.540;   // 1,540 mm JOY Q8 cabinet width
+    double outerLength = 2.820;  // 2,820 mm JOY Q8 cabinet length
+    double totalHeight = 0.850;  // 850 mm JOY Q8 total height
+    double railTopY = 0.050;     // 50 mm cushion rail height above slate
+    double floorY = -0.800;      // Floor level below slate top
 
-    // Baulk & D markings
-    double baulkFromCushion = 0.737; // 29 in
-    double dRadius = 0.292;          // 11.5 in
-    double blackFromTop = 0.324;     // 12.75 in
+    // Official Pool / Heyball Ball (57.15 mm diameter, 170 g)
+    double ballRadius = 0.028575;
+    double ballMass = 0.170;
 
-    // Cushion & Pocket geometry (WPBSA tournament tight curved jaws)
-    double cushionHeight = 0.0365;    // ~0.70 * diameter (matches rubber nose height)
-    double cornerKnuckleRadius = 0.050;
-    double cornerMouthWidth = 0.086;  // 86 mm tournament corner pocket opening
-    double middleKnuckleRadius = 0.045;
-    double middleMouthWidth = 0.089;  // 89 mm tournament middle pocket opening
+    // Pool markings (head string & foot spot, +Z = head, -Z = foot)
+    double headStringZ = +0.635; // 635 mm from head cushion (+1.270)
+    double footSpotZ = -0.635;   // 635 mm from foot cushion (-1.270)
 
-    // Physics parameters (tournament Strachan No. 10 baize, Aramith Tournament 1G balls)
+    // Baulk & D markings (proportionally scaled on JOY Q8; exact WPBSA on 12ft)
+    double baulkFromCushion = 0.525; // Baulk line at +0.745 m on JOY Q8
+    double dRadius = 0.207;          // 207 mm D radius on JOY Q8
+    double blackFromTop = 0.231;     // Black spot at -1.039 m on JOY Q8
+
+    // Cushion & Pocket geometry (JOY Q8 tight rounded snooker-cut jaws)
+    double cushionHeight = 0.0400;      // 0.70 * 57.15 mm nose height
+    double cornerKnuckleRadius = 0.040; // 40 mm C1-tangent corner knuckle radius
+    double cornerMouthWidth = 0.085;    // 85 mm tight JOY Q8 corner pocket opening
+    double middleKnuckleRadius = 0.030; // 30 mm C1-tangent side knuckle radius
+    double middleMouthWidth = 0.082;    // 82 mm tight JOY Q8 side pocket opening
+
+    // Physics parameters
     double gravity = 9.81;
     double muSlide = 0.20;        // Ball-cloth sliding friction
-    double muRoll = 0.0115;       // Ball-cloth rolling resistance (fast tournament cloth)
+    double muRoll = 0.012;        // Ball-cloth rolling resistance
     double muSpin = 0.044;        // Vertical (side) spin decay friction on cloth
-    double eBallBall = 0.935;     // Ball-ball normal restitution
+    double eBallBall = 0.95;      // Ball-ball normal restitution (phenolic resin)
     double muBallBall = 0.055;    // Ball-ball friction (cut & spin throw)
-    double eCushion = 0.78;       // Cushion normal restitution
+    double eCushion = 0.82;       // Cushion normal restitution
     double muCushion = 0.14;      // Cushion tangential friction (running/check side)
-    double squirtFactor = 0.024;  // Cue tip squirt/deflection scale (stiff ash snooker cue)
+    double squirtFactor = 0.024;  // Cue tip squirt/deflection scale
     double swerveFactor = 0.22;   // Elevated-cue swerve coupling scale
-    double cueMass = 0.510;       // ~18 oz standard ash snooker cue
-    double maxCueSpeed = 6.2;     // m/s (strong snooker power break / deep screw)
+    double cueMass = 0.540;       // ~19 oz tournament pool cue
+    double maxCueSpeed = 10.5;    // m/s (supports 10 m/s power break shots)
+
+    bool isJoyQ8 = true;
 
     // Derived helpers
     double halfWidth() const { return playWidth * 0.5; }
     double halfLength() const { return playLength * 0.5; }
-    double baulkLineZ() const { return halfLength() - baulkFromCushion; } // +1.0475
-    double blackSpotZ() const { return -halfLength() + blackFromTop; }    // -1.4605
-    double pinkSpotZ() const { return -halfLength() * 0.5; }              // -0.89225
+    double baulkFromHead() const { return baulkFromCushion; }
+    double baulkLineZ() const { return halfLength() - baulkFromCushion; }
+    double brownSpotZ() const { return baulkLineZ(); }
+    double blueSpotZ() const { return 0.0; }
+    double pinkSpotZ() const { return -halfLength() * 0.5; }
+    double blackSpotZ() const { return -halfLength() + blackFromTop; }
     double ballInertia() const { return 0.4 * ballMass * ballRadius * ballRadius; }
+
+    // Static tournament table presets
+    static inline TableSpec joyQ8Heyball() {
+        return TableSpec{};
+    }
+
+    static inline TableSpec joyQ8NineBall() {
+        return joyQ8Heyball();
+    }
+
+    static inline TableSpec joyQ8Snooker() {
+        TableSpec s = joyQ8Heyball();
+        s.ballRadius = 0.02625;    // 52.5 mm official snooker ball
+        s.ballMass = 0.142;        // 142 g
+        s.cushionHeight = 0.03675; // 0.70 * 52.5 mm nose height
+        s.eBallBall = 0.945;
+        s.eCushion = 0.80;
+        s.muRoll = 0.0115;
+        s.cueMass = 0.510;         // ~18 oz ash snooker cue
+        s.maxCueSpeed = 7.5;
+        s.isJoyQ8 = true;
+        return s;
+    }
+
+    static inline TableSpec wpbsa12ftSnooker() {
+        TableSpec s{};
+        s.playWidth = 1.778;       // 5 ft 10 in
+        s.playLength = 3.569;      // 11 ft 8.5 in
+        s.outerWidth = 2.118;
+        s.outerLength = 3.909;
+        s.totalHeight = 0.900;
+        s.railTopY = 0.050;
+        s.floorY = -0.860;
+        s.ballRadius = 0.02625;    // 52.5 mm diameter
+        s.ballMass = 0.142;        // 142 g
+        s.headStringZ = +1.0475;
+        s.footSpotZ = -0.89225;
+        s.baulkFromCushion = 0.737; // 29 in
+        s.dRadius = 0.292;          // 11.5 in
+        s.blackFromTop = 0.324;     // 12.75 in
+        s.cushionHeight = 0.0365;   // ~0.70 * diameter
+        s.cornerKnuckleRadius = 0.050;
+        s.cornerMouthWidth = 0.086; // 86 mm tournament corner pocket opening
+        s.middleKnuckleRadius = 0.045;
+        s.middleMouthWidth = 0.089; // 89 mm tournament middle pocket opening
+        s.muRoll = 0.0115;
+        s.eBallBall = 0.945;
+        s.eCushion = 0.80;
+        s.cueMass = 0.510;
+        s.maxCueSpeed = 7.5;
+        s.isJoyQ8 = false;
+        return s;
+    }
 };
 
 // ---------------------------------------------------------------------------
 // Shot Input (Fully Deterministic Shot Specification)
 // ---------------------------------------------------------------------------
 struct ShotInput {
-    double aimYaw = 0.0;        // Radians: 0 = straight along -Z (baulk -> black), + = clockwise (right)
+    double aimYaw = 0.0;        // Radians: 0 = straight along -Z (baulk -> foot), + = clockwise (right)
     double elevationDeg = 0.0;  // Degrees above horizontal (0..60)
     double cueSpeed = 1.5;      // Tip speed at impact (m/s), clamped to [0.05, maxCueSpeed]
     double tipOffsetX = 0.0;    // Normalized [-0.75, +0.75] of ballRadius (+ = right side)
@@ -230,7 +365,7 @@ struct ShotInput {
 };
 
 // ---------------------------------------------------------------------------
-// Simulation Events (Consumed by Rules Engine & Future V2 Audio)
+// Simulation Events (Consumed by Rules Engine, Replay & Audio)
 // ---------------------------------------------------------------------------
 enum class ImpactType : uint8_t {
     CueStrike,
@@ -261,9 +396,28 @@ struct ShotTelemetry {
     std::vector<ImpactEvent> events;
     int firstHitBallId = -1;
     std::vector<int> pocketedBallIds;
+    uint32_t objectBallsHitRailMask = 0;      // Bit (1u << ballId) for object balls contacting rail/jaw
+    bool cushionHitAfterFirstContact = false; // True if any ball hits rail/jaw after firstHitBallId != -1
     bool cueBallPocketed = false;
     bool touchingBallMoved = false;
-    double duration = 0.0;
+    bool ballOffTable = false;
+    double duration = 0.0;                    // Synced with simulatedSeconds
+    double simulatedSeconds = 0.0;
+    bool timedOut = false;
+
+    void reset() {
+        events.clear();
+        pocketedBallIds.clear();
+        firstHitBallId = -1;
+        objectBallsHitRailMask = 0;
+        cushionHitAfterFirstContact = false;
+        cueBallPocketed = false;
+        touchingBallMoved = false;
+        ballOffTable = false;
+        duration = 0.0;
+        simulatedSeconds = 0.0;
+        timedOut = false;
+    }
 };
 
 } // namespace snooker

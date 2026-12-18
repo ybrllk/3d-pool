@@ -1,6 +1,7 @@
 #include "core/physics_solver.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -8,9 +9,37 @@ namespace snooker {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kRestLinearSpeed = 0.0025;   // m/s
-constexpr double kRestAngularSpeed = 0.08;    // rad/s
-constexpr double kTipRestitution = 0.72;      // Standard Elk Master / layered leather snooker tip
+constexpr double kTipRestitution = 0.72; // Layered leather billiard/snooker tip
+constexpr double kApproachEps = 1e-9;
+constexpr int kMaxToiIterations = 64;
+constexpr int kMaxProjectionPasses = 6;
+constexpr double kDropDepth = 0.14;
+
+enum class ToiKind : uint8_t {
+    None = 0,
+    BallBall,
+    Rail,
+    Knuckle,
+    Throat,
+    BackArc,
+    PocketDrop
+};
+
+struct ToiEvent {
+    ToiKind kind = ToiKind::None;
+    double t = 0.0;
+    int idxA = -1;
+    int idxB = -1;
+    Vec2 normal{};
+};
+
+bool isFiniteVec3(const Vec3& v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
+
+bool isFiniteQuat(const Quat& q) {
+    return std::isfinite(q.w) && std::isfinite(q.x) && std::isfinite(q.y) && std::isfinite(q.z);
+}
 } // namespace
 
 PhysicsSolver::PhysicsSolver(const TableGeometry& geometry) : geom_(geometry) {}
@@ -66,7 +95,7 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     // Contact point lies on the back hemisphere of the cue ball facing the cue tip
     const double cz = std::sqrt(std::max(0.0, R * R - a * a - b * b));
     const Vec3 contact = aimDir * (-cz) + right * a + up * b;
-    // Scale elevated vertical component gently by swerveFactor for controllable snooker swerve
+    // Scale elevated vertical component gently by swerveFactor for controllable swerve/masse
     const double effSinTheta = std::sin(theta) * (1.0 + s.swerveFactor);
     const Vec3 strikeDir = aimDir * std::cos(theta) - up * effSinTheta;
 
@@ -92,77 +121,508 @@ bool PhysicsSolver::isAtRest(const TableState& state) const {
     return true;
 }
 
+void PhysicsSolver::stepFixed(TableState& state, ShotTelemetry& telemetry,
+                              int touchingBallId, Vec2 touchingInitPos) const {
+    stepInterval(state, kFixedDt, &telemetry, touchingBallId, touchingInitPos);
+}
+
+bool PhysicsSolver::stepFixed(TableState& state, ShotTelemetry* telemetry,
+                              int touchingBallId, Vec2 touchingInitPos) const {
+    stepInterval(state, kFixedDt, telemetry, touchingBallId, touchingInitPos);
+    return !isAtRest(state);
+}
+
 bool PhysicsSolver::step(TableState& state, double dt, ShotTelemetry* telemetry,
                          int touchingBallId) const {
     if (dt <= 0.0) return !isAtRest(state);
 
-    Vec3 touchingInitPos{};
+    Vec2 touchingInitPos{};
     if (touchingBallId >= 0 && touchingBallId < kMaxBalls) {
-        touchingInitPos = state.balls[touchingBallId].pos;
+        touchingInitPos = {state.balls[touchingBallId].pos.x, state.balls[touchingBallId].pos.z};
     }
 
     // Clamp max frame dt to avoid spiral of death on frame hiccups
-    double remaining = std::min(dt, 0.05);
-    while (remaining > 1e-9) {
-        double h = std::min(remaining, kSubstepDt);
-        substep(state, h, telemetry, touchingBallId, touchingInitPos);
-        remaining -= h;
+    const double clampedDt = std::min(dt, 0.05);
+    const int fullSteps = static_cast<int>(std::floor((clampedDt + 1e-9) / kFixedDt));
+    for (int i = 0; i < fullSteps; ++i) {
+        stepInterval(state, kFixedDt, telemetry, touchingBallId, touchingInitPos);
+    }
+
+    const double rem = clampedDt - static_cast<double>(fullSteps) * kFixedDt;
+    if (rem > 1e-9) {
+        stepInterval(state, rem, telemetry, touchingBallId, touchingInitPos);
     }
     return !isAtRest(state);
+}
+
+bool PhysicsSolver::step(TableState& state, double dt, ShotTelemetry& telemetry,
+                         int touchingBallId) const {
+    return step(state, dt, &telemetry, touchingBallId);
 }
 
 ShotTelemetry PhysicsSolver::simulateShotToRest(TableState& state, const ShotInput& shot,
                                                 int touchingBallId, double maxSimSeconds) const {
     ShotTelemetry telemetry{};
-    double startTime = state.simTime;
+    telemetry.events.reserve(128);
+    telemetry.pocketedBallIds.reserve(16);
 
-    Vec3 touchingInitPos{};
+    Vec2 touchingInitPos{};
     if (touchingBallId >= 0 && touchingBallId < kMaxBalls) {
-        touchingInitPos = state.balls[touchingBallId].pos;
+        touchingInitPos = {state.balls[touchingBallId].pos.x, state.balls[touchingBallId].pos.z};
     }
 
     applyCueStrike(state, shot, &telemetry.events);
 
-    const int maxSteps = static_cast<int>(maxSimSeconds / kSubstepDt);
+    const int maxSteps = std::max(1, static_cast<int>(std::ceil(maxSimSeconds / kFixedDt)));
     for (int i = 0; i < maxSteps; ++i) {
-        substep(state, kSubstepDt, &telemetry, touchingBallId, touchingInitPos);
-        if (i > 10 && isAtRest(state)) {
+        stepFixed(state, telemetry, touchingBallId, touchingInitPos);
+        if (i >= 4 && isAtRest(state)) {
             break;
         }
     }
 
-    telemetry.duration = state.simTime - startTime;
+    if (!isAtRest(state)) {
+        telemetry.timedOut = true;
+        const double R = geom_.spec().ballRadius;
+        for (auto& b : state.balls) {
+            if (!b.inTable) continue;
+            b.vel = {0.0, 0.0, 0.0};
+            b.angVel = {0.0, 0.0, 0.0};
+            if (b.pocketed && b.dropAnim < 1.0) {
+                b.dropAnim = 1.0;
+                b.pos.y = R - kDropDepth;
+            }
+        }
+    }
+
+    telemetry.duration = telemetry.simulatedSeconds;
     return telemetry;
 }
 
-void PhysicsSolver::substep(TableState& state, double dt, ShotTelemetry* telemetry,
-                            int touchingBallId, const Vec3& touchingInitPos) const {
-    state.simTime += dt;
+void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* telemetry,
+                                 int touchingBallId, Vec2 touchingInitPos) const {
+    const TableSpec& s = geom_.spec();
+    const double R = s.ballRadius;
+    const double twoR = 2.0 * R;
+    const double twoRSq = twoR * twoR;
 
-    // 1. Integrate positions, orientations, and cloth sliding/rolling friction
+    const double startSimTime = state.simTime;
+    double remaining = dt;
+
+    const auto& rails = geom_.rails();
+    const auto& knuckles = geom_.knuckles();
+    const auto& throats = geom_.throatWalls();
+    const auto& backArcs = geom_.pocketBackArcs();
+    const auto& pockets = geom_.pockets();
+
+    std::array<int, kMaxBalls> active{};
+
+    for (int iter = 0; iter < kMaxToiIterations && remaining > 1e-12; ++iter) {
+        int activeCount = 0;
+        for (int i = 0; i < kMaxBalls; ++i) {
+            const auto& b = state.balls[i];
+            if (b.inTable && !b.pocketed) {
+                active[activeCount++] = i;
+            }
+        }
+
+        ToiEvent best{};
+        best.t = remaining;
+
+        // 1. Swept Sphere-Sphere TOI
+        for (int ai = 0; ai < activeCount; ++ai) {
+            const int i = active[ai];
+            const BallState& ba = state.balls[i];
+            const double vASq = ba.vel.x * ba.vel.x + ba.vel.z * ba.vel.z;
+
+            for (int aj = ai + 1; aj < activeCount; ++aj) {
+                const int j = active[aj];
+                const BallState& bb = state.balls[j];
+                const double vBSq = bb.vel.x * bb.vel.x + bb.vel.z * bb.vel.z;
+                if (vASq <= 1e-18 && vBSq <= 1e-18) continue;
+
+                const double dpx = bb.pos.x - ba.pos.x;
+                const double dpz = bb.pos.z - ba.pos.z;
+                const double dvx = bb.vel.x - ba.vel.x;
+                const double dvz = bb.vel.z - ba.vel.z;
+
+                const double bTerm = dpx * dvx + dpz * dvz;
+                if (bTerm >= -kApproachEps * twoR) continue; // Separating or parallel
+
+                const double cTerm = dpx * dpx + dpz * dpz - twoRSq;
+                double tHit = -1.0;
+                if (cTerm <= 1e-12) {
+                    tHit = 0.0;
+                } else {
+                    const double aTerm = dvx * dvx + dvz * dvz;
+                    if (aTerm > 1e-14) {
+                        const double disc = bTerm * bTerm - aTerm * cTerm;
+                        if (disc >= 0.0) {
+                            tHit = cTerm / (-bTerm + std::sqrt(disc));
+                        }
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::BallBall;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = j;
+                    }
+                }
+            }
+        }
+
+        // Single-ball static geometry & pocket TOI queries
+        for (int ai = 0; ai < activeCount; ++ai) {
+            const int i = active[ai];
+            const BallState& ball = state.balls[i];
+            const double vx = ball.vel.x;
+            const double vz = ball.vel.z;
+            const double vSq = vx * vx + vz * vz;
+
+            // 6. Swept Sphere-Pocket Drop Shelf (also checks already-inside at v = 0)
+            for (const auto& pk : pockets) {
+                const double dpx = ball.pos.x - pk.dropCenter.x;
+                const double dpz = ball.pos.z - pk.dropCenter.z;
+                const double cTerm = dpx * dpx + dpz * dpz - pk.dropRadius * pk.dropRadius;
+
+                double tHit = -1.0;
+                if (cTerm <= 0.0) {
+                    tHit = 0.0;
+                } else if (vSq > 1e-14) {
+                    const double bTerm = dpx * vx + dpz * vz;
+                    if (bTerm < -kApproachEps * pk.dropRadius) {
+                        const double disc = bTerm * bTerm - vSq * cTerm;
+                        if (disc >= 0.0) {
+                            tHit = cTerm / (-bTerm + std::sqrt(disc));
+                        }
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::PocketDrop;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = pk.index;
+                    }
+                }
+            }
+
+            if (vSq <= 1e-18) continue;
+
+            // 2. Swept Sphere-Rail Segment (no lower -R cutoff on straight rails)
+            for (int rIdx = 0; rIdx < static_cast<int>(rails.size()); ++rIdx) {
+                const auto& rail = rails[rIdx];
+                const double vn = -(vx * rail.normal.x + vz * rail.normal.z);
+                if (vn <= kApproachEps) continue;
+
+                const double abx = rail.b.x - rail.a.x;
+                const double abz = rail.b.z - rail.a.z;
+                const double lenSq = abx * abx + abz * abz;
+                if (lenSq < 1e-12) continue;
+
+                const double apx = ball.pos.x - rail.a.x;
+                const double apz = ball.pos.z - rail.a.z;
+                const double d0 = apx * rail.normal.x + apz * rail.normal.z;
+
+                double tHit = -1.0;
+                if (d0 <= R + 1e-9) {
+                    const double proj0 = (apx * abx + apz * abz) / lenSq;
+                    if (proj0 >= -1e-6 && proj0 <= 1.0 + 1e-6) {
+                        tHit = 0.0;
+                    }
+                } else {
+                    const double t = (d0 - R) / vn;
+                    if (t >= 0.0 && t <= best.t) {
+                        const double hx = apx + vx * t;
+                        const double hz = apz + vz * t;
+                        const double proj = (hx * abx + hz * abz) / lenSq;
+                        if (proj >= -1e-6 && proj <= 1.0 + 1e-6) {
+                            tHit = t;
+                        }
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::Rail;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = rIdx;
+                        best.normal = rail.normal;
+                    }
+                }
+            }
+
+            // 3. Swept Sphere-Knuckle (convex circle)
+            for (int kIdx = 0; kIdx < static_cast<int>(knuckles.size()); ++kIdx) {
+                const auto& k = knuckles[kIdx];
+                const double rad = k.radius + R;
+                const double dpx = ball.pos.x - k.center.x;
+                const double dpz = ball.pos.z - k.center.z;
+                const double bTerm = dpx * vx + dpz * vz;
+                if (bTerm >= -kApproachEps * rad) continue;
+
+                const double cTerm = dpx * dpx + dpz * dpz - rad * rad;
+                double tHit = -1.0;
+                if (cTerm <= 1e-12) {
+                    tHit = 0.0;
+                } else if (vSq > 1e-14) {
+                    const double disc = bTerm * bTerm - vSq * cTerm;
+                    if (disc >= 0.0) {
+                        tHit = cTerm / (-bTerm + std::sqrt(disc));
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::Knuckle;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = kIdx;
+                        best.normal = Vec2{dpx + vx * tHit, dpz + vz * tHit}.normalized();
+                    }
+                }
+            }
+
+            // 4. Swept Sphere-Throat Wall Segment
+            for (int wIdx = 0; wIdx < static_cast<int>(throats.size()); ++wIdx) {
+                const auto& wall = throats[wIdx];
+                const double vn = -(vx * wall.normal.x + vz * wall.normal.z);
+                if (vn <= kApproachEps) continue;
+
+                const double abx = wall.b.x - wall.a.x;
+                const double abz = wall.b.z - wall.a.z;
+                const double lenSq = abx * abx + abz * abz;
+                if (lenSq < 1e-12) continue;
+
+                const double apx = ball.pos.x - wall.a.x;
+                const double apz = ball.pos.z - wall.a.z;
+                const double d0 = apx * wall.normal.x + apz * wall.normal.z;
+
+                double tHit = -1.0;
+                if (d0 <= R + 1e-9 && d0 > -R) {
+                    const double proj0 = (apx * abx + apz * abz) / lenSq;
+                    if (proj0 >= -1e-6 && proj0 <= 1.0 + 1e-6) {
+                        tHit = 0.0;
+                    }
+                } else if (d0 > R) {
+                    const double t = (d0 - R) / vn;
+                    if (t >= 0.0 && t <= best.t) {
+                        const double hx = apx + vx * t;
+                        const double hz = apz + vz * t;
+                        const double proj = (hx * abx + hz * abz) / lenSq;
+                        if (proj >= -1e-6 && proj <= 1.0 + 1e-6) {
+                            tHit = t;
+                        }
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::Throat;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = wIdx;
+                        best.normal = wall.normal;
+                    }
+                }
+            }
+
+            // 5. Swept Sphere-Pocket Back Arc (concave inner wall, ONLY when ball is inside pocket cavity)
+            for (int aIdx = 0; aIdx < static_cast<int>(backArcs.size()); ++aIdx) {
+                const auto& arc = backArcs[aIdx];
+                const double rEff = arc.radius - R;
+                if (rEff <= 1e-4) continue;
+
+                const double dpx = ball.pos.x - arc.center.x;
+                const double dpz = ball.pos.z - arc.center.z;
+                const double distSq = dpx * dpx + dpz * dpz;
+                const double cavityRad = arc.radius + R;
+                if (distSq > cavityRad * cavityRad) continue; // Strictly ignore playing-surface balls
+
+                const double bTerm = dpx * vx + dpz * vz;
+                const double cTerm = distSq - rEff * rEff;
+
+                double tHit = -1.0;
+                Vec2 hitU{};
+                if (cTerm < 0.0 && vSq > 1e-14) {
+                    const double disc = bTerm * bTerm - vSq * cTerm;
+                    if (disc >= 0.0) {
+                        const double sqrtDisc = std::sqrt(disc);
+                        const double t = (bTerm <= 0.0)
+                            ? ((-bTerm + sqrtDisc) / vSq)
+                            : ((-cTerm) / (bTerm + sqrtDisc));
+                        if (t >= 0.0 && t <= best.t) {
+                            Vec2 u = Vec2{dpx + vx * t, dpz + vz * t}.normalized();
+                            if (u.dot(arc.outwardDir) >= arc.cosHalfAngle) {
+                                tHit = t;
+                                hitU = u;
+                            }
+                        }
+                    }
+                } else if (cTerm >= 0.0 && bTerm > kApproachEps * rEff) {
+                    Vec2 u = Vec2{dpx, dpz}.normalized();
+                    if (u.dot(arc.outwardDir) >= arc.cosHalfAngle) {
+                        tHit = 0.0;
+                        hitU = u;
+                    }
+                }
+
+                if (tHit >= 0.0 && tHit <= best.t) {
+                    if (best.kind == ToiKind::None || tHit < best.t) {
+                        best.kind = ToiKind::BackArc;
+                        best.t = tHit;
+                        best.idxA = i;
+                        best.idxB = aIdx;
+                        best.normal = {-hitU.x, -hitU.z};
+                    }
+                }
+            }
+        }
+
+        if (best.kind == ToiKind::None) {
+            advanceAllActiveBalls(state, remaining);
+            remaining = 0.0;
+            break;
+        }
+
+        if (best.t > 1e-12) {
+            advanceAllActiveBalls(state, best.t);
+            remaining -= best.t;
+        }
+
+        const double eventTime = startSimTime + (dt - remaining);
+
+        switch (best.kind) {
+            case ToiKind::BallBall: {
+                BallState& ba = state.balls[best.idxA];
+                BallState& bb = state.balls[best.idxB];
+                const double dx = bb.pos.x - ba.pos.x;
+                const double dz = bb.pos.z - ba.pos.z;
+                const double distSq = dx * dx + dz * dz;
+                if (distSq < twoRSq) {
+                    const double dist = std::sqrt(distSq);
+                    const double nx = (dist > 1e-9) ? (dx / dist) : 1.0;
+                    const double nz = (dist > 1e-9) ? (dz / dist) : 0.0;
+                    const double corr = 0.5 * (twoR - dist) + 1e-7;
+                    ba.pos.x -= nx * corr;
+                    ba.pos.z -= nz * corr;
+                    bb.pos.x += nx * corr;
+                    bb.pos.z += nz * corr;
+                }
+                resolveBallBallImpulse(ba, bb, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::Rail: {
+                BallState& ball = state.balls[best.idxA];
+                const auto& rail = rails[best.idxB];
+                const double signedDist = (ball.pos.x - rail.a.x) * rail.normal.x +
+                                          (ball.pos.z - rail.a.z) * rail.normal.z;
+                if (signedDist < R) {
+                    const double pen = R - signedDist;
+                    ball.pos.x += rail.normal.x * pen;
+                    ball.pos.z += rail.normal.z * pen;
+                }
+                applyCushionImpulse(ball, rail.normal, ImpactType::BallCushion, -1,
+                                    false, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::Knuckle: {
+                BallState& ball = state.balls[best.idxA];
+                const auto& k = knuckles[best.idxB];
+                const double dx = ball.pos.x - k.center.x;
+                const double dz = ball.pos.z - k.center.z;
+                const double dist = std::sqrt(dx * dx + dz * dz);
+                const Vec2 normal = (dist > 1e-9) ? Vec2{dx / dist, dz / dist} : best.normal;
+                const double minDist = k.radius + R;
+                if (dist < minDist) {
+                    const double pen = minDist - dist;
+                    ball.pos.x += normal.x * pen;
+                    ball.pos.z += normal.z * pen;
+                }
+                applyCushionImpulse(ball, normal, ImpactType::BallJaw, k.pocketIndex,
+                                    false, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::Throat: {
+                BallState& ball = state.balls[best.idxA];
+                const auto& wall = throats[best.idxB];
+                const double signedDist = (ball.pos.x - wall.a.x) * wall.normal.x +
+                                          (ball.pos.z - wall.a.z) * wall.normal.z;
+                if (signedDist < R) {
+                    const double pen = R - signedDist;
+                    ball.pos.x += wall.normal.x * pen;
+                    ball.pos.z += wall.normal.z * pen;
+                }
+                applyCushionImpulse(ball, wall.normal, ImpactType::BallJaw, wall.pocketIndex,
+                                    false, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::BackArc: {
+                BallState& ball = state.balls[best.idxA];
+                const auto& arc = backArcs[best.idxB];
+                const double dx = ball.pos.x - arc.center.x;
+                const double dz = ball.pos.z - arc.center.z;
+                const double dist = std::sqrt(dx * dx + dz * dz);
+                const Vec2 u = (dist > 1e-9) ? Vec2{dx / dist, dz / dist} : Vec2{-best.normal.x, -best.normal.z};
+                const double rEff = arc.radius - R;
+                if (dist > rEff) {
+                    const double pen = dist - rEff;
+                    ball.pos.x -= u.x * pen;
+                    ball.pos.z -= u.z * pen;
+                }
+                applyCushionImpulse(ball, {-u.x, -u.z}, ImpactType::BallJaw, arc.pocketIndex,
+                                    true, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::PocketDrop: {
+                captureBallInPocket(state.balls[best.idxA], best.idxB, eventTime, telemetry);
+                break;
+            }
+            case ToiKind::None:
+                break;
+        }
+    }
+
+    if (remaining > 1e-12) {
+        advanceAllActiveBalls(state, remaining);
+    }
+
+    state.simTime = startSimTime + dt;
+    if (telemetry) {
+        telemetry->simulatedSeconds += dt;
+        telemetry->duration = telemetry->simulatedSeconds;
+    }
+
+    // Interleaved Gauss-Seidel overlap projection + fallback velocity resolution
+    projectOverlaps(state, telemetry);
+
+    // Smooth gravitational pocket drop animation & outer-table bounds check
+    updatePocketsAndBounds(state, dt, telemetry);
+
+    // Track touching-ball movement (WPBSA touching ball rule)
+    if (telemetry && touchingBallId >= 0 && touchingBallId < kMaxBalls) {
+        const auto& tb = state.balls[touchingBallId];
+        const double dx = tb.pos.x - touchingInitPos.x;
+        const double dz = tb.pos.z - touchingInitPos.z;
+        if (dx * dx + dz * dz > 0.0004 * 0.0004 || tb.vel.lengthSq() > 0.005 * 0.005) {
+            telemetry->touchingBallMoved = true;
+        }
+    }
+
+    // NaN/Inf sanitizer + aligned rest snap
+    sanitizeAndSleep(state);
+}
+
+void PhysicsSolver::advanceAllActiveBalls(TableState& state, double dt) const {
+    if (dt <= 0.0) return;
     for (auto& b : state.balls) {
         if (!b.inTable || b.pocketed) continue;
         integrateBallCloth(b, dt);
-    }
-
-    // 2. Iterative ball-ball impulse resolution (handles dense 15-red break clusters cleanly)
-    for (int iter = 0; iter < 4; ++iter) {
-        resolveBallBallCollisions(state, telemetry);
-    }
-
-    // 3. Straight cushions & curved WPBSA pocket knuckles
-    resolveWallAndJawCollisions(state, telemetry);
-
-    // 4. Pocket drops & drop animation
-    checkPockets(state, dt, telemetry);
-
-    // 5. Track touching-ball movement (WPBSA touching ball rule)
-    if (telemetry && touchingBallId >= 0 && touchingBallId < kMaxBalls) {
-        const auto& tb = state.balls[touchingBallId];
-        Vec3 delta = tb.pos - touchingInitPos;
-        if (delta.lengthSq() > 0.0004 * 0.0004 || tb.vel.lengthSq() > 0.005 * 0.005) {
-            telemetry->touchingBallMoved = true;
-        }
     }
 }
 
@@ -171,7 +631,7 @@ void PhysicsSolver::integrateBallCloth(BallState& ball, double dt) const {
     const double R = s.ballRadius;
     const double g = s.gravity;
 
-    // Advance position & visual quaternion
+    // Advance position & visual quaternion (matches swept TOI linear motion over slice)
     ball.pos.x += ball.vel.x * dt;
     ball.pos.z += ball.vel.z * dt;
     ball.pos.y = R;
@@ -232,266 +692,411 @@ void PhysicsSolver::integrateBallCloth(BallState& ball, double dt) const {
             ball.angVel.y -= std::copysign(spinDecel, ball.angVel.y);
         }
     }
-
-    // Snap negligible creep to full rest
-    if (ball.vel.lengthSq() < kRestLinearSpeed * kRestLinearSpeed &&
-        ball.angVel.lengthSq() < kRestAngularSpeed * kRestAngularSpeed) {
-        ball.vel = {0.0, 0.0, 0.0};
-        ball.angVel = {0.0, 0.0, 0.0};
-    }
 }
 
-void PhysicsSolver::resolveBallBallCollisions(TableState& state, ShotTelemetry* telemetry) const {
+bool PhysicsSolver::resolveBallBallImpulse(BallState& a, BallState& b, double simTime,
+                                           ShotTelemetry* telemetry) const {
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
-    const double minDist = 2.0 * R;
-    const double minDistSq = minDist * minDist;
     const double m = s.ballMass;
     const double I = s.ballInertia();
 
-    for (int i = 0; i < kMaxBalls; ++i) {
-        BallState& a = state.balls[i];
-        if (!a.inTable || a.pocketed) continue;
+    const double dx = b.pos.x - a.pos.x;
+    const double dz = b.pos.z - a.pos.z;
+    const double dist = std::sqrt(dx * dx + dz * dz);
+    const Vec3 n = (dist > 1e-9) ? Vec3{dx / dist, 0.0, dz / dist} : Vec3{1.0, 0.0, 0.0};
 
-        for (int j = i + 1; j < kMaxBalls; ++j) {
-            BallState& b = state.balls[j];
-            if (!b.inTable || b.pocketed) continue;
+    // Contact point relative velocity (A relative to B):
+    // v_rel = (vA + wA x (R*n)) - (vB + wB x (-R*n))
+    const Vec3 rA = n * R;
+    const Vec3 rB = -n * R;
+    const Vec3 vRel = (a.vel + a.angVel.cross(rA)) - (b.vel + b.angVel.cross(rB));
+    const double vn = vRel.dot(n);
+    if (vn <= kApproachEps) return false;
 
-            const double dx = b.pos.x - a.pos.x;
-            const double dz = b.pos.z - a.pos.z;
-            const double distSq = dx * dx + dz * dz;
-            if (distSq >= minDistSq) continue;
+    // Normal elastic impulse
+    const double jn = 0.5 * m * (1.0 + s.eBallBall) * vn;
+    a.vel.x -= (jn / m) * n.x;
+    a.vel.z -= (jn / m) * n.z;
+    b.vel.x += (jn / m) * n.x;
+    b.vel.z += (jn / m) * n.z;
 
-            const double dist = std::sqrt(distSq);
-            Vec3 n{};
-            if (dist > 1e-9) {
-                n = {dx / dist, 0.0, dz / dist};
-            } else {
-                n = {1.0, 0.0, 0.0};
-            }
+    // Tangential Coulomb friction impulse (produces Cut-Induced Throw & Spin-Induced Throw)
+    const Vec3 vt = vRel - n * vn;
+    const double vtMag = vt.length();
+    if (vtMag > 1e-6) {
+        const Vec3 tDir = vt / vtMag;
+        const double jt = std::min(s.muBallBall * jn, (m / 7.0) * vtMag);
+        const Vec3 jVec = tDir * jt;
 
-            // Positional overlap separation
-            const double overlap = minDist - dist;
-            if (overlap > 0.0) {
-                const double corr = 0.5 * overlap + 1e-7;
-                a.pos.x -= n.x * corr;
-                a.pos.z -= n.z * corr;
-                b.pos.x += n.x * corr;
-                b.pos.z += n.z * corr;
-            }
+        // Horizontal linear velocity throw (slate absorbs vertical reaction)
+        a.vel.x -= jVec.x / m;
+        a.vel.z -= jVec.z / m;
+        b.vel.x += jVec.x / m;
+        b.vel.z += jVec.z / m;
 
-            // Contact point relative velocity (A relative to B):
-            // v_rel = (vA + wA x (R*n)) - (vB + wB x (-R*n))
-            const Vec3 rA = n * R;
-            const Vec3 rB = -n * R;
-            const Vec3 vRel = (a.vel + a.angVel.cross(rA)) - (b.vel + b.angVel.cross(rB));
-            const double vn = vRel.dot(n);
+        // Spin gearing torque
+        a.angVel += rA.cross(-jVec) / I;
+        b.angVel += rB.cross(jVec) / I;
+    }
 
-            if (vn <= 0.0) continue; // Separating
-
-            // Normal elastic impulse
-            const double jn = 0.5 * m * (1.0 + s.eBallBall) * vn;
-            a.vel.x -= (jn / m) * n.x;
-            a.vel.z -= (jn / m) * n.z;
-            b.vel.x += (jn / m) * n.x;
-            b.vel.z += (jn / m) * n.z;
-
-            // Tangential Coulomb friction impulse (produces Cut-Induced Throw & Spin-Induced Throw)
-            const Vec3 vt = vRel - n * vn;
-            const double vtMag = vt.length();
-            if (vtMag > 1e-6) {
-                const Vec3 tDir = vt / vtMag;
-                const double jt = std::min(s.muBallBall * jn, (m / 7.0) * vtMag);
-                const Vec3 jVec = tDir * jt;
-
-                // Apply horizontal component to linear velocities (table slate absorbs vertical reaction)
-                a.vel.x -= jVec.x / m;
-                a.vel.z -= jVec.z / m;
-                b.vel.x += jVec.x / m;
-                b.vel.z += jVec.z / m;
-
-                // Transfer spin torque (spin gearing)
-                a.angVel += rA.cross(-jVec) / I;
-                b.angVel += rB.cross(jVec) / I;
-            }
-
-            if (telemetry) {
-                if (telemetry->firstHitBallId == -1) {
-                    if (a.id == kCueBallId) telemetry->firstHitBallId = b.id;
-                    else if (b.id == kCueBallId) telemetry->firstHitBallId = a.id;
-                }
-                if (jn > 0.002) {
-                    Vec3 mid{(a.pos.x + b.pos.x) * 0.5, R, (a.pos.z + b.pos.z) * 0.5};
-                    telemetry->events.push_back(ImpactEvent{
-                        ImpactType::BallBall, state.simTime, a.id, b.id, jn, mid
-                    });
-                }
-            }
+    if (telemetry) {
+        if (telemetry->firstHitBallId == -1) {
+            if (a.id == kCueBallId) telemetry->firstHitBallId = b.id;
+            else if (b.id == kCueBallId) telemetry->firstHitBallId = a.id;
+        }
+        if (jn > 0.002) {
+            const Vec3 mid{(a.pos.x + b.pos.x) * 0.5, R, (a.pos.z + b.pos.z) * 0.5};
+            telemetry->events.push_back(ImpactEvent{
+                ImpactType::BallBall, simTime, a.id, b.id, jn, mid
+            });
         }
     }
+    return true;
 }
 
-void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal, double /*dt*/,
+void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
                                         ImpactType impactType, int pocketIdx,
-                                        double simTime, ShotTelemetry* telemetry) const {
+                                        bool isBackLiner, double simTime,
+                                        ShotTelemetry* telemetry) const {
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
     const double m = s.ballMass;
     const double I = s.ballInertia();
 
     const Vec3 n{normal.x, 0.0, normal.z};
-    const Vec3 t{-normal.z, 0.0, normal.x}; // Tangent along cushion face
+    const Vec3 u{0.0, 1.0, 0.0};
+    const Vec3 t{-normal.z, 0.0, normal.x}; // Right-handed basis: t x n = u
 
     // Closing speed into cushion (> 0 when moving toward rail)
     const double vn = -(ball.vel.x * n.x + ball.vel.z * n.z);
-    if (vn <= 0.0) return;
+    if (vn <= kApproachEps) return;
 
-    // Contact point on cushion nose: -R * n horizontally
-    const Vec3 rWall = -n * R;
-    const Vec3 surfVel = ball.vel + ball.angVel.cross(rWall);
-    const double vt = surfVel.dot(t);
+    // Cushion nose height above ball equator (0.70 * D => h = 0.40 * R)
+    const double h = std::clamp(s.cushionHeight - R, 0.0, 0.40 * R);
+    const double rh = std::sqrt(std::max(0.0, R * R - h * h));
 
-    // Normal restitution impulse (slightly softer at high impact speeds as rubber compresses)
-    const double speedFactor = std::clamp(1.0 - 0.025 * vn, 0.85, 1.0);
-    const double eEff = s.eCushion * speedFactor;
+    // Decompose spin into rail-local (t, n, u) frame
+    const double omegaT = ball.angVel.dot(t);
+    const double omegaN = ball.angVel.dot(n);
+    const double omegaU = ball.angVel.dot(u);
+
+    // Effective normal restitution (slightly softer at extreme velocity; heavily damped leather back-liner)
+    double eEff = 0.35;
+    if (!isBackLiner) {
+        const double speedFactor = std::clamp(1.0 - 0.015 * vn, 0.95, 1.0);
+        eEff = s.eCushion * speedFactor;
+    }
+
+    // Normal linear impulse guarantees rebound off rail without penetration
     const double jn = m * (1.0 + eEff) * vn;
 
-    // Tangential friction impulse (running/check side off cushion)
+    // Nose-height torque coupling into omega_t with strict energy-passivity clamp
+    const double hOverR = h / R;
+    const double jnSpin = (m * (1.0 + eEff) / (1.0 + 2.5 * hOverR * hOverR)) * (vn + omegaT * h);
+    const double omegaTCand = omegaT - (h * jnSpin) / I;
+
+    const double eInit = 0.5 * m * vn * vn + 0.5 * I * omegaT * omegaT;
+    const double eLinPost = 0.5 * m * (eEff * vn) * (eEff * vn);
+    const double omegaTMax = std::sqrt(std::max(0.0, 2.0 * (eInit - eLinPost) / I));
+    const double omegaTPost = std::clamp(omegaTCand, -omegaTMax, +omegaTMax);
+
+    // Tangential friction impulse at nose contact (-rh * n + h * u)
+    const double vt = (ball.vel.x * t.x + ball.vel.z * t.z) + omegaU * rh + omegaN * h;
     const double jtMag = std::min(s.muCushion * jn, (2.0 / 7.0) * m * std::abs(vt));
     const double jt = std::copysign(jtMag, vt);
 
     ball.vel.x += (jn / m) * n.x - (jt / m) * t.x;
     ball.vel.z += (jn / m) * n.z - (jt / m) * t.z;
 
-    // Cushion friction also modifies spin (and slightly damps top/backspin into cushion)
-    const Vec3 fTang = t * (-jt);
-    ball.angVel += rWall.cross(fTang) / I;
-    ball.angVel.x *= 0.88;
-    ball.angVel.z *= 0.88;
+    const double omegaNPost = omegaN - (h * jt) / I;
+    const double omegaUPost = omegaU - (rh * jt) / I;
+    ball.angVel = t * omegaTPost + n * omegaNPost + u * omegaUPost;
 
-    if (telemetry && jn > 0.002) {
+    if (telemetry) {
+        if (!isBackLiner && jn > 1e-4) {
+            if (ball.id != kCueBallId && ball.id > 0 && ball.id < 32) {
+                telemetry->objectBallsHitRailMask |= (uint32_t{1} << ball.id);
+            }
+            if (telemetry->firstHitBallId != -1) {
+                telemetry->cushionHitAfterFirstContact = true;
+            }
+        }
+        if (jn > 0.002) {
+            telemetry->events.push_back(ImpactEvent{
+                impactType, simTime, ball.id, pocketIdx, jn, ball.pos
+            });
+        }
+    }
+}
+
+void PhysicsSolver::projectOverlaps(TableState& state, ShotTelemetry* telemetry) const {
+    const TableSpec& s = geom_.spec();
+    const double R = s.ballRadius;
+    const double twoR = 2.0 * R;
+    const double twoRSq = twoR * twoR;
+
+    const auto& rails = geom_.rails();
+    const auto& knuckles = geom_.knuckles();
+    const auto& throats = geom_.throatWalls();
+    const auto& backArcs = geom_.pocketBackArcs();
+
+    for (int pass = 0; pass < kMaxProjectionPasses; ++pass) {
+        double maxPen = 0.0;
+
+        // (a) Ball-ball separation + fallback velocity resolution
+        for (int i = 0; i < kMaxBalls; ++i) {
+            BallState& a = state.balls[i];
+            if (!a.inTable || a.pocketed) continue;
+
+            for (int j = i + 1; j < kMaxBalls; ++j) {
+                BallState& b = state.balls[j];
+                if (!b.inTable || b.pocketed) continue;
+
+                const double dx = b.pos.x - a.pos.x;
+                const double dz = b.pos.z - a.pos.z;
+                const double distSq = dx * dx + dz * dz;
+                if (distSq >= twoRSq) continue;
+
+                const double dist = std::sqrt(distSq);
+                const double nx = (dist > 1e-9) ? (dx / dist) : 1.0;
+                const double nz = (dist > 1e-9) ? (dz / dist) : 0.0;
+                const double overlap = twoR - dist;
+                maxPen = std::max(maxPen, overlap);
+
+                const double corr = 0.5 * overlap + 1e-7;
+                a.pos.x -= nx * corr;
+                a.pos.z -= nz * corr;
+                b.pos.x += nx * corr;
+                b.pos.z += nz * corr;
+
+                resolveBallBallImpulse(a, b, state.simTime, telemetry);
+            }
+        }
+
+        // (b)-(e) Walls, knuckles, throat walls & concave pocket back arcs
+        for (auto& b : state.balls) {
+            if (!b.inTable || b.pocketed) continue;
+
+            // (b) Straight rail segments (NO -R lower cutoff: prevents rail-cluster skipping)
+            for (const auto& rail : rails) {
+                const Vec2 ab = rail.b - rail.a;
+                const double lenSq = ab.lengthSq();
+                if (lenSq < 1e-12) continue;
+
+                const Vec2 ap{b.pos.x - rail.a.x, b.pos.z - rail.a.z};
+                const double proj = ap.dot(ab) / lenSq;
+                if (proj < 0.0 || proj > 1.0) continue;
+
+                const double signedDist = ap.dot(rail.normal);
+                if (signedDist < R) {
+                    const double pen = R - signedDist;
+                    maxPen = std::max(maxPen, pen);
+                    b.pos.x += rail.normal.x * pen;
+                    b.pos.z += rail.normal.z * pen;
+                    applyCushionImpulse(b, rail.normal, ImpactType::BallCushion, -1,
+                                        false, state.simTime, telemetry);
+                }
+            }
+
+            // (c) Circular pocket knuckles
+            for (const auto& k : knuckles) {
+                const double dx = b.pos.x - k.center.x;
+                const double dz = b.pos.z - k.center.z;
+                const double minDist = k.radius + R;
+                const double distSq = dx * dx + dz * dz;
+                if (distSq < minDist * minDist) {
+                    const double dist = std::sqrt(distSq);
+                    const Vec2 normal = (dist > 1e-9) ? Vec2{dx / dist, dz / dist} : Vec2{1.0, 0.0};
+                    const double pen = minDist - dist;
+                    maxPen = std::max(maxPen, pen);
+                    b.pos.x += normal.x * pen;
+                    b.pos.z += normal.z * pen;
+                    applyCushionImpulse(b, normal, ImpactType::BallJaw, k.pocketIndex,
+                                        false, state.simTime, telemetry);
+                }
+            }
+
+            // (d) Angled jaw throat walls
+            for (const auto& wall : throats) {
+                const Vec2 ab = wall.b - wall.a;
+                const double lenSq = ab.lengthSq();
+                if (lenSq < 1e-12) continue;
+
+                const Vec2 ap{b.pos.x - wall.a.x, b.pos.z - wall.a.z};
+                const double proj = ap.dot(ab) / lenSq;
+                if (proj < 0.0 || proj > 1.0) continue;
+
+                const double signedDist = ap.dot(wall.normal);
+                if (signedDist < R && signedDist > -R) {
+                    const double pen = R - signedDist;
+                    maxPen = std::max(maxPen, pen);
+                    b.pos.x += wall.normal.x * pen;
+                    b.pos.z += wall.normal.z * pen;
+                    applyCushionImpulse(b, wall.normal, ImpactType::BallJaw, wall.pocketIndex,
+                                        false, state.simTime, telemetry);
+                }
+            }
+
+            // (e) Concave pocket back-liner arcs (strictly guarded to pocket cavity interior)
+            for (const auto& arc : backArcs) {
+                const double rEff = arc.radius - R;
+                if (rEff <= 1e-4) continue;
+
+                const double dx = b.pos.x - arc.center.x;
+                const double dz = b.pos.z - arc.center.z;
+                const double distSq = dx * dx + dz * dz;
+                const double outerBound = arc.radius + R;
+                if (distSq <= rEff * rEff || distSq > outerBound * outerBound) continue;
+
+                const double dist = std::sqrt(distSq);
+                const Vec2 u{dx / dist, dz / dist};
+                if (u.dot(arc.outwardDir) < arc.cosHalfAngle) continue;
+
+                const double pen = dist - rEff;
+                maxPen = std::max(maxPen, pen);
+                b.pos.x -= u.x * pen;
+                b.pos.z -= u.z * pen;
+                applyCushionImpulse(b, {-u.x, -u.z}, ImpactType::BallJaw, arc.pocketIndex,
+                                    true, state.simTime, telemetry);
+            }
+        }
+
+        if (maxPen < 1e-6) break;
+    }
+}
+
+void PhysicsSolver::captureBallInPocket(BallState& ball, int pocketIdx, double simTime,
+                                        ShotTelemetry* telemetry) const {
+    if (ball.pocketed) return;
+    const TableSpec& s = geom_.spec();
+
+    ball.pocketed = true;
+    ball.pocketIndex = pocketIdx;
+    ball.dropAnim = 0.0;
+    ball.pocketEntryVel = ball.vel; // Preserve genuine momentum into smooth gravitational drop
+    ball.vel.y = 0.0;
+
+    const double entrySpeed = ball.pocketEntryVel.length();
+    if (telemetry) {
+        if (ball.id == kCueBallId) {
+            telemetry->cueBallPocketed = true;
+        } else {
+            telemetry->pocketedBallIds.push_back(ball.id);
+        }
         telemetry->events.push_back(ImpactEvent{
-            impactType, simTime, ball.id, pocketIdx, jn, ball.pos
+            ImpactType::BallPocketed, simTime, ball.id, pocketIdx,
+            entrySpeed * s.ballMass, ball.pos
         });
     }
 }
 
-void PhysicsSolver::resolveWallAndJawCollisions(TableState& state, ShotTelemetry* telemetry) const {
+void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
+                                           ShotTelemetry* telemetry) const {
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
+    const double halfOuterW = 0.5 * s.outerWidth;
+    const double halfOuterL = 0.5 * s.outerLength;
 
     for (auto& b : state.balls) {
-        if (!b.inTable || b.pocketed) continue;
+        if (!b.inTable) continue;
 
-        // 1. Check 6 straight rail segments
-        for (const auto& rail : geom_.rails()) {
-            const Vec2 ab = rail.b - rail.a;
-            const double lenSq = ab.lengthSq();
-            if (lenSq < 1e-12) continue;
-
-            const Vec2 ap{b.pos.x - rail.a.x, b.pos.z - rail.a.z};
-            const double proj = ap.dot(ab) / lenSq;
-
-            // Only collide with the interior span of the rail segment; endpoints transition smoothly
-            // into C1-tangent circular knuckles handled below.
-            if (proj < 0.0 || proj > 1.0) continue;
-
-            const double signedDist = ap.dot(rail.normal);
-            if (signedDist < R && signedDist > -R) {
-                const double pen = R - signedDist;
-                b.pos.x += rail.normal.x * pen;
-                b.pos.z += rail.normal.z * pen;
-                applyCushionImpulse(b, rail.normal, kSubstepDt,
-                                    ImpactType::BallCushion, -1, state.simTime, telemetry);
+        if (!b.pocketed) {
+            for (const auto& p : geom_.pockets()) {
+                const double dx = b.pos.x - p.dropCenter.x;
+                const double dz = b.pos.z - p.dropCenter.z;
+                if (dx * dx + dz * dz <= p.dropRadius * p.dropRadius) {
+                    captureBallInPocket(b, p.index, state.simTime, telemetry);
+                    break;
+                }
             }
         }
 
-        // 2. Check 12 curved WPBSA pocket knuckles (circular arc jaws)
-        for (const auto& k : geom_.knuckles()) {
-            const double dx = b.pos.x - k.center.x;
-            const double dz = b.pos.z - k.center.z;
-            const double minDist = k.radius + R;
-            const double distSq = dx * dx + dz * dz;
-            if (distSq < minDist * minDist && distSq > 1e-12) {
-                const double dist = std::sqrt(distSq);
-                const Vec2 normal{dx / dist, dz / dist};
-                const double pen = minDist - dist;
-                b.pos.x += normal.x * pen;
-                b.pos.z += normal.z * pen;
-                applyCushionImpulse(b, normal, kSubstepDt,
-                                    ImpactType::BallJaw, k.pocketIndex, state.simTime, telemetry);
+        if (!b.pocketed) {
+            // Sanity bound: never silently teleport-pocket an off-table ball; flag ballOffTable instead
+            if (std::abs(b.pos.x) > halfOuterW || std::abs(b.pos.z) > halfOuterL) {
+                if (telemetry) telemetry->ballOffTable = true;
+                b.vel = {0.0, 0.0, 0.0};
+                b.angVel = {0.0, 0.0, 0.0};
+                b.pos.x = std::clamp(b.pos.x, -(s.halfWidth() - R), +(s.halfWidth() - R));
+                b.pos.z = std::clamp(b.pos.z, -(s.halfLength() - R), +(s.halfLength() - R));
+                b.pos.y = R;
+            }
+            continue;
+        }
+
+        // Smooth gravitational pocket drop preserving horizontal entry momentum
+        if (b.dropAnim < 1.0) {
+            b.vel.y -= s.gravity * dt;
+            b.pos.y += b.vel.y * dt;
+
+            if (b.pocketIndex >= 0 && b.pocketIndex < 6) {
+                const auto& p = geom_.pockets()[b.pocketIndex];
+                const Vec2& dc = p.dropCenter;
+                const double damp = std::exp(-10.0 * dt);
+                b.vel.x = b.vel.x * damp + (dc.x - b.pos.x) * 6.0 * dt;
+                b.vel.z = b.vel.z * damp + (dc.z - b.pos.z) * 6.0 * dt;
+                b.pos.x += b.vel.x * dt;
+                b.pos.z += b.vel.z * dt;
+
+                // Keep falling ball cleanly inside the pocket well liner
+                const double maxWellR = std::max(0.005, p.dropRadius - 0.15 * R);
+                const double wx = b.pos.x - dc.x;
+                const double wz = b.pos.z - dc.z;
+                const double wDistSq = wx * wx + wz * wz;
+                if (wDistSq > maxWellR * maxWellR) {
+                    const double wDist = std::sqrt(wDistSq);
+                    const double scale = maxWellR / wDist;
+                    b.pos.x = dc.x + wx * scale;
+                    b.pos.z = dc.z + wz * scale;
+                    b.vel.x *= 0.4;
+                    b.vel.z *= 0.4;
+                }
+            }
+
+            b.orientation.integrate(b.angVel, dt);
+            b.angVel *= std::exp(-6.0 * dt);
+
+            b.dropAnim = std::clamp((R - b.pos.y) / kDropDepth, 0.0, 1.0);
+            if (b.dropAnim >= 1.0) {
+                b.dropAnim = 1.0;
+                b.pos.y = R - kDropDepth;
+                b.vel = {0.0, 0.0, 0.0};
+                b.angVel = {0.0, 0.0, 0.0};
             }
         }
     }
 }
 
-void PhysicsSolver::checkPockets(TableState& state, double dt, ShotTelemetry* telemetry) const {
+void PhysicsSolver::sanitizeAndSleep(TableState& state) const {
     const TableSpec& s = geom_.spec();
-    const double hw = s.halfWidth();
-    const double hl = s.halfLength();
+    const double R = s.ballRadius;
+
+    if (!std::isfinite(state.simTime)) {
+        state.simTime = 0.0;
+    }
 
     for (auto& b : state.balls) {
-        if (!b.inTable) continue;
-
-        if (b.pocketed) {
-            if (b.dropAnim < 1.0) {
-                b.dropAnim = std::min(1.0, b.dropAnim + dt * 4.5);
-                b.pos.y = s.ballRadius - 0.14 * (b.dropAnim * b.dropAnim);
-                // Gently pull ball toward pocket drop center while falling
-                if (b.pocketIndex >= 0 && b.pocketIndex < 6) {
-                    const Vec2& dc = geom_.pockets()[b.pocketIndex].dropCenter;
-                    b.pos.x += (dc.x - b.pos.x) * std::min(1.0, dt * 12.0);
-                    b.pos.z += (dc.z - b.pos.z) * std::min(1.0, dt * 12.0);
-                }
-            }
-            continue;
-        }
-
-        int capturedPocket = -1;
-        for (const auto& p : geom_.pockets()) {
-            const double dx = b.pos.x - p.dropCenter.x;
-            const double dz = b.pos.z - p.dropCenter.z;
-            if (dx * dx + dz * dz <= p.dropRadius * p.dropRadius) {
-                capturedPocket = p.index;
-                break;
-            }
-        }
-
-        // Escape guard: if a fast ball passes beyond the cushion line inside a pocket throat,
-        // capture it into the nearest pocket so it can never fly out the back of a pocket.
-        if (capturedPocket == -1 &&
-            (std::abs(b.pos.x) > hw + 0.032 || std::abs(b.pos.z) > hl + 0.032)) {
-            double bestDistSq = std::numeric_limits<double>::max();
-            for (const auto& p : geom_.pockets()) {
-                double dx = b.pos.x - p.dropCenter.x;
-                double dz = b.pos.z - p.dropCenter.z;
-                double d2 = dx * dx + dz * dz;
-                if (d2 < bestDistSq) {
-                    bestDistSq = d2;
-                    capturedPocket = p.index;
-                }
-            }
-        }
-
-        if (capturedPocket != -1) {
-            b.pocketed = true;
-            b.pocketIndex = capturedPocket;
-            b.dropAnim = 0.01;
-            const double entrySpeed = b.vel.length();
+        if (!isFiniteVec3(b.pos)) {
+            b.pos = {0.0, R, 0.0};
             b.vel = {0.0, 0.0, 0.0};
             b.angVel = {0.0, 0.0, 0.0};
+        }
+        if (!isFiniteVec3(b.vel)) b.vel = {0.0, 0.0, 0.0};
+        if (!isFiniteVec3(b.angVel)) b.angVel = {0.0, 0.0, 0.0};
+        if (!isFiniteVec3(b.pocketEntryVel)) b.pocketEntryVel = {0.0, 0.0, 0.0};
+        if (!isFiniteQuat(b.orientation)) b.orientation = {1.0, 0.0, 0.0, 0.0};
+        if (!std::isfinite(b.dropAnim)) b.dropAnim = b.pocketed ? 1.0 : 0.0;
 
-            if (telemetry) {
-                if (b.id == kCueBallId) {
-                    telemetry->cueBallPocketed = true;
-                } else {
-                    telemetry->pocketedBallIds.push_back(b.id);
-                }
-                telemetry->events.push_back(ImpactEvent{
-                    ImpactType::BallPocketed, state.simTime, b.id, capturedPocket,
-                    entrySpeed * s.ballMass, b.pos
-                });
-            }
+        if (!b.inTable || b.pocketed) continue;
+
+        b.pos.y = R;
+        b.vel.y = 0.0;
+
+        if (b.vel.lengthSq() < kRestLinearSpeed * kRestLinearSpeed &&
+            b.angVel.lengthSq() < kRestAngularSpeed * kRestAngularSpeed) {
+            b.vel = {0.0, 0.0, 0.0};
+            b.angVel = {0.0, 0.0, 0.0};
         }
     }
 }
@@ -508,6 +1113,7 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
     preview.cueStart = origin;
 
     double bestT = 10.0;
+    double bestTouchBTerm = 0.0;
     int hitBallId = -1;
 
     // 1. Ray vs inflated spheres (radius = 2*R) for all active object balls
@@ -516,14 +1122,24 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
     for (const auto& b : state.balls) {
         if (!b.inTable || b.pocketed || b.id == kCueBallId) continue;
         Vec2 oc{origin.x - b.pos.x, origin.z - b.pos.z};
-        double bTerm = oc.dot(dir);
-        double cTerm = oc.lengthSq() - twoRSq;
-        if (cTerm <= 0.0) continue; // Already touching
-        if (bTerm >= 0.0) continue; // Behind aim direction
-        double disc = bTerm * bTerm - cTerm;
+        const double bTerm = oc.dot(dir);
+        if (bTerm >= 0.0) continue; // Aiming away or perpendicular to ball
+
+        const double cTerm = oc.lengthSq() - twoRSq;
+        if (cTerm <= 0.0) {
+            // Touching ball aimed INTO -> immediate contact at t = 0
+            if (bestT > 0.0 || bTerm < bestTouchBTerm) {
+                bestT = 0.0;
+                bestTouchBTerm = bTerm;
+                hitBallId = b.id;
+            }
+            continue;
+        }
+
+        const double disc = bTerm * bTerm - cTerm;
         if (disc < 0.0) continue;
-        double t = -bTerm - std::sqrt(disc);
-        if (t > 1e-5 && t < bestT) {
+        const double t = -bTerm - std::sqrt(disc);
+        if (t >= 0.0 && t < bestT) {
             bestT = t;
             hitBallId = b.id;
         }
@@ -531,31 +1147,43 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
 
     // 2. Ray vs straight rails (offset inward by R)
     double bestWallT = bestT;
-    for (const auto& rail : geom_.rails()) {
-        double denom = dir.dot(rail.normal);
-        if (denom >= -1e-7) continue; // Moving away or parallel
-        Vec2 aOff = rail.a + rail.normal * R;
-        double t = (aOff - origin).dot(rail.normal) / denom;
+    auto checkSegmentWall = [&](const Vec2& segA, const Vec2& segB, const Vec2& normal) {
+        const double denom = dir.dot(normal);
+        if (denom >= -1e-7) return; // Moving away or parallel
+        const Vec2 aOff = segA + normal * R;
+        const double t = (aOff - origin).dot(normal) / denom;
         if (t > 1e-5 && t < bestWallT) {
-            Vec2 hitP = origin + dir * t;
-            Vec2 ab = rail.b - rail.a;
-            double proj = (hitP - rail.a).dot(ab) / ab.lengthSq();
-            if (proj >= 0.0 && proj <= 1.0) {
-                bestWallT = t;
+            const Vec2 hitP = origin + dir * t;
+            const Vec2 ab = segB - segA;
+            const double lenSq = ab.lengthSq();
+            if (lenSq > 1e-12) {
+                const double proj = (hitP - segA).dot(ab) / lenSq;
+                if (proj >= 0.0 && proj <= 1.0) {
+                    bestWallT = t;
+                }
             }
         }
+    };
+
+    for (const auto& rail : geom_.rails()) {
+        checkSegmentWall(rail.a, rail.b, rail.normal);
     }
 
-    // 3. Ray vs curved knuckles (inflated by R)
+    // 3. Ray vs angled pocket throat walls (offset inward by R)
+    for (const auto& wall : geom_.throatWalls()) {
+        checkSegmentWall(wall.a, wall.b, wall.normal);
+    }
+
+    // 4. Ray vs curved knuckles (inflated by R)
     for (const auto& k : geom_.knuckles()) {
-        double rad = k.radius + R;
-        Vec2 oc = origin - k.center;
-        double bTerm = oc.dot(dir);
-        double cTerm = oc.lengthSq() - rad * rad;
+        const double rad = k.radius + R;
+        const Vec2 oc = origin - k.center;
+        const double bTerm = oc.dot(dir);
+        const double cTerm = oc.lengthSq() - rad * rad;
         if (bTerm >= 0.0 || cTerm <= 0.0) continue;
-        double disc = bTerm * bTerm - cTerm;
+        const double disc = bTerm * bTerm - cTerm;
         if (disc < 0.0) continue;
-        double t = -bTerm - std::sqrt(disc);
+        const double t = -bTerm - std::sqrt(disc);
         if (t > 1e-5 && t < bestWallT) {
             bestWallT = t;
         }
@@ -584,6 +1212,30 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
     }
 
     return preview;
+}
+
+TableState PhysicsSolver::interpolate(const TableState& prev, const TableState& curr, double alpha) {
+    const double t = std::clamp(alpha, 0.0, 1.0);
+    TableState out = curr;
+    out.simTime = prev.simTime + t * (curr.simTime - prev.simTime);
+
+    constexpr double kMaxLerpDistSq = 0.25 * 0.25; // Snap guard for respots/teleports
+    for (int i = 0; i < kMaxBalls; ++i) {
+        const BallState& a = prev.balls[i];
+        const BallState& b = curr.balls[i];
+        if (a.inTable != b.inTable) continue;
+        if (a.pocketed && !b.pocketed) continue;
+
+        const Vec3 delta = b.pos - a.pos;
+        if (delta.lengthSq() > kMaxLerpDistSq) continue;
+
+        BallState& dst = out.balls[i];
+        dst.pos = a.pos + delta * t;
+        dst.dropAnim = a.dropAnim + t * (b.dropAnim - a.dropAnim);
+        dst.orientation = Quat::slerp(a.orientation, b.orientation, t);
+    }
+
+    return out;
 }
 
 } // namespace snooker
