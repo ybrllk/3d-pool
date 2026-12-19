@@ -385,7 +385,7 @@ void main() {
             float cw = u_table.z;
             clothRegion = abs(P.x) < u_table.x + cw && abs(P.z) < u_table.y + cw;
         }
-        if (slate) {
+        if (slate && P.y > -0.0004) { // The flat slate only: the cloth lip below it stays
             for (int i = 0; i < 6; ++i) {
                 if (length(P.xz - u_pockets[i].xy) < u_pockets[i].z) discard;
             }

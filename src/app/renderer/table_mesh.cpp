@@ -31,10 +31,13 @@ const Surface kGold{{214, 176, 98, 255}, 0.24f, 1.0f};
 const Surface kGoldSatin{{200, 162, 88, 255}, 0.38f, 1.0f};
 const Surface kLacquer{{8, 8, 9, 255}, 0.30f, 0.0f};
 const Surface kLiner{{34, 28, 24, 255}, 0.70f, 0.0f};
-const Surface kHole{{14, 12, 11, 255}, 0.90f, 0.0f};
+const Surface kHole{{26, 21, 17, 255}, 0.72f, 0.0f};
+constexpr float kHoleLip = 0.0025f; // Cloth rolls this far over the slate edge into the hole
 const Surface kPearl{{236, 232, 220, 255}, 0.22f, 0.0f};
 const Surface kUnderside{{20, 14, 10, 255}, 0.80f, 0.0f};
 const Surface kWhite{{255, 255, 255, 255}, 0.42f, 0.0f};
+const Surface kLeather{{236, 226, 204, 255}, 0.46f, 0.0f};      // Pocket rim leather (cream)
+const Surface kLeatherLiner{{150, 140, 124, 255}, 0.55f, 0.0f}; // Same leather inside the cut
 const Surface kPlate{{255, 255, 255, 255}, 0.30f, 1.0f};
 const Surface kNet{{226, 218, 200, 255}, 0.85f, 0.0f};
 const Surface kCloth{{255, 255, 255, 255}, 0.9f, 0.0f};
@@ -214,6 +217,11 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
         contourIsLiner_.push_back(liner);
     };
 
+    struct CutRange {
+        int first = -1, last = -1; // Contour indices of the pocket cut (rail end to rail end)
+        bool corner = false;
+    };
+    std::vector<CutRange> cuts;
     push({0.0f, -hl}, false);
     for (std::size_t oi = 0; oi < order.size(); ++oi) {
         const int p = order[oi];
@@ -237,6 +245,9 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
         const V2 kc = v2(kin.center);
         const float kr = static_cast<float>(kin.radius);
         push(ein, false);
+        CutRange cut{};
+        cut.first = static_cast<int>(contour_.size()) - 1;
+        cut.corner = pz.isCorner;
         {
             const float a0 = angOf(kc, ein), a1 = angOf(kc, v2(tin->a));
             appendArc(contour_, contourIsLiner_, kc, kr, a0, wrapPi(a1 - a0), arcSegs, false);
@@ -266,6 +277,8 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
                       arcSegs, false);
         }
         push(eout, false);
+        cut.last = static_cast<int>(contour_.size()) - 1;
+        cuts.push_back(cut);
         // Midpoint of the end rails so the rail top can be split at x = 0.
         if (oi + 1 < order.size()) {
             const V2 next = v2(geom.pockets()[order[oi + 1]].mouthCenter);
@@ -324,6 +337,15 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
             }
         }
     }
+    // Cloth rolled over the slate edge into each drop hole (the flat slate is cut at the hole
+    // radius by the shader; this lip continues it down so the hole has a soft, real edge).
+    for (const auto& pz : geom.pockets()) {
+        const Vector3 c{static_cast<float>(pz.dropCenter.x), 0.0f, static_cast<float>(pz.dropCenter.z)};
+        const float r = static_cast<float>(pz.dropRadius);
+        cloth.lathe(c, {{r - kHoleLip, -0.0065f}, {r - kHoleLip * 0.95f, -0.0035f}, {r - kHoleLip * 0.7f, -0.0016f},
+                        {r - kHoleLip * 0.3f, -0.0006f}, {r + 0.0004f, -0.0005f}},
+                    latheSegs, kCloth);
+    }
     addBatch(cloth.upload(), ShadingModel::Cloth, Texture2D{}, 0.0f, pbr.shader());
 
     // ------------------------------------------------------------------ Rail top (ring)
@@ -379,17 +401,12 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
     misc.quad({-(ohx - 0.1f), apronBottom - 0.009f, -(ohz - 0.1f)}, {ohx - 0.1f, apronBottom - 0.009f, -(ohz - 0.1f)},
               {ohx - 0.1f, apronBottom - 0.009f, ohz - 0.1f}, {-(ohx - 0.1f), apronBottom - 0.009f, ohz - 0.1f}, kUnderside);
 
-    // Pocket liners (back arcs) and slate drop holes
-    for (int i = 0; i < nc; ++i) {
-        const int j = (i + 1) % nc;
-        if (!(contourIsLiner_[i] && contourIsLiner_[j])) continue;
-        const V2 a = contour_[i], b = contour_[j];
-        misc.quad({a.x, top, a.y}, {b.x, top, b.y}, {b.x, -0.004f, b.y}, {a.x, -0.004f, a.y}, kLiner);
-    }
+    // Slate drop holes (the pocket back liners are leather, drawn with the rims)
     for (const auto& pz : geom.pockets()) {
+        // Below the cloth-wrapped lip (drawn with the cloth): the slate edge and leather pocket
         const Vector3 c{static_cast<float>(pz.dropCenter.x), 0.0f, static_cast<float>(pz.dropCenter.z)};
-        const float r = static_cast<float>(pz.dropRadius);
-        misc.lathe(c, {{r, -0.035f}, {r, 0.0f}}, latheSegs, kHole);
+        const float r = static_cast<float>(pz.dropRadius) - kHoleLip;
+        misc.lathe(c, {{r, -0.060f}, {r, -0.006f}}, latheSegs, kHole);
     }
 
     // Six diamond-faceted gold legs with flanged feet and levelling rings.
@@ -435,42 +452,84 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
     }
     addBatch(misc.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr.shader());
 
-    // ------------------------------------------------------------------ Leather hoods
+    // ------------------------------------------------------------------ Leather pocket rims
+    // A leather band that follows the pocket cut from one cushion end to the other: it rolls
+    // over the edge into the pocket, sits a few millimetres proud of the rail and feathers
+    // into the rail top at the jaws.
     MeshBuilder hoods;
-    for (const auto& pz : geom.pockets()) {
-        const auto& arc = geom.pocketBackArcs()[pz.index];
-        const float rin = static_cast<float>(arc.radius);
-        const float k = pz.isCorner ? 1.0f : 0.72f;
-        // Leather cap: rounded shell over the rail top that wraps down the outer rail face.
-        // (radial offset from the liner radius, height above the rail top)
-        const std::vector<Vector2> shellBase = {{0.072f, -0.074f}, {0.072f, -0.030f}, {0.070f, -0.012f},
-                                                {0.062f, 0.002f},  {0.046f, 0.0075f}, {0.022f, 0.0085f},
-                                                {0.004f, 0.0062f}, {0.000f, 0.0035f}};
-        std::vector<Vector2> shell;
-        for (const auto& p : shellBase) shell.push_back({rin + p.x * k, top + p.y});
-        const float yb = shell.front().y;
-        const float rOut = shell.front().x;
-        const float yTopIn = shell.back().y;
-        const Vector3 c{static_cast<float>(pz.dropCenter.x), 0.0f, static_cast<float>(pz.dropCenter.z)};
-        const float ao = std::atan2(static_cast<float>(pz.outwardDir.z), static_cast<float>(pz.outwardDir.x));
-        const float span = 88.0f * DEG2RAD;
-        const int segs = latheSegs / 2;
-        hoods.lathe(c, shell, segs, kWhite, true, ao - span, ao + span, false);
-        hoods.lathe(c, {{rin, yTopIn}, {rin, yb}}, segs, kLiner, true, ao - span, ao + span, false); // inner wall
-        hoods.lathe(c, {{rin, yb}, {rOut, yb}}, segs, kWhite, true, ao - span, ao + span, false);    // underside
-        // Close both ends with the profile cross-section (fan from its centroid).
-        std::vector<Vector2> section = shell;
-        section.push_back({rin, yb});
-        Vector2 cen{0, 0};
-        for (const auto& p : section) cen = Vector2Add(cen, p);
-        cen = Vector2Scale(cen, 1.0f / static_cast<float>(section.size()));
-        for (const float ang : {ao - span, ao + span}) {
-            auto at = [&](Vector2 rp) {
-                return Vector3{c.x + std::cos(ang) * rp.x, rp.y, c.z + std::sin(ang) * rp.x};
+    {
+        // (offset into the rail from the cut line, height above the rail top), lip to outer edge
+        const std::vector<Vector2> prof = {{-0.0020f, -0.0120f}, {-0.0021f, -0.0050f}, {-0.0012f, 0.0012f},
+                                           {0.0015f, 0.0040f},   {0.0060f, 0.0052f},   {0.70f, 0.0050f},
+                                           {0.92f, 0.0032f},     {1.00f, 0.0004f}};
+        auto bandPoint = [&](int ci, Vector2 pr, float width, float lift) {
+            // Entries past 0.5 are fractions of the band width; the lip is in metres.
+            const float off = pr.x > 0.5f ? pr.x * width : pr.x;
+            const float y = top + (pr.y > 0.0f ? pr.y * lift : pr.y);
+            float x = contour_[ci].x + outward[ci].x * off;
+            float z = contour_[ci].y + outward[ci].y * off;
+            x = std::clamp(x, -ohx, ohx);
+            z = std::clamp(z, -ohz, ohz);
+            return Vector3{x, y, z};
+        };
+        for (const CutRange& cut : cuts) {
+            if (cut.first < 0 || cut.last <= cut.first) continue;
+            // Start half-way round each knuckle: the cushion tips stay cloth, as on the table
+            CutRange r = cut;
+            r.first += arcSegs / 2;
+            r.last -= arcSegs / 2;
+            if (r.last - r.first < 4) r = cut;
+            // Arc length along the cut for the taper and texture coordinates
+            std::vector<float> len(static_cast<std::size_t>(r.last - r.first + 1), 0.0f);
+            for (int i = r.first + 1; i <= r.last; ++i)
+                len[static_cast<std::size_t>(i - r.first)] =
+                    len[static_cast<std::size_t>(i - 1 - r.first)] + std::sqrt(dist2(contour_[i], contour_[i - 1]));
+            const float total = std::max(1e-4f, len.back());
+            const float fullWidth = r.corner ? 0.042f : 0.034f;
+            const float ramp = std::min(0.035f, total * 0.25f);
+            auto taper = [&](int ci) {
+                const float d = len[static_cast<std::size_t>(ci - r.first)];
+                const float t = std::clamp(std::min(d, total - d) / ramp, 0.0f, 1.0f);
+                return t * t * (3.0f - 2.0f * t);
             };
-            for (std::size_t i = 0; i < section.size(); ++i)
-                hoods.triangleFlat(at(cen), at(section[i]), at(section[(i + 1) % section.size()]), kWhite);
+            for (int i = r.first; i < r.last; ++i) {
+                const int j = i + 1;
+                const float ti = taper(i), tj = taper(j);
+                const float wi = 0.008f + (fullWidth - 0.008f) * ti, wj = 0.008f + (fullWidth - 0.008f) * tj;
+                const float li = 0.15f + 0.85f * ti, lj = 0.15f + 0.85f * tj;
+                const float ui = len[static_cast<std::size_t>(i - r.first)] * 18.0f;
+                const float uj = len[static_cast<std::size_t>(j - r.first)] * 18.0f;
+                for (std::size_t k = 0; k + 1 < prof.size(); ++k) {
+                    const Vector3 a = bandPoint(i, prof[k], wi, li), b = bandPoint(j, prof[k], wj, lj);
+                    const Vector3 c2 = bandPoint(j, prof[k + 1], wj, lj), d = bandPoint(i, prof[k + 1], wi, li);
+                    // Smooth normals from the profile direction, oriented away from the cut
+                    auto nrm = [&](int ci, std::size_t kk, float w, float l) {
+                        const Vector3 p0 = bandPoint(ci, prof[kk], w, l), p1 = bandPoint(ci, prof[kk + 1], w, l);
+                        const Vector3 along{outward[ci].y, 0.0f, -outward[ci].x};
+                        Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(p1, p0), along));
+                        if (n.y < 0.0f && kk >= 2) n = Vector3Negate(n);
+                        return n;
+                    };
+                    const Vector3 na = nrm(i, k, wi, li), nb = nrm(j, k, wj, lj);
+                    const float va = static_cast<float>(k) / static_cast<float>(prof.size() - 1);
+                    const float vb = static_cast<float>(k + 1) / static_cast<float>(prof.size() - 1);
+                    hoods.triangle(a, b, c2, na, nb, nb, {ui, va}, {uj, va}, {uj, vb}, kLeather);
+                    hoods.triangle(a, c2, d, na, nb, na, {ui, va}, {uj, vb}, {ui, vb}, kLeather);
+                }
+            }
         }
+    }
+    // Pocket back liners: the same leather lines the inside of the cut, a shade darker
+    for (int i = 0; i < nc; ++i) {
+        const int j = (i + 1) % nc;
+        if (!(contourIsLiner_[i] && contourIsLiner_[j])) continue;
+        const V2 a = contour_[i], b = contour_[j];
+        const float ua = 18.0f * a.x + 18.0f * a.y, ub = 18.0f * b.x + 18.0f * b.y;
+        const Vector3 na{-outward[i].x, 0.0f, -outward[i].y}, nb{-outward[j].x, 0.0f, -outward[j].y};
+        const Vector3 pa{a.x, top - 0.012f, a.y}, pb{b.x, top - 0.012f, b.y};
+        const Vector3 qa{a.x, -0.004f, a.y}, qb{b.x, -0.004f, b.y};
+        hoods.triangle(pa, qb, pb, na, nb, nb, {ua, 0.0f}, {ub, 1.0f}, {ub, 0.0f}, kLeatherLiner);
+        hoods.triangle(pa, qa, qb, na, na, nb, {ua, 0.0f}, {ua, 1.0f}, {ub, 1.0f}, kLeatherLiner);
     }
     Texture2D leatherTex = proctex::upload(proctex::leather(quality >= 2 ? 256 : 128));
     textures_.push_back(leatherTex);
