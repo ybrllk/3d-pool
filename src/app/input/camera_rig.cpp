@@ -272,4 +272,15 @@ bool canopyBlocksView(const CamPose& pose, const CanopyBox& canopy) {
            slab(a.z, d.z, -canopy.halfZ, canopy.halfZ);
 }
 
+bool canopyBlocksTable(const CamPose& pose, const CanopyBox& canopy, double halfWidth, double halfLength) {
+    if (canopyBlocksView(pose, canopy)) return true;
+    CamPose ray = pose;
+    for (int ix = -1; ix <= 1; ++ix)
+        for (int iz = -1; iz <= 1; ++iz) {
+            ray.target = {ix * halfWidth, 0.0, iz * halfLength};
+            if (canopyBlocksView(ray, canopy)) return true;
+        }
+    return false;
+}
+
 } // namespace snooker::input

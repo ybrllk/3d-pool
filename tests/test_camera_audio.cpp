@@ -268,6 +268,22 @@ TEST_CASE("The lamp canopy is hidden only when it blocks the view of the table",
     CamPose top{};
     top.position = {0.0, 3.0, 0.01};
     CHECK(canopyBlocksView(top, lamp));
+    // Rising toward the overview: the centre is still clear but the lamp hangs over the far rail
+    CamPose rising{};
+    rising.position = {0.0, 1.6, 2.4};
+    rising.target = {0.0, 0.0, 0.0};
+    REQUIRE_FALSE(canopyBlocksView(rising, lamp));
+    CHECK(canopyBlocksTable(rising, lamp, 0.635, 1.27));
+    // Every frame of the rise hides it once it covers the table
+    rig.snap(ctxAt(0.2));
+    CameraContext c2 = ctxAt(0.2);
+    c2.simulating = true;
+    for (int i = 0; i < 180; ++i) {
+        rig.update(c2, {}, 1.0 / 60.0);
+        const CamPose& p = rig.pose();
+        if (p.position.y > lamp.underY) CHECK(canopyBlocksTable(p, lamp, 0.635, 1.27));
+    }
+    CHECK_FALSE(canopyBlocksTable(side, lamp, 0.635, 1.27)); // Far off to the side: under the edge
 }
 
 TEST_CASE("Camera is ray-shortened so it never leaves the room", "[camera]") {

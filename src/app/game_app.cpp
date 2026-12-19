@@ -929,7 +929,8 @@ void GameApp::renderScene() {
         box.halfX = light.canopyHalf.x + 0.05; // Plus the frame rim
         box.halfZ = light.canopyHalf.y + 0.05;
         f.hideCanopy = (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
-                       input::canopyBlocksView(cam_.pose(), box);
+                       input::canopyBlocksTable(cam_.pose(), box, mc_.geometry().spec().halfWidth(),
+                                                mc_.geometry().spec().halfLength());
     }
     const bool aiming = humanCanShoot() && dragBall_ < 0;
     f.showCue = aiming;

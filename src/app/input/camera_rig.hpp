@@ -38,6 +38,11 @@ struct CanopyBox {
 // hides it instead of showing its roof over the table.
 bool canopyBlocksView(const CamPose& pose, const CanopyBox& canopy);
 
+// True when the canopy hides any part of the playing surface (half extents in metres): the
+// centre, the four corners or the middle of each rail. Covers views rising toward the
+// overview, where the canopy hangs over the far half of the table while the centre is clear.
+bool canopyBlocksTable(const CamPose& pose, const CanopyBox& canopy, double halfWidth, double halfLength);
+
 // The room the camera must stay inside (walls, floor, ceiling) with a margin.
 struct RoomBounds {
     double halfX = 7.3;
