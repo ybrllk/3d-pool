@@ -789,8 +789,11 @@ TEST_CASE("T1.2.6 Ball-ball and ball-rail restitution within realistic billiard 
     // Verify configured restitution constants match tournament specs
     REQUIRE(spec.eBallBall >= 0.93);
     REQUIRE(spec.eBallBall <= 0.97);
-    REQUIRE(spec.eCushion >= 0.76);
-    REQUIRE(spec.eCushion <= 0.86);
+    // eCushion is the energetic coefficient of the stepped nose-contact model (Mathavan et al.
+    // 2010 fit 0.98 on a snooker table; pooltool uses 0.85). The live rebound below checks
+    // what the player sees.
+    REQUIRE(spec.eCushion >= 0.85);
+    REQUIRE(spec.eCushion <= 0.98);
 
     // Measure live ball-ball impulse transfer ratio
     {

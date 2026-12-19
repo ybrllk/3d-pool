@@ -6,6 +6,7 @@
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
+#include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/perf_stats.hpp"
 #include "app/renderer/gpu_timer.hpp"
@@ -100,6 +101,8 @@ private:
     bool rmbCameraDrag_ = false;
     int dragBall_ = -1;
     bool placeValid_ = true;
+    input::PlacementDrag placeDrag_;
+    bool wasPlacing_ = false;
     bool hudFullscreenRequest_ = false;
     TurnPhase prevPhase_ = TurnPhase::Aiming;
     std::size_t eventsSeen_ = 0;

@@ -327,11 +327,35 @@ TEST_CASE("JOY Q8 9-ft dimensions, non-overlapping pocket jaws on all 4 presets,
             const double expectedW = pk.isCorner ? preset.cornerMouthWidth : preset.middleMouthWidth;
             REQUIRE(mouthGap == Approx(expectedW).margin(1e-5));
 
-            const double d0 = (k0.center - pk.dropCenter).length();
-            const double d1 = (k1.center - pk.dropCenter).length();
-            const double sumR = (k0.radius + R) + pk.dropRadius;
-            REQUIRE(d0 >= sumR + 0.0039);
-            REQUIRE(d1 >= sumR + 0.0039);
+            // Shelf: from the mouth line to the hole edge, along the pocket axis (WPA: corner
+            // 25-57 mm, side 0-9.5 mm). Corners measure from the line through the knuckle
+            // centres; side pockets from the cushion nose line.
+            const Vec2 axis = pk.outwardDir;
+            const Vec2 kMid = (k0.center + k1.center) * 0.5;
+            const double holeEdge = (pk.dropCenter - kMid).dot(axis) - pk.dropRadius;
+            if (pk.isCorner) {
+                const double d0 = (k0.center - pk.dropCenter).length();
+                const double d1 = (k1.center - pk.dropCenter).length();
+                const double sumR = (k0.radius + R) + pk.dropRadius;
+                REQUIRE(d0 >= sumR + 0.0039);
+                REQUIRE(d1 >= sumR + 0.0039);
+                CHECK(holeEdge >= 0.025);
+                CHECK(holeEdge <= 0.057);
+            } else {
+                // Knuckle centres sit rk behind the nose line. Pool: WPA 0-9.5 mm. Snooker's big
+                // rounded side jaws need a little more room for the jaw facings.
+                const double shelf = holeEdge + k0.radius;
+                CHECK(shelf >= 0.0);
+                CHECK(shelf <= (preset.ballRadius < 0.027 ? 0.020 : 0.0095));
+            }
+            // Jaw facings run from the knuckle back into the pocket (never inverted) and the
+            // back-liner arc meets them
+            for (int w = 0; w < 2; ++w) {
+                const auto& wall = g.throatWalls()[static_cast<std::size_t>(2 * p + w)];
+                CHECK((wall.b - wall.a).dot(axis) > 0.002);
+                const auto& arcW = g.pocketBackArcs()[p];
+                CHECK((wall.b - arcW.center).length() == Approx(arcW.radius).margin(1e-6));
+            }
 
             // Back-liner arc must be watertight inside drop circle and inside outer cabinet
             const auto& arc = g.pocketBackArcs()[p];
@@ -840,4 +864,129 @@ TEST_CASE("ShotTelemetry accurately tracks objectBallsHitRailMask, cushionHitAft
         REQUIRE_FALSE(tel.timedOut);
         REQUIRE_FALSE(tel.ballOffTable);
     }
+}
+
+namespace {
+struct RailBounce {
+    double inDeg = 0.0, outDeg = 0.0, rollDeg = 0.0;
+    double bounceRatio = 0.0, rollRatio = 0.0;
+    bool leftRail = false;
+};
+
+// Rolling (or spun) cue ball into the +x side rail at `thetaDeg` from the rail normal.
+RailBounce bounceOffSideRail(const TableGeometry& geom, double speed, double thetaDeg, const Vec3& extraSpin = {}) {
+    const PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    const double hw = geom.spec().halfWidth();
+    const double th = thetaDeg * 3.14159265358979323846 / 180.0;
+    TableState st = emptyTableWithCue(geom, {hw - R - 0.03 * std::cos(th), 0.55 + 0.03 * std::sin(th)});
+    BallState& c = st.balls[kCueBallId];
+    c.vel = Vec3{std::cos(th), 0.0, -std::sin(th)} * speed;
+    c.angVel = Vec3{0.0, 1.0, 0.0}.cross(c.vel) * (1.0 / R) + extraSpin;
+    ShotTelemetry tel;
+    tel.reset();
+    RailBounce out{};
+    Vec3 pre{};
+    int hit = -1;
+    for (int i = 0; i < 240 * 2; ++i) {
+        const Vec3 vp = st.balls[kCueBallId].vel;
+        solver.stepFixed(st, tel);
+        const BallState& b = st.balls[kCueBallId];
+        if (hit < 0 && vp.x > 0.0 && b.vel.x < 0.0) {
+            hit = i;
+            pre = vp;
+            out.leftRail = true;
+            out.inDeg = std::atan2(std::abs(pre.z), pre.x) * 180.0 / 3.14159265358979323846;
+            out.outDeg = std::atan2(std::abs(b.vel.z), -b.vel.x) * 180.0 / 3.14159265358979323846;
+            out.bounceRatio = std::hypot(b.vel.x, b.vel.z) / std::hypot(pre.x, pre.z);
+            continue;
+        }
+        if (hit >= 0) {
+            const double sx = b.vel.x + R * b.angVel.z, sz = b.vel.z - R * b.angVel.x;
+            if (std::hypot(sx, sz) < 1e-3 || i - hit > 240) {
+                out.rollDeg = std::atan2(std::abs(b.vel.z), -b.vel.x) * 180.0 / 3.14159265358979323846;
+                out.rollRatio = std::hypot(b.vel.x, b.vel.z) / std::hypot(pre.x, pre.z);
+                break;
+            }
+        }
+    }
+    return out;
+}
+} // namespace
+
+TEST_CASE("Rolling ball comes off a side cushion wider than it went in, like a real rail", "[physics][cushion]") {
+    for (const TableSpec& spec : {TableSpec::joyQ8Heyball(), TableSpec::joyQ8Snooker()}) {
+        const TableGeometry geom(spec);
+        for (double v : {0.5, 1.5}) {
+            // Head-on: lively off the rubber, then the old topspin drags it back.
+            const RailBounce straight = bounceOffSideRail(geom, v, 0.5);
+            REQUIRE(straight.leftRail);
+            CHECK(straight.bounceRatio > 0.76);
+            CHECK(straight.bounceRatio < 0.93);
+            CHECK(straight.rollRatio > 0.45);
+            CHECK(straight.rollRatio < 0.65);
+            CHECK(straight.rollDeg < 2.0);
+            for (double th : {30.0, 45.0, 60.0}) {
+                const RailBounce b = bounceOffSideRail(geom, v, th);
+                REQUIRE(b.leftRail);
+                INFO("v=" << v << " in=" << b.inDeg << " rolling out=" << b.rollDeg);
+                // Once rolling again the path is wider than the mirror angle (natural-roll rebound)
+                CHECK(b.rollDeg > b.inDeg + 4.0);
+                CHECK(b.rollDeg < b.inDeg + 16.0);
+                // A shallow ball keeps more speed than a square one
+                CHECK(b.rollRatio > straight.rollRatio);
+            }
+        }
+    }
+}
+
+TEST_CASE("Cushion impacts always release the ball and never add energy, whatever the spin", "[physics][cushion]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    const double m = geom.spec().ballMass;
+    const double I = geom.spec().ballInertia();
+    const double hw = geom.spec().halfWidth();
+    int cases = 0, rehits = 0;
+    for (double v : {0.3, 1.2, 3.0, 6.0})
+        for (double th : {0.0, 40.0, 75.0})
+            for (double sx : {-80.0, 0.0, 80.0})
+                for (double sy : {-60.0, 0.0, 60.0})
+                    for (double sz : {-80.0, 0.0, 80.0}) {
+                        const double t = th * 3.14159265358979323846 / 180.0;
+                        TableState st = emptyTableWithCue(geom, {hw - R - 0.0005, 0.55});
+                        BallState& c = st.balls[kCueBallId];
+                        c.vel = Vec3{std::cos(t), 0.0, -std::sin(t)} * v;
+                        c.angVel = {sx, sy, sz};
+                        ShotTelemetry tel;
+                        tel.reset();
+                        INFO("v=" << v << " th=" << th << " w=(" << sx << "," << sy << "," << sz << ")");
+                        bool everAway = false, penetrated = false, gained = false, lifted = false;
+                        int railHits = 0;
+                        for (int i = 0; i < 120; ++i) {
+                            const BallState& a = st.balls[kCueBallId];
+                            if (a.pocketed) break;
+                            const double e0 = 0.5 * m * a.vel.lengthSq() + 0.5 * I * a.angVel.lengthSq();
+                            const std::size_t ev0 = tel.events.size();
+                            solver.stepFixed(st, tel);
+                            const BallState& b = st.balls[kCueBallId];
+                            if (b.pocketed) break;
+                            for (std::size_t k = ev0; k < tel.events.size(); ++k)
+                                if (tel.events[k].type == ImpactType::BallCushion) ++railHits;
+                            const double e1 = 0.5 * m * b.vel.lengthSq() + 0.5 * I * b.angVel.lengthSq();
+                            everAway = everAway || b.vel.x < -1e-6;
+                            penetrated = penetrated || (std::abs(b.pos.z) < geom.spec().halfLength() - 0.2 && b.pos.x > hw - R + 1e-6);
+                            gained = gained || e1 > e0 * 1.0001 + 1e-9;
+                            lifted = lifted || std::abs(b.vel.y) > 1e-9;
+                        }
+                        CHECK(railHits >= 1);
+                        CHECK(everAway);   // The rail always sends the ball back out
+                        CHECK_FALSE(penetrated);
+                        CHECK_FALSE(gained); // Every step is passive, rail hits included
+                        CHECK_FALSE(lifted);
+                        if (railHits > 1) ++rehits;
+                        ++cases;
+                    }
+    CHECK(cases == 324);
+    CHECK(rehits > 0); // Heavy running spin makes some balls hug the rail and hit it again
 }

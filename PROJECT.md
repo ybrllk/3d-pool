@@ -5,7 +5,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
 
 - **Core Library (`pool_core`, static library — zero Raylib/UI dependency, 100% headless-testable):**
   - `types.hpp`: Double-precision SI meters (`1.0 unit = 1.0 m`, `y = 0` slate top), `Vec2/Vec3/Quat`, `BallState`, `TableSpec` presets, `ShotInput`, `ImpactEvent`, `ShotTelemetry`, `TableState`.
-  - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop shelves behind knuckle tangents, spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
+  - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop holes at WPA shelf depths (corners behind the knuckle tangents, 25-57 mm; side pockets 6 mm behind the nose line, so a ball whose centre is over the hole drops even while touching a jaw), spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
   - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
   - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (JOY Q8 9-ft default + optional 12-ft WPBSA).
   - `ai_player.*`: Seeded deterministic AI (`Easy / Medium / Pro` with lookahead simulation & safety/BIH planner).
@@ -28,7 +28,7 @@ cmake/mingw-w64-x86_64.cmake         # MinGW-w64 Windows x64 toolchain
 src/core/
   types.hpp                          # [M1] Core math, BallState, TableSpec presets, ImpactEvent, ShotTelemetry
   table_geometry.hpp/.cpp            # [M1] JOY Q8 & 12ft parametric geometry, rounded pocket jaws/throats, racks, BIH validation
-  physics_solver.hpp/.cpp            # [M1] 1/240s fixed step + TOI CCD + spin + pockets + aim preview + interpolation
+  physics_solver.hpp/.cpp            # [M1] 1/240s fixed step + TOI CCD + spin + pockets + aim preview + interpolation; cushions/jaws use a stepped nose-contact impact (Mathavan et al. 2010)
   ruleset.hpp                        # [M2] IRuleset, GameRulesetType, PlayMode, AIDifficulty, RulesState, ShotClockState
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
@@ -76,7 +76,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 1 | Fixed-timestep physics + interpolation | `1/240s` accumulator (`dt<=0.05s`) + `pos` lerp & `Quat` slerp rendering | M1, M2, M3 | ORIGINAL_REQUEST Phase 1 |
 | 2 | Swept TOI CCD & zero overlap | Event-driven sphere-sphere/rail/knuckle TOI + interleaved projection passes | M1 | ORIGINAL_REQUEST Phase 1 |
 | 3 | Realistic billiard physics & full English | `0.94–0.96` ball-ball, `0.78–0.85` rail, slide-to-roll cloth, follow/draw/rail-local side/throw/squirt/swerve | M1 | ORIGINAL_REQUEST Phase 1 |
-| 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `82 mm` side rounded jaws, throat walls, back-liner arc, zero jaw/drop overlap, realistic rattle/reject | M1 | ORIGINAL_REQUEST Phase 1 & 2 |
+| 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `82 mm` side rounded jaws, throat walls, back-liner arc, WPA shelf depths (corner drop clear of the jaws; side-pocket hole overlaps the jaw zone, as on a real table), realistic rattle/reject | M1 | ORIGINAL_REQUEST Phase 1 & 2 |
 | 5 | Sleep guards, timeout & zero hot-path allocs | Aligned linear/angular rest thresholds, `35s` shot timeout, `NaN/Inf` guard, pre-reserved vectors/fixed ring buffers, VSync default | M1, M2, M4 | ORIGINAL_REQUEST Phase 1 |
 | 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `2540×1260 mm` play, `2820×1540×850 mm` outer, 6 diamond-faceted gold legs w/ flanged feet & leveling rings | M3 | ORIGINAL_REQUEST Phase 2 |
 | 7 | Espresso apron, black rails, trim & nameplates | Dark mahogany/espresso apron w/ champagne-gold trim & brass cue hooks; satin/gloss black rails w/ gold banding, 18 sight markers & JOY Q8 nameplates | M3 | ORIGINAL_REQUEST Phase 2 |

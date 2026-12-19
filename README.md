@@ -78,7 +78,7 @@ ctest --test-dir build-win -C Release --output-on-failure
 ```
 3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
-        [--view 0..3|hero|cue|orbit|overhead|pocket|legs|side_elevated]
+        [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini] [--overlay pause|controls]
 ```

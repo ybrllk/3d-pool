@@ -73,6 +73,8 @@ private:
     void integrateBallCloth(BallState& ball, double dt) const;
     bool resolveBallBallImpulse(BallState& a, BallState& b, double simTime,
                                 ShotTelemetry* telemetry) const;
+    // Stepped nose-contact impact (cushion rubber and pocket jaws). Returns the normal impulse.
+    double resolveNoseImpact(BallState& ball, const Vec3& n, double h, double rh, double e) const;
     void applyCushionImpulse(BallState& ball, const Vec2& normal,
                              ImpactType impactType, int pocketIdx,
                              bool isBackLiner, double simTime,

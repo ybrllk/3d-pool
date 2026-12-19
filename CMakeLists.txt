@@ -55,6 +55,7 @@ add_library(pool_app_logic STATIC
     src/app/input/aim_helper.cpp
     src/app/input/cursor_policy.cpp
     src/app/input/esc_router.cpp
+    src/app/input/placement_drag.cpp
     src/app/settings_io.cpp
     src/app/launch_options.cpp
     src/app/audio/sfx_synth.cpp

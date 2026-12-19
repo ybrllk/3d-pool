@@ -755,6 +755,106 @@ bool PhysicsSolver::resolveBallBallImpulse(BallState& a, BallState& b, double si
     return true;
 }
 
+// Ball-cushion impact after Mathavan, Jackson & Parkin (2010), "A theoretical analysis of
+// billiard ball dynamics under cushion impacts". The cushion touches the ball at the nose,
+// a height h above the centre, so its push points away from the rail and down into the slate.
+// The impact is integrated in small normal-impulse steps with Coulomb friction at both the
+// nose (muCushion) and the slate (muSlide), so spin, the rebound angle and the post-impact
+// slide come out of the contact mechanics instead of a fixed rule. Compression runs until the
+// nose stops closing; restitution then returns e^2 of the compression work (Stronge's energetic
+// coefficient), so the impact only dissipates (to within one step's friction overshoot).
+// Bounded step count, no allocation, deterministic.
+double PhysicsSolver::resolveNoseImpact(BallState& ball, const Vec3& n, double h, double rh, double e) const {
+    const TableSpec& s = geom_.spec();
+    const double R = s.ballRadius;
+    const double m = s.ballMass;
+    const double I = s.ballInertia();
+    const double muW = s.muCushion;
+    const double muS = s.muSlide;
+    const Vec3 up{0.0, 1.0, 0.0};
+
+    const Vec3 rI = n * (-rh) + up * h;           // Nose contact, relative to the centre
+    const Vec3 nI = (n * rh - up * h) * (1.0 / R); // Cushion push direction (into the ball)
+    const Vec3 rC{0.0, -R, 0.0};                    // Slate contact
+    const double kStick = m / 3.5;                  // Impulse that stops a contact slip (solid sphere)
+
+    Vec3 v = ball.vel;
+    Vec3 w = ball.angVel;
+    auto approachSpeed = [&]() { return -(v + w.cross(rI)).dot(nI); };
+
+    const double a0 = approachSpeed();
+    if (a0 <= kApproachEps) return 0.0;
+    // Frictionless, the approach speed falls by exactly dP/m per step, so compression takes
+    // kSteps steps; friction only bends the spin and tangential velocity. 48 steps match a
+    // 400-step reference to well under 1% on speed and angle at a tenth of the cost.
+    constexpr int kSteps = 48;
+    const double dP = m * a0 / kSteps;
+
+    double total = 0.0, workComp = 0.0, workRest = 0.0;
+    bool compressing = true;
+    for (int i = 0; i < 8 * kSteps; ++i) {
+        const double aBefore = approachSpeed();
+        double step = dP;
+        bool last = false;
+        if (!compressing && aBefore < 0.0) {
+            // Size the final step to return exactly e^2 of the compression work:
+            // work(step) ~= sep * step + step^2 / (2m), with sep = -aBefore.
+            const double remaining = e * e * workComp - workRest;
+            const double sep = -aBefore;
+            const double need = m * (-sep + std::sqrt(sep * sep + 2.0 * std::max(remaining, 0.0) / m));
+            if (need <= dP) {
+                step = need;
+                last = true;
+            }
+        }
+        // Friction at the nose, in the contact's tangent plane
+        const Vec3 vI = v + w.cross(rI);
+        const Vec3 sI = vI - nI * vI.dot(nI);
+        const double sIm = sI.length();
+        Vec3 fI{};
+        if (sIm > 1e-9) fI = sI * (-std::min(muW * step, kStick * sIm) / sIm);
+        // The slate holds the ball down: its normal impulse cancels the vertical push
+        const double dPC = std::max(0.0, step * (h / R) - fI.y);
+        const Vec3 vC = v + w.cross(rC);
+        const Vec3 sC{vC.x, 0.0, vC.z};
+        const double sCm = sC.length();
+        Vec3 fC{};
+        if (sCm > 1e-9) fC = sC * (-std::min(muS * dPC, kStick * sCm) / sCm);
+
+        const Vec3 jI = nI * step + fI;
+        const Vec3 jC = up * dPC + fC;
+        v += (jI + jC) * (1.0 / m);
+        v.y = 0.0; // The ball stays on the slate through the impact
+        w += (rI.cross(jI) + rC.cross(jC)) * (1.0 / I);
+        total += step;
+
+        const double aAfter = approachSpeed();
+        if (compressing) {
+            if (aAfter > 0.0) {
+                workComp += 0.5 * (aBefore + aAfter) * step;
+            } else {
+                // Split the step at the moment the nose stops closing
+                const double frac = aBefore > 0.0 ? aBefore / (aBefore - aAfter) : 0.0;
+                workComp += 0.5 * aBefore * frac * step;
+                workRest += 0.5 * (-aAfter) * (1.0 - frac) * step;
+                compressing = false;
+            }
+        } else {
+            workRest -= 0.5 * (aBefore + aAfter) * step; // Separating: approach speed < 0
+        }
+        // Finish once the work is returned and the nose is opening: slate friction on a
+        // heavily spun ball can pull it back toward the rail mid-restitution.
+        if (!compressing && aAfter < 0.0 && (last || workRest >= e * e * workComp)) break;
+    }
+    // Never leave the ball closing on the rail (the step cap or a spin-dominated contact)
+    const double vOut = v.dot(n);
+    if (vOut < 0.0) v -= n * vOut;
+    ball.vel = v;
+    ball.angVel = w;
+    // Report the impulse a clean impact would carry: the step cap must not inflate audio/rules
+    return std::min(total, m * a0 * (1.0 + e));
+}
+
 void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
                                         ImpactType impactType, int pocketIdx,
                                         bool isBackLiner, double simTime,
@@ -762,11 +862,8 @@ void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
     const double m = s.ballMass;
-    const double I = s.ballInertia();
 
     const Vec3 n{normal.x, 0.0, normal.z};
-    const Vec3 u{0.0, 1.0, 0.0};
-    const Vec3 t{-normal.z, 0.0, normal.x}; // Right-handed basis: t x n = u
 
     // Closing speed into cushion (> 0 when moving toward rail)
     const double vn = -(ball.vel.x * n.x + ball.vel.z * n.z);
@@ -776,11 +873,6 @@ void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
     const double h = std::clamp(s.cushionHeight - R, 0.0, 0.40 * R);
     const double rh = std::sqrt(std::max(0.0, R * R - h * h));
 
-    // Decompose spin into rail-local (t, n, u) frame
-    const double omegaT = ball.angVel.dot(t);
-    const double omegaN = ball.angVel.dot(n);
-    const double omegaU = ball.angVel.dot(u);
-
     // Effective normal restitution (slightly softer at extreme velocity; heavily damped leather back-liner)
     double eEff = 0.35;
     if (!isBackLiner) {
@@ -788,31 +880,15 @@ void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
         eEff = s.eCushion * speedFactor;
     }
 
-    // Normal linear impulse guarantees rebound off rail without penetration
-    const double jn = m * (1.0 + eEff) * vn;
-
-    // Nose-height torque coupling into omega_t with strict energy-passivity clamp
-    const double hOverR = h / R;
-    const double jnSpin = (m * (1.0 + eEff) / (1.0 + 2.5 * hOverR * hOverR)) * (vn + omegaT * h);
-    const double omegaTCand = omegaT - (h * jnSpin) / I;
-
-    const double eInit = 0.5 * m * vn * vn + 0.5 * I * omegaT * omegaT;
-    const double eLinPost = 0.5 * m * (eEff * vn) * (eEff * vn);
-    const double omegaTMax = std::sqrt(std::max(0.0, 2.0 * (eInit - eLinPost) / I));
-    const double omegaTPost = std::clamp(omegaTCand, -omegaTMax, +omegaTMax);
-
-    // Tangential friction impulse at nose contact (-rh * n + h * u)
-    const double vt = (ball.vel.x * t.x + ball.vel.z * t.z) + omegaU * rh + omegaN * h;
-    const double jtMag = std::min(s.muCushion * jn, (2.0 / 7.0) * m * std::abs(vt));
-    const double jt = std::copysign(jtMag, vt);
-
-    ball.vel.x += (jn / m) * n.x - (jt / m) * t.x;
-    ball.vel.z += (jn / m) * n.z - (jt / m) * t.z;
-
-    const double omegaNPost = omegaN - (h * jt) / I;
-    const double omegaUPost = omegaU - (rh * jt) / I;
-    ball.angVel = t * omegaTPost + n * omegaNPost + u * omegaUPost;
-
+    double jn = 0.0; // Normal impulse magnitude, for telemetry and audio
+    if (isBackLiner) {
+        // Leather back-liner: a dead, purely normal knock
+        jn = m * (1.0 + eEff) * vn;
+        ball.vel.x += (jn / m) * n.x;
+        ball.vel.z += (jn / m) * n.z;
+    } else {
+        jn = resolveNoseImpact(ball, n, h, rh, eEff);
+    }
     if (telemetry) {
         if (!isBackLiner && jn > 1e-4) {
             if (ball.id != kCueBallId && ball.id > 0 && ball.id < 32) {

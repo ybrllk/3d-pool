@@ -68,7 +68,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--view") {
             if (!value(v)) return "--view needs a value";
             v = lower(v);
-            if (!oneOf(v, {"0", "1", "2", "3", "hero", "cue", "orbit", "overhead", "pocket", "legs", "side_elevated"}))
+            if (!oneOf(v, {"0", "1", "2", "3", "hero", "cue", "orbit", "overhead", "pocket", "side_pocket", "legs", "side_elevated"}))
                 return "unknown --view '" + v + "'";
             o.view = v;
         } else if (a == "--overlay") {

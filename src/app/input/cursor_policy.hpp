@@ -13,7 +13,7 @@ struct CursorContext {
     bool mouseLookView = false; // Cue Aim or Shot Follow (mouse turns the cue)
     bool canAim = false;        // A human may aim / shoot now
     bool strokeArmed = false;   // Pull-back in progress
-    bool placing = false;       // Ball in hand: the cursor places the ball
+    bool placing = false;       // Ball in hand: relative mouse motion moves the ball
     bool cameraDrag = false;    // RMB camera drag (any view)
     bool freeHeld = false;      // Alt held: free the cursor for the HUD (spin dial, buttons)
 };

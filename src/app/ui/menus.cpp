@@ -233,6 +233,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"E  ·  P", "Shot-clock extension  ·  9-Ball push-out"},
             {"F  ·  F11  ·  Alt+Enter", "Borderless fullscreen"},
             {"F3", "Performance readout (GPU, frame times)"},
+            {"Mouse  ·  arrows  ·  Shift", "Ball in hand: move the cue ball (Shift = fine)"},
             {"M", "Mute"},
             {"Esc", "Pause & settings"},
         };

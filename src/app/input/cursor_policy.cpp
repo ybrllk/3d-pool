@@ -6,7 +6,8 @@ bool CursorPolicy::wantsLock(const CursorContext& c) {
     if (c.automated || !c.focused || !c.playing || c.overlayOpen) return false;
     if (c.cameraDrag) return true;                 // Orbit / look drag never hits the screen edge
     if (c.strokeArmed) return c.mouseLookView || c.canAim; // Never free the cursor mid-stroke
-    if (c.freeHeld || c.placing) return false;
+    if (c.freeHeld) return false;
+    if (c.placing) return true; // Ball in hand moves by relative mouse motion (PlacementDrag)
     return c.mouseLookView && c.canAim;
 }
 

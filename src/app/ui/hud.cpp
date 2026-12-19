@@ -401,7 +401,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         }
         ImGui::End();
     } else if (m.placingCueBall) {
-        pill("##place", m.placementValid ? "Ball in hand: move the cue ball, click to place"
+        pill("##place", m.placementValid ? "Ball in hand: move the mouse or arrows (Shift: fine), click to place"
                                          : "Ball in hand: that spot is not allowed",
              m.placementValid ? ImVec4(0.75f, 0.95f, 0.8f, 1.0f) : ImVec4(1.0f, 0.55f, 0.5f, 1.0f), 18.0f * s);
     }

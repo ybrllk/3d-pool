@@ -75,7 +75,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     perfOverlay_ = opts_.overlay == "perf";
 
     const std::string& v = opts_.view;
-    if (v == "hero" || v == "pocket" || v == "legs" || v == "side_elevated") showcase_ = v;
+    if (v == "hero" || v == "pocket" || v == "side_pocket" || v == "legs" || v == "side_elevated") showcase_ = v;
 }
 
 GameApp::~GameApp() { shutdown(); }
@@ -260,6 +260,10 @@ std::optional<Camera3D> GameApp::showcaseCamera() const {
         c.position = {hx * 0.48f, 0.30f, hz - 0.47f};
         c.target = {hx - 0.01f, 0.02f, hz - 0.03f};
         c.fovy = 38.0f;
+    } else if (showcase_ == "side_pocket") { // Right middle pocket, from the table side
+        c.position = {hx * 0.30f, 0.26f, 0.34f};
+        c.target = {hx + 0.02f, 0.0f, 0.0f};
+        c.fovy = 34.0f;
     } else if (showcase_ == "legs") {
         c.position = {2.4f * k, -0.30f, 2.1f * k};
         c.target = {0.0f, -0.32f, 0.0f};
@@ -510,6 +514,11 @@ void GameApp::handleGameplayInput(double dt) {
     si.mouseAim = showcase_.empty() &&
                   (cam_.mode() == input::CameraMode::CueAim || cam_.mode() == input::CameraMode::ShotFollow) &&
                   !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !overUi;
+    if (humanPlacing()) { // Mouse and arrows move the cue ball, not the aim
+        si.mouseDx = si.mouseDy = 0.0;
+        si.mouseAim = false;
+        si.left = si.right = si.up = si.down = false;
+    }
     const bool canShoot = humanCanShoot() && dragBall_ < 0;
     const auto res = stroke_.update(si, settings_, mc_.table(), mc_.geometry(), canShoot, dt);
     if (res.shot && mc_.executeShot(*res.shot)) eventsSeen_ = 0;
@@ -538,7 +547,27 @@ void GameApp::handleGameplayInput(double dt) {
 
     // ---- Ball in hand ----
     if (humanPlacing()) {
-        if (const auto p = mouseOnSlate(); p && !overUi) placeValid_ = mc_.setCueBallPosition(*p);
+        const BallState& cue = mc_.table().cueBall();
+        if (!wasPlacing_) placeDrag_.begin({cue.pos.x, cue.pos.z});
+        input::PlacementInput pi{};
+        if (cursor_.locked()) { // A free cursor (Alt held) is pointing at the HUD
+            pi.mouseDx = md.x;
+            pi.mouseDy = md.y;
+        }
+        pi.viewportH = static_cast<double>(std::max(1, GetRenderHeight()));
+        const auto& pose = cam_.pose();
+        pi.cameraForward = {pose.target.x - pose.position.x, pose.target.z - pose.position.z};
+        if (kb) {
+            pi.keyX = (IsKeyDown(KEY_RIGHT) ? 1.0 : 0.0) - (IsKeyDown(KEY_LEFT) ? 1.0 : 0.0);
+            pi.keyY = (IsKeyDown(KEY_UP) ? 1.0 : 0.0) - (IsKeyDown(KEY_DOWN) ? 1.0 : 0.0);
+        }
+        pi.dt = dt;
+        pi.precise = shift;
+        const auto& spec = mc_.geometry().spec();
+        const Vec2 target = placeDrag_.update(pi, {spec.halfWidth(), spec.halfLength(), spec.ballRadius});
+        placeValid_ = mc_.setCueBallPosition(target);
+        // The rules may clamp the ball (into the D, behind the head string): follow it
+        if (placeValid_) placeDrag_.follow({cue.pos.x, cue.pos.z});
         if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER))) {
             if (mc_.confirmCueBallPlacement()) {
                 audio_.play(audio::Sfx::UiTick, 0.6, 0.0);
@@ -546,6 +575,8 @@ void GameApp::handleGameplayInput(double dt) {
             }
         }
     }
+
+    wasPlacing_ = humanPlacing();
 
     // ---- Free Practice: Ctrl + drag any ball ----
     if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating) {
@@ -1218,7 +1249,7 @@ int runApp(int argc, char** argv) {
             "%s%s"
             "Usage: 3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
-            "               [--view 0..3|hero|cue|orbit|overhead|pocket|legs|side_elevated]\n"
+            "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
             "               [--overlay pause|controls|perf]\n",

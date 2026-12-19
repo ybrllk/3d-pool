@@ -103,7 +103,9 @@ void TableGeometry::buildGeometry() {
 
     constexpr double kCornerFlareRad = 6.0 * (kPi / 180.0);
     constexpr double kMiddleFlareRad = 4.0 * (kPi / 180.0);
-    constexpr double kJawDropClearance = 0.004; // Guaranteed +4.0 mm non-overlap clearance
+    constexpr double kJawDropClearance = 0.004; // Corners: +4.0 mm non-overlap clearance
+    constexpr double kMiddleShelf = 0.006;      // Side pockets: 6 mm shelf (WPA 0-9.5 mm)
+    constexpr double kMinThroatWall = 0.003;    // Shortest straight jaw facing behind a knuckle
 
     for (int p = 0; p < 6; ++p) {
         const auto& f = frames[p];
@@ -127,12 +129,25 @@ void TableGeometry::buildGeometry() {
         // Mouth center (midpoint between knuckles)
         const Vec2 mouthCenter = toWorld(sK, 0.0);
 
-        // Parametric drop shelf strictly behind knuckle exclusion circles:
-        //   dist(K_+/-, D) == (rk + R) + rDrop + kJawDropClearance
+        // Drop hole. Corners: strictly behind the knuckle exclusion circles,
+        //   dist(K_+/-, D) == (rk + R) + rDrop + kJawDropClearance,
+        // which leaves the WPA corner shelf (25-57 mm from the mouth line to the hole edge).
+        // Middle pockets: the WPA side-pocket shelf is only 0-9.5 mm, so the hole sits right
+        // behind the nose line (s = 0); a ball that reaches the throat drops instead of resting
+        // on a long ledge between the jaws.
         const double rDrop = std::max(0.5 * W - 0.008, R + 0.004);
-        const double dReq = (rk + R) + rDrop + kJawDropClearance;
-        const double axialOffset = std::sqrt(std::max(1e-6, dReq * dReq - wK * wK));
-        const double sD = sK + axialOffset;
+        double sD = 0.0;
+        if (f.isCorner) {
+            const double dReq = (rk + R) + rDrop + kJawDropClearance;
+            const double axialOffset = std::sqrt(std::max(1e-6, dReq * dReq - wK * wK));
+            sD = sK + axialOffset;
+        } else {
+            // ...but never so far forward that the angled throat walls (knuckle tangent at s0,
+            // flared by phi) would run backwards: they need sD - s0 > v0 * tan(phi).
+            const double s0Wall = sK + rk * std::sin(phi);
+            const double v0Wall = wK - rk * std::cos(phi);
+            sD = std::max(kMiddleShelf + rDrop, s0Wall + v0Wall * std::tan(phi) + kMinThroatWall);
+        }
         const Vec2 dropCenter = toWorld(sD, 0.0);
 
         pockets_[p] = {p, mouthCenter, dropCenter, rDrop, f.isCorner, f.u};

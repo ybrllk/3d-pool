@@ -266,7 +266,7 @@ struct TableSpec {
     double blackFromTop = 0.231;     // Black spot at -1.039 m on JOY Q8
 
     // Cushion & Pocket geometry (JOY Q8 tight rounded snooker-cut jaws)
-    double cushionHeight = 0.0400;      // 0.70 * 57.15 mm nose height
+    double cushionHeight = 0.0365;      // WPA nose height: 63.9% of the 57.15 mm ball
     double cornerKnuckleRadius = 0.040; // 40 mm C1-tangent corner knuckle radius
     double cornerMouthWidth = 0.085;    // 85 mm tight JOY Q8 corner pocket opening
     double middleKnuckleRadius = 0.030; // 30 mm C1-tangent side knuckle radius
@@ -281,7 +281,11 @@ struct TableSpec {
     double muSpin = 0.0127;
     double eBallBall = 0.95;      // Ball-ball normal restitution (phenolic resin)
     double muBallBall = 0.055;    // Ball-ball friction (cut & spin throw)
-    double eCushion = 0.82;       // Cushion normal restitution
+    // Cushion: energetic restitution and nose friction for the stepped nose-contact impact
+    // (Mathavan et al. 2010). Calibrated so a rolling ball leaves the rail at ~0.89 of its speed
+    // and, once its old topspin has dragged it back to rolling, keeps ~0.57; angled shots come
+    // off wider than they went in (30 deg -> ~37 deg), as on a real K-66 cushion.
+    double eCushion = 0.92;
     double muCushion = 0.14;      // Cushion tangential friction (running/check side)
     double squirtFactor = 0.024;  // Cue tip squirt/deflection scale
     double swerveFactor = 0.22;   // Elevated-cue swerve coupling scale
@@ -314,9 +318,9 @@ struct TableSpec {
         TableSpec s = joyQ8Heyball();
         s.ballRadius = 0.02625;    // 52.5 mm official snooker ball
         s.ballMass = 0.142;        // 142 g
-        s.cushionHeight = 0.03675; // 0.70 * 52.5 mm nose height
+        s.cushionHeight = 0.03675; // Snooker nose at 7R/5 above the slate (0.70 * 52.5 mm)
         s.eBallBall = 0.945;
-        s.eCushion = 0.80;
+        s.eCushion = 0.88;         // Snooker cushions are a touch deader than pool
         s.muRoll = 0.0115;
         s.cueMass = 0.510;         // ~18 oz ash snooker cue
         s.maxCueSpeed = 7.5;
@@ -340,14 +344,14 @@ struct TableSpec {
         s.baulkFromCushion = 0.737; // 29 in
         s.dRadius = 0.292;          // 11.5 in
         s.blackFromTop = 0.324;     // 12.75 in
-        s.cushionHeight = 0.0365;   // ~0.70 * diameter
+        s.cushionHeight = 0.03675;  // Nose at 7R/5 above the slate (0.70 * diameter)
         s.cornerKnuckleRadius = 0.050;
         s.cornerMouthWidth = 0.086; // 86 mm tournament corner pocket opening
         s.middleKnuckleRadius = 0.045;
         s.middleMouthWidth = 0.089; // 89 mm tournament middle pocket opening
         s.muRoll = 0.0115;
         s.eBallBall = 0.945;
-        s.eCushion = 0.80;
+        s.eCushion = 0.88;
         s.cueMass = 0.510;
         s.maxCueSpeed = 7.5;
         s.isJoyQ8 = false;

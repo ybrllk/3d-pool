@@ -7,6 +7,7 @@
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
+#include "app/input/placement_drag.hpp"
 #include "app/perf_stats.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/launch_options.hpp"
@@ -786,7 +787,8 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     }
     {
         LaunchOptions o;
-        CHECK(parse({"--overlay", "perf"}, o).empty());
+        CHECK(parse({"--overlay", "perf", "--view", "side_pocket"}, o).empty());
+        CHECK(o.view == "side_pocket");
         CHECK(o.overlay == "perf");
     }
     LaunchOptions bad;
@@ -821,10 +823,16 @@ TEST_CASE("Cursor locks for mouse-look aiming and frees for pointing", "[cursor]
     CHECK_FALSE(with([](CursorContext& c) { c.automated = true; }));    // E2E / screenshots
     CHECK_FALSE(with([](CursorContext& c) { c.mouseLookView = false; })); // Orbit / Top-Down point-aim
     CHECK_FALSE(with([](CursorContext& c) { c.canAim = false; }));      // Shot running / AI turn
+    CHECK(with([](CursorContext& c) {
+        c.canAim = false;
+        c.mouseLookView = false;
+        c.placing = true;
+    })); // Ball in hand moves by relative motion in every view: no screen edge
     CHECK_FALSE(with([](CursorContext& c) {
         c.canAim = false;
         c.placing = true;
-    })); // Ball in hand is placed with the cursor
+        c.freeHeld = true;
+    })); // Alt still frees the cursor for the HUD
     // Mid-stroke the lock holds even if Alt is pressed
     CHECK(with([](CursorContext& c) {
         c.strokeArmed = true;
@@ -933,4 +941,74 @@ TEST_CASE("Esc has exactly one owner each press", "[esc]") {
         CHECK(a == (i % 2 == 0 ? EscAction::Pause : EscAction::Resume));
         c.paused = a == EscAction::Pause;
     }
+}
+
+TEST_CASE("Ball in hand moves by a fixed distance per pixel, whatever the view", "[placement]") {
+    using snooker::input::PlacementBounds;
+    using snooker::input::PlacementDrag;
+    using snooker::input::PlacementInput;
+    const PlacementBounds b{0.63, 1.27, 0.028575};
+    PlacementDrag d;
+    d.begin({0.0, 0.5});
+
+    // Camera looking down the table (-z): mouse right moves +x, mouse up moves -z.
+    PlacementInput in{};
+    in.viewportH = 1000.0;
+    in.cameraForward = {0.0, -1.0};
+    in.mouseDx = 100.0;
+    Vec2 t = d.update(in, b);
+    CHECK(t.x == Approx(100.0 * PlacementDrag::kMetersPerScreen / 1000.0));
+    CHECK(t.z == Approx(0.5));
+    in.mouseDx = 0.0;
+    in.mouseDy = -100.0;
+    t = d.update(in, b);
+    CHECK(t.z == Approx(0.5 - 0.055));
+
+    // One pixel is well under a millimetre at 1080p: no more jumps from low views.
+    d.begin({0.0, 0.0});
+    in = PlacementInput{};
+    in.viewportH = 1080.0;
+    in.mouseDx = 1.0;
+    CHECK(d.update(in, b).x < 0.001);
+
+    // Shift: 0.15x
+    d.begin({0.0, 0.0});
+    in.mouseDx = 200.0;
+    const double coarse = d.update(in, b).x;
+    d.begin({0.0, 0.0});
+    in.precise = true;
+    CHECK(d.update(in, b).x == Approx(coarse * PlacementDrag::kPrecise));
+
+    // Camera-relative: looking along +x, mouse up moves +x and mouse right moves +z.
+    d.begin({0.0, 0.0});
+    in = PlacementInput{};
+    in.viewportH = 1000.0;
+    in.cameraForward = {3.0, 0.0}; // Not normalised on purpose
+    in.mouseDy = -100.0;
+    in.mouseDx = 50.0;
+    t = d.update(in, b);
+    CHECK(t.x == Approx(0.055));
+    CHECK(t.z == Approx(0.0275));
+
+    // Arrow keys nudge at a fixed speed
+    d.begin({0.0, 0.0});
+    in = PlacementInput{};
+    in.cameraForward = {0.0, -1.0};
+    in.keyX = 1.0;
+    in.dt = 0.5;
+    CHECK(d.update(in, b).x == Approx(PlacementDrag::kKeySpeed * 0.5));
+
+    // Never past the cushions, and following a rules clamp resets the target
+    d.begin({0.6, 1.2});
+    in = PlacementInput{};
+    in.viewportH = 1000.0;
+    in.mouseDx = 5000.0;
+    in.mouseDy = -50000.0;
+    in.cameraForward = {0.0, 1.0};
+    t = d.update(in, b);
+    CHECK(t.x == Approx(-(0.63 - 0.028575))); // Looking +z, screen right is -x
+    CHECK(t.z == Approx(1.27 - 0.028575));
+    d.follow({0.1, 0.9});
+    CHECK(d.target().x == Approx(0.1));
+    CHECK(d.target().z == Approx(0.9));
 }
