@@ -24,6 +24,25 @@ struct FramePips {
 };
 FramePips framePips(PlayMode play, int bestOf, int framesWon);
 
+// Home screen: a column on the left over the live table (the table stays in view on the right).
+struct StartMenuLayout {
+    float x = 0.0f, y = 0.0f; // Top-left of the column
+    float width = 0.0f;
+    float titleH = 0.0f;      // Title block
+    float cardH = 0.0f;       // One game card
+    float gap = 0.0f;         // Between cards and rows
+    float rowH = 0.0f;        // A labelled option row (label + buttons)
+    float playH = 0.0f;       // PLAY button
+    float footerH = 0.0f;
+    bool compact = false;     // Short windows: slimmer cards
+    // Three cards, up to three option rows (opponent, AI level or table, match), PLAY, footer
+    float height() const { return titleH + 3.0f * cardH + 4.0f * gap + 3.0f * rowH + playH + gap + footerH; }
+};
+StartMenuLayout startMenuLayout(float displayW, float displayH, float scale);
+
+// One line under each game card's name.
+const char* modeBlurb(GameRulesetType mode);
+
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.
 std::string strokeHint(bool pushThrough, bool cursorLocked);

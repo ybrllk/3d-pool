@@ -1,5 +1,7 @@
 #include "app/ui/menus.hpp"
 
+#include "app/ui/hud_layout.hpp"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -51,65 +53,155 @@ constexpr ImGuiWindowFlags kPanelFlags = ImGuiWindowFlags_NoDecoration | ImGuiWi
 
 } // namespace
 
+namespace {
+
+ImU32 col(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
+
+void centredText(ImDrawList* dl, ImFont* font, float size, ImVec2 c, ImU32 colour, const char* text) {
+    const ImVec2 ts = font->CalcTextSizeA(size, 1e9f, 0.0f, text);
+    dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), colour, text);
+}
+
+// The game's ball on each card: the 8, the 9 (yellow stripe) and a snooker red.
+void drawModeBall(ImDrawList* dl, ImFont* font, ImVec2 c, float r, GameRulesetType mode) {
+    dl->AddCircleFilled(ImVec2(c.x + r * 0.10f, c.y + r * 0.16f), r * 1.02f, col(0, 0, 0, 90), 40); // Shadow
+    if (mode == GameRulesetType::Heyball) {
+        dl->AddCircleFilled(c, r, col(20, 20, 23), 40);
+    } else if (mode == GameRulesetType::NineBall) {
+        dl->AddCircleFilled(c, r, col(242, 238, 228), 40);
+        dl->PushClipRect(ImVec2(c.x - r, c.y - r * 0.56f), ImVec2(c.x + r, c.y + r * 0.56f), true);
+        dl->AddCircleFilled(c, r, col(240, 190, 40), 40);
+        dl->PopClipRect();
+    } else {
+        dl->AddCircleFilled(c, r, col(178, 26, 30), 40);
+    }
+    if (mode != GameRulesetType::Snooker) {
+        dl->AddCircleFilled(c, r * 0.46f, col(246, 243, 236), 32);
+        centredText(dl, font, r * 0.62f, c, col(24, 22, 20), mode == GameRulesetType::Heyball ? "8" : "9");
+    }
+    dl->AddCircleFilled(ImVec2(c.x - r * 0.38f, c.y - r * 0.42f), r * 0.20f, col(255, 255, 255, 70), 20);
+}
+
+} // namespace
+
 MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
-    const float W = 560.0f * s;
-    centreNext(ImVec2(W, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.88f);
-    if (ImGui::Begin("##start", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
-        if (gui.display()) ImGui::PushFont(gui.display());
-        ImGui::TextUnformatted("3D POOL");
-        if (gui.display()) ImGui::PopFont();
-        ImGui::SameLine();
-        ImGui::TextDisabled("JOY Q8 Gold-Leg  ·  Tournament Edition");
-        ImGui::Separator();
-        const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+    const ImVec2 disp = ImGui::GetIO().DisplaySize;
+    const StartMenuLayout L = startMenuLayout(disp.x, disp.y, s);
+    ImFont* body = gui.body() ? gui.body() : ImGui::GetFont();
+    ImFont* display = gui.display() ? gui.display() : body;
 
-        heading("GAME");
-        int mode = static_cast<int>(c.mode);
-        const char* modes[] = {"Heyball", "9-Ball", "Snooker"};
-        if (segmented("mode", mode, modes, 3, inner)) c.mode = static_cast<GameRulesetType>(mode);
+    // A dark wash behind the column that fades out toward the table on the right
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    const float solid = L.x + L.width + 40.0f * s;
+    const float fade = 260.0f * s;
+    bg->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(solid, disp.y), col(7, 8, 10, 228));
+    bg->AddRectFilledMultiColor(ImVec2(solid, 0.0f), ImVec2(solid + fade, disp.y), col(7, 8, 10, 228),
+                                col(7, 8, 10, 0), col(7, 8, 10, 0), col(7, 8, 10, 228));
 
-        heading("PLAY");
-        // Display order: 2 Players, vs AI, Practice (enum order differs)
+    ImGui::SetNextWindowPos(ImVec2(L.x, L.y), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(L.width, 0.0f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * s, L.gap));
+    if (ImGui::Begin("##start", nullptr,
+                     kPanelFlags | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoScrollbar)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float W = L.width;
+
+        // Title
+        {
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            const float ts = (L.compact ? 50.0f : 64.0f) * s;
+            dl->AddText(display, ts, p, col(244, 236, 218), "3D POOL");
+            dl->AddText(body, 13.0f * s, ImVec2(p.x + 3.0f * s, p.y + ts + 4.0f * s), col(222, 184, 110),
+                        "JOY  TOURNAMENT  EDITION");
+            ImGui::Dummy(ImVec2(W, L.titleH - L.gap));
+        }
+
+        // Game cards
+        const GameRulesetType modes[3] = {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker};
+        const char* names[3] = {"Heyball", "9-Ball", "Snooker"};
+        for (int i = 0; i < 3; ++i) {
+            ImGui::PushID(i);
+            const ImVec2 p0 = ImGui::GetCursorScreenPos();
+            const ImVec2 p1(p0.x + W, p0.y + L.cardH);
+            if (ImGui::InvisibleButton("card", ImVec2(W, L.cardH))) c.mode = modes[i];
+            const bool hov = ImGui::IsItemHovered();
+            const bool sel = c.mode == modes[i];
+            const float rr = 12.0f * s;
+            dl->AddRectFilled(p0, p1, sel ? col(40, 32, 18, 240) : (hov ? col(30, 32, 36, 236) : col(17, 19, 22, 226)), rr);
+            dl->AddRect(p0, p1, sel ? col(222, 184, 110) : col(255, 255, 255, hov ? 50 : 24), rr, 0,
+                        sel ? 1.6f * s : 1.0f);
+            const float r = std::min(26.0f * s, L.cardH * 0.32f);
+            const ImVec2 bc(p0.x + 22.0f * s + r, p0.y + L.cardH * 0.5f);
+            drawModeBall(dl, body, bc, r, modes[i]);
+            const float tx = bc.x + r + 20.0f * s;
+            const float nameSize = (L.compact ? 22.0f : 26.0f) * s;
+            const float blurbSize = 13.0f * s;
+            const float blockH = nameSize + 4.0f * s + blurbSize;
+            const float ty = p0.y + (L.cardH - blockH) * 0.5f;
+            dl->AddText(display, nameSize, ImVec2(tx, ty), sel ? col(244, 214, 150) : col(232, 228, 218), names[i]);
+            dl->AddText(body, blurbSize, ImVec2(tx, ty + nameSize + 4.0f * s), col(160, 154, 140), modeBlurb(modes[i]));
+            if (sel) centredText(dl, body, 18.0f * s, ImVec2(p1.x - 26.0f * s, bc.y), col(222, 184, 110), ">");
+            ImGui::PopID();
+        }
+        ImGui::Dummy(ImVec2(W, 0.0f));
+
+        // Options
+        heading("OPPONENT");
         int play = c.play == PlayMode::Local2Player ? 0 : (c.play == PlayMode::VsAI ? 1 : 2);
-        const char* plays[] = {"2 Players", "vs AI", "Free Practice"};
-        if (segmented("play", play, plays, 3, inner))
+        const char* plays[] = {"2 Players", "vs AI", "Practice"};
+        if (segmented("play", play, plays, 3, W))
             c.play = play == 0 ? PlayMode::Local2Player : (play == 1 ? PlayMode::VsAI : PlayMode::FreePractice);
-
         if (c.play == PlayMode::VsAI) {
             heading("AI LEVEL");
             int ai = static_cast<int>(c.ai);
             const char* ais[] = {"Easy", "Medium", "Pro"};
-            if (segmented("ai", ai, ais, 3, inner)) c.ai = static_cast<AIDifficulty>(ai);
-        }
-        if (c.mode == GameRulesetType::Snooker) {
+            if (segmented("ai", ai, ais, 3, W)) c.ai = static_cast<AIDifficulty>(ai);
+        } else if (c.mode == GameRulesetType::Snooker) {
             heading("TABLE");
             int t = static_cast<int>(c.table);
-            const char* tables[] = {"JOY Q8 9-ft", "WPBSA 12-ft"};
-            if (segmented("table", t, tables, 2, inner)) c.table = static_cast<TableSizeOption>(t);
+            const char* tables[] = {"JOY 9-ft", "WPBSA 12-ft"};
+            if (segmented("table", t, tables, 2, W)) c.table = static_cast<TableSizeOption>(t);
         }
         if (c.play != PlayMode::FreePractice) {
             heading("MATCH");
             int bo = c.bestOf == 1 ? 0 : (c.bestOf == 3 ? 1 : (c.bestOf == 5 ? 2 : 3));
-            const char* bos[] = {"Best of 1", "Best of 3", "Best of 5", "Best of 9"};
-            if (segmented("bestof", bo, bos, 4, inner)) c.bestOf = bo == 0 ? 1 : (bo == 1 ? 3 : (bo == 2 ? 5 : 9));
-            if (c.mode != GameRulesetType::Snooker) ImGui::Checkbox("45 s shot clock (one 30 s extension per rack)", &c.shotClock);
+            const char* bos[] = {"1 frame", "Best of 3", "Best of 5", "Best of 9"};
+            if (segmented("bestof", bo, bos, 4, W)) c.bestOf = bo == 0 ? 1 : (bo == 1 ? 3 : (bo == 2 ? 5 : 9));
+            if (c.mode != GameRulesetType::Snooker) ImGui::Checkbox("45 s shot clock  (one 30 s extension a rack)", &c.shotClock);
         }
-        ImGui::Spacing();
-        ImGui::Separator();
-        ImGui::Spacing();
-        if (ImGui::Button("START", ImVec2(inner * 0.62f, 46.0f * s))) a.startMatch = true;
+
+        // PLAY
+        ImGui::Dummy(ImVec2(W, 2.0f * s));
+        {
+            const ImVec2 p0 = ImGui::GetCursorScreenPos();
+            const ImVec2 p1(p0.x + W, p0.y + L.playH);
+            if (ImGui::InvisibleButton("play", ImVec2(W, L.playH))) a.startMatch = true;
+            const bool hov = ImGui::IsItemHovered();
+            dl->AddRectFilled(p0, p1, hov ? col(236, 200, 128) : col(222, 184, 110), 12.0f * s);
+            centredText(dl, display, (L.compact ? 26.0f : 30.0f) * s, ImVec2((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f),
+                        col(26, 20, 10), "PLAY");
+            const char* enter = "Enter";
+            const ImVec2 es = body->CalcTextSizeA(12.0f * s, 1e9f, 0.0f, enter);
+            dl->AddText(body, 12.0f * s, ImVec2(p1.x - es.x - 18.0f * s, (p0.y + p1.y) * 0.5f - es.y * 0.5f),
+                        col(26, 20, 10, 150), enter);
+        }
+
+        // Footer
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1, 1, 1, 0.08f));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.72f, 0.69f, 0.62f, 1.0f));
+        if (ImGui::Button("Controls")) a.showControls = true;
         ImGui::SameLine();
-        if (ImGui::Button("Controls", ImVec2(inner * 0.19f, 46.0f * s))) a.showControls = true;
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.12f, 0.10f, 0.9f));
-        if (ImGui::Button("Quit", ImVec2(-1.0f, 46.0f * s))) a.quit = true;
-        ImGui::PopStyleColor();
+        if (ImGui::Button("Quit")) a.quit = true;
+        ImGui::PopStyleColor(3);
         if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.startMatch = true;
     }
     ImGui::End();
+    ImGui::PopStyleVar(2);
     return a;
 }
 

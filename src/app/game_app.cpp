@@ -928,7 +928,8 @@ void GameApp::renderScene() {
         box.topY = light.canopyCenter.y + 0.11; // Frame depth and its offset above the panel
         box.halfX = light.canopyHalf.x + 0.05; // Plus the frame rim
         box.halfZ = light.canopyHalf.y + 0.05;
-        f.hideCanopy = (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
+        f.hideCanopy = screen_ == Screen::Start || // The home screen frames the table, not the lamp
+                       (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
                        input::canopyBlocksTable(cam_.pose(), box, mc_.geometry().spec().halfWidth(),
                                                 mc_.geometry().spec().halfLength());
     }

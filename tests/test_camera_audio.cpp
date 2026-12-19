@@ -829,6 +829,25 @@ TEST_CASE("HUD banner drops stale placement hints and uses player names", "[ui]"
           "Player 2 to shoot - lowest ball is the 3");
 }
 
+TEST_CASE("Home screen: the menu column fits beside the table at common sizes", "[ui]") {
+    struct Size {
+        float w, h, scale;
+    };
+    for (const Size sz : {Size{1280, 720, 1.0f}, Size{1366, 768, 1.0f}, Size{1600, 900, 1.0f},
+                          Size{1920, 1080, 1.25f}, Size{2560, 1440, 1.5f}, Size{3840, 2160, 2.0f}}) {
+        CAPTURE(sz.w, sz.h, sz.scale);
+        const ui::StartMenuLayout l = ui::startMenuLayout(sz.w, sz.h, sz.scale);
+        CHECK(l.x + l.width <= sz.w * 0.5f); // The right half of the screen shows the table
+        CHECK(l.y >= 0.0f);
+        CHECK(l.y + l.height() <= sz.h);    // PLAY and the footer stay on screen
+        CHECK(l.cardH >= 56.0f * sz.scale); // Cards stay comfortably clickable
+    }
+    CHECK(ui::startMenuLayout(1280, 720, 1.0f).compact);
+    CHECK_FALSE(ui::startMenuLayout(1920, 1080, 1.0f).compact);
+    CHECK(std::string(ui::modeBlurb(GameRulesetType::Heyball)).find("Chinese 8-ball") != std::string::npos);
+    CHECK(std::string(ui::modeBlurb(GameRulesetType::NineBall)) != ui::modeBlurb(GameRulesetType::Snooker));
+}
+
 TEST_CASE("Corner-card HUD: match line, frame pips and the stroke hint", "[ui]") {
     using namespace snooker::ui;
     CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, "Open table") ==

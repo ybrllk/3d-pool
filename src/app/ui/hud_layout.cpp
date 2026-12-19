@@ -82,4 +82,36 @@ int powerBand(double power) {
     return 0;
 }
 
+StartMenuLayout startMenuLayout(float displayW, float displayH, float scale) {
+    StartMenuLayout l{};
+    const float s = scale;
+    l.width = std::min(460.0f * s, displayW * 0.42f);
+    l.x = std::max(40.0f * s, displayW * 0.05f);
+    l.titleH = 104.0f * s;
+    l.cardH = 84.0f * s;
+    l.gap = 12.0f * s;
+    l.rowH = 62.0f * s;
+    l.playH = 62.0f * s;
+    l.footerH = 36.0f * s;
+    if (l.height() > displayH * 0.92f) { // Short window: slimmer cards and title
+        l.compact = true;
+        l.cardH = 62.0f * s;
+        l.titleH = 80.0f * s;
+        l.rowH = 56.0f * s;
+        l.playH = 52.0f * s;
+        l.gap = 8.0f * s;
+    }
+    l.y = std::max(24.0f * s, (displayH - l.height()) * 0.5f);
+    return l;
+}
+
+const char* modeBlurb(GameRulesetType mode) {
+    switch (mode) {
+        case GameRulesetType::Heyball: return "Chinese 8-ball  ·  Joy rules  ·  85 mm pockets";
+        case GameRulesetType::NineBall: return "WPA rules  ·  push-out  ·  three-foul rule";
+        case GameRulesetType::Snooker: return "22 balls  ·  free ball  ·  9-ft or 12-ft table";
+    }
+    return "";
+}
+
 } // namespace snooker::ui
