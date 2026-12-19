@@ -1,0 +1,98 @@
+#include "app/launch_options.hpp"
+
+#include <cctype>
+#include <cstdlib>
+#include <initializer_list>
+
+namespace snooker::app {
+
+namespace {
+std::string lower(std::string s) {
+    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+} // namespace
+
+std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
+    auto oneOf = [](const std::string& v, std::initializer_list<const char*> ok) {
+        for (const char* k : ok)
+            if (v == k) return true;
+        return false;
+    };
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        auto value = [&](std::string& out) -> bool {
+            if (i + 1 >= argc) return false;
+            out = argv[++i];
+            return true;
+        };
+        auto number = [&](int& out) -> bool {
+            std::string v;
+            if (!value(v)) return false;
+            char* end = nullptr;
+            const long n = std::strtol(v.c_str(), &end, 10);
+            if (end == v.c_str() || *end != '\0' || n < 64 || n > 16384) return false;
+            out = static_cast<int>(n);
+            return true;
+        };
+        std::string v;
+        if (a == "--nomenu") o.noMenu = true;
+        else if (a == "--no-audio") o.noAudio = true;
+        else if (a == "--e2e-suite") o.e2eSuite = true;
+        else if (a == "--mode") {
+            if (!value(v)) return "--mode needs a value";
+            v = lower(v);
+            if (v == "nineball" || v == "9-ball") v = "9ball";
+            if (!oneOf(v, {"heyball", "9ball", "snooker"})) return "unknown --mode '" + v + "'";
+            o.mode = v;
+        } else if (a == "--table") {
+            if (!value(v)) return "--table needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"joyq8", "wpbsa12"})) return "unknown --table '" + v + "'";
+            o.table = v;
+        } else if (a == "--play") {
+            if (!value(v)) return "--play needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"2p", "ai", "practice"})) return "unknown --play '" + v + "'";
+            o.play = v;
+        } else if (a == "--ai") {
+            if (!value(v)) return "--ai needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"easy", "medium", "pro"})) return "unknown --ai '" + v + "'";
+            o.ai = v;
+        } else if (a == "--quality") {
+            if (!value(v)) return "--quality needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"low", "medium", "high", "ultra"})) return "unknown --quality '" + v + "'";
+            o.quality = v;
+        } else if (a == "--view") {
+            if (!value(v)) return "--view needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"0", "1", "2", "3", "hero", "cue", "orbit", "overhead", "pocket", "legs", "side_elevated"}))
+                return "unknown --view '" + v + "'";
+            o.view = v;
+        } else if (a == "--overlay") {
+            if (!value(v)) return "--overlay needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"pause", "controls"})) return "unknown --overlay '" + v + "'";
+            o.overlay = v;
+        } else if (a == "--width") {
+            if (!number(o.width)) return "--width needs a number";
+        } else if (a == "--height") {
+            if (!number(o.height)) return "--height needs a number";
+        } else if (a == "--screenshot") {
+            if (!value(o.screenshot)) return "--screenshot needs a path";
+        } else if (a == "--telemetry-out") {
+            if (!value(o.telemetryOut)) return "--telemetry-out needs a path";
+        } else if (a == "--settings") {
+            if (!value(o.settingsPath)) return "--settings needs a path";
+        } else if (a == "--help" || a == "-h") {
+            return "help";
+        } else {
+            return "unknown option '" + a + "'";
+        }
+    }
+    return {};
+}
+
+} // namespace snooker::app

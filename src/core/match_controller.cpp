@@ -171,6 +171,7 @@ void MatchController::update(double frameDt) {
             prevStep_ = table_;
             const bool moving =
                 physics_->stepFixed(table_, &telemetry_, touchingBallId_, touchingInitPos_);
+            ++fixedStepsTotal_;
             shotTime_ += kStep;
             if (++stepsSinceRecord_ >= kStepsPerRecord) {
                 stepsSinceRecord_ = 0;

@@ -33,7 +33,9 @@ void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY
     const Surface wall{{24, 24, 28, 255}, 0.92f, 0.0f};
     const Surface wallPanel{{34, 33, 38, 255}, 0.75f, 0.0f};
     const Surface ceiling{{10, 10, 12, 255}, 0.95f, 0.0f};
-    const Surface metal{{18, 18, 20, 255}, 0.38f, 0.7f};
+    // Satin graphite powder-coat: reads as a lit fixture from above instead of a black slab
+    const Surface metal{{56, 56, 60, 255}, 0.55f, 0.0f};
+    const Surface trimGold{{196, 158, 82, 255}, 0.32f, 1.0f};
     const Surface chrome{{170, 170, 176, 255}, 0.2f, 1.0f};
 
     const float W = 7.5f, L = 9.0f, H = 4.6f; // Half width, half length, height of the room
@@ -76,6 +78,12 @@ void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY
     MeshBuilder frame;
     const float rim = 0.05f, depth = 0.10f;
     frame.box({c.x, c.y + depth * 0.5f + 0.004f, c.z}, {hx + rim, depth * 0.5f, hz + rim}, metal);
+    // Brushed-gold band around the canopy's lower edge, matching the table's gold accents
+    const float bandY = c.y + 0.012f, bandH = 0.008f;
+    frame.box({c.x, bandY, c.z - hz - rim - 0.002f}, {hx + rim + 0.002f, bandH, 0.002f}, trimGold);
+    frame.box({c.x, bandY, c.z + hz + rim + 0.002f}, {hx + rim + 0.002f, bandH, 0.002f}, trimGold);
+    frame.box({c.x - hx - rim - 0.002f, bandY, c.z}, {0.002f, bandH, hz + rim + 0.002f}, trimGold);
+    frame.box({c.x + hx + rim + 0.002f, bandY, c.z}, {0.002f, bandH, hz + rim + 0.002f}, trimGold);
     const float barY = c.y - 0.006f;
     for (int i = 1; i < 4; ++i) {
         const float x = c.x - hx + 2.0f * hx * i / 4.0f;

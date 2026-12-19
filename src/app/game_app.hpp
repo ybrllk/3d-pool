@@ -1,0 +1,115 @@
+#pragma once
+
+#include "app/app_settings.hpp"
+#include "app/audio/audio_engine.hpp"
+#include "app/launch_options.hpp"
+#include "app/input/camera_rig.hpp"
+#include "app/input/stroke_controller.hpp"
+#include "app/renderer/scene_renderer.hpp"
+#include "app/ui/hud.hpp"
+#include "app/ui/imgui_raylib.hpp"
+#include "app/ui/menus.hpp"
+#include "app/ui/toast_queue.hpp"
+#include "app/window_manager.hpp"
+#include "core/match_controller.hpp"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace snooker::app {
+
+class GameApp {
+public:
+    explicit GameApp(LaunchOptions opts);
+    ~GameApp();
+    GameApp(const GameApp&) = delete;
+    GameApp& operator=(const GameApp&) = delete;
+
+    int run();
+
+private:
+    friend class E2ESuite;
+
+    enum class Screen { Start, Playing };
+
+    // ---- lifecycle ----
+    bool initWindowAndRenderer();
+    void shutdown();
+    void startMatch(const ui::StartChoice& c);
+    void rebuildScene();
+    void applyQuality();
+    void saveSettingsIfDirty();
+
+    // ---- per frame ----
+    void frame(double dt, bool deterministic);
+    void handleGlobalKeys();
+    void handleGameplayInput(double dt);
+    void updateCamera(double dt);
+    void processAudio();
+    void postShotFeedback();
+    ui::HudModel buildHud() const;
+    void drawUi();
+    void renderScene();
+    void syncViewport();
+
+    // ---- helpers ----
+    Camera3D raylibCamera() const;
+    std::optional<Vec2> mouseOnSlate() const;
+    input::CameraContext cameraContext() const;
+    const TableState& displayTable() const;
+    bool humanCanShoot() const;
+    bool humanPlacing() const;
+    void autoPlaceCueBall();
+    void aimAtRack();
+    double panFor(const Vec3& p) const;
+    void toast(const std::string& t, ui::ToastKind k = ui::ToastKind::Info, double life = 3.0) { toasts_.push(t, k, life); }
+    std::optional<Camera3D> showcaseCamera() const;
+
+    LaunchOptions opts_;
+    AppSettings settings_{};
+    bool settingsDirty_ = false;
+
+    MatchController mc_;
+    ui::StartChoice choice_{};
+    renderer::SceneRenderer scene_;
+    input::CameraRig cam_;
+    input::StrokeController stroke_;
+    audio::AudioEngine audio_;
+    WindowManager window_;
+    ui::ImGuiRaylibBackend gui_;
+    ui::Hud hud_;
+    ui::Menus menus_;
+    ui::ToastQueue toasts_;
+
+    Screen screen_ = Screen::Playing;
+    bool paused_ = false;
+    bool showControls_ = false;
+    bool quit_ = false;
+    bool sceneReady_ = false;
+    std::string showcase_;           // Fixed presentation view until the user takes the camera
+    int lastViewportW_ = 0, lastViewportH_ = 0;
+    bool suppressMouse_ = false;
+    bool rmbCameraDrag_ = false;
+    int dragBall_ = -1;
+    bool placeValid_ = true;
+    bool hudFullscreenRequest_ = false;
+    TurnPhase prevPhase_ = TurnPhase::Aiming;
+    std::size_t eventsSeen_ = 0;
+    std::size_t replayEventIdx_ = 0;
+    double prevClock_ = 1e9;
+    double startOrbitYaw_ = 0.0;
+    double fpsTimer_ = 0.0;
+    int fpsFrames_ = 0, fps_ = 0;
+    std::vector<double> frameMs_;
+    input::CameraInput camInput_{};
+    bool pendingCancel_ = false;
+    bool scriptedInput_ = false;     // E2E drives the stroke controller directly
+    std::string captureNow_;         // Screenshot path to grab before the buffer swap
+    bool prevTableOpen_ = true;
+    int framesRun_ = 0;
+};
+
+int runApp(int argc, char** argv);
+
+} // namespace snooker::app

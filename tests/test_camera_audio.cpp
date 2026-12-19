@@ -3,14 +3,20 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "app/audio/sfx_synth.hpp"
+#include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/input/stroke_controller.hpp"
+#include "app/launch_options.hpp"
 #include "app/settings_io.hpp"
+#include "app/ui/toast_queue.hpp"
+#include "app/ui/banner_text.hpp"
 #include "app/window_policy.hpp"
 #include "core/table_geometry.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 using namespace snooker;
 using namespace snooker::input;
@@ -104,6 +110,43 @@ TEST_CASE("Camera transition is smooth, not a cut", "[camera]") {
     CHECK((afterOne - start).length() < 0.3 * total);
 }
 
+TEST_CASE("Long camera swings ease over time and never whip", "[camera]") {
+    // Free Orbit on the far side, then Top-Down: a big yaw + pitch + dolly swing
+    auto run = [](double dt, double seconds, double* maxStepPerSixtieth) {
+        CameraRig rig;
+        rig.setMode(CameraMode::FreeOrbit);
+        rig.update(ctxAt(), CameraInput{620.0, 0.0, -3.0}, 1.0 / 60.0); // swing round, pull back
+        rig.snap(ctxAt());
+        rig.setMode(CameraMode::TopDown);
+        REQUIRE(rig.transitioning());
+        Vec3 prev = rig.pose().position;
+        const int n = static_cast<int>(std::lround(seconds / dt));
+        double maxStep = 0.0;
+        for (int i = 0; i < n; ++i) {
+            rig.update(ctxAt(), {}, dt);
+            maxStep = std::max(maxStep, (rig.pose().position - prev).length());
+            prev = rig.pose().position;
+        }
+        if (maxStepPerSixtieth) *maxStepPerSixtieth = maxStep * (1.0 / 60.0) / dt;
+        return rig;
+    };
+    double step60 = 0.0;
+    const CameraRig a = run(1.0 / 60.0, 0.7, &step60);
+    const CameraRig b = run(1.0 / 240.0, 0.7, nullptr);
+    CHECK(step60 < 0.35);                       // Peak eye speed stays under ~21 m/s
+    CHECK(a.pose().position.x == Approx(b.pose().position.x).margin(1e-6));
+    CHECK(a.pose().position.y == Approx(b.pose().position.y).margin(1e-6));
+    CHECK(a.pose().position.z == Approx(b.pose().position.z).margin(1e-6));
+    const CameraRig done = run(1.0 / 60.0, 1.5, nullptr);
+    CHECK_FALSE(done.transitioning());
+    CHECK(done.pitch() == Approx(89.0 * kPi / 180.0).margin(1e-9));
+    // Switching to the mode already active starts nothing
+    CameraRig same;
+    same.snap(ctxAt());
+    same.setMode(same.mode());
+    CHECK_FALSE(same.transitioning());
+}
+
 TEST_CASE("Camera yaw takes the shortest way around", "[camera]") {
     CHECK(CameraRig::angleDelta(kPi - 0.01, -kPi + 0.01) == Approx(0.02).margin(1e-9));
     CHECK(CameraRig::angleDelta(-kPi + 0.01, kPi - 0.01) == Approx(-0.02).margin(1e-9));
@@ -177,8 +220,27 @@ TEST_CASE("Top-down view frames the whole cabinet for the window aspect", "[came
                 REQUIRE(depth > 0.0);
                 CHECK(std::abs(v.dot(r) / depth) < tanH);
                 CHECK(std::abs(v.dot(u) / depth) < tanV);
+                // Rails stay clear of the HUD bands (top banner, scoreboard, side panel)
+                CHECK(std::abs(v.dot(r) / depth) < 0.82 * tanH);
+                CHECK(std::abs(v.dot(u) / depth) < 0.78 * tanV);
             }
         }
+    }
+}
+
+TEST_CASE("Top-down frames the 12-ft table below the ceiling", "[camera]") {
+    for (double aspect : {16.0 / 9.0, 16.0 / 10.0}) {
+        CameraRig rig;
+        rig.setMode(CameraMode::TopDown);
+        CameraContext c = ctxAt();
+        c.tableHalfLength = 3.909 * 0.5;
+        c.tableHalfWidth = 2.118 * 0.5;
+        c.aspect = aspect;
+        rig.snap(c);
+        const RoomBounds room{};
+        // Not ray-shortened by the ceiling: the full fit distance is used
+        CHECK(rig.pose().position.y < room.ceilingY - 0.05);
+        CHECK((rig.pose().position - rig.pose().target).length() == Approx(rig.distance()).margin(1e-9));
     }
 }
 
@@ -583,4 +645,148 @@ TEST_CASE("F11 + Alt+Enter in one press toggle once", "[window]") {
     for (int i = 0; i < app::WindowPolicy::kToggleCooldownFrames; ++i) p.update(ev, true);
     ev.toggleRequested = true;
     CHECK(p.update(ev, true).toggleDisplay);
+}
+
+// ------------------------------------------------------------------ Toasts
+TEST_CASE("Toasts fade in, expire and never stack duplicates", "[ui]") {
+    ui::ToastQueue q;
+    q.push("Foul: cue ball potted", ui::ToastKind::Foul, 2.0);
+    REQUIRE(q.toasts().size() == 1);
+    CHECK(ui::ToastQueue::alpha(q.toasts()[0]) == Approx(0.0));
+    q.update(0.09);
+    CHECK(ui::ToastQueue::alpha(q.toasts()[0]) == Approx(0.5));
+    q.update(0.5);
+    CHECK(ui::ToastQueue::alpha(q.toasts()[0]) == Approx(1.0));
+    CHECK(ui::ToastQueue::slide(q.toasts()[0]) == Approx(1.0));
+    q.push("Foul: cue ball potted", ui::ToastKind::Foul, 2.0); // refresh, not a copy
+    CHECK(q.toasts().size() == 1);
+    q.update(1.8);
+    CHECK(ui::ToastQueue::alpha(q.toasts()[0]) < 1.0);
+    q.update(1.0);
+    CHECK(q.toasts().empty());
+    for (int i = 0; i < 6; ++i) q.push("toast " + std::to_string(i));
+    CHECK(q.toasts().size() == ui::ToastQueue::kMaxVisible);
+    CHECK(q.toasts().back().text == "toast 5");
+    q.push("");
+    CHECK(q.toasts().size() == ui::ToastQueue::kMaxVisible);
+}
+
+TEST_CASE("HUD banner drops stale placement hints and uses player names", "[ui]") {
+    using snooker::ui::presentBanner;
+    const std::array<std::string, 2> generic{"Player 1", "Player 2"};
+    const std::array<std::string, 2> vsAi{"You", "AI Pro"};
+    const std::string brk = "Player 1 to break - place the cue ball behind the head string";
+    CHECK(presentBanner(brk, true, 0, generic) == brk);        // Still placing: keep the instruction
+    CHECK(presentBanner(brk, false, 0, generic) == "Player 1 to break");
+    CHECK(presentBanner(brk, false, 0, vsAi) == "You to break");
+    CHECK(presentBanner("Scratch - Player 2 has ball in hand", false, 1, vsAi) == "Scratch - AI Pro to shoot");
+    CHECK(presentBanner("Foul - Player 2 has ball in hand behind the head string", false, 1, generic) ==
+          "Foul - Player 2 to shoot");
+    CHECK(presentBanner("Place cue ball in the D to break off", false, 1, generic) == "Player 2 to break off");
+    CHECK(presentBanner("Colors Clearance Drill - Place cue ball in D (Yellow on)", false, 0, generic) ==
+          "Colors Clearance Drill - Yellow on");
+    CHECK(presentBanner("Solo Practice - Place cue ball in the D", false, 0, generic) == "Solo Practice");
+    CHECK(presentBanner("SCORES TIED - Re-Spotted Black! Place cue ball in D", false, 0, generic) ==
+          "SCORES TIED - Re-Spotted Black!");
+    CHECK(presentBanner("Player 1's turn - Red on", false, 0, vsAi) == "Your turn - Red on");
+    CHECK(presentBanner("Player 2 to shoot - lowest ball is the 3", false, 1, {"", ""}) ==
+          "Player 2 to shoot - lowest ball is the 3");
+}
+
+TEST_CASE("Opening aim finds a ball the cue ball can reach first", "[aim]") {
+    using snooker::input::firstContact;
+    using snooker::input::openingAimPoint;
+    auto dirTo = [](const TableState& t, Vec2 p) {
+        const Vec3& c = t.balls[kCueBallId].pos;
+        const double l = std::hypot(p.x - c.x, p.z - c.z);
+        return Vec2{(p.x - c.x) / l, (p.z - c.z) / l};
+    };
+    {   // Heyball: straight at the apex ball on the foot spot
+        const TableGeometry g(TableSpec::joyQ8Heyball());
+        TableState t = g.createHeyballRack(7);
+        t.balls[kCueBallId].pos = {0.12, g.spec().ballRadius, g.spec().headStringZ + 0.2};
+        t.balls[kCueBallId].inTable = true;
+        t.balls[kCueBallId].pocketed = false;
+        const Vec2 spot{0.0, g.spec().footSpotZ};
+        const auto aim = openingAimPoint(t, g.spec().ballRadius, spot, false);
+        REQUIRE(aim.has_value());
+        CHECK(std::hypot(aim->x - spot.x, aim->z - spot.z) < 1e-9);
+        const int hit = firstContact(t, g.spec().ballRadius, dirTo(t, *aim));
+        REQUIRE(hit > 0);
+        CHECK(std::hypot(t.balls[static_cast<std::size_t>(hit)].pos.x - spot.x,
+                         t.balls[static_cast<std::size_t>(hit)].pos.z - spot.z) < 1e-3);
+    }
+    for (const TableSpec& spec : {TableSpec::joyQ8Snooker(), TableSpec::wpbsa12ftSnooker()}) {
+        // Break-off from the D: pink and blue cover the pack, so this is a cut on a red
+        const TableGeometry g(spec);
+        TableState t = g.createSnookerRack();
+        const Vec2 cue = g.findValidCueBallSpot(false, true, t);
+        t.balls[kCueBallId].pos = {cue.x, spec.ballRadius, cue.z};
+        t.balls[kCueBallId].inTable = true;
+        t.balls[kCueBallId].pocketed = false;
+        const Vec2 pink = g.spotForColor(BallColor::Pink);
+        CHECK(t.balls[static_cast<std::size_t>(firstContact(t, spec.ballRadius, dirTo(t, pink)))].color != BallColor::Red);
+        const auto aim = openingAimPoint(t, spec.ballRadius, pink, true);
+        REQUIRE(aim.has_value());
+        const int hit = firstContact(t, spec.ballRadius, dirTo(t, *aim));
+        REQUIRE(hit > 0);
+        CHECK(t.balls[static_cast<std::size_t>(hit)].color == BallColor::Red);
+    }
+    TableState empty;
+    CHECK_FALSE(openingAimPoint(empty, 0.028, {0.0, 0.0}, false).has_value());
+}
+
+TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
+    using snooker::app::LaunchOptions;
+    using snooker::app::parseLaunchOptions;
+    auto parse = [](std::vector<std::string> args, LaunchOptions& o) {
+        args.insert(args.begin(), "3d-pool");
+        std::vector<char*> argv;
+        for (auto& a : args) argv.push_back(a.data());
+        return parseLaunchOptions(static_cast<int>(argv.size()), argv.data(), o);
+    };
+    {
+        LaunchOptions o;
+        CHECK(parse({}, o).empty());
+        CHECK(o.mode == "heyball");
+        CHECK(o.width == 1280);
+        CHECK(o.height == 760);
+        CHECK_FALSE(o.noMenu);
+    }
+    {
+        LaunchOptions o;
+        CHECK(parse({"--nomenu", "--no-audio", "--e2e-suite", "--width", "1440", "--height", "900", "--telemetry-out",
+                     "t.json"},
+                    o)
+                  .empty());
+        CHECK(o.noMenu);
+        CHECK(o.noAudio);
+        CHECK(o.e2eSuite);
+        CHECK(o.width == 1440);
+        CHECK(o.height == 900);
+        CHECK(o.telemetryOut == "t.json");
+    }
+    {
+        LaunchOptions o;
+        CHECK(parse({"--mode", "9-Ball", "--table", "WPBSA12", "--play", "ai", "--ai", "pro", "--quality", "ultra",
+                     "--view", "side_elevated", "--screenshot", "out.png", "--overlay", "pause"},
+                    o)
+                  .empty());
+        CHECK(o.mode == "9ball");
+        CHECK(o.table == "wpbsa12");
+        CHECK(o.play == "ai");
+        CHECK(o.ai == "pro");
+        CHECK(o.quality == "ultra");
+        CHECK(o.view == "side_elevated");
+        CHECK(o.screenshot == "out.png");
+        CHECK(o.overlay == "pause");
+    }
+    LaunchOptions bad;
+    CHECK_FALSE(parse({"--mode", "carom"}, bad).empty());
+    CHECK_FALSE(parse({"--width"}, bad).empty());
+    CHECK_FALSE(parse({"--width", "12px"}, bad).empty());
+    CHECK_FALSE(parse({"--height", "20"}, bad).empty());
+    CHECK_FALSE(parse({"--quality", "insane"}, bad).empty());
+    CHECK_FALSE(parse({"--frobnicate"}, bad).empty());
+    CHECK(parse({"--help"}, bad) == "help");
 }

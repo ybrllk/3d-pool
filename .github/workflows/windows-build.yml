@@ -1,48 +1,84 @@
-name: Build Windows Release & Run Tests
+name: Build 3d-pool & Run Tests
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'feat/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
 
 jobs:
   test-linux:
-    name: Physics & WPBSA Rules Tests (Linux)
+    name: Catch2 + E2E tiers + soak (Linux)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Configure & Build Tests
         run: |
-          cmake -S . -B build-tests -G Ninja -DSNOOKER_BUILD_APP=OFF -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-tests -G Ninja -DSNOOKER_BUILD_APP=OFF -DSNOOKER_BUILD_TESTS=ON -DPOOL_BUILD_E2E_TESTS=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build-tests --parallel
       - name: Run Catch2 Suite
         run: ctest --test-dir build-tests --output-on-failure
 
+  gui-e2e-linux:
+    name: Headless GL E2E + preview gallery (Linux, Mesa)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install X11 / GL build deps and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build xvfb mesa-utils libgl1-mesa-dri libx11-dev libxrandr-dev \
+            libxinerama-dev libxcursor-dev libxi-dev libgl1-mesa-dev libasound2-dev
+      - name: Build 3d-pool
+        run: |
+          cmake -S . -B build-linux -G Ninja -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel
+      - name: GUI E2E suite (1440x900 + 1280x720) and previews
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: python3 scripts/run_e2e.py --bin build-linux/3d-pool --telemetry-dir e2e-telemetry --capture-previews previews
+      - name: Upload previews & telemetry
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3d-pool-previews
+          path: |
+            previews/*.png
+            e2e-telemetry/*.json
+
   build-windows:
-    name: Build Windows x64 .exe (MSVC)
+    name: Build Windows x64 3d-pool.exe (MSVC)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure CMake (MSVC Release)
+      - name: Configure CMake (MSVC Release, static CRT)
         run: |
           cmake -S . -B build-win -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
-      - name: Build Windows Binary & Tests
+      - name: Build 3d-pool.exe & Tests
         run: |
           cmake --build build-win --config Release --parallel
       - name: Run Windows Unit Tests
         run: |
           ctest --test-dir build-win -C Release --output-on-failure
+      - name: Check the exe needs no extra DLLs
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem -Recurse -Filter dumpbin.exe "$vs\VC\Tools\MSVC" | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
+          $deps = & $dumpbin.FullName /dependents build-win/Release/3d-pool.exe | Select-String '\.dll' | ForEach-Object { $_.ToString().Trim().ToLower() }
+          Write-Host "DLL imports:`n$($deps -join "`n")"
+          $bad = $deps | Where-Object { $_ -match '^(msvcp|vcruntime|ucrtbase|libgcc|libstdc|libwinpthread|raylib|glfw)' }
+          if ($bad) { Write-Error "Non-system runtime DLLs: $bad"; exit 1 }
       - name: Package Standalone Windows ZIP
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item build-win/Release/snooker.exe dist/snooker.exe
+          Copy-Item build-win/Release/3d-pool.exe dist/3d-pool.exe
           Copy-Item README.md dist/README.md -ErrorAction SilentlyContinue
-          Compress-Archive -Path dist/* -DestinationPath snooker-3d-windows-x64.zip -Force
+          Compress-Archive -Path dist/* -DestinationPath 3d-pool-windows-x64.zip -Force
       - name: Upload Windows Release Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: snooker-3d-windows-x64
-          path: snooker-3d-windows-x64.zip
+          name: 3d-pool-windows-x64
+          path: 3d-pool-windows-x64.zip

@@ -2,256 +2,327 @@
 
 #include <imgui.h>
 
-#include <cstring>
+#include <algorithm>
+#include <cstdio>
 
 namespace snooker::ui {
 
-Menus::Menus() = default;
+namespace {
 
-bool Menus::isAnyModalOpen(const MatchController& match) const {
-    if (showMainMenu_ || showSettings_ || showControlsHelp_) return true;
-    TurnPhase p = match.frame().phase;
-    return p == TurnPhase::FoulDecision || p == TurnPhase::FrameOver || p == TurnPhase::MatchOver;
+bool segmented(const char* id, int& value, const char* const* labels, int count, float width) {
+    bool changed = false;
+    ImGui::PushID(id);
+    const float w = (width - ImGui::GetStyle().ItemSpacing.x * static_cast<float>(count - 1)) / static_cast<float>(count);
+    for (int i = 0; i < count; ++i) {
+        if (i > 0) ImGui::SameLine();
+        const bool sel = value == i;
+        if (sel) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.70f, 0.40f, 0.85f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.92f, 0.77f, 0.47f, 0.95f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.08f, 0.07f, 0.05f, 1.0f));
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.17f, 0.19f, 0.95f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.25f, 0.28f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_Text));
+        }
+        if (ImGui::Button(labels[i], ImVec2(w, 0.0f)) && !sel) {
+            value = i;
+            changed = true;
+        }
+        ImGui::PopStyleColor(3);
+    }
+    ImGui::PopID();
+    return changed;
 }
 
-MenuActions Menus::draw(const MatchController& match, app::AppSettings& settings) {
-    MenuActions actions{};
-    ImGuiIO& io = ImGui::GetIO();
-    const ImVec2 center(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f);
-    const FrameState& frame = match.frame();
+void heading(const char* text) {
+    ImGui::Spacing();
+    ImGui::TextColored(ImVec4(0.87f, 0.72f, 0.43f, 1.0f), "%s", text);
+}
 
-    // -----------------------------------------------------------------------
-    // 1. WPBSA FOUL & A MISS DECISION MODAL (Local 2-Player)
-    // -----------------------------------------------------------------------
-    if (frame.phase == TurnPhase::FoulDecision && !showMainMenu_) {
-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(480.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("WPBSA Referee Decision - Foul Committed", nullptr,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
-            const auto& f = frame.lastFoul;
-            const auto& names = match.config().playerNames;
-            int nonOffender = 1 - f.offenderPlayer;
+void centreNext(ImVec2 size) {
+    const ImVec2 d = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(d.x * 0.5f, d.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+}
 
-            ImGui::TextColored(ImVec4(0.98f, 0.42f, 0.36f, 1.0f), "%s", f.reason.c_str());
-            ImGui::Text("Penalty awarded: +%d points to %s", f.penaltyPoints, names[nonOffender].c_str());
+constexpr ImGuiWindowFlags kPanelFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
 
-            if (f.twoMissWarning) {
-                ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.16f, 1.0f),
-                                   "REFEREE WARNING: 2nd consecutive un-snookered miss (3rd forfeits frame!)");
+} // namespace
+
+MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
+    MenuActions a{};
+    const float s = gui.scale();
+    const float W = 560.0f * s;
+    centreNext(ImVec2(W, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    if (ImGui::Begin("##start", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (gui.display()) ImGui::PushFont(gui.display());
+        ImGui::TextUnformatted("3D POOL");
+        if (gui.display()) ImGui::PopFont();
+        ImGui::SameLine();
+        ImGui::TextDisabled("JOY Q8 Gold-Leg  ·  Tournament Edition");
+        ImGui::Separator();
+        const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+
+        heading("GAME");
+        int mode = static_cast<int>(c.mode);
+        const char* modes[] = {"Heyball", "9-Ball", "Snooker"};
+        if (segmented("mode", mode, modes, 3, inner)) c.mode = static_cast<GameRulesetType>(mode);
+
+        heading("PLAY");
+        // Display order: 2 Players, vs AI, Practice (enum order differs)
+        int play = c.play == PlayMode::Local2Player ? 0 : (c.play == PlayMode::VsAI ? 1 : 2);
+        const char* plays[] = {"2 Players", "vs AI", "Free Practice"};
+        if (segmented("play", play, plays, 3, inner))
+            c.play = play == 0 ? PlayMode::Local2Player : (play == 1 ? PlayMode::VsAI : PlayMode::FreePractice);
+
+        if (c.play == PlayMode::VsAI) {
+            heading("AI LEVEL");
+            int ai = static_cast<int>(c.ai);
+            const char* ais[] = {"Easy", "Medium", "Pro"};
+            if (segmented("ai", ai, ais, 3, inner)) c.ai = static_cast<AIDifficulty>(ai);
+        }
+        if (c.mode == GameRulesetType::Snooker) {
+            heading("TABLE");
+            int t = static_cast<int>(c.table);
+            const char* tables[] = {"JOY Q8 9-ft", "WPBSA 12-ft"};
+            if (segmented("table", t, tables, 2, inner)) c.table = static_cast<TableSizeOption>(t);
+        }
+        if (c.play != PlayMode::FreePractice) {
+            heading("MATCH");
+            int bo = c.bestOf == 1 ? 0 : (c.bestOf == 3 ? 1 : (c.bestOf == 5 ? 2 : 3));
+            const char* bos[] = {"Best of 1", "Best of 3", "Best of 5", "Best of 9"};
+            if (segmented("bestof", bo, bos, 4, inner)) c.bestOf = bo == 0 ? 1 : (bo == 1 ? 3 : (bo == 2 ? 5 : 9));
+            if (c.mode != GameRulesetType::Snooker) ImGui::Checkbox("45 s shot clock (one 30 s extension per rack)", &c.shotClock);
+        }
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (ImGui::Button("START", ImVec2(inner * 0.62f, 46.0f * s))) a.startMatch = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Controls", ImVec2(inner * 0.19f, 46.0f * s))) a.showControls = true;
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.12f, 0.10f, 0.9f));
+        if (ImGui::Button("Quit", ImVec2(-1.0f, 46.0f * s))) a.quit = true;
+        ImGui::PopStyleColor();
+        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.startMatch = true;
+    }
+    ImGui::End();
+    return a;
+}
+
+void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) {
+    const float inner = ImGui::GetContentRegionAvail().x;
+    heading("GRAPHICS");
+    int q = static_cast<int>(st.quality);
+    const char* qs[] = {"Low", "Medium", "High", "Ultra"};
+    if (segmented("quality", q, qs, 4, inner)) {
+        st.quality = static_cast<app::GraphicsQuality>(q);
+        a.qualityChanged = a.settingsChanged = true;
+    }
+    if (ImGui::Button(fullscreen ? "Switch to Windowed  (F)" : "Borderless Fullscreen  (F)", ImVec2(inner, 0))) {
+        a.displayToggle = true;
+    }
+    int fps = static_cast<int>(st.fpsCap);
+    const char* fpss[] = {"VSync", "60", "120", "144", "Max"};
+    ImGui::TextDisabled("Frame rate");
+    if (segmented("fps", fps, fpss, 5, inner)) {
+        st.fpsCap = static_cast<app::FpsCapMode>(fps);
+        a.fpsChanged = a.settingsChanged = true;
+    }
+    if (ImGui::Checkbox("Show FPS", &st.showFps)) a.settingsChanged = true;
+
+    heading("AIM & STROKE");
+    int aim = static_cast<int>(st.aimAssist);
+    const char* aims[] = {"Full", "Short", "Pro (Off)"};
+    if (segmented("aim", aim, aims, 3, inner)) {
+        st.aimAssist = static_cast<app::AimAssistMode>(aim);
+        a.settingsChanged = true;
+    }
+    int stroke = static_cast<int>(st.stroke);
+    const char* strokes[] = {"Pull-Back & Release", "Velocity Push-Through"};
+    if (segmented("stroke", stroke, strokes, 2, inner)) {
+        st.stroke = static_cast<app::StrokeStyle>(stroke);
+        a.settingsChanged = true;
+    }
+    ImGui::SetNextItemWidth(inner * 0.6f);
+    if (ImGui::SliderFloat("Stroke sensitivity", &st.strokeSensitivity, 0.4f, 2.5f, "%.2f")) a.settingsChanged = true;
+    ImGui::SetNextItemWidth(inner * 0.6f);
+    if (ImGui::SliderFloat("Aim sensitivity", &st.aimSensitivity, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
+    ImGui::SetNextItemWidth(inner * 0.6f);
+    if (ImGui::SliderFloat("Micro-aim step", &st.microAimStepDeg, 0.01f, 0.30f, "%.2f°")) a.settingsChanged = true;
+
+    heading("CAMERA");
+    ImGui::SetNextItemWidth(inner * 0.6f);
+    if (ImGui::SliderFloat("Smoothing", &st.cameraDamping, 2.0f, 30.0f, "%.0f")) a.settingsChanged = true;
+    ImGui::SetNextItemWidth(inner * 0.6f);
+    if (ImGui::SliderFloat("Field of view", &st.fieldOfView, 30.0f, 75.0f, "%.0f°")) a.settingsChanged = true;
+
+    heading("AUDIO");
+    if (ImGui::Checkbox("Mute (M)", &st.muted)) a.settingsChanged = true;
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(inner * 0.5f);
+    if (ImGui::SliderFloat("Volume", &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
+}
+
+MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, const ImGuiRaylibBackend& gui) {
+    MenuActions a{};
+    const float s = gui.scale();
+    const ImVec2 d = ImGui::GetIO().DisplaySize;
+    const float W = std::min(440.0f * s, d.x * 0.9f);
+    // Drawer docked to the right edge, full height
+    ImGui::SetNextWindowPos(ImVec2(d.x, 0.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(W, d.y), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.94f);
+    if (ImGui::Begin("##pause", nullptr, kPanelFlags)) {
+        if (gui.display()) ImGui::PushFont(gui.display());
+        ImGui::TextUnformatted("PAUSED");
+        if (gui.display()) ImGui::PopFont();
+        ImGui::Separator();
+        const float inner = ImGui::GetContentRegionAvail().x;
+        if (ImGui::Button("Resume  (Esc)", ImVec2(inner, 40.0f * s))) a.resume = true;
+        if (ImGui::Button("Restart Rack", ImVec2(inner * 0.5f - 4.0f, 0))) a.restartFrame = true;
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!canConcede);
+        if (ImGui::Button("Concede Frame", ImVec2(-1.0f, 0))) a.concede = true;
+        ImGui::EndDisabled();
+        if (ImGui::Button("Controls  (H)", ImVec2(inner * 0.5f - 4.0f, 0))) a.showControls = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Main Menu", ImVec2(-1.0f, 0))) a.mainMenu = true;
+        ImGui::Separator();
+        if (ImGui::BeginChild("##settings", ImVec2(0, -50.0f * s))) settingsBody(settings, fullscreen, a);
+        ImGui::EndChild();
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.12f, 0.10f, 0.9f));
+        if (ImGui::Button("Quit Game", ImVec2(-1.0f, 36.0f * s))) a.quit = true;
+        ImGui::PopStyleColor();
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) a.resume = true;
+    }
+    ImGui::End();
+    return a;
+}
+
+void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale();
+    centreNext(ImVec2(640.0f * s, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.95f);
+    if (ImGui::Begin("Controls", open, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
+                                           ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove)) {
+        struct Row {
+            const char* key;
+            const char* what;
+        };
+        const Row rows[] = {
+            {"Mouse move", "Aim (Cue view) / point to aim (Top-Down, Orbit)"},
+            {"Scroll  ·  Left / Right", "Micro-aim, live even while pulled back"},
+            {"Shift", "0.15x precision aiming"},
+            {"Shift + Scroll  ·  Up / Down", "Cue elevation"},
+            {"Hold LMB, draw back", "Stroke: release to shoot (Pull-Back & Release)"},
+            {"", "Push forward through the ball (Velocity Push-Through)"},
+            {"Space", "Touchpad stroke: press, glide back, press again"},
+            {"RMB  ·  Esc  ·  Cancel button", "Cancel an armed stroke"},
+            {"W A S D  ·  Spin dial", "Tip offset (spin); red ring = miscue risk"},
+            {"RMB drag", "Orbit (Free Orbit) / eye height (Cue view)"},
+            {"Ctrl + Scroll", "Zoom (Cue view); plain scroll zooms in Free Orbit"},
+            {"1  2  3  4  ·  C", "Cue Aim · Free Orbit · Top-Down · Shot Follow"},
+            {"Tab", "Aim assist: Full / Short / Pro"},
+            {"R", "Instant replay (0.5x / 1x)"},
+            {"Ctrl + LMB drag", "Practice: move any ball"},
+            {"U  ·  T", "Practice: undo / retry shot"},
+            {"E  ·  P", "Shot-clock extension  ·  9-Ball push-out"},
+            {"F  ·  F11  ·  Alt+Enter", "Borderless fullscreen"},
+            {"M", "Mute"},
+            {"Esc", "Pause & settings"},
+        };
+        if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
+            ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 230.0f * s);
+            ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
+            for (const auto& r : rows) {
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.48f, 1.0f), "%s", r.key);
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted(r.what);
             }
-            if (f.freeBallAvailable) {
-                ImGui::TextColored(ImVec4(0.45f, 0.94f, 0.55f, 1.0f),
-                                   "FREE BALL AVAILABLE: %s is snookered and may nominate any ball!",
-                                   names[nonOffender].c_str());
-            }
+            ImGui::EndTable();
+        }
+    }
+    ImGui::End();
+}
 
+MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
+    MenuActions a{};
+    const float s = gui.scale();
+    centreNext(ImVec2(500.0f * s, 0.0f));
+    ImGui::SetNextWindowBgAlpha(0.94f);
+    if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
+        const float inner = 500.0f * s - ImGui::GetStyle().WindowPadding.x * 2.0f;
+        auto title = [&](const char* t) {
+            if (gui.display()) ImGui::PushFont(gui.display());
+            ImGui::TextUnformatted(t);
+            if (gui.display()) ImGui::PopFont();
             ImGui::Separator();
-            ImGui::Text("%s, choose how to proceed:", names[nonOffender].c_str());
-
-            if (ImGui::Button(f.freeBallAvailable
-                                  ? "Play From Here (With FREE BALL)"
-                                  : (f.cueInOff ? "Play From the D (Ball in Hand)" : "Play From Here"),
-                              ImVec2(-1.0f, 32.0f))) {
-                actions.resolveFoul = true;
-                actions.foulChoice = FoulChoice::PlayFromHere;
-            }
-
-            if (ImGui::Button(f.cueInOff ? "Make Opponent Play From the D" : "Make Opponent Play From Here",
-                              ImVec2(-1.0f, 32.0f))) {
-                actions.resolveFoul = true;
-                actions.foulChoice = FoulChoice::MakeOpponentPlay;
-            }
-
-            if (f.isMissEligible) {
-                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.68f, 0.42f, 0.14f, 1.0f));
-                if (ImGui::Button("FOUL & A MISS - Restore Exact Positions & Make Opponent Replay",
-                                  ImVec2(-1.0f, 34.0f))) {
-                    actions.resolveFoul = true;
-                    actions.foulChoice = FoulChoice::RestoreAndReplay;
+        };
+        switch (d.phase) {
+            case TurnPhase::FoulDecision: {
+                title("FOUL");
+                ImGui::TextWrapped("%s", d.foulReason.c_str());
+                if (d.penalty > 0) ImGui::Text("%d points to the opponent.", d.penalty);
+                if (d.freeBall) ImGui::TextColored(ImVec4(0.6f, 0.9f, 0.7f, 1.0f), "Free ball available.");
+                ImGui::Spacing();
+                ImGui::Text("%s, your choice:", d.deciderName.c_str());
+                if (ImGui::Button("Play from here", ImVec2(inner, 0))) {
+                    a.foulChoiceMade = true;
+                    a.foulChoice = FoulChoice::PlayFromHere;
                 }
-                ImGui::PopStyleColor();
-            }
-        }
-        ImGui::End();
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. FRAME OVER / MATCH OVER MODAL
-    // -----------------------------------------------------------------------
-    if ((frame.phase == TurnPhase::FrameOver || frame.phase == TurnPhase::MatchOver) && !showMainMenu_) {
-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(430.0f, 0.0f), ImGuiCond_Always);
-        const char* title = (frame.phase == TurnPhase::MatchOver) ? "Match Complete" : "Frame Complete";
-        if (ImGui::Begin(title, nullptr,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
-            const auto& names = match.config().playerNames;
-            ImGui::TextColored(ImVec4(0.94f, 0.80f, 0.36f, 1.0f), "%s", frame.statusBanner.c_str());
-            ImGui::Separator();
-            ImGui::Text("%s: %d pts  (Highest Break: %d)",
-                        names[0].c_str(), frame.scores[0], frame.highestBreak[0]);
-            if (match.config().mode == GameMode::Local2Player) {
-                ImGui::Text("%s: %d pts  (Highest Break: %d)",
-                            names[1].c_str(), frame.scores[1], frame.highestBreak[1]);
-                ImGui::Text("Match Score (Best of %d):  %d - %d",
-                            match.config().bestOfFrames, match.framesWon()[0], match.framesWon()[1]);
-            }
-            ImGui::Separator();
-
-            if (frame.phase == TurnPhase::FrameOver) {
-                if (ImGui::Button("Start Next Frame", ImVec2(-1.0f, 34.0f))) {
-                    actions.nextFrame = true;
+                if (ImGui::Button("Make opponent play again", ImVec2(inner, 0))) {
+                    a.foulChoiceMade = true;
+                    a.foulChoice = FoulChoice::MakeOpponentPlay;
                 }
-            }
-            if (ImGui::Button("Main Menu", ImVec2(-1.0f, 30.0f))) {
-                showMainMenu_ = true;
-            }
-        }
-        ImGui::End();
-    }
-
-    // -----------------------------------------------------------------------
-    // 3. MAIN / PAUSE MENU
-    // -----------------------------------------------------------------------
-    if (showMainMenu_) {
-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(460.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("CLASSIC SNOOKER CLUB - WPBSA 3D", nullptr,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
-            ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.38f, 1.0f),
-                               "Official 12ft International Competition Snooker");
-            ImGui::TextDisabled("3569 x 1778 mm slate | 52.5 mm balls | Full WPBSA Rules");
-            ImGui::Separator();
-
-            ImGui::RadioButton("Solo Practice", &setupModeIdx_, 0);
-            ImGui::SameLine();
-            ImGui::RadioButton("Local 2-Player (Pass & Play)", &setupModeIdx_, 1);
-
-            if (setupModeIdx_ == 0) {
-                const char* drills[] = {"Standard 15-Red Rack", "Line-Up Century Drill", "Colors Clearance Drill"};
-                ImGui::Combo("Practice Drill", &setupDrillIdx_, drills, 3);
-            } else {
-                const char* bestOfOpts[] = {"Single Frame (Bo1)", "Best of 3 Frames", "Best of 5 Frames", "Best of 7 Frames"};
-                ImGui::Combo("Match Format", &setupBestOfIdx_, bestOfOpts, 4);
-                ImGui::InputText("Player 1 Name", p1NameBuf_, sizeof(p1NameBuf_));
-                ImGui::InputText("Player 2 Name", p2NameBuf_, sizeof(p2NameBuf_));
-            }
-
-            if (ImGui::Button("Start New Game", ImVec2(-1.0f, 36.0f))) {
-                MatchConfig cfg{};
-                cfg.mode = (setupModeIdx_ == 0) ? GameMode::SoloPractice : GameMode::Local2Player;
-                cfg.practiceDrill = static_cast<PracticeDrill>(setupDrillIdx_);
-                constexpr int kBestOf[] = {1, 3, 5, 7};
-                cfg.bestOfFrames = kBestOf[setupBestOfIdx_];
-                cfg.playerNames[0] = (std::strlen(p1NameBuf_) > 0) ? p1NameBuf_ : "Player 1";
-                cfg.playerNames[1] = (std::strlen(p2NameBuf_) > 0) ? p2NameBuf_ : "Player 2";
-
-                actions.startMatch = true;
-                actions.newMatchConfig = cfg;
-                showMainMenu_ = false;
-            }
-
-            if (ImGui::Button("Resume Current Table", ImVec2(-1.0f, 30.0f))) {
-                showMainMenu_ = false;
-            }
-
-            if (match.config().mode == GameMode::Local2Player &&
-                frame.phase != TurnPhase::FrameOver && frame.phase != TurnPhase::MatchOver) {
-                if (ImGui::Button("Concede Current Frame", ImVec2(-1.0f, 28.0f))) {
-                    actions.concedeFrame = true;
-                    showMainMenu_ = false;
+                if (d.replayAvailable && ImGui::Button("Foul & a miss: restore and replay", ImVec2(inner, 0))) {
+                    a.foulChoiceMade = true;
+                    a.foulChoice = FoulChoice::RestoreAndReplay;
                 }
+                break;
             }
-
-            ImGui::Separator();
-            if (ImGui::Button("Settings & Touchpad Tuning", ImVec2(215.0f, 28.0f))) {
-                showSettings_ = true;
+            case TurnPhase::PushOutDecision: {
+                title("PUSH-OUT");
+                ImGui::TextWrapped("%s, your opponent pushed out. Take the table from here, or pass the shot back?",
+                                   d.deciderName.c_str());
+                if (ImGui::Button("Play from here", ImVec2(inner * 0.5f - 5.0f, 0))) {
+                    a.pushOutChoiceMade = true;
+                    a.pushOutPlayFromHere = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Pass it back", ImVec2(-1.0f, 0))) {
+                    a.pushOutChoiceMade = true;
+                    a.pushOutPlayFromHere = false;
+                }
+                break;
             }
-            ImGui::SameLine();
-            if (ImGui::Button("Controls Guide", ImVec2(215.0f, 28.0f))) {
-                showControlsHelp_ = true;
+            case TurnPhase::FrameOver: {
+                title("FRAME OVER");
+                ImGui::Text("%s wins the frame.", d.frameWinner.c_str());
+                ImGui::Text("Frames  %d - %d", d.frames[0], d.frames[1]);
+                if (ImGui::Button("Next Frame", ImVec2(inner, 40.0f * s))) a.nextFrame = true;
+                if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.nextFrame = true;
+                break;
             }
-
-            if (ImGui::Button("Quit Application", ImVec2(-1.0f, 28.0f))) {
-                actions.quitApp = true;
+            case TurnPhase::MatchOver: {
+                title("MATCH OVER");
+                ImGui::Text("%s wins the match %d - %d.", d.matchWinner.c_str(), std::max(d.frames[0], d.frames[1]),
+                            std::min(d.frames[0], d.frames[1]));
+                if (ImGui::Button("Rematch", ImVec2(inner * 0.5f - 5.0f, 40.0f * s))) a.newMatch = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Main Menu", ImVec2(-1.0f, 40.0f * s))) a.mainMenu = true;
+                break;
             }
+            default: break;
         }
-        ImGui::End();
     }
-
-    // -----------------------------------------------------------------------
-    // 4. SETTINGS MODAL (Aim Assist, Pro Free-Stroke, Touchpad, Potato-PC Graphics)
-    // -----------------------------------------------------------------------
-    if (showSettings_) {
-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(470.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("Settings - Gameplay, Touchpad & Performance", &showSettings_,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
-            int assist = static_cast<int>(settings.aimAssist);
-            const char* assistOpts[] = {
-                "Full Assist (Ghost Ball + Object & Tangent Lines)",
-                "Amateur (Short Cue Line Only)",
-                "Pro / Simulation (No Aiming Line)"
-            };
-            if (ImGui::Combo("Aiming Assistance", &assist, assistOpts, 3)) {
-                settings.aimAssist = static_cast<app::AimAssistMode>(assist);
-            }
-
-            ImGui::Checkbox("Pro Free-Stroke (Horizontal stroke drift shifts aim/side)", &settings.proFreeStroke);
-            ImGui::SliderFloat("Stroke Sensitivity (Raise for Touchpad)", &settings.strokeSensitivity, 0.4f, 2.5f, "%.2fx");
-            ImGui::SliderFloat("Aim Rotation Sensitivity", &settings.aimSensitivity, 0.3f, 2.0f, "%.2fx");
-            ImGui::SliderFloat("Micro-Aim Step (Scroll / Arrows)", &settings.microAimStepDeg, 0.02f, 0.30f, "%.2f deg");
-
-            ImGui::Separator();
-            int qual = static_cast<int>(settings.quality);
-            const char* qualOpts[] = {"Low (Ultra Potato PC)", "Medium (Classic Club)", "High (Crisp Spheres)"};
-            if (ImGui::Combo("Graphics Quality", &qual, qualOpts, 3)) {
-                settings.quality = static_cast<app::GraphicsQuality>(qual);
-            }
-
-            int fpsMode = static_cast<int>(settings.fpsCap);
-            const char* fpsOpts[] = {"VSync", "60 FPS", "120 FPS", "144 FPS", "Uncapped"};
-            if (ImGui::Combo("Frame Rate Cap", &fpsMode, fpsOpts, 5)) {
-                settings.fpsCap = static_cast<app::FpsCapMode>(fpsMode);
-                actions.applyDisplaySettings = true;
-            }
-            ImGui::Checkbox("Show FPS & Mode Counter", &settings.showFpsCounter);
-
-            ImGui::Separator();
-            if (ImGui::Button("Close Settings", ImVec2(-1.0f, 30.0f))) {
-                showSettings_ = false;
-            }
-        }
-        ImGui::End();
-    }
-
-    // -----------------------------------------------------------------------
-    // 5. CONTROLS REFERENCE MODAL
-    // -----------------------------------------------------------------------
-    if (showControlsHelp_) {
-        ImGui::SetNextWindowPos(center, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(520.0f, 0.0f), ImGuiCond_Always);
-        if (ImGui::Begin("Mouse & Touchpad Controls Guide", &showControlsHelp_,
-                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
-            ImGui::BulletText("Coarse Aim: Right-Click drag OR Q/E/A/D (Hold Shift for 12%% fine aim)");
-            ImGui::BulletText("Micro-Adjust Aim: Scroll Wheel (or 2-finger scroll) OR Left/Right Arrows");
-            ImGui::BulletText("  -> Works EVEN DURING the Pull-Back stroke phase!");
-            ImGui::BulletText("Cue Elevation: Up/Down Arrows OR Shift + Scroll Wheel");
-            ImGui::BulletText("Mouse Stroke: Hold Left-Click -> pull back -> push forward to strike");
-            ImGui::BulletText("Touchpad Stroke: Press Space -> swipe back -> push forward to strike");
-            ImGui::BulletText("Cancel Stroke: Right-Click, Space (toggle mode), or Esc");
-            ImGui::BulletText("Cue Tip Spin: Drag 2D cue ball (bottom-right) OR Alt + W/A/S/D (Alt+X center)");
-            ImGui::BulletText("Cameras: [1] Cue Aim POV  |  [2] Free 3D Orbit  |  [3] Overhead");
-            ImGui::BulletText("Color Nomination: Auto-nominated by aim; press 2-7 to override");
-            ImGui::BulletText("Solo Practice: [Z] Undo  |  [R] Retry Shot  |  [M] Drag Any Ball");
-            ImGui::Separator();
-            if (ImGui::Button("Close", ImVec2(-1.0f, 28.0f))) {
-                showControlsHelp_ = false;
-            }
-        }
-        ImGui::End();
-    }
-
-    return actions;
+    ImGui::End();
+    return a;
 }
 
 } // namespace snooker::ui

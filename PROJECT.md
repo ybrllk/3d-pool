@@ -98,13 +98,13 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 ## Milestones
 | # | Name | Scope | Dependencies | Status |
 |---|------|-------|-------------|--------|
-| M1 | Core Physics & JOY Q8 Parametric Geometry | `types.hpp`, `table_geometry.*`, `physics_solver.*`, `test_physics.cpp`, optional E2E CMake hook | none | **IMPLEMENTED — AWAITING FINAL REVIEW/AUDIT** (`25/25` Catch2 unit tests passing; `snooker` + `snooker_tests` build cleanly) |
-| M2 | Multi-Mode Rules Engine, AI, Clock & Replay | `ruleset.hpp`, `heyball_rules.*`, `nineball_rules.*`, `snooker_rules.*`, `ai_player.*`, `replay_recorder.*`, `match_controller.*`, Catch2 rules tests | M1 | **NOT STARTED** |
-| M3 | JOY Q8 3D Table, PBR Shaders, Balls & Arena | `pbr_shader.*`, `mesh_builder.*`, `procedural_textures.*`, `post_process.*`, `table_mesh.*`, `ball_renderer.*`, `cue_renderer.*`, `club_scene.*`, `app_settings.hpp` | M1 | **NOT STARTED** |
-| M4 | Smooth 4-Mode Camera, Stroke, Fullscreen & Audio | `camera_rig.*`, `stroke_controller.*`, `window_manager.*`, `audio_engine.*`, `settings_io.*`, `test_camera_audio.cpp` | M2, M3 | **NOT STARTED** |
-| M5 | Broadcast HUD, Menus, Full App Integration (`3d-pool.exe`) & CI | `imgui_raylib.*`, `hud.*`, `menus.*`, `spin_widget.*`, `toast_system.*`, `main.cpp`, `CMakeLists.txt`, `windows-build.yml`, `README.md` | M4 | **NOT STARTED** |
-| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **SCAFFOLD & TEST CODE WRITTEN — AWAITING M2–M5 & FINAL VERIFICATION** |
-| M6 | Final Milestone — E2E Pass (Tiers 1–4) + Tier 5 Hardening + Windows `.exe` & Previews | Phase 1: 100% pass Tiers 1–4 + MinGW `3d-pool.exe` + DLL check + preview screenshots; Phase 2: Tier 5 adversarial coverage hardening | M5, E2E | **NOT STARTED** |
+| M1 | Core Physics & JOY Q8 Parametric Geometry | `types.hpp`, `table_geometry.*`, `physics_solver.*`, `test_physics.cpp`, optional E2E CMake hook | none | **DONE** (review fixes applied; physics suite green) |
+| M2 | Multi-Mode Rules Engine, AI, Clock & Replay | `ruleset.hpp`, `heyball_rules.*`, `nineball_rules.*`, `snooker_rules.*`, `ai_player.*`, `replay_recorder.*`, `match_controller.*`, Catch2 rules tests 
+| M3 | JOY Q8 3D Table, PBR Shaders, Balls & Arena | `pbr_shader.*`, `mesh_builder.*`, `procedural_textures.*`, `post_process.*`, `table_mesh.*`, `ball_renderer.*`, `cue_renderer.*`, `club_scene.*`, `app_settings.hpp` 
+| M4 | Smooth 4-Mode Camera, Stroke, Fullscreen & Audio | `camera_rig.*`, `stroke_controller.*`, `window_manager.*`, `audio_engine.*`, `settings_io.*`, `test_camera_audio.cpp` | M2, M3 | **DONE** |
+| M5 | Broadcast HUD, Menus, Full App Integration (`3d-pool.exe`) & CI | `imgui_raylib.*`, `hud.*`, `menus.*`, `spin_widget.*`, `toast_system.*`, `main.cpp`, `CMakeLists.txt`, `windows-build.yml`, `README.md` | M4 | **DONE** (`spin_widget` folded into `Hud::spinDial`, `toast_system` is `ui/toast_queue`; targets renamed `pool_core` / `pool_app_logic` / `3d-pool` / `pool_tests`; built-in `--e2e-suite`) |
+| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 11-PNG gallery) |
+| M6 | Final Milestone — E2E Pass (Tiers 1–4) + Tier 5 Hardening + Windows `.exe` & Previews | Phase 1: 100% pass Tiers 1–4 + MinGW `3d-pool.exe` + DLL check + preview screenshots; Phase 2: Tier 5 adversarial coverage hardening | M5, E2E | **IN PROGRESS** |
 
 ## Checkpoint Status (Paused Cleanly for Quota Reset)
 

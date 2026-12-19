@@ -10,8 +10,9 @@ Tournament-grade JOY Q8 3D billiards (Heyball default, 9-Ball, Snooker). C++20, 
 - Delegate builds/tests to the `test-runner` subagent so logs stay out of the main context.
 
 ## Current state
-- M1 done: 25/25 Catch2 (18 physics in `tests/test_physics.cpp`, 7 rules in `tests/test_rules.cpp`). M2 to M6 not started; see `PROJECT.md`.
-- CMake targets are still named `snooker_core` / `snooker` / `snooker_tests` and namespace is `snooker`. Rename to `pool_core` / `3d-pool` / `pool_tests` happens in M5; do not rename early.
+- M1 to M5 done (see `PROJECT.md` checkpoint status). M6 (final verification, Windows `.exe`, previews) is next.
+- CMake targets: `pool_core` (pure core), `pool_app_logic` (Raylib-free app logic: camera, stroke, settings, audio synth, window policy, UI helpers), `3d-pool` (the app), `pool_tests` (Catch2). The C++ namespace stays `snooker`; the `SNOOKER_BUILD_APP` / `SNOOKER_BUILD_TESTS` option names are kept.
+- App E2E: `build-linux/3d-pool --nomenu --no-audio --e2e-suite --telemetry-out t.json` (under `xvfb-run`), or `python3 scripts/run_e2e.py --capture-previews DIR` for both viewports + the 11-PNG gallery.
 
 ## Rules of the codebase
 - `src/core/` is pure C++20: no Raylib/ImGui includes, headless-testable, deterministic (fixed 1/240 s step, double precision, SI meters, y=0 is slate top). Seeded RNG only.

@@ -72,6 +72,7 @@ public:
 
     const CamPose& pose() const { return pose_; }
 
+    bool transitioning() const { return transT_ >= 0.0; }
     // Exposed for tests / HUD.
     double yaw() const { return cur_.yaw; }
     double pitch() const { return cur_.pitch; }
@@ -106,8 +107,14 @@ private:
     double cueEye_ = 0.0;      // Extra pitch (rad) in CueAim: crouched (<0) .. standing (>0)
     double cueDist_ = 1.05;    // CueAim eye distance behind the cue ball
     double orbitYaw_ = 0.6;
-    double orbitPitch_ = 0.62;
+    double orbitPitch_ = 0.42;
     double orbitDist_ = 3.4;
+
+    // Mode switches ease along a time-based smootherstep (framerate independent) whose length
+    // grows with the distance travelled, so a long swing never whips the camera.
+    Polar transFrom_{};
+    double transT_ = -1.0;   // < 0: no transition running
+    double transDur_ = 0.0;  // 0: not yet measured
 
     // CueAim holds its pose while a shot runs (steady view of the outcome)
     bool cueFrozen_ = false;

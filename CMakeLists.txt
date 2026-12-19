@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(wpbsa_snooker_3d VERSION 0.1.0 LANGUAGES C CXX)
+project(pool3d VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,7 +10,7 @@ if(MSVC)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-option(SNOOKER_BUILD_APP "Build the 3D Snooker OpenGL application" ON)
+option(SNOOKER_BUILD_APP "Build the 3d-pool OpenGL application" ON)
 option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
 option(POOL_BUILD_E2E_TESTS "Build E2E tests" OFF)
 
@@ -22,9 +22,9 @@ endif()
 include(FetchContent)
 
 # ---------------------------------------------------------------------------
-# snooker_core: Pure C++20 deterministic WPBSA physics, geometry & rules
+# pool_core: Pure C++20 deterministic WPBSA physics, geometry & rules
 # ---------------------------------------------------------------------------
-add_library(snooker_core STATIC
+add_library(pool_core STATIC
     src/core/table_geometry.cpp
     src/core/physics_solver.cpp
     src/core/snooker_rules.cpp
@@ -36,31 +36,35 @@ add_library(snooker_core STATIC
     src/core/ai_player.cpp
     src/core/replay_recorder.cpp
 )
-target_include_directories(snooker_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(pool_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 find_package(Threads REQUIRED)
-target_link_libraries(snooker_core PUBLIC Threads::Threads) # AI plans on a worker thread
+target_link_libraries(pool_core PUBLIC Threads::Threads) # AI plans on a worker thread
 if(MSVC)
-    target_compile_options(snooker_core PRIVATE /W4 /fp:precise)
+    target_compile_options(pool_core PRIVATE /W4 /fp:precise)
 else()
-    target_compile_options(snooker_core PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(pool_core PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
-# snooker_app_logic: Raylib-free app logic (camera rig, stroke, settings INI,
+# pool_app_logic: Raylib-free app logic (camera rig, stroke, settings INI,
 # SFX synthesis, window policy) so the unit tests cover it headless
 # ---------------------------------------------------------------------------
-add_library(snooker_app_logic STATIC
+add_library(pool_app_logic STATIC
     src/app/input/camera_rig.cpp
     src/app/input/stroke_controller.cpp
+    src/app/input/aim_helper.cpp
     src/app/settings_io.cpp
+    src/app/launch_options.cpp
     src/app/audio/sfx_synth.cpp
     src/app/window_policy.cpp
+    src/app/ui/toast_queue.cpp
+    src/app/ui/banner_text.cpp
 )
-target_link_libraries(snooker_app_logic PUBLIC snooker_core)
+target_link_libraries(pool_app_logic PUBLIC pool_core)
 if(MSVC)
-    target_compile_options(snooker_app_logic PRIVATE /W4)
+    target_compile_options(pool_app_logic PRIVATE /W4)
 else()
-    target_compile_options(snooker_app_logic PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(pool_app_logic PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -94,8 +98,12 @@ if(SNOOKER_BUILD_APP)
     )
     target_include_directories(imgui_lib PUBLIC ${imgui_SOURCE_DIR})
 
-    add_executable(snooker
+    add_executable(3d-pool
         src/app/main.cpp
+        src/app/game_app.cpp
+        src/app/ui/imgui_raylib.cpp
+        src/app/ui/hud.cpp
+        src/app/ui/menus.cpp
         src/app/renderer/pbr_shader.cpp
         src/app/renderer/mesh_builder.cpp
         src/app/renderer/procedural_textures.cpp
@@ -108,22 +116,29 @@ if(SNOOKER_BUILD_APP)
         src/app/window_manager.cpp
         src/app/audio/audio_engine.cpp
     )
-    target_link_libraries(snooker PRIVATE snooker_app_logic snooker_core raylib imgui_lib)
-    target_include_directories(snooker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_link_libraries(3d-pool PRIVATE pool_app_logic pool_core raylib imgui_lib)
+    target_include_directories(3d-pool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    # Third-party headers are system headers: our own code stays warning-clean on its own terms
+    target_include_directories(3d-pool SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src ${imgui_SOURCE_DIR})
+    if(MSVC)
+        target_compile_options(3d-pool PRIVATE /W4)
+    else()
+        target_compile_options(3d-pool PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 
     if(WIN32)
         if(MINGW)
             # Standalone single-file Windows .exe with zero external runtime DLLs
-            target_link_options(snooker PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
-            target_link_libraries(snooker PRIVATE opengl32 gdi32 winmm)
+            target_link_options(3d-pool PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
+            target_link_libraries(3d-pool PRIVATE opengl32 gdi32 winmm)
         elseif(MSVC)
-            target_link_options(snooker PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+            target_link_options(3d-pool PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
         endif()
     endif()
 endif()
 
 # ---------------------------------------------------------------------------
-# snooker_tests: Catch2 deterministic physics & WPBSA rules verification
+# pool_tests: Catch2 deterministic physics & WPBSA rules verification
 # ---------------------------------------------------------------------------
 if(SNOOKER_BUILD_TESTS)
     FetchContent_Declare(
@@ -135,17 +150,17 @@ if(SNOOKER_BUILD_TESTS)
     FetchContent_MakeAvailable(Catch2)
 
     enable_testing()
-    add_executable(snooker_tests
+    add_executable(pool_tests
         tests/test_physics.cpp
         tests/test_rules.cpp
         tests/test_heyball_rules.cpp
         tests/test_nineball_rules.cpp
         tests/test_camera_audio.cpp
     )
-    target_link_libraries(snooker_tests PRIVATE snooker_app_logic snooker_core Catch2::Catch2WithMain)
+    target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)
     include(Catch)
-    catch_discover_tests(snooker_tests)
+    catch_discover_tests(pool_tests)
 endif()
 
 if(POOL_BUILD_E2E_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/tests/e2e/e2e_tests.cmake")

@@ -1,0 +1,1142 @@
+#include "app/game_app.hpp"
+
+#include "app/input/aim_helper.hpp"
+#include "app/settings_io.hpp"
+#include "app/ui/banner_text.hpp"
+#include "core/ruleset.hpp"
+
+#include <imgui.h>
+#include <raylib.h>
+#include <raymath.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
+
+namespace snooker::app {
+
+namespace {
+
+using pool::isOnTable;
+
+bool isPlacement(TurnPhase p) {
+    return p == TurnPhase::PlaceCueInD || p == TurnPhase::BallInHandBehindHeadString ||
+           p == TurnPhase::BallInHandAnywhere;
+}
+
+const char* aiName(AIDifficulty d) {
+    switch (d) {
+        case AIDifficulty::Easy: return "Easy";
+        case AIDifficulty::Medium: return "Medium";
+        case AIDifficulty::Pro: return "Pro";
+    }
+    return "Medium";
+}
+
+const char* groupName(BallGroup g) {
+    switch (g) {
+        case BallGroup::Solid: return "SOLIDS";
+        case BallGroup::Stripe: return "STRIPES";
+        default: return "";
+    }
+}
+
+int snookerValue(BallColor c) { return ballPointValue(c); }
+
+} // namespace
+
+// ============================================================================ lifecycle
+GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
+    const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
+    if (!automated) settings_ = loadSettings(opts_.settingsPath);
+    if (!opts_.quality.empty()) {
+        const std::string& q = opts_.quality;
+        settings_.quality = q == "low" ? GraphicsQuality::Low
+                            : q == "medium" ? GraphicsQuality::Medium
+                            : q == "ultra" ? GraphicsQuality::Ultra
+                                           : GraphicsQuality::High;
+    }
+    choice_.mode = opts_.mode == "snooker" ? GameRulesetType::Snooker
+                   : opts_.mode == "9ball" ? GameRulesetType::NineBall
+                                           : GameRulesetType::Heyball;
+    choice_.table = opts_.table == "wpbsa12" || (opts_.mode == "snooker" && settings_.snooker12ft && opts_.table != "joyq8")
+                        ? TableSizeOption::WPBSA_12ft
+                        : TableSizeOption::JoyQ8_9ft;
+    choice_.play = opts_.play == "ai" ? PlayMode::VsAI : (opts_.play == "practice" ? PlayMode::FreePractice : PlayMode::Local2Player);
+    choice_.ai = opts_.ai == "easy" ? AIDifficulty::Easy : (opts_.ai == "pro" ? AIDifficulty::Pro : static_cast<AIDifficulty>(settings_.aiLevel));
+    if (opts_.ai != "medium") settings_.aiLevel = static_cast<int>(choice_.ai);
+    choice_.shotClock = settings_.shotClock;
+    screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : Screen::Start;
+    paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
+    showControls_ = opts_.overlay == "controls";
+
+    const std::string& v = opts_.view;
+    if (v == "hero" || v == "pocket" || v == "legs" || v == "side_elevated") showcase_ = v;
+}
+
+GameApp::~GameApp() { shutdown(); }
+
+bool GameApp::initWindowAndRenderer() {
+    const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
+    unsigned flags = FLAG_WINDOW_RESIZABLE;
+    if (settings_.quality != GraphicsQuality::Low) flags |= FLAG_MSAA_4X_HINT;
+    if (!automated && settings_.fpsCap == FpsCapMode::VSync) flags |= FLAG_VSYNC_HINT;
+    SetConfigFlags(flags);
+    SetTraceLogLevel(LOG_WARNING);
+    InitWindow(opts_.width, opts_.height, "3D Pool - JOY Q8 Tournament");
+    if (!IsWindowReady()) return false;
+    SetExitKey(KEY_NULL);
+    if (automated) SetTargetFPS(0);
+    else window_.init(settings_);
+
+    gui_.init();
+    audio_.init(!opts_.noAudio && !automated);
+    audio_.setMuted(settings_.muted);
+    audio_.setVolume(settings_.masterVolume);
+
+    cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setFieldOfView(settings_.fieldOfView);
+    startMatch(choice_);
+    if (!sceneReady_) {
+        TraceLog(LOG_ERROR, "3D-POOL: renderer failed to initialise (OpenGL 3.3 shaders)");
+        return false;
+    }
+
+    const std::string& v = opts_.view;
+    if (screen_ == Screen::Start) cam_.setMode(input::CameraMode::FreeOrbit);
+    else if (v == "1" || v == "orbit") cam_.setMode(input::CameraMode::FreeOrbit);
+    else if (v == "2" || v == "overhead") cam_.setMode(input::CameraMode::TopDown);
+    else if (v == "3") cam_.setMode(input::CameraMode::ShotFollow);
+    else if (v == "0" || v == "cue") cam_.setMode(input::CameraMode::CueAim);
+    else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
+
+    if (!opts_.screenshot.empty()) autoPlaceCueBall();
+    aimAtRack();
+    cam_.snap(cameraContext());
+    lastViewportW_ = GetRenderWidth();
+    lastViewportH_ = GetRenderHeight();
+    return true;
+}
+
+void GameApp::shutdown() {
+    if (!IsWindowReady()) return;
+    scene_.shutdown();
+    audio_.shutdown();
+    gui_.shutdown();
+    CloseWindow();
+}
+
+void GameApp::rebuildScene() {
+    sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
+}
+
+void GameApp::applyQuality() {
+    rebuildScene();
+    toast(std::string("Graphics: ") + qualityName(settings_.quality));
+}
+
+void GameApp::startMatch(const ui::StartChoice& c) {
+    MatchConfig cfg{};
+    cfg.ruleset = c.mode;
+    cfg.playMode = c.play;
+    cfg.aiDifficulty = c.ai;
+    cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
+    cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
+    cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
+    if (c.play == PlayMode::VsAI) cfg.playerNames = {"You", std::string("AI  ") + aiName(c.ai)};
+    else if (c.play == PlayMode::FreePractice) cfg.playerNames = {"Practice", "-"};
+    else cfg.playerNames = {"Player 1", "Player 2"};
+    const bool geometryChanged = !sceneReady_ || mc_.config().ruleset != cfg.ruleset ||
+                                 mc_.config().tableSize != cfg.tableSize;
+    mc_.startMatch(cfg);
+    if (geometryChanged) rebuildScene();
+    stroke_.resetForNewTurn(0.0);
+    aimAtRack();
+    eventsSeen_ = 0;
+    replayEventIdx_ = 0;
+    prevPhase_ = mc_.phase();
+    prevTableOpen_ = true;
+    dragBall_ = -1;
+    toasts_.clear();
+    std::string label = std::string(rulesetDisplayName(cfg.ruleset)) +
+                        (c.play == PlayMode::VsAI ? "  ·  vs AI" : (c.play == PlayMode::FreePractice ? "  ·  Free Practice" : "  ·  2 Players"));
+    if (cfg.ruleset == GameRulesetType::Snooker)
+        label += cfg.tableSize == TableSizeOption::WPBSA_12ft ? "  ·  12-ft WPBSA" : "  ·  JOY Q8 9-ft";
+    toast(label, ui::ToastKind::Success, 3.5);
+}
+
+void GameApp::saveSettingsIfDirty() {
+    if (!settingsDirty_ || opts_.e2eSuite || !opts_.screenshot.empty()) return;
+    settings_.display = window_.display();
+    saveSettings(settings_, opts_.settingsPath);
+    settingsDirty_ = false;
+}
+
+// ============================================================================ helpers
+const TableState& GameApp::displayTable() const {
+    return mc_.replay().isPlaying() ? mc_.replay().playbackTable() : mc_.renderTable();
+}
+
+bool GameApp::humanCanShoot() const {
+    return screen_ == Screen::Playing && mc_.phase() == TurnPhase::Aiming && mc_.isHumanTurn() &&
+           !mc_.replay().isPlaying();
+}
+
+bool GameApp::humanPlacing() const {
+    return screen_ == Screen::Playing && isPlacement(mc_.phase()) && mc_.isHumanTurn() && !mc_.replay().isPlaying();
+}
+
+void GameApp::autoPlaceCueBall() {
+    const TurnPhase p = mc_.phase();
+    if (!isPlacement(p)) return;
+    mc_.placeCueBall(mc_.geometry().findValidCueBallSpot(p == TurnPhase::BallInHandBehindHeadString,
+                                                         p == TurnPhase::PlaceCueInD, mc_.table()));
+}
+
+void GameApp::aimAtRack() {
+    const auto& cue = mc_.table().cueBall().pos;
+    const TableSpec& s = mc_.geometry().spec();
+    const bool snooker = mc_.config().ruleset == GameRulesetType::Snooker;
+    Vec2 target = snooker ? mc_.geometry().spotForColor(BallColor::Pink) : Vec2{0.0, s.footSpotZ};
+    if (const auto open = input::openingAimPoint(mc_.table(), s.ballRadius, target, snooker)) target = *open;
+    if (std::abs(target.z - cue.z) < 0.05 && std::abs(target.x - cue.x) < 0.05) target.z -= 0.5;
+    stroke_.setAimTowards({cue.x, cue.z}, target);
+}
+
+input::CameraContext GameApp::cameraContext() const {
+    input::CameraContext c{};
+    const TableState& t = displayTable();
+    const TableSpec& s = mc_.geometry().spec();
+    const auto& cue = t.cueBall();
+    c.cueBall = isOnTable(cue) ? cue.pos : Vec3{0.0, s.ballRadius, s.headStringZ};
+    c.aimYaw = stroke_.aimYaw();
+    c.elevationDeg = stroke_.effectiveElevationDeg();
+    c.simulating = mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying();
+    double wsum = 0.0;
+    Vec3 focus{};
+    for (const auto& b : t.balls) {
+        if (!isOnTable(b)) continue;
+        const double sp = b.vel.length();
+        if (sp < 0.02) continue;
+        focus += b.pos * sp;
+        wsum += sp;
+    }
+    c.anyMoving = wsum > 0.0;
+    c.motionFocus = c.anyMoving ? focus / wsum : c.cueBall;
+    c.tableHalfLength = s.outerLength * 0.5;
+    c.tableHalfWidth = s.outerWidth * 0.5;
+    c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
+    return c;
+}
+
+Camera3D GameApp::raylibCamera() const {
+    const auto& p = cam_.pose();
+    Camera3D c{};
+    c.position = {static_cast<float>(p.position.x), static_cast<float>(p.position.y), static_cast<float>(p.position.z)};
+    c.target = {static_cast<float>(p.target.x), static_cast<float>(p.target.y), static_cast<float>(p.target.z)};
+    c.up = {static_cast<float>(p.up.x), static_cast<float>(p.up.y), static_cast<float>(p.up.z)};
+    c.fovy = static_cast<float>(p.fovyDeg);
+    c.projection = CAMERA_PERSPECTIVE;
+    return c;
+}
+
+std::optional<Camera3D> GameApp::showcaseCamera() const {
+    if (showcase_.empty()) return std::nullopt;
+    const TableSpec& s = mc_.geometry().spec();
+    const float k = static_cast<float>(s.outerLength * 0.5 / 1.41); // 1.0 on the JOY Q8 9-ft
+    Camera3D c{};
+    c.up = {0, 1, 0};
+    c.fovy = 40.0f;
+    c.projection = CAMERA_PERSPECTIVE;
+    const float hx = static_cast<float>(s.halfWidth()), hz = static_cast<float>(s.halfLength());
+    if (showcase_ == "pocket") {
+        c.position = {hx * 0.48f, 0.30f, hz - 0.47f};
+        c.target = {hx - 0.01f, 0.02f, hz - 0.03f};
+        c.fovy = 38.0f;
+    } else if (showcase_ == "legs") {
+        c.position = {2.4f * k, -0.30f, 2.1f * k};
+        c.target = {0.0f, -0.32f, 0.0f};
+        c.fovy = 44.0f;
+    } else if (showcase_ == "side_elevated") {
+        c.position = {2.3f * k, 1.15f, 0.35f * k};
+        c.target = {0.0f, -0.05f, -0.05f * k};
+        c.fovy = 42.0f;
+    } else { // hero
+        c.position = {1.75f * k, 1.30f * k, 2.55f * k};
+        c.target = {0.0f, -0.08f, 0.05f};
+    }
+    return c;
+}
+
+std::optional<Vec2> GameApp::mouseOnSlate() const {
+    const Ray ray = GetScreenToWorldRay(GetMousePosition(), showcaseCamera().value_or(raylibCamera()));
+    const double planeY = mc_.geometry().spec().ballRadius;
+    if (std::abs(ray.direction.y) < 1e-5f) return std::nullopt;
+    const double t = (planeY - ray.position.y) / ray.direction.y;
+    if (t <= 0.0) return std::nullopt;
+    return Vec2{ray.position.x + ray.direction.x * t, ray.position.z + ray.direction.z * t};
+}
+
+double GameApp::panFor(const Vec3& p) const {
+    const auto& pose = cam_.pose();
+    const Vec3 f = (pose.target - pose.position).normalized();
+    const Vec3 r = f.cross(pose.up).normalized();
+    const Vec3 d = p - pose.position;
+    return std::clamp(d.dot(r) / std::max(0.4, d.length()) * 1.4, -1.0, 1.0);
+}
+
+void GameApp::syncViewport() {
+    const int w = GetRenderWidth(), h = GetRenderHeight();
+    if (w <= 0 || h <= 0) return;
+    if (w != lastViewportW_ || h != lastViewportH_) {
+        scene_.resize(w, h);
+        lastViewportW_ = w;
+        lastViewportH_ = h;
+    }
+}
+
+// ============================================================================ frame
+void GameApp::frame(double dt, bool deterministic) {
+    const WindowActions wa = window_.update(hudFullscreenRequest_, !gui_.wantsKeyboard());
+    hudFullscreenRequest_ = false;
+    if (wa.cancelStroke) stroke_.cancelStroke();
+    // Raylib reports the first cursor position as a jump from (0,0); screenshots never read the mouse
+    suppressMouse_ = wa.suppressMouse || framesRun_ < 3 || deterministic;
+    ++framesRun_;
+    if (wa.toggleDisplay) {
+        settingsDirty_ = true;
+        toast(window_.display() == DisplayMode::BorderlessFullscreen ? "Borderless fullscreen" : "Windowed");
+    }
+    syncViewport();
+    gui_.beginFrame();
+
+    handleGlobalKeys();
+    if (screen_ == Screen::Playing && !paused_) {
+        if (!scriptedInput_) handleGameplayInput(dt);
+        if (mc_.replay().isPlaying()) mc_.replay().update(dt);
+        else mc_.update(dt);
+        postShotFeedback();
+        processAudio();
+    }
+    if (screen_ == Screen::Start) camInput_.dragDx += dt * 22.0; // Slow attract-mode orbit
+    updateCamera(dt);
+    toasts_.update(dt);
+
+    fpsTimer_ += dt;
+    ++fpsFrames_;
+    if (fpsTimer_ >= 0.5) {
+        fps_ = static_cast<int>(std::lround(fpsFrames_ / fpsTimer_));
+        fpsTimer_ = 0.0;
+        fpsFrames_ = 0;
+    }
+
+    BeginDrawing();
+    if (!wa.skipRender) renderScene();
+    else ClearBackground(BLACK);
+    drawUi();
+    gui_.endFrame();
+    if (!captureNow_.empty()) {
+        Image img = LoadImageFromScreen();
+        ExportImage(img, captureNow_.c_str());
+        UnloadImage(img);
+        captureNow_.clear();
+    }
+    EndDrawing();
+    audio_.setMuted(settings_.muted);
+}
+
+void GameApp::handleGlobalKeys() {
+    if (gui_.wantsKeyboard()) return;
+    if (IsKeyPressed(KEY_H)) showControls_ = !showControls_;
+    if (screen_ != Screen::Playing) return;
+    if (IsKeyPressed(KEY_ONE)) cam_.setMode(input::CameraMode::CueAim), showcase_.clear();
+    if (IsKeyPressed(KEY_TWO)) cam_.setMode(input::CameraMode::FreeOrbit), showcase_.clear();
+    if (IsKeyPressed(KEY_THREE)) cam_.setMode(input::CameraMode::TopDown), showcase_.clear();
+    if (IsKeyPressed(KEY_FOUR)) cam_.setMode(input::CameraMode::ShotFollow), showcase_.clear();
+    if (IsKeyPressed(KEY_C)) {
+        cam_.cycleMode();
+        showcase_.clear();
+        toast(std::string("Camera: ") + input::cameraModeName(cam_.mode()), ui::ToastKind::Info, 1.5);
+    }
+    if (IsKeyPressed(KEY_TAB)) {
+        settings_.aimAssist = static_cast<AimAssistMode>((static_cast<int>(settings_.aimAssist) + 1) % 3);
+        settingsDirty_ = true;
+        const char* n[] = {"Aim assist: Full", "Aim assist: Short", "Aim assist: Pro (off)"};
+        toast(n[static_cast<int>(settings_.aimAssist)], ui::ToastKind::Info, 1.6);
+    }
+    if (IsKeyPressed(KEY_M)) {
+        settings_.muted = !settings_.muted;
+        settingsDirty_ = true;
+        toast(settings_.muted ? "Sound off" : "Sound on", ui::ToastKind::Info, 1.4);
+    }
+    if (paused_) return;
+    if (IsKeyPressed(KEY_R) && mc_.replay().hasRecording() && mc_.phase() != TurnPhase::Simulating) {
+        if (mc_.replay().isPlaying()) mc_.replay().stopPlayback();
+        else {
+            mc_.replay().startPlayback(1.0);
+            replayEventIdx_ = 0;
+        }
+    }
+    if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating) {
+        if (IsKeyPressed(KEY_U) && mc_.undoPracticeShot()) toast("Shot undone", ui::ToastKind::Info, 1.5);
+        if (IsKeyPressed(KEY_T) && mc_.retryPracticeShot()) toast("Retrying the shot", ui::ToastKind::Info, 1.5);
+    }
+    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
+    if (IsKeyPressed(KEY_P) && mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut())
+        toast("Push-out declared", ui::ToastKind::Warning);
+}
+
+void GameApp::handleGameplayInput(double dt) {
+    const bool overUi = gui_.wantsMouse();
+    const bool kb = !gui_.wantsKeyboard();
+    const Vector2 rawDelta = GetMouseDelta();
+    const Vector2 md = suppressMouse_ ? Vector2{0, 0} : rawDelta;
+    const float wheel = (suppressMouse_ || overUi) ? 0.0f : GetMouseWheelMove();
+    const bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+    const bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+
+    // ---- Stroke ----
+    input::StrokeInput si{};
+    si.mouseDx = md.x;
+    si.mouseDy = md.y;
+    double camZoom = 0.0;
+    if ((cam_.mode() == input::CameraMode::FreeOrbit && !shift) || ctrl) camZoom = wheel;
+    else si.scroll = wheel;
+    const bool armed = stroke_.strokeArmed();
+    si.lmbPressed = !overUi && !ctrl && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !humanPlacing();
+    si.lmbDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT) && (armed || !overUi);
+    si.lmbReleased = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+    const bool rmbPressed = !overUi && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
+    si.rmbPressed = rmbPressed;
+    const bool escPressed = kb && IsKeyPressed(KEY_ESCAPE);
+    si.escPressed = escPressed;
+    si.spacePressed = kb && IsKeyPressed(KEY_SPACE);
+    si.cancelButton = pendingCancel_;
+    pendingCancel_ = false;
+    si.shift = shift;
+    si.left = kb && IsKeyDown(KEY_LEFT);
+    si.right = kb && IsKeyDown(KEY_RIGHT);
+    si.up = kb && IsKeyDown(KEY_UP);
+    si.down = kb && IsKeyDown(KEY_DOWN);
+    si.spinUp = kb && IsKeyDown(KEY_W);
+    si.spinDown = kb && IsKeyDown(KEY_S);
+    si.spinLeft = kb && IsKeyDown(KEY_A);
+    si.spinRight = kb && IsKeyDown(KEY_D);
+    si.mouseAim = showcase_.empty() &&
+                  (cam_.mode() == input::CameraMode::CueAim || cam_.mode() == input::CameraMode::ShotFollow) &&
+                  !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !overUi;
+    const bool canShoot = humanCanShoot() && dragBall_ < 0;
+    const auto res = stroke_.update(si, settings_, mc_.table(), mc_.geometry(), canShoot, dt);
+    if (res.shot && mc_.executeShot(*res.shot)) eventsSeen_ = 0;
+
+    // Point-to-aim views
+    const bool pointAim = !si.mouseAim && canShoot && !stroke_.strokeArmed() && !overUi &&
+                          !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && (md.x != 0.0f || md.y != 0.0f) &&
+                          !suppressMouse_ && !ctrl;
+    if (pointAim) {
+        if (const auto p = mouseOnSlate()) {
+            const auto& cue = mc_.table().cueBall().pos;
+            stroke_.setAimTowards({cue.x, cue.z}, *p);
+        }
+    }
+
+    // ---- Camera ----
+    if (rmbPressed && !res.consumedRmb) rmbCameraDrag_ = true;
+    if (!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) rmbCameraDrag_ = false;
+    if (rmbCameraDrag_) {
+        camInput_.dragDx += md.x;
+        camInput_.dragDy += md.y;
+        if (md.x != 0.0f || md.y != 0.0f) showcase_.clear();
+    }
+    camInput_.zoom += camZoom;
+    if (camZoom != 0.0) showcase_.clear();
+
+    // ---- Ball in hand ----
+    if (humanPlacing()) {
+        if (const auto p = mouseOnSlate(); p && !overUi) placeValid_ = mc_.setCueBallPosition(*p);
+        if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER))) {
+            if (mc_.confirmCueBallPlacement()) {
+                audio_.play(audio::Sfx::UiTick, 0.6, 0.0);
+                aimAtRack();
+            }
+        }
+    }
+
+    // ---- Free Practice: Ctrl + drag any ball ----
+    if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating) {
+        if (ctrl && !overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (const auto p = mouseOnSlate()) {
+                const double R = mc_.geometry().spec().ballRadius;
+                double best = R * 1.6;
+                for (const auto& b : mc_.table().balls) {
+                    if (!isOnTable(b)) continue;
+                    const double d = std::hypot(b.pos.x - p->x, b.pos.z - p->z);
+                    if (d < best) {
+                        best = d;
+                        dragBall_ = b.id;
+                    }
+                }
+            }
+        }
+        if (dragBall_ >= 0) {
+            if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+                if (const auto p = mouseOnSlate()) mc_.moveBallInPractice(dragBall_, *p);
+            } else {
+                dragBall_ = -1;
+            }
+        }
+    } else {
+        dragBall_ = -1;
+    }
+
+    // ---- Esc: pause, unless it just cancelled a stroke ----
+    if (escPressed && !res.consumedEsc) {
+        if (showControls_) showControls_ = false;
+        else paused_ = true;
+    }
+}
+
+void GameApp::updateCamera(double dt) {
+    cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setFieldOfView(settings_.fieldOfView);
+    const input::CameraInput in = camInput_;
+    camInput_ = {};
+    cam_.update(cameraContext(), in, dt);
+}
+
+void GameApp::processAudio() {
+    if (mc_.replay().isPlaying()) {
+        const auto& ev = mc_.replay().events();
+        const double t = mc_.replay().playbackTime();
+        while (replayEventIdx_ < ev.size() && ev[replayEventIdx_].time <= t) {
+            audio_.playImpact(ev[replayEventIdx_], panFor(ev[replayEventIdx_].position));
+            ++replayEventIdx_;
+        }
+    } else {
+        const auto& ev = mc_.lastTelemetry().events;
+        if (ev.size() < eventsSeen_) eventsSeen_ = 0;
+        for (std::size_t i = eventsSeen_; i < ev.size(); ++i) audio_.playImpact(ev[i], panFor(ev[i].position));
+        eventsSeen_ = ev.size();
+    }
+    // Shot clock: 10 s warning and the last five seconds counted down
+    const auto& clock = mc_.shotClock();
+    if (clock.enabled && mc_.phase() != TurnPhase::Simulating) {
+        const double rem = clock.remainingSeconds;
+        if (prevClock_ > ShotClockState::kWarnSeconds && rem <= ShotClockState::kWarnSeconds)
+            toast("10 seconds", ui::ToastKind::Warning, 2.0);
+        if (rem <= ShotClockState::kCountdownSeconds && std::floor(rem) < std::floor(prevClock_) && rem > 0.0)
+            audio_.play(audio::Sfx::Countdown, 0.8, 0.0);
+        prevClock_ = rem;
+    } else {
+        prevClock_ = 1e9;
+    }
+}
+
+void GameApp::postShotFeedback() {
+    const TurnPhase ph = mc_.phase();
+    const auto& r = mc_.rulesState();
+    if (prevPhase_ == TurnPhase::Simulating && ph != TurnPhase::Simulating) {
+        if (r.lastFoul.occurred) {
+            toast("Foul: " + r.lastFoul.reason, ui::ToastKind::Foul, 4.0);
+            audio_.play(audio::Sfx::Foul, 0.7, 0.0);
+        }
+        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast("Push-out available (P)", ui::ToastKind::Info, 3.5);
+        if (mc_.isAITurn()) toast("AI to play", ui::ToastKind::Info, 1.8);
+        stroke_.setTipOffset(0.0, 0.0);
+        stroke_.setManualElevationDeg(0.0);
+    }
+    if (r.ruleset == GameRulesetType::Heyball && prevTableOpen_ && !r.tableOpen) {
+        const int p = r.activePlayer;
+        const auto& names = mc_.config().playerNames;
+        toast(names[static_cast<std::size_t>(p)] + " is on " +
+                  (r.playerGroup[static_cast<std::size_t>(p)] == BallGroup::Solid ? "solids" : "stripes"),
+              ui::ToastKind::Success, 3.0);
+    }
+    prevTableOpen_ = r.tableOpen;
+    if ((ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) && prevPhase_ != ph)
+        audio_.play(audio::Sfx::UiConfirm, 0.8, 0.0);
+    prevPhase_ = ph;
+}
+
+// ============================================================================ HUD
+ui::HudModel GameApp::buildHud() const {
+    ui::HudModel m{};
+    const auto& cfg = mc_.config();
+    const auto& r = mc_.rulesState();
+    const TableState& t = mc_.table();
+    m.mode = cfg.ruleset;
+    m.play = cfg.playMode;
+    m.frameNumber = mc_.frameNumber();
+    m.bestOf = cfg.bestOfFrames;
+    for (int i = 0; i < 2; ++i) {
+        auto& p = m.players[static_cast<std::size_t>(i)];
+        p.name = cfg.playerNames[static_cast<std::size_t>(i)];
+        p.score = cfg.ruleset == GameRulesetType::Snooker ? r.snooker.scores[static_cast<std::size_t>(i)]
+                                                          : r.scores[static_cast<std::size_t>(i)];
+        p.frames = mc_.framesWon()[static_cast<std::size_t>(i)];
+        p.active = r.activePlayer == i && !isFrameEndPhase(r.phase);
+        if (cfg.ruleset == GameRulesetType::Heyball) {
+            const BallGroup g = r.playerGroup[static_cast<std::size_t>(i)];
+            p.tag = r.tableOpen ? "OPEN TABLE" : groupName(g);
+            if (!r.tableOpen && (g == BallGroup::Solid || g == BallGroup::Stripe)) {
+                bool any = false;
+                for (const auto& b : t.balls) {
+                    if (b.group == g && isOnTable(b)) {
+                        p.tray.push_back({b.number, b.color, false});
+                        any = true;
+                    }
+                }
+                if (!any) {
+                    for (const auto& b : t.balls)
+                        if (b.group == BallGroup::Eight && isOnTable(b)) p.tray.push_back({b.number, b.color, true});
+                }
+            }
+        }
+        if (cfg.playMode == PlayMode::VsAI && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? "AI" : p.tag + "  ·  AI";
+        if (cfg.ruleset == GameRulesetType::NineBall && r.consecutiveFouls[static_cast<std::size_t>(i)] > 0) {
+            p.tag = std::to_string(r.consecutiveFouls[static_cast<std::size_t>(i)]) + " FOUL" +
+                    (r.consecutiveFouls[static_cast<std::size_t>(i)] > 1 ? "S" : "");
+        }
+    }
+    if (cfg.playMode == PlayMode::FreePractice) {
+        m.players[1].name = "";
+        m.players[0].active = true;
+    }
+    if (cfg.ruleset == GameRulesetType::NineBall) {
+        int lowest = 99;
+        for (const auto& b : t.balls)
+            if (b.id != kCueBallId && isOnTable(b)) lowest = std::min(lowest, b.number);
+        for (int n = 1; n <= 9; ++n)
+            for (const auto& b : t.balls)
+                if (b.number == n && b.id != kCueBallId && isOnTable(b)) m.tableTray.push_back({n, b.color, n == lowest});
+    }
+    if (cfg.ruleset == GameRulesetType::Snooker) {
+        m.snookerBreak = r.snooker.currentBreak;
+        int reds = 0, colours = 0;
+        for (const auto& b : t.balls) {
+            if (b.id == kCueBallId || !isOnTable(b)) continue;
+            if (b.color == BallColor::Red) ++reds;
+            else colours += snookerValue(b.color);
+        }
+        m.pointsRemaining = reds * 8 + colours;
+    }
+    m.ballOn = mc_.ballOnLabel();
+    const std::array<std::string, 2> bannerNames =
+        cfg.playMode == PlayMode::FreePractice ? std::array<std::string, 2>{"", ""} : cfg.playerNames;
+    m.banner = ui::presentBanner(r.statusBanner, isPlacement(mc_.phase()), r.activePlayer, bannerNames);
+    const auto& clock = mc_.shotClock();
+    m.shotClockOn = clock.enabled;
+    m.clockRemaining = clock.remainingSeconds;
+    m.clockLimit = clock.limitSeconds;
+    m.canExtend = clock.enabled && !clock.extensionUsed[static_cast<std::size_t>(r.activePlayer)] && mc_.isHumanTurn();
+    m.canShoot = humanCanShoot();
+    m.strokeArmed = stroke_.strokeArmed();
+    m.power = stroke_.powerPreview();
+    m.pushThrough = settings_.stroke == StrokeStyle::VelocityPushThrough;
+    m.tipX = stroke_.tipOffsetX();
+    m.tipY = stroke_.tipOffsetY();
+    m.elevationDeg = stroke_.effectiveElevationDeg();
+    m.minElevationDeg = stroke_.minAutoElevationDeg();
+    m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : "Showcase";
+    m.assist = settings_.aimAssist;
+    m.aiThinking = mc_.isAITurn() && mc_.phase() != TurnPhase::Simulating;
+    m.aiProgress = mc_.aiThinkProgress();
+    m.placingCueBall = humanPlacing();
+    m.placementValid = placeValid_;
+    m.simulating = mc_.phase() == TurnPhase::Simulating;
+    m.replayAvailable = mc_.replay().hasRecording();
+    m.replayPlaying = mc_.replay().isPlaying();
+    m.replaySpeed = mc_.replay().speed();
+    m.replayT = mc_.replay().playbackTime();
+    m.replayDuration = mc_.replay().duration();
+    m.practice = mc_.isPractice();
+    m.canUndo = mc_.canUndo();
+    m.canRetry = mc_.canRetry();
+    m.canPushOut = mc_.canDeclarePushOut() && mc_.isHumanTurn();
+    m.fullscreen = window_.display() == DisplayMode::BorderlessFullscreen;
+    m.muted = settings_.muted;
+    m.showFps = settings_.showFps;
+    m.fps = fps_;
+    return m;
+}
+
+void GameApp::drawUi() {
+    if (screen_ == Screen::Start) {
+        const ui::StartChoice before = choice_;
+        const auto a = menus_.drawStart(choice_, gui_);
+        // Preview the chosen game on the table behind the menu
+        if (before.mode != choice_.mode || before.table != choice_.table) startMatch(choice_);
+        if (a.startMatch) {
+            settings_.aiLevel = static_cast<int>(choice_.ai);
+            settings_.shotClock = choice_.shotClock;
+            settings_.snooker12ft = choice_.table == TableSizeOption::WPBSA_12ft;
+            settingsDirty_ = true;
+            startMatch(choice_);
+            screen_ = Screen::Playing;
+            cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
+            showcase_.clear();
+            audio_.play(audio::Sfx::UiConfirm, 0.7, 0.0);
+        }
+        if (a.showControls) showControls_ = true;
+        if (a.quit) quit_ = true;
+    } else {
+        const ui::HudModel m = buildHud();
+        const auto h = hud_.draw(m, toasts_, gui_);
+        if (h.pause) paused_ = true;
+        if (h.fullscreen) hudFullscreenRequest_ = true;
+        if (h.cancelShot) pendingCancel_ = true;
+        if (h.replay && mc_.replay().hasRecording()) {
+            mc_.replay().startPlayback(1.0);
+            replayEventIdx_ = 0;
+        }
+        if (h.replayStop) mc_.replay().stopPlayback();
+        if (h.replayHalf) mc_.replay().setSpeed(0.5);
+        if (h.replayFull) mc_.replay().setSpeed(1.0);
+        if (h.undo && mc_.undoPracticeShot()) toast("Shot undone", ui::ToastKind::Info, 1.5);
+        if (h.retry && mc_.retryPracticeShot()) toast("Retrying the shot", ui::ToastKind::Info, 1.5);
+        if (h.pushOut && mc_.declarePushOut()) toast("Push-out declared", ui::ToastKind::Warning);
+        if (h.extension) mc_.requestShotClockExtension();
+        if (h.mute) {
+            settings_.muted = !settings_.muted;
+            settingsDirty_ = true;
+        }
+        if (h.cycleCamera) {
+            cam_.cycleMode();
+            showcase_.clear();
+        }
+        if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
+
+        // Decisions that belong to a human
+        const TurnPhase ph = mc_.phase();
+        const bool humanDecision = (ph == TurnPhase::FoulDecision || ph == TurnPhase::PushOutDecision) && mc_.isHumanTurn();
+        if (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) {
+            const auto& r = mc_.rulesState();
+            const auto& names = mc_.config().playerNames;
+            ui::DecisionModel d{};
+            d.phase = ph;
+            d.foulReason = r.lastFoul.reason;
+            d.penalty = r.lastFoul.penaltyPoints;
+            d.replayAvailable = r.lastFoul.replayAvailable;
+            d.freeBall = r.lastFoul.freeBallAvailable;
+            d.deciderName = names[static_cast<std::size_t>(std::clamp(r.activePlayer, 0, 1))];
+            d.frameWinner = r.frameWinner >= 0 ? names[static_cast<std::size_t>(r.frameWinner)] : "";
+            d.matchWinner = mc_.matchWinner() >= 0 ? names[static_cast<std::size_t>(mc_.matchWinner())] : "";
+            d.frames[0] = mc_.framesWon()[0];
+            d.frames[1] = mc_.framesWon()[1];
+            const auto a = menus_.drawDecision(d, gui_);
+            if (a.foulChoiceMade) mc_.applyFoulChoice(a.foulChoice);
+            if (a.pushOutChoiceMade) mc_.applyPushOutChoice(a.pushOutPlayFromHere);
+            if (a.nextFrame) {
+                mc_.startNextFrame();
+                stroke_.resetForNewTurn(0.0);
+                aimAtRack();
+            }
+            if (a.newMatch) startMatch(choice_);
+            if (a.mainMenu) {
+                screen_ = Screen::Start;
+                cam_.setMode(input::CameraMode::FreeOrbit);
+            }
+        }
+
+        if (paused_) {
+            const auto a = menus_.drawPause(settings_, window_.display() == DisplayMode::BorderlessFullscreen,
+                                            !mc_.isPractice() && !isFrameEndPhase(ph), gui_);
+            if (a.resume) paused_ = false;
+            if (a.restartFrame) {
+                mc_.restartFrame();
+                stroke_.resetForNewTurn(0.0);
+                aimAtRack();
+                paused_ = false;
+            }
+            if (a.concede) {
+                mc_.concedeFrame();
+                paused_ = false;
+            }
+            if (a.showControls) showControls_ = true;
+            if (a.mainMenu) {
+                paused_ = false;
+                screen_ = Screen::Start;
+                cam_.setMode(input::CameraMode::FreeOrbit);
+            }
+            if (a.quit) quit_ = true;
+            if (a.settingsChanged) {
+                settingsDirty_ = true;
+                audio_.setVolume(settings_.masterVolume);
+            }
+            if (a.qualityChanged) applyQuality();
+            if (a.displayToggle) hudFullscreenRequest_ = true;
+            if (a.fpsChanged) window_.applyFpsCap(settings_.fpsCap);
+            if (!paused_) saveSettingsIfDirty();
+        }
+    }
+    if (showControls_) menus_.drawControls(&showControls_, gui_);
+}
+
+// ============================================================================ 3D
+void GameApp::renderScene() {
+    renderer::SceneFrame f{};
+    const auto showcase = showcaseCamera();
+    f.camera = showcase.value_or(raylibCamera());
+    f.table = &displayTable();
+    f.hideCanopy = (showcase_.empty() && cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2);
+    const bool aiming = humanCanShoot() && dragBall_ < 0;
+    f.showCue = aiming;
+    f.cue.aimYaw = stroke_.aimYaw();
+    f.cue.elevationDeg = std::max(stroke_.effectiveElevationDeg(), 1.5);
+    f.cue.tipOffsetX = stroke_.tipOffsetX();
+    f.cue.tipOffsetY = stroke_.tipOffsetY();
+    f.cue.pullBack = 0.012 + stroke_.pullBack() * 0.8;
+    f.showAim = aiming && settings_.aimAssist != AimAssistMode::Off;
+    f.assist = settings_.aimAssist == AimAssistMode::Full ? renderer::AimAssist::Full : renderer::AimAssist::Short;
+    if (f.showAim) f.preview = mc_.physics().computeAimPreview(mc_.table(), f.cue.aimYaw);
+    if (humanPlacing()) {
+        f.showRing = true;
+        f.ringPos = mc_.table().cueBall().pos;
+        f.ringColor = placeValid_ ? Color{90, 230, 140, 200} : Color{240, 80, 70, 220};
+    } else if (dragBall_ >= 0) {
+        f.showRing = true;
+        f.ringPos = mc_.table().balls[static_cast<std::size_t>(dragBall_)].pos;
+        f.ringColor = Color{240, 210, 120, 200};
+    }
+    scene_.render(f);
+}
+
+// ============================================================================ E2E suite
+// Built-in GUI verification (PROJECT.md section 4): shader/context, mode switching, the four
+// camera modes with a damped orbit sweep, a live shot driven through the stroke controller,
+// borderless fullscreen + resize sync, and frame-pacing telemetry.
+class E2ESuite {
+public:
+    explicit E2ESuite(GameApp& app) : app_(app) {}
+
+    int run() {
+        std::printf("[e2e] start %dx%d\n", GetScreenWidth(), GetScreenHeight());
+        frames(8);
+        checkViewport("startup");
+        modes();
+        cameras();
+        shot();
+        fullscreen();
+        app_.scriptedInput_ = false;
+        const bool ok = viewport_.failed == 0 && mode_.failed == 0 && camera_.failed == 0 && shot_.failed == 0 &&
+                        full_.failed == 0;
+        writeTelemetry();
+        std::printf("[e2e] %s  viewport %d/%d  mode %d/%d  camera %d/%d  shot %d/%d  fullscreen %d/%d  frames %zu\n",
+                    ok ? "PASS" : "FAIL", viewport_.passed, viewport_.passed + viewport_.failed, mode_.passed,
+                    mode_.passed + mode_.failed, camera_.passed, camera_.passed + camera_.failed, shot_.passed,
+                    shot_.passed + shot_.failed, full_.passed, full_.passed + full_.failed, app_.frameMs_.size());
+        return ok ? 0 : 1;
+    }
+
+private:
+    struct Group {
+        int passed = 0;
+        int failed = 0;
+        std::vector<std::string> errors;
+    };
+
+    void check(Group& g, bool cond, const std::string& what) {
+        if (cond) {
+            ++g.passed;
+        } else {
+            ++g.failed;
+            g.errors.push_back(what);
+            std::printf("[e2e] FAIL: %s\n", what.c_str());
+        }
+    }
+
+    void frames(int n, double dt = 1.0 / 60.0) {
+        for (int i = 0; i < n && !WindowShouldClose(); ++i) step(dt);
+    }
+    void step(double dt) {
+        const double t0 = GetTime();
+        app_.frame(dt, true);
+        app_.frameMs_.push_back((GetTime() - t0) * 1000.0);
+    }
+
+    void checkViewport(const std::string& when) {
+        const int rw = GetRenderWidth(), rh = GetRenderHeight();
+        const ImVec2 d = ImGui::GetIO().DisplaySize;
+        check(viewport_, rw > 0 && rh > 0, when + ": non-empty framebuffer");
+        check(viewport_, app_.lastViewportW_ == rw && app_.lastViewportH_ == rh, when + ": render targets synced");
+        check(viewport_, std::lround(d.x) == GetScreenWidth() && std::lround(d.y) == GetScreenHeight(),
+              when + ": ImGui display size synced");
+    }
+
+    static int ballsOnTable(const TableState& t) {
+        int n = 0;
+        for (const auto& b : t.balls)
+            if (isOnTable(b)) ++n;
+        return n;
+    }
+
+    void modes() {
+        struct M {
+            GameRulesetType type;
+            int balls;
+        };
+        const M list[] = {{GameRulesetType::Heyball, 16}, {GameRulesetType::NineBall, 10}, {GameRulesetType::Snooker, 22}};
+        for (const auto& m : list) {
+            ui::StartChoice c{};
+            c.mode = m.type;
+            app_.startMatch(c);
+            frames(12);
+            check(mode_, app_.sceneReady_, std::string(rulesetDisplayName(m.type)) + ": renderer rebuilt");
+            check(mode_, app_.mc_.ruleset().type() == m.type, std::string(rulesetDisplayName(m.type)) + ": ruleset active");
+            check(mode_, ballsOnTable(app_.mc_.table()) == m.balls,
+                  std::string(rulesetDisplayName(m.type)) + ": rack has " + std::to_string(m.balls) + " balls");
+        }
+        ui::StartChoice c{};
+        c.mode = GameRulesetType::Snooker;
+        c.table = TableSizeOption::WPBSA_12ft;
+        app_.startMatch(c);
+        frames(8);
+        check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: 12-ft WPBSA table option");
+    }
+
+    static bool finite(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+
+    void cameras() {
+        ui::StartChoice c{};
+        app_.startMatch(c);
+        app_.autoPlaceCueBall();
+        app_.aimAtRack();
+        app_.showcase_.clear();
+        const input::RoomBounds room{};
+        Vec3 lastFinal{1e9, 1e9, 1e9};
+        for (int m = 0; m < 4; ++m) {
+            const auto mode = static_cast<input::CameraMode>(m);
+            app_.cam_.setMode(mode);
+            double maxJump = 0.0;
+            bool ok = true;
+            Vec3 prev = app_.cam_.pose().position;
+            for (int i = 0; i < 45; ++i) {
+                step(1.0 / 60.0);
+                const Vec3 p = app_.cam_.pose().position;
+                ok = ok && finite(p) && std::abs(p.x) <= room.halfX && std::abs(p.z) <= room.halfZ &&
+                     p.y >= room.floorY && p.y <= room.ceilingY;
+                maxJump = std::max(maxJump, (p - prev).length());
+                prev = p;
+            }
+            const std::string name = input::cameraModeName(mode);
+            check(camera_, app_.cam_.mode() == mode, name + ": mode active");
+            check(camera_, ok, name + ": pose finite and inside the room");
+            check(camera_, maxJump < 0.6, name + ": smooth damped transition");
+            check(camera_, (prev - lastFinal).length() > 0.05, name + ": distinct framing");
+            lastFinal = prev;
+        }
+        // Damped orbit sweep
+        app_.cam_.setMode(input::CameraMode::FreeOrbit);
+        for (int i = 0; i < 150 && app_.cam_.transitioning(); ++i) step(1.0 / 60.0);
+        check(camera_, !app_.cam_.transitioning(), "Free Orbit: mode transition settles");
+        double last = app_.cam_.yaw(), total = 0.0, maxStep = 0.0;
+        bool monotonic = true;
+        for (int i = 0; i < 60; ++i) {
+            app_.camInput_.dragDx = 10.0;
+            step(1.0 / 60.0);
+            const double d = input::CameraRig::angleDelta(last, app_.cam_.yaw());
+            monotonic = monotonic && d >= -1e-9;
+            maxStep = std::max(maxStep, std::abs(d));
+            total += d;
+            last = app_.cam_.yaw();
+        }
+        check(camera_, monotonic, "Free Orbit: sweep is monotonic");
+        check(camera_, total > 1.0, "Free Orbit: sweep progresses");
+        check(camera_, maxStep < 0.3, "Free Orbit: sweep is damped");
+        app_.cam_.setMode(input::CameraMode::CueAim);
+        frames(10);
+    }
+
+    void shot() {
+        ui::StartChoice c{};
+        c.mode = GameRulesetType::Heyball;
+        c.play = PlayMode::Local2Player;
+        app_.startMatch(c);
+        frames(4);
+        check(shot_, app_.mc_.phase() == TurnPhase::BallInHandBehindHeadString, "break starts with ball in hand (kitchen)");
+        app_.autoPlaceCueBall();
+        check(shot_, app_.mc_.phase() == TurnPhase::Aiming, "cue ball placed");
+        app_.aimAtRack();
+        frames(6);
+        const TableState before = app_.mc_.table();
+        const int shooter = app_.mc_.activePlayer();
+
+        // Drive the real stroke controller: press, draw back, release.
+        app_.scriptedInput_ = true;
+        std::optional<ShotInput> fired;
+        auto feed = [&](const input::StrokeInput& in) {
+            const auto r = app_.stroke_.update(in, app_.settings_, app_.mc_.table(), app_.mc_.geometry(),
+                                               app_.humanCanShoot(), 1.0 / 60.0);
+            if (r.shot) fired = r.shot;
+            step(1.0 / 60.0);
+        };
+        input::StrokeInput press{};
+        press.lmbPressed = press.lmbDown = true;
+        feed(press);
+        check(shot_, app_.stroke_.strokeArmed(), "stroke armed by LMB");
+        input::StrokeInput draw{};
+        draw.lmbDown = true;
+        draw.mouseDy = 30.0;
+        for (int i = 0; i < 12; ++i) feed(draw);
+        check(shot_, app_.stroke_.powerPreview() > 0.5, "pull-back builds power");
+        input::StrokeInput release{};
+        release.lmbReleased = true;
+        feed(release);
+        check(shot_, fired.has_value(), "release fires the shot");
+        if (!fired) return;
+        check(shot_, app_.mc_.executeShot(*fired), "match accepts the shot");
+        app_.eventsSeen_ = 0;
+        int n = 0;
+        while (app_.mc_.phase() == TurnPhase::Simulating && n < 1200) {
+            step(1.0 / 20.0); // Coarse frame time: the fixed 1/240 s physics still runs every step
+            ++n;
+        }
+        const TableState& after = app_.mc_.table();
+        int moved = 0;
+        for (std::size_t i = 0; i < after.balls.size(); ++i) {
+            if (!before.balls[i].inTable) continue;
+            if ((after.balls[i].pos - before.balls[i].pos).length() > 0.01 || after.balls[i].pocketed) ++moved;
+        }
+        check(shot_, app_.mc_.phase() != TurnPhase::Simulating, "shot comes to rest");
+        check(shot_, moved >= 3, "break displaces the rack (" + std::to_string(moved) + " balls moved)");
+        bool clack = false;
+        for (const auto& e : app_.mc_.lastTelemetry().events) clack = clack || e.type == ImpactType::BallBall;
+        check(shot_, clack, "ball-ball impacts recorded for audio");
+        const TurnPhase ph = app_.mc_.phase();
+        const bool nextTurn = ph == TurnPhase::Aiming || ph == TurnPhase::BallInHandAnywhere ||
+                              ph == TurnPhase::BallInHandBehindHeadString || ph == TurnPhase::FrameOver;
+        check(shot_, nextTurn && !app_.mc_.rulesState().isBreakShot, "turn transition after the break");
+        std::printf("[e2e] break: %d balls moved, player %d -> %d, %llu fixed steps\n", moved, shooter,
+                    app_.mc_.activePlayer(), static_cast<unsigned long long>(app_.mc_.fixedStepsTotal()));
+        // Instant replay
+        check(shot_, app_.mc_.replay().hasRecording(), "replay recorded");
+        app_.mc_.replay().startPlayback(1.0);
+        frames(20);
+        check(shot_, app_.mc_.replay().playbackTime() > 0.1, "replay plays back");
+        app_.mc_.replay().stopPlayback();
+        app_.scriptedInput_ = false;
+        frames(4);
+    }
+
+    void fullscreen() {
+        const int w0 = GetScreenWidth(), h0 = GetScreenHeight();
+        app_.hudFullscreenRequest_ = true;
+        frames(14);
+        check(full_, app_.window_.display() == DisplayMode::BorderlessFullscreen && IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE),
+              "borderless fullscreen on");
+        checkViewport("fullscreen");
+        app_.hudFullscreenRequest_ = true;
+        frames(14);
+        check(full_, app_.window_.display() == DisplayMode::Windowed && !IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE),
+              "back to windowed");
+        frames(6);
+        check(full_, std::abs(GetScreenWidth() - w0) <= 2 && std::abs(GetScreenHeight() - h0) <= 2,
+              "windowed size restored");
+        checkViewport("windowed");
+        SetWindowSize(w0 - 160, h0 - 90);
+        frames(14);
+        check(full_, std::abs(GetScreenWidth() - (w0 - 160)) <= 2, "window resized");
+        checkViewport("resized");
+        SetWindowSize(w0, h0);
+        frames(10);
+        checkViewport("restored");
+    }
+
+    static double percentile(std::vector<double> v, double p) {
+        if (v.empty()) return 0.0;
+        std::sort(v.begin(), v.end());
+        const double idx = p * static_cast<double>(v.size() - 1);
+        const std::size_t lo = static_cast<std::size_t>(std::floor(idx));
+        const std::size_t hi = std::min(lo + 1, v.size() - 1);
+        return v[lo] + (v[hi] - v[lo]) * (idx - static_cast<double>(lo));
+    }
+
+    void writeGroup(std::FILE* f, const char* name, const Group& g, bool last) {
+        std::fprintf(f, "  \"%s\": {\"passed\": %d, \"failed\": %d, \"errors\": [", name, g.passed, g.failed);
+        for (std::size_t i = 0; i < g.errors.size(); ++i) {
+            std::string e = g.errors[i];
+            for (auto& ch : e)
+                if (ch == '"' || ch == '\\') ch = '\'';
+            std::fprintf(f, "%s\"%s\"", i ? ", " : "", e.c_str());
+        }
+        std::fprintf(f, "]}%s\n", last ? "" : ",");
+    }
+
+    void writeTelemetry() {
+        if (app_.opts_.telemetryOut.empty()) return;
+        std::FILE* f = std::fopen(app_.opts_.telemetryOut.c_str(), "w");
+        if (!f) {
+            std::printf("[e2e] cannot write %s\n", app_.opts_.telemetryOut.c_str());
+            return;
+        }
+        // Skip the first frames (shader compile / texture upload warm-up)
+        std::vector<double> ms(app_.frameMs_.begin() + std::min<std::size_t>(5, app_.frameMs_.size()), app_.frameMs_.end());
+        const double p50 = std::max(percentile(ms, 0.50), 0.001);
+        const double p95 = std::max(percentile(ms, 0.95), p50);
+        const double p99 = std::max(percentile(ms, 0.99), p95);
+        const double mx = std::max(ms.empty() ? 0.0 : *std::max_element(ms.begin(), ms.end()), p99);
+        std::fprintf(f, "{\n");
+        std::fprintf(f, "  \"frame_count\": %zu,\n", app_.frameMs_.size());
+        std::fprintf(f, "  \"p50_ms\": %.3f,\n  \"p95_ms\": %.3f,\n  \"p99_ms\": %.3f,\n  \"max_ms\": %.3f,\n", p50, p95, p99, mx);
+        std::fprintf(f, "  \"fixed_steps_total\": %llu,\n", static_cast<unsigned long long>(app_.mc_.fixedStepsTotal()));
+        std::fprintf(f, "  \"viewport\": [%d, %d],\n", app_.opts_.width, app_.opts_.height);
+        writeGroup(f, "viewport_checks", viewport_, false);
+        writeGroup(f, "mode_checks", mode_, false);
+        writeGroup(f, "camera_checks", camera_, false);
+        writeGroup(f, "shot_checks", shot_, false);
+        writeGroup(f, "fullscreen_checks", full_, true);
+        std::fprintf(f, "}\n");
+        std::fclose(f);
+    }
+
+    GameApp& app_;
+    Group viewport_, mode_, camera_, shot_, full_;
+};
+
+// ============================================================================ run
+int GameApp::run() {
+    if (!initWindowAndRenderer()) {
+        shutdown();
+        return 2;
+    }
+    if (opts_.e2eSuite) {
+        E2ESuite suite(*this);
+        const int rc = suite.run();
+        shutdown();
+        return rc;
+    }
+    const bool deterministic = !opts_.screenshot.empty();
+    int frames = 0;
+    while (!WindowShouldClose() && !quit_) {
+        const double dt = deterministic ? 1.0 / 60.0 : std::clamp(static_cast<double>(GetFrameTime()), 0.0, 0.1);
+        if (deterministic && frames == 7) captureNow_ = opts_.screenshot;
+        frame(dt, deterministic);
+        if (deterministic && ++frames >= 8) break;
+    }
+    saveSettingsIfDirty();
+    shutdown();
+    return 0;
+}
+
+int runApp(int argc, char** argv) {
+    LaunchOptions opts{};
+    const std::string err = parseLaunchOptions(argc, argv, opts);
+    if (!err.empty()) {
+        std::printf(
+            "%s%s"
+            "Usage: 3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]\n"
+            "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
+            "               [--view 0..3|hero|cue|orbit|overhead|pocket|legs|side_elevated]\n"
+            "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
+            "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
+            "               [--overlay pause|controls]\n",
+            err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
+        return err == "help" ? 0 : 64;
+    }
+    GameApp app(std::move(opts));
+    return app.run();
+}
+
+} // namespace snooker::app

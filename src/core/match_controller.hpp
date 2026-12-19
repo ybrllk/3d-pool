@@ -92,6 +92,8 @@ public:
     bool isHumanTurn() const { return !isAITurn(); }
     double aiThinkProgress() const; // 0..1 while the AI is "thinking"
     double shotElapsedSeconds() const { return shotTime_; }
+    // Fixed 1/240 s physics steps run since construction (frame-pacing telemetry).
+    uint64_t fixedStepsTotal() const { return fixedStepsTotal_; }
 
     int frameNumber() const { return frameNumber_; }
     const std::array<int, 2>& framesWon() const { return framesWon_; }
@@ -121,6 +123,7 @@ private:
 
     double accumulator_ = 0.0;
     double shotTime_ = 0.0;
+    uint64_t fixedStepsTotal_ = 0;
     int stepsSinceRecord_ = 0;
     int touchingBallId_ = -1;
     Vec2 touchingInitPos_{};

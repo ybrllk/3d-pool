@@ -8,6 +8,11 @@ namespace snooker::input {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kDeg = kPi / 180.0;
+constexpr double kTransBase = 0.40;  // s, shortest mode transition
+constexpr double kTransSpeed = 9.0;  // m/s of eye travel added per second of transition
+constexpr double kTransMax = 1.40;   // s
+constexpr double kTopLengthMargin = 1.28;
+constexpr double kTopWidthMargin = 1.36;
 
 Vec3 eyeDirection(double yaw, double pitch) {
     return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
@@ -26,11 +31,17 @@ const char* cameraModeName(CameraMode m) {
 
 CameraRig::CameraRig() = default;
 
-void CameraRig::setMode(CameraMode m) { mode_ = m; }
-
-void CameraRig::cycleMode() {
-    mode_ = static_cast<CameraMode>((static_cast<int>(mode_) + 1) % 4);
+void CameraRig::setMode(CameraMode m) {
+    if (m == mode_) return;
+    mode_ = m;
+    if (initialised_) {
+        transFrom_ = cur_;
+        transT_ = 0.0;
+        transDur_ = 0.0;
+    }
 }
+
+void CameraRig::cycleMode() { setMode(static_cast<CameraMode>((static_cast<int>(mode_) + 1) % 4)); }
 
 double CameraRig::dampFactor(double rate, double dt) {
     if (rate <= 0.0) return 1.0;
@@ -81,9 +92,13 @@ CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
             g.target = {0.0, 0.0, 0.0};
             g.yaw = kPi * 0.5;
             g.pitch = 89.0 * kDeg;
-            const double tanH = std::tan(baseFov_ * kDeg * 0.5);
+            // Margins keep the rails clear of the HUD (top banner, scoreboard, spin panel); a
+            // slightly wider lens keeps the 12-ft table under the 3.55 m ceiling.
+            g.fov = std::max(baseFov_, 50.0);
+            const double tanH = std::tan(g.fov * kDeg * 0.5);
             const double aspect = std::max(ctx.aspect, 0.2);
-            g.dist = std::max(ctx.tableHalfLength * 1.08 / (tanH * aspect), ctx.tableHalfWidth * 1.14 / tanH);
+            g.dist = std::max(ctx.tableHalfLength * kTopLengthMargin / (tanH * aspect),
+                              ctx.tableHalfWidth * kTopWidthMargin / tanH);
             break;
         }
         case CameraMode::ShotFollow: {
@@ -128,6 +143,7 @@ void CameraRig::buildPose(const CameraContext& ctx) {
 }
 
 void CameraRig::snap(const CameraContext& ctx) {
+    transT_ = -1.0;
     cur_ = goalFor(ctx);
     initialised_ = true;
     buildPose(ctx);
@@ -147,6 +163,28 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
         return;
     }
     const Polar g = goalFor(ctx);
+    if (transT_ >= 0.0) {
+        const Polar& a = transFrom_;
+        if (transDur_ <= 0.0) {
+            // Approximate eye travel: arc swept by yaw/pitch plus dolly and target moves
+            const double r = 0.5 * (a.dist + g.dist);
+            const double travel = std::abs(angleDelta(a.yaw, g.yaw)) * r * std::cos(0.5 * (a.pitch + g.pitch)) +
+                                  std::abs(g.pitch - a.pitch) * r + std::abs(g.dist - a.dist) +
+                                  (g.target - a.target).length();
+            transDur_ = std::clamp(kTransBase + travel / kTransSpeed, kTransBase, kTransMax);
+        }
+        transT_ += std::max(dt, 0.0);
+        const double u = std::clamp(transT_ / transDur_, 0.0, 1.0);
+        const double s = u * u * u * (u * (u * 6.0 - 15.0) + 10.0); // smootherstep
+        cur_.target = a.target + (g.target - a.target) * s;
+        cur_.yaw = a.yaw + angleDelta(a.yaw, g.yaw) * s;
+        cur_.pitch = a.pitch + (g.pitch - a.pitch) * s;
+        cur_.dist = a.dist + (g.dist - a.dist) * s;
+        cur_.fov = a.fov + (g.fov - a.fov) * s;
+        if (u >= 1.0) transT_ = -1.0;
+        buildPose(ctx);
+        return;
+    }
     const double rate = mode_ == CameraMode::ShotFollow ? std::min(damping_, 4.0) : damping_;
     const double f = dampFactor(rate, dt);
     cur_.target += (g.target - cur_.target) * f;

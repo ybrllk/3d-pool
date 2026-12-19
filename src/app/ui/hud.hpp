@@ -1,32 +1,110 @@
 #pragma once
 
 #include "app/app_settings.hpp"
-#include "app/input/camera_rig.hpp"
-#include "core/match_controller.hpp"
+#include "app/ui/imgui_raylib.hpp"
+#include "app/ui/toast_queue.hpp"
+#include "core/ruleset_types.hpp"
+#include "core/types.hpp"
+
+#include <array>
+#include <string>
+#include <vector>
 
 namespace snooker::ui {
 
-struct HudActions {
-    bool openPauseMenu = false;
-    bool openSettings = false;
-    bool togglePracticeBallDrag = false;
-    bool requestUndo = false;
-    bool requestRetry = false;
-    bool requestRerack = false;
-    bool switchDrill = false;
-    PracticeDrill selectedDrill = PracticeDrill::Standard15Red;
-    bool switchCamera = false;
-    input::CameraView selectedCamera = input::CameraView::CueAimPOV;
-    bool nominateColor = false;
-    BallColor nominatedColor = BallColor::Black;
+struct TrayBall {
+    int number = 0;               // Pool number (1..15) or 0 for snooker
+    BallColor color = BallColor::Red;
+    bool highlight = false;       // Ball on / next target
 };
 
-// Classic Snooker Club broadcast/clubhouse scoreboard HUD, color nomination pills, and Practice bar
+struct PlayerPanel {
+    std::string name;
+    int score = 0;
+    int frames = 0;
+    bool active = false;
+    std::string tag;               // "SOLIDS", "STRIPES", "AI · PRO", ...
+    std::vector<TrayBall> tray;    // Remaining balls of this player's group (pool)
+};
+
+// Everything the HUD shows, filled by the app each frame (no game logic in the UI).
+struct HudModel {
+    GameRulesetType mode = GameRulesetType::Heyball;
+    PlayMode play = PlayMode::Local2Player;
+    std::array<PlayerPanel, 2> players{};
+    int frameNumber = 1;
+    int bestOf = 3;
+    std::string ballOn;
+    std::string banner;
+    std::vector<TrayBall> tableTray;  // 9-Ball: balls left in order
+    int snookerBreak = 0;
+    int pointsRemaining = 0;
+
+    bool shotClockOn = false;
+    double clockRemaining = 45.0;
+    double clockLimit = 45.0;
+    bool canExtend = false;
+
+    bool canShoot = false;
+    bool strokeArmed = false;
+    double power = 0.0;              // 0..1
+    bool pushThrough = false;
+    double tipX = 0.0, tipY = 0.0;   // Normalised -0.75..0.75
+    double elevationDeg = 0.0;
+    double minElevationDeg = 0.0;
+    const char* cameraName = "";
+    app::AimAssistMode assist = app::AimAssistMode::Full;
+
+    bool aiThinking = false;
+    double aiProgress = 0.0;
+    bool placingCueBall = false;
+    bool placementValid = true;
+    bool simulating = false;
+
+    bool replayAvailable = false;
+    bool replayPlaying = false;
+    double replaySpeed = 1.0;
+    double replayT = 0.0, replayDuration = 0.0;
+
+    bool practice = false;
+    bool canUndo = false, canRetry = false;
+    bool canPushOut = false;
+    bool fullscreen = false;
+    bool muted = false;
+    bool showFps = false;
+    int fps = 0;
+};
+
+struct HudActions {
+    bool pause = false;
+    bool fullscreen = false;
+    bool cancelShot = false;
+    bool replay = false;
+    bool replayStop = false;
+    bool replayHalf = false;
+    bool replayFull = false;
+    bool undo = false;
+    bool retry = false;
+    bool pushOut = false;
+    bool extension = false;
+    bool mute = false;
+    bool cycleCamera = false;
+    bool spinEdited = false;
+    double spinX = 0.0, spinY = 0.0;
+};
+
 class Hud {
 public:
-    HudActions draw(const MatchController& match, input::CameraView activeView,
-                    const app::AppSettings& settings, bool practiceBallDragMode,
-                    int fps);
+    HudActions draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRaylibBackend& gui);
+    // Spin dial with the 0.65-0.75 R miscue warning ring. Returns true while edited.
+    static bool spinDial(const char* id, double& tipX, double& tipY, float radius, bool interactive);
+
+private:
+    void scoreboard(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
+    void toastsPanel(const ToastQueue& toasts, float s);
 };
+
+// Linear 0..255 sRGB colour for a tray ball.
+ImU32 trayBallColor(const TrayBall& b, float alpha = 1.0f);
 
 } // namespace snooker::ui

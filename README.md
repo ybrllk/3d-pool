@@ -1,42 +1,95 @@
-# Classic Snooker Club 3D (WPBSA Competition Edition)
+# 3D Pool: JOY Q8 Tournament Edition
 
-A lightweight, native C++20 / OpenGL 3.3 3D Snooker simulator built to run smoothly on low-spec / integrated-GPU Windows PCs while faithfully modeling **WPBSA international competition dimensions, physics, and tournament rules**.
+A native C++20 / OpenGL 3.3 billiards simulator built around the **JOY Q8 Gold-Leg 9-ft** table:
+**WPA Heyball** (default), **9-Ball** and **Snooker** (with an optional 12-ft WPBSA table). It ships as
+a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 
-## Key Features
-- **Official WPBSA 12ft Dimensions:** `3569 × 1778 mm` playing slate, `52.5 mm` / `142 g` balls, official Baulk line (`737 mm`), "D" (`292 mm` radius), all 6 official spots, and curved match pocket knuckles (`86 mm` corner / `89 mm` middle).
-- **1000 Hz Deterministic Physics:** 3D spin (screw, stun, follow, running/check side), exact sliding-to-rolling transition, cut-induced & spin-induced throw, cue squirt, swerve on elevated cues, auto cue-elevation clearance over cushions and blocking balls, and zero tunneling on full-power break shots.
-- **Full WPBSA Tournament Rules:** 15 reds + 6 colors, exact foul scoring (4–7 pts), **Touching Ball**, **Free Ball** (analytical line-of-sight snooker detection), **Foul & a Miss** (exact pre-shot ball-position restore + 3-consecutive-misses forfeit when un-snookered), **Re-spotted Black**, and official color respot tie-breaking.
-- **Game Modes (V1):**
-  - **Solo Practice:** Standard 15-Red rack, Line-Up Century Drill, Colors Clearance Drill, Undo (`Z`), Retry (`R`), and Free Ball Placement (`M`).
-  - **Local 2-Player (Pass & Play):** Best of 1 / 3 / 5 / 7 frames, custom player names, Concede Frame, and WPBSA referee decision prompts.
-- **Mouse & Laptop Touchpad Friendly Controls:**
-  - **Pull-back & Push-forward velocity stroke:** Hold **Left-Click** (mouse) OR press **Space** to toggle Stroke Mode (touchpad — no button-holding needed). **Right-Click / Esc** cancels.
-  - **Live micro-adjustments (even during pull-back):** **Scroll Wheel** (or two-finger touchpad scroll) and **`←` / `→` Arrow keys** micro-adjust aim; **`↑` / `↓` Arrows** and **`Shift` + Scroll** adjust cue elevation.
-  - **Aim-Locked by default**, with optional **Pro Free-Stroke** toggle and **Stroke Sensitivity** slider in Settings.
-  - **Aiming Assistance presets:** Full Assist (ghost ball + direction lines), Amateur (short cue line), and Pro (no line).
-  - **Core 3-Camera Suite:** `[1]` Cue Aim POV (steady during shots), `[2]` Free 3D Orbit, `[3]` Overhead Full-Table.
+## Highlights
+- **Physics:** deterministic 1/240 s fixed step in double precision with swept time-of-impact
+  collisions (no tunnelling on full-power breaks). It models screw, stun, follow and side;
+  sliding-to-rolling; cut and spin throw; squirt and swerve; cushion nose height; and rounded
+  pocket jaws.
+- **Rules behind one interface:**
+  - **Heyball:** groups and an open table, kitchen ball-in-hand after break fouls, and an
+    optional 45 s shot clock with one 30 s extension.
+  - **9-Ball:** push-out and three-foul loss.
+  - **Snooker:** free ball, foul and a miss, re-spotted black, and touching ball.
+- **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
+  Ctrl+drag any ball).
+- **Table and room:**
+  - JOY Q8 cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
+    with 18 sights, cream leather pocket hoods, braided nets.
+  - Room: a canopy light over the table and club lighting.
+- **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
+  shadows). **Ultra** adds HDR bloom and FXAA.
+- **Broadcast HUD:**
+  - Scoreboard with ball trays, the frame count and a shot clock bar.
+  - Spin dial (6-red-dot cue ball), elevation and power meter.
+  - Toasts, foul / push-out / frame-over decisions, and instant replay at 0.5× / 1×.
+- **Cameras:** `1` Cue Aim (steady during a shot), `2` Free Orbit, `3` Top-Down, `4` Shot Follow.
+  Mode changes are smooth.
+
+## Controls
+| Action | Mouse / touchpad | Keyboard |
+|---|---|---|
+| Aim | Move the mouse (Cue Aim) or point at the cloth (Orbit / Top-Down) | — |
+| Micro-aim (also while pulling back) | Scroll | `←` / `→` (`Shift` = 0.15× precision) |
+| Cue elevation | `Shift` + scroll | `↑` / `↓` |
+| Stroke (Pull-Back & Release) | Hold LMB, pull back, release | `Space` toggles stroke mode for touchpads |
+| Cancel the stroke | RMB, `Esc` or the on-screen button | `Esc` |
+| Tip offset (spin) | Drag the spin dial | `W` `A` `S` `D` |
+| Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
+| Replay · Undo · Retry | HUD buttons | `R` · `U` · `T` |
+| Push-out · Shot clock extension | HUD buttons | `P` · `E` |
+| Aim assist (Full / Short / Pro) | — | `Tab` |
+| Borderless fullscreen | HUD button | `F` / `F11` / `Alt`+`Enter` |
+| Pause drawer (settings) · Controls · Mute | HUD buttons | `Esc` · `H` · `M` |
+
+Velocity Push-Through stroking, sensitivities, frame rate cap, camera smoothing and field of
+view are in the pause drawer. They are saved to `3d-pool.ini` next to the executable.
 
 ## Building
 
-### Linux (Native + Catch2 Unit Tests)
+### Linux (app + Catch2 + E2E tiers)
 ```bash
-cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DPOOL_BUILD_E2E_TESTS=ON
 cmake --build build-linux --parallel
 ctest --test-dir build-linux --output-on-failure
 ```
+Raylib needs the usual X11 / GL headers (`libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev
+libxi-dev libgl1-mesa-dev`). For core and unit tests only, add `-DSNOOKER_BUILD_APP=OFF`.
 
-### Windows `.exe` Cross-Compile from Linux (MinGW-w64)
+### Windows `.exe` cross-compile from Linux (MinGW-w64, fully static)
 ```bash
-cmake -S . -B build-win -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake \
-  -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build-win --parallel
-# Output: build-win/snooker.exe (standalone single-file Windows executable)
+# Output: build-win/3d-pool.exe
 ```
 
-### Windows Native (MSVC / Visual Studio)
+### Windows native (MSVC, static CRT)
 ```powershell
 cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release
 cmake --build build-win --config Release --parallel
 ctest --test-dir build-win -C Release --output-on-failure
 ```
+
+## Command line
+```
+3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]
+        [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
+        [--view 0..3|hero|cue|orbit|overhead|pocket|legs|side_elevated]
+        [--width N --height N] [--screenshot out.png] [--no-audio]
+        [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini] [--overlay pause|controls]
+```
+`--e2e-suite` runs the built-in GUI checks: viewport sync, mode switching, the four cameras, a
+real stroke-driven break with replay, and fullscreen/resize. It writes frame-pacing telemetry
+and exits non-zero on any failure.
+
+## Verification
+- `scripts/run_all_tests.sh`: build, Catch2 (physics, rules, camera, stroke, audio, UI), E2E
+  tiers 1–4, AI soak, and headless GL E2E at 1440×900 and 1280×720.
+  - `--previews DIR` also captures the 11-shot PNG gallery.
+  - `--windows` also cross-compiles `3d-pool.exe` and audits its DLL imports.
+- `python3 scripts/run_e2e.py --capture-previews DIR`: the GL E2E and preview gallery on their own.
+
+See `PROJECT.md` for milestones and interface contracts, and `TEST_INFRA.md` for the test plan.

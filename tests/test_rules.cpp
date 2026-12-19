@@ -1,9 +1,12 @@
+#include <cstdint>
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/match_controller.hpp"
 #include "core/snooker_rules.hpp"
 
 using namespace snooker;
+using Catch::Approx;
 
 namespace {
 TableState clearTable(const TableGeometry& geom) {
@@ -310,4 +313,36 @@ TEST_CASE("Snooker shot-clock foul resets ball on to red and offers the foul dec
     REQUIRE(rules.phase == TurnPhase::FoulDecision);
     REQUIRE(rules.snooker.ballOn == BallOnType::Red);
     REQUIRE_FALSE(rules.lastFoul.replayAvailable);
+}
+
+TEST_CASE("Fixed-step counter matches the simulated shot time", "[match]") {
+    MatchController mc;
+    MatchConfig cfg{};
+    cfg.ruleset = GameRulesetType::Heyball;
+    cfg.playMode = PlayMode::FreePractice;
+    mc.startMatch(cfg);
+    REQUIRE(mc.fixedStepsTotal() == 0);
+    REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(true, false, mc.table())));
+    // Each shot adds exactly its simulated time in fixed steps; the total is cumulative
+    auto playShot = [&](double speed, double frameDt) {
+        if (mc.phase() != TurnPhase::Aiming) mc.placeCueBall(mc.geometry().findValidCueBallSpot(false, false, mc.table()));
+        REQUIRE(mc.phase() == TurnPhase::Aiming);
+        const std::uint64_t before = mc.fixedStepsTotal();
+        ShotInput shot{};
+        shot.cueSpeed = speed;
+        REQUIRE(mc.executeShot(shot));
+        for (int i = 0; i < 6000 && mc.phase() == TurnPhase::Simulating; ++i) mc.update(frameDt);
+        REQUIRE(mc.phase() != TurnPhase::Simulating);
+        const double steps = mc.shotElapsedSeconds() / PhysicsSolver::kFixedDt;
+        CHECK(static_cast<double>(mc.fixedStepsTotal() - before) == Approx(steps).margin(0.5));
+        CHECK(mc.fixedStepsTotal() - before >= 60);
+    };
+    playShot(2.0, 1.0 / 144.0);
+    const std::uint64_t afterFirst = mc.fixedStepsTotal();
+    playShot(1.2, 1.0 / 60.0); // A different frame rate must not change the count per shot
+    CHECK(mc.fixedStepsTotal() > afterFirst);
+    // Counted since construction: a new match keeps the running total
+    const std::uint64_t beforeRestart = mc.fixedStepsTotal();
+    mc.startMatch(cfg);
+    CHECK(mc.fixedStepsTotal() == beforeRestart);
 }

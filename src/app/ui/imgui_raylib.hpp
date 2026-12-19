@@ -15,12 +15,23 @@ public:
 
     bool wantsMouse() const;
     bool wantsKeyboard() const;
+    bool ready() const { return initialized_; }
+
+    // Regular body font and a large display font for the scoreboard.
+    ImFont* body() const { return body_; }
+    ImFont* display() const { return display_; }
+    // UI scale for the current window height (1.0 at 900 px).
+    float scale() const { return scale_; }
 
 private:
+    ImFont* body_ = nullptr;
+    ImFont* display_ = nullptr;
+    float scale_ = 1.0f;
+
     Texture2D fontTexture_{};
     bool initialized_ = false;
 
-    void setupClassicClubStyle();
+    void setupBroadcastStyle();
     void updateInput();
     void renderDrawData(ImDrawData* drawData);
 };

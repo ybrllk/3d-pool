@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 
 namespace snooker::ui {
 
@@ -43,35 +44,20 @@ ImGuiKey mapRaylibKey(int key) {
     }
 }
 
-void loadCrispUIFont(ImGuiIO& io) {
-    constexpr const char* kCandidateFonts[] = {
-#ifdef _WIN32
-        "C:\\Windows\\Fonts\\segoeui.ttf",
-        "C:\\Windows\\Fonts\\arial.ttf",
-        "C:\\Windows\\Fonts\\calibri.ttf",
-#else
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-#endif
-    };
-
+ImFont* loadFont(ImGuiIO& io, std::initializer_list<const char*> paths, float size) {
     ImFontConfig cfg{};
-    cfg.OversampleH = 2;
+    cfg.OversampleH = 3;
     cfg.OversampleV = 2;
-    cfg.PixelSnapH = true;
-
-    for (const char* path : kCandidateFonts) {
+    cfg.PixelSnapH = false;
+    for (const char* path : paths) {
         std::error_code ec;
         if (std::filesystem::exists(path, ec)) {
-            if (io.Fonts->AddFontFromFileTTF(path, 16.5f, &cfg) != nullptr) {
-                return;
-            }
+            if (ImFont* f = io.Fonts->AddFontFromFileTTF(path, size, &cfg)) return f;
         }
     }
-
-    // Fallback to built-in ProggyClean at clean native size
-    io.Fonts->AddFontDefault();
+    ImFontConfig def{};
+    def.SizePixels = size;
+    return io.Fonts->AddFontDefault(&def);
 }
 } // namespace
 
@@ -83,8 +69,18 @@ void ImGuiRaylibBackend::init() {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;
 
-    setupClassicClubStyle();
-    loadCrispUIFont(io);
+    setupBroadcastStyle();
+#ifdef _WIN32
+    body_ = loadFont(io, {"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"}, 19.0f);
+    display_ = loadFont(io, {"C:\\Windows\\Fonts\\segoeuib.ttf", "C:\\Windows\\Fonts\\arialbd.ttf"}, 34.0f);
+#else
+    body_ = loadFont(io, {"/usr/share/fonts/opentype/inter/Inter-Regular.otf",
+                          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                          "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"}, 19.0f);
+    display_ = loadFont(io, {"/usr/share/fonts/opentype/inter/Inter-Bold.otf",
+                             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"}, 34.0f);
+#endif
 
     unsigned char* pixels = nullptr;
     int width = 0, height = 0;
@@ -113,41 +109,49 @@ void ImGuiRaylibBackend::shutdown() {
     initialized_ = false;
 }
 
-void ImGuiRaylibBackend::setupClassicClubStyle() {
+void ImGuiRaylibBackend::setupBroadcastStyle() {
     ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 6.0f;
-    style.FrameRounding = 4.0f;
-    style.GrabRounding = 4.0f;
-    style.PopupRounding = 6.0f;
-    style.WindowBorderSize = 1.5f;
-    style.FrameBorderSize = 1.0f;
-    style.WindowPadding = ImVec2(12.0f, 10.0f);
-    style.FramePadding = ImVec2(8.0f, 5.0f);
-    style.ItemSpacing = ImVec2(8.0f, 6.0f);
+    style.WindowRounding = 10.0f;
+    style.ChildRounding = 8.0f;
+    style.FrameRounding = 6.0f;
+    style.GrabRounding = 6.0f;
+    style.PopupRounding = 8.0f;
+    style.TabRounding = 6.0f;
+    style.WindowBorderSize = 1.0f;
+    style.FrameBorderSize = 0.0f;
+    style.WindowPadding = ImVec2(16.0f, 14.0f);
+    style.FramePadding = ImVec2(10.0f, 6.0f);
+    style.ItemSpacing = ImVec2(10.0f, 8.0f);
+    style.GrabMinSize = 14.0f;
+    style.ScrollbarSize = 12.0f;
 
-    // Warm mahogany, antique brass, and deep snooker baize palette
+    // Broadcast graphics: smoked charcoal glass, champagne-gold accents, baize-green actions
     ImVec4* c = style.Colors;
-    c[ImGuiCol_Text]                 = ImVec4(0.96f, 0.94f, 0.87f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.68f, 0.64f, 0.56f, 1.00f);
-    c[ImGuiCol_WindowBg]             = ImVec4(0.10f, 0.07f, 0.05f, 0.92f);
-    c[ImGuiCol_ChildBg]              = ImVec4(0.08f, 0.06f, 0.05f, 0.65f);
-    c[ImGuiCol_PopupBg]              = ImVec4(0.12f, 0.08f, 0.06f, 0.96f);
-    c[ImGuiCol_Border]               = ImVec4(0.72f, 0.57f, 0.28f, 0.72f);
-    c[ImGuiCol_FrameBg]              = ImVec4(0.19f, 0.13f, 0.09f, 0.92f);
-    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.27f, 0.19f, 0.13f, 0.96f);
-    c[ImGuiCol_FrameBgActive]        = ImVec4(0.35f, 0.24f, 0.15f, 1.00f);
-    c[ImGuiCol_TitleBg]              = ImVec4(0.16f, 0.10f, 0.06f, 1.00f);
-    c[ImGuiCol_TitleBgActive]        = ImVec4(0.24f, 0.15f, 0.08f, 1.00f);
-    c[ImGuiCol_Button]               = ImVec4(0.13f, 0.36f, 0.21f, 0.94f);
-    c[ImGuiCol_ButtonHovered]        = ImVec4(0.18f, 0.48f, 0.28f, 1.00f);
-    c[ImGuiCol_ButtonActive]         = ImVec4(0.23f, 0.58f, 0.34f, 1.00f);
-    c[ImGuiCol_Header]               = ImVec4(0.20f, 0.38f, 0.24f, 0.88f);
-    c[ImGuiCol_HeaderHovered]        = ImVec4(0.26f, 0.50f, 0.31f, 0.96f);
-    c[ImGuiCol_HeaderActive]         = ImVec4(0.32f, 0.60f, 0.37f, 1.00f);
-    c[ImGuiCol_CheckMark]            = ImVec4(0.92f, 0.76f, 0.36f, 1.00f);
-    c[ImGuiCol_SliderGrab]           = ImVec4(0.78f, 0.62f, 0.29f, 1.00f);
-    c[ImGuiCol_SliderGrabActive]     = ImVec4(0.94f, 0.78f, 0.40f, 1.00f);
-    c[ImGuiCol_Separator]            = ImVec4(0.60f, 0.46f, 0.22f, 0.60f);
+    c[ImGuiCol_Text]                 = ImVec4(0.95f, 0.95f, 0.93f, 1.00f);
+    c[ImGuiCol_TextDisabled]         = ImVec4(0.58f, 0.58f, 0.56f, 1.00f);
+    c[ImGuiCol_WindowBg]             = ImVec4(0.055f, 0.06f, 0.07f, 0.90f);
+    c[ImGuiCol_ChildBg]              = ImVec4(0.09f, 0.10f, 0.11f, 0.70f);
+    c[ImGuiCol_PopupBg]              = ImVec4(0.07f, 0.075f, 0.085f, 0.97f);
+    c[ImGuiCol_Border]               = ImVec4(0.85f, 0.70f, 0.40f, 0.35f);
+    c[ImGuiCol_FrameBg]              = ImVec4(0.16f, 0.17f, 0.19f, 0.95f);
+    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.22f, 0.23f, 0.26f, 1.00f);
+    c[ImGuiCol_FrameBgActive]        = ImVec4(0.27f, 0.28f, 0.31f, 1.00f);
+    c[ImGuiCol_TitleBg]              = ImVec4(0.06f, 0.07f, 0.08f, 1.00f);
+    c[ImGuiCol_TitleBgActive]        = ImVec4(0.09f, 0.10f, 0.11f, 1.00f);
+    c[ImGuiCol_Button]               = ImVec4(0.11f, 0.42f, 0.27f, 0.95f);
+    c[ImGuiCol_ButtonHovered]        = ImVec4(0.15f, 0.54f, 0.35f, 1.00f);
+    c[ImGuiCol_ButtonActive]         = ImVec4(0.19f, 0.64f, 0.42f, 1.00f);
+    c[ImGuiCol_Header]               = ImVec4(0.85f, 0.70f, 0.40f, 0.30f);
+    c[ImGuiCol_HeaderHovered]        = ImVec4(0.85f, 0.70f, 0.40f, 0.45f);
+    c[ImGuiCol_HeaderActive]         = ImVec4(0.85f, 0.70f, 0.40f, 0.60f);
+    c[ImGuiCol_CheckMark]            = ImVec4(0.95f, 0.80f, 0.45f, 1.00f);
+    c[ImGuiCol_SliderGrab]           = ImVec4(0.90f, 0.75f, 0.42f, 1.00f);
+    c[ImGuiCol_SliderGrabActive]     = ImVec4(1.00f, 0.85f, 0.52f, 1.00f);
+    c[ImGuiCol_Separator]            = ImVec4(0.85f, 0.70f, 0.40f, 0.30f);
+    c[ImGuiCol_Tab]                  = ImVec4(0.12f, 0.13f, 0.15f, 1.00f);
+    c[ImGuiCol_TabHovered]           = ImVec4(0.85f, 0.70f, 0.40f, 0.45f);
+    c[ImGuiCol_TabSelected]          = ImVec4(0.85f, 0.70f, 0.40f, 0.32f);
+    c[ImGuiCol_ModalWindowDimBg]     = ImVec4(0.0f, 0.0f, 0.0f, 0.45f);
 }
 
 void ImGuiRaylibBackend::updateInput() {
@@ -158,6 +162,8 @@ void ImGuiRaylibBackend::updateInput() {
     io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
     // Raylib 2D coordinates are already in logical screen units (same space as GetScreenWidth/Height)
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+    scale_ = std::clamp(static_cast<float>(h) / 900.0f, 0.72f, 1.8f);
+    io.FontGlobalScale = scale_;
 
     float dt = GetFrameTime();
     io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);

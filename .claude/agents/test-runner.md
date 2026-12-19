@@ -17,5 +17,5 @@ Redirect full output to a file (e.g. `> build-tests.log 2>&1`) and read only wha
 Report format, nothing more:
 1. PASS or FAIL, with the counts (for example `25/25`).
 2. For each failure: test name, file:line, the assertion's expected vs actual values, and the first compiler error if the build failed.
-3. Warnings only if they are new or from `snooker_core`.
+3. Warnings only if they are new or from `pool_core` or `pool_app_logic`.
 Do not paste logs, and do not propose fixes unless the cause is obvious from one line.
