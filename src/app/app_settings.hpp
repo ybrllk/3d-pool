@@ -55,6 +55,8 @@ struct AppSettings {
     float cameraDamping = 10.0f;     // Exponential damping rate (1/s)
     float fieldOfView = 45.0f;
     int defaultCamera = 0;           // CameraMode at the start of a turn (0 Cue Aim .. 3 Shot Follow)
+    bool shotOverview = true;        // Cue Aim: pull back over the table while the balls run
+    bool ballTrails = true;          // Fading lines on the cloth showing where each ball went
     // Audio
     bool muted = false;
     float masterVolume = 0.8f;

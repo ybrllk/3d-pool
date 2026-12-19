@@ -25,6 +25,19 @@ struct CamPose {
     double fovyDeg = 45.0;
 };
 
+// The lamp canopy over the table (its lit underside, roof, and frame rim).
+struct CanopyBox {
+    double underY = 1.05;
+    double topY = 1.16;
+    double halfX = 0.60;
+    double halfZ = 1.30;
+};
+
+// True when the canopy sits on the line of sight from the eye to the view target. Views from
+// above (the after-shot overview, top-down, high orbits) then look through it: the renderer
+// hides it instead of showing its roof over the table.
+bool canopyBlocksView(const CamPose& pose, const CanopyBox& canopy);
+
 // The room the camera must stay inside (walls, floor, ceiling) with a margin.
 struct RoomBounds {
     double halfX = 7.3;
@@ -63,6 +76,10 @@ public:
     void cycleMode();
 
     void setDampingRate(double perSecond) { damping_ = perSecond; }
+    // Cue Aim: rise and pull back over the whole table while a shot plays out (else hold the
+    // aiming view), then glide back to aiming once the balls stop.
+    void setShotOverview(bool on) { shotOverview_ = on; }
+    bool shotOverview() const { return shotOverview_; }
     void setFieldOfView(double deg) { baseFov_ = deg; }
     void setRoom(const RoomBounds& r) { room_ = r; }
 
@@ -78,6 +95,7 @@ public:
     double pitch() const { return cur_.pitch; }
     double distance() const { return cur_.dist; }
 
+    static constexpr double kOverviewPitch = 0.95; // ~54 degrees above the cloth
     // Longest distance along (target -> dir) that keeps the eye inside the room.
     static double clampDistanceToRoom(const Vec3& target, const Vec3& dirUnit, double dist, const RoomBounds& room);
     // Exponential smoothing factor for a rate over dt (framerate independent).
@@ -95,6 +113,9 @@ private:
     };
 
     Polar goalFor(const CameraContext& ctx) const;
+    // Raised view down the shot line, dollied out until the whole cabinet fits on screen.
+    Polar overviewGoal(const CameraContext& ctx) const;
+    void startTransition(double duration = 0.0);
     void applyInput(const CameraInput& in, const CameraContext& ctx);
     void buildPose(const CameraContext& ctx);
 
@@ -119,6 +140,7 @@ private:
     // CueAim holds its pose while a shot runs (steady view of the outcome)
     bool cueFrozen_ = false;
     Polar cueFrozenGoal_{};
+    bool shotOverview_ = true;
 
     Polar cur_{};
     bool initialised_ = false;

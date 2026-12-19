@@ -8,6 +8,7 @@
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
 #include "app/input/placement_drag.hpp"
+#include "app/ball_trails.hpp"
 #include "app/perf_stats.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/launch_options.hpp"
@@ -177,6 +178,7 @@ TEST_CASE("Cue Aim camera sits behind the cue ball on the aim line", "[camera]")
 
 TEST_CASE("Cue Aim holds a steady view while a shot runs", "[camera]") {
     CameraRig rig;
+    rig.setShotOverview(false); // "Stay" option
     CameraContext c = ctxAt(0.2);
     rig.snap(c);
     const Vec3 before = rig.pose().position;
@@ -188,6 +190,83 @@ TEST_CASE("Cue Aim holds a steady view while a shot runs", "[camera]") {
         rig.update(c, {}, 1.0 / 60.0);
     }
     CHECK((rig.pose().position - before).length() < 1e-6);
+}
+
+TEST_CASE("After the shot Cue Aim pulls back over the whole table, then returns", "[camera]") {
+    CameraRig rig;
+    REQUIRE(rig.shotOverview()); // On by default
+    CameraContext c = ctxAt(0.2);
+    c.tableHalfLength = 1.41;
+    c.tableHalfWidth = 0.77;
+    c.aspect = 16.0 / 9.0;
+    rig.snap(c);
+    const CamPose aim = rig.pose();
+    c.simulating = true;
+    double maxStep = 0.0;
+    Vec3 prev = rig.pose().position;
+    for (int i = 0; i < 180; ++i) { // 3 s of shot
+        c.cueBall.z -= 0.01;
+        rig.update(c, {}, 1.0 / 60.0);
+        maxStep = std::max(maxStep, (rig.pose().position - prev).length());
+        prev = rig.pose().position;
+    }
+    const CamPose over = rig.pose();
+    CHECK_FALSE(rig.transitioning());
+    CHECK(maxStep < 0.12);                          // A glide, never a cut
+    CHECK(over.position.y > aim.position.y + 1.0);  // Up over the table
+    CHECK(rig.pitch() == Approx(CameraRig::kOverviewPitch));
+    CHECK(CameraRig::angleDelta(rig.yaw(), 0.2) == Approx(0.0).margin(1e-9)); // Still down the shot line
+    // Every cabinet corner is on screen with room for the HUD
+    const Vec3 fwd = (over.target - over.position).normalized();
+    const Vec3 right = fwd.cross(Vec3{0, 1, 0}).normalized();
+    const Vec3 up = right.cross(fwd);
+    const double tanV = std::tan(over.fovyDeg * kPi / 360.0);
+    CHECK(over.fovyDeg >= 45.0); // Widened only if the ceiling stops the dolly
+    for (double sx : {-1.0, 1.0})
+        for (double sz : {-1.0, 1.0}) {
+            const Vec3 rel = Vec3{sx * 0.77, 0.05, sz * 1.41} - over.position;
+            const double z = rel.dot(fwd);
+            REQUIRE(z > 0.0);
+            CHECK(std::abs(rel.dot(right) / z) <= tanV * c.aspect * 0.9001);
+            CHECK(std::abs(rel.dot(up) / z) <= tanV * 0.7801);
+        }
+    // Steady while the balls run: the moving cue ball does not drag the view
+    for (int i = 0; i < 30; ++i) {
+        c.cueBall.x += 0.01;
+        rig.update(c, {}, 1.0 / 60.0);
+    }
+    CHECK((rig.pose().position - over.position).length() < 1e-9);
+    // Balls at rest: glide back to aiming at the cue ball's new spot
+    c.simulating = false;
+    rig.update(c, {}, 1.0 / 60.0);
+    CHECK(rig.transitioning());
+    for (int i = 0; i < 120; ++i) rig.update(c, {}, 1.0 / 60.0);
+    CHECK_FALSE(rig.transitioning());
+    CameraRig fresh;
+    fresh.setShotOverview(true);
+    fresh.snap(c);
+    CHECK((rig.pose().position - fresh.pose().position).length() < 0.02);
+}
+
+TEST_CASE("The lamp canopy is hidden only when it blocks the view of the table", "[camera]") {
+    const CanopyBox lamp{}; // Hangs 1.05 m over the slate
+    CameraRig rig;
+    CameraContext c = ctxAt(0.2);
+    rig.snap(c);
+    CHECK_FALSE(canopyBlocksView(rig.pose(), lamp)); // The aiming view sits under the lamp
+    c.simulating = true; // The after-shot overview rises above it and looks down through it
+    for (int i = 0; i < 180; ++i) rig.update(c, {}, 1.0 / 60.0);
+    REQUIRE(rig.pose().position.y > lamp.topY);
+    CHECK(canopyBlocksView(rig.pose(), lamp));
+    // A high view from far off to the side looks under the canopy's edge, not through it
+    CamPose side{};
+    side.position = {4.0, 1.4, 0.0};
+    side.target = {0.0, 0.0, 0.0};
+    CHECK_FALSE(canopyBlocksView(side, lamp));
+    // Straight down from above the lamp
+    CamPose top{};
+    top.position = {0.0, 3.0, 0.01};
+    CHECK(canopyBlocksView(top, lamp));
 }
 
 TEST_CASE("Camera is ray-shortened so it never leaves the room", "[camera]") {
@@ -540,12 +619,18 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     app::AppSettings s{};
     s.quality = app::GraphicsQuality::Low;
     s.fieldOfView = 55.0f;
+    CHECK(s.shotOverview); // The after-shot camera and trails are on by default
+    CHECK(s.ballTrails);
+    s.shotOverview = false;
+    s.ballTrails = false;
     REQUIRE(app::saveSettings(s, path));
     bool existed = false;
     const auto r = app::loadSettings(path, &existed);
     CHECK(existed);
     CHECK(r.quality == app::GraphicsQuality::Low);
     CHECK(r.fieldOfView == Approx(55.0f));
+    CHECK_FALSE(r.shotOverview);
+    CHECK_FALSE(r.ballTrails);
     REQUIRE(app::saveSettings(r, path)); // Overwrite works (Windows rename semantics)
     std::remove(path.c_str());
     const auto missing = app::loadSettings("does_not_exist_3dpool.ini", &existed);
@@ -1011,4 +1096,60 @@ TEST_CASE("Ball in hand moves by a fixed distance per pixel, whatever the view",
     d.follow({0.1, 0.9});
     CHECK(d.target().x == Approx(0.1));
     CHECK(d.target().z == Approx(0.9));
+}
+
+TEST_CASE("Ball trails record each ball's path during a shot and fade after rest", "[trails]") {
+    using snooker::app::BallTrails;
+    TableState t{};
+    for (int i = 0; i < kMaxBalls; ++i) {
+        t.balls[static_cast<std::size_t>(i)].id = i;
+        t.balls[static_cast<std::size_t>(i)].inTable = i < 3;
+        t.balls[static_cast<std::size_t>(i)].pos = {0.1 * i, 0.028575, 0.0};
+    }
+    BallTrails tr;
+    CHECK_FALSE(tr.visible()); // Nothing before the first shot
+
+    // Shot starts: every ball's trail begins where it sits
+    tr.update(t, true, 1.0 / 60.0);
+    CHECK(tr.trail(0).count == 1);
+    CHECK(tr.trail(1).count == 1);
+    CHECK(tr.trail(5).count == 0); // Not on the table
+    CHECK(tr.opacity() == Approx(1.0));
+
+    // The cue ball runs 0.6 m along -z; ball 1 stays still
+    for (int i = 0; i < 60; ++i) {
+        t.balls[0].pos.z -= 0.01;
+        tr.update(t, true, 1.0 / 60.0);
+    }
+    const auto& cue = tr.trail(0);
+    CHECK(cue.count > 30);
+    CHECK(cue.count <= 61);
+    CHECK(cue.at(0).z == Approx(0.0));
+    CHECK(cue.at(cue.count - 1).z < -0.55);
+    for (int i = 1; i < cue.count; ++i) CHECK((cue.at(i) - cue.at(i - 1)).length() >= BallTrails::kSpacing - 1e-9);
+    CHECK(tr.trail(1).count == 1);
+
+    // A long run keeps only the newest kMaxPoints points (ring buffer, no growth)
+    for (int i = 0; i < 4000; ++i) {
+        t.balls[0].pos.x = 0.5 * std::sin(i * 0.05);
+        t.balls[0].pos.z = 0.5 * std::cos(i * 0.05);
+        tr.update(t, true, 1.0 / 240.0);
+    }
+    CHECK(tr.trail(0).count == BallTrails::kMaxPoints);
+    const Vec2 newest = tr.trail(0).at(BallTrails::kMaxPoints - 1);
+    CHECK((newest - Vec2{t.balls[0].pos.x, t.balls[0].pos.z}).length() < 0.02);
+
+    // At rest: full strength for kHold, then a fade to nothing
+    tr.update(t, false, BallTrails::kHold - 0.1);
+    CHECK(tr.opacity() == Approx(1.0));
+    tr.update(t, false, 0.6);
+    CHECK(tr.opacity() > 0.0);
+    CHECK(tr.opacity() < 1.0);
+    tr.update(t, false, 1.0);
+    CHECK_FALSE(tr.visible());
+
+    // The next shot starts fresh trails
+    tr.update(t, true, 1.0 / 60.0);
+    CHECK(tr.trail(0).count == 1);
+    CHECK(tr.visible());
 }

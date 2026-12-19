@@ -159,6 +159,9 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) 
     if (ImGui::SliderFloat("Smoothing", &st.cameraDamping, 2.0f, 30.0f, "%.0f")) a.settingsChanged = true;
     ImGui::SetNextItemWidth(inner * 0.6f);
     if (ImGui::SliderFloat("Field of view", &st.fieldOfView, 30.0f, 75.0f, "%.0f°")) a.settingsChanged = true;
+    if (ImGui::Checkbox("Pull back after the shot", &st.shotOverview)) a.settingsChanged = true;
+    ImGui::SameLine();
+    if (ImGui::Checkbox("Ball trails", &st.ballTrails)) a.settingsChanged = true;
 
     heading("AUDIO");
     if (ImGui::Checkbox("Mute (M)", &st.muted)) a.settingsChanged = true;

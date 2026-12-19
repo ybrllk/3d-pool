@@ -8,6 +8,7 @@
 #include "app/input/esc_router.hpp"
 #include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
+#include "app/ball_trails.hpp"
 #include "app/perf_stats.hpp"
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
@@ -114,6 +115,7 @@ private:
     std::vector<double> frameMs_;
     renderer::GpuTimer gpuTimer_;
     PerfStats perf_;
+    BallTrails trails_;
     FrameSample sample_{};
     double prevFrameStart_ = -1.0;
     input::EscAction escAction_ = input::EscAction::None; // This frame's Esc owner

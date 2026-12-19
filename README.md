@@ -26,8 +26,10 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
   - Scoreboard with ball trays, the frame count and a shot clock bar.
   - Spin dial (6-red-dot cue ball), elevation and power meter.
   - Toasts, foul / push-out / frame-over decisions, and instant replay at 0.5× / 1×.
-- **Cameras:** `1` Cue Aim (steady during a shot), `2` Free Orbit, `3` Top-Down, `4` Shot Follow.
-  Mode changes are smooth.
+- **Cameras:** `1` Cue Aim, `2` Free Orbit, `3` Top-Down, `4` Shot Follow. Mode changes are smooth.
+  - After the strike, Cue Aim rises over the whole table, facing down the shot line, and glides back to aiming once the balls stop.
+  - Each ball leaves a fading trail on the cloth.
+  - Both can be switched off in the pause drawer.
 
 ## Controls
 | Action | Mouse / touchpad | Keyboard |

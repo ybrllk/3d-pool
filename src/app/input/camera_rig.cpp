@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace snooker::input {
 
@@ -13,6 +14,8 @@ constexpr double kTransSpeed = 9.0;  // m/s of eye travel added per second of tr
 constexpr double kTransMax = 1.40;   // s
 constexpr double kTopLengthMargin = 1.28;
 constexpr double kTopWidthMargin = 1.36;
+constexpr double kOverviewRise = 1.6;   // s, gentle lift off the cue after the strike
+constexpr double kOverviewReturn = 1.1; // s, back down to aim once the balls stop
 
 Vec3 eyeDirection(double yaw, double pitch) {
     return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
@@ -34,11 +37,65 @@ CameraRig::CameraRig() = default;
 void CameraRig::setMode(CameraMode m) {
     if (m == mode_) return;
     mode_ = m;
-    if (initialised_) {
-        transFrom_ = cur_;
-        transT_ = 0.0;
-        transDur_ = 0.0;
+    startTransition();
+}
+
+void CameraRig::startTransition(double duration) {
+    if (!initialised_) return;
+    transFrom_ = cur_;
+    transT_ = 0.0;
+    transDur_ = duration; // 0: measured from the eye travel on the first update
+}
+
+CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
+    Polar g{};
+    g.target = {0.0, 0.0, 0.0};
+    g.yaw = ctx.aimYaw;
+    g.pitch = kOverviewPitch;
+    g.fov = baseFov_;
+    // Dolly out until every cabinet corner (at rail height) is inside the frame, leaving room
+    // for the HUD at the top and bottom of the screen.
+    constexpr double kMarginX = 0.90, kMarginY = 0.78;
+    const Vec3 dir = eyeDirection(g.yaw, g.pitch);
+    const Vec3 fwd = dir * -1.0;
+    const Vec3 right = fwd.cross(Vec3{0.0, 1.0, 0.0}).normalized();
+    const Vec3 up = right.cross(fwd);
+    double tanV = std::tan(g.fov * kDeg * 0.5);
+    double tanH = tanV * std::max(ctx.aspect, 0.2);
+    auto fits = [&](double d) {
+        const Vec3 eye = g.target + dir * d;
+        for (double sx : {-1.0, 1.0})
+            for (double sz : {-1.0, 1.0}) {
+                const Vec3 rel = Vec3{sx * ctx.tableHalfWidth, 0.05, sz * ctx.tableHalfLength} - eye;
+                const double z = rel.dot(fwd);
+                if (z <= 0.05) return false;
+                if (std::abs(rel.dot(right) / z) > tanH * kMarginX) return false;
+                if (std::abs(rel.dot(up) / z) > tanV * kMarginY) return false;
+            }
+        return true;
+    };
+    double lo = 0.5, hi = 14.0;
+    for (int i = 0; i < 40; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        if (fits(mid)) hi = mid;
+        else lo = mid;
     }
+    g.dist = hi;
+    // A low ceiling stops the dolly: widen the lens instead so the far rail stays in frame.
+    const double dRoom = clampDistanceToRoom(g.target, dir, g.dist, room_);
+    if (dRoom < g.dist - 1e-6) {
+        g.dist = dRoom;
+        double fLo = g.fov, fHi = 80.0;
+        for (int i = 0; i < 32; ++i) {
+            const double mid = 0.5 * (fLo + fHi);
+            tanV = std::tan(mid * kDeg * 0.5);
+            tanH = tanV * std::max(ctx.aspect, 0.2);
+            if (fits(g.dist)) fHi = mid;
+            else fLo = mid;
+        }
+        g.fov = fHi;
+    }
+    return g;
 }
 
 void CameraRig::cycleMode() { setMode(static_cast<CameraMode>((static_cast<int>(mode_) + 1) % 4)); }
@@ -150,12 +207,15 @@ void CameraRig::snap(const CameraContext& ctx) {
 }
 
 void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double dt) {
-    // CueAim keeps a steady view of the outcome while the shot runs.
+    // CueAim keeps a steady view of the outcome while the shot runs: by default it rises
+    // and pulls back over the whole table, then eases back to aiming once the balls stop.
     if (ctx.simulating && !cueFrozen_ && mode_ == CameraMode::CueAim) {
-        cueFrozenGoal_ = goalFor(ctx);
+        cueFrozenGoal_ = shotOverview_ ? overviewGoal(ctx) : goalFor(ctx);
         cueFrozen_ = true;
-    } else if (!ctx.simulating) {
+        if (shotOverview_) startTransition(kOverviewRise);
+    } else if (!ctx.simulating && cueFrozen_) {
         cueFrozen_ = false;
+        if (shotOverview_ && mode_ == CameraMode::CueAim) startTransition(kOverviewReturn);
     }
     applyInput(in, ctx);
     if (!initialised_) {
@@ -193,6 +253,23 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
     cur_.dist += (g.dist - cur_.dist) * f;
     cur_.fov += (g.fov - cur_.fov) * f;
     buildPose(ctx);
+}
+
+bool canopyBlocksView(const CamPose& pose, const CanopyBox& canopy) {
+    // Slab test of the eye -> target segment against the canopy's box.
+    const Vec3 a = pose.position;
+    const Vec3 d = pose.target - pose.position;
+    double t0 = 0.0, t1 = 1.0;
+    auto slab = [&](double p, double v, double lo, double hi) {
+        if (std::abs(v) < 1e-12) return p >= lo && p <= hi;
+        double ta = (lo - p) / v, tb = (hi - p) / v;
+        if (ta > tb) std::swap(ta, tb);
+        t0 = std::max(t0, ta);
+        t1 = std::min(t1, tb);
+        return t0 <= t1;
+    };
+    return slab(a.x, d.x, -canopy.halfX, canopy.halfX) && slab(a.y, d.y, canopy.underY, canopy.topY) &&
+           slab(a.z, d.z, -canopy.halfZ, canopy.halfZ);
 }
 
 } // namespace snooker::input

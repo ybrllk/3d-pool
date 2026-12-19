@@ -101,6 +101,7 @@ bool GameApp::initWindowAndRenderer() {
     audio_.setVolume(settings_.masterVolume);
 
     cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
     startMatch(choice_);
     if (!sceneReady_) {
@@ -342,6 +343,7 @@ void GameApp::frame(double dt, bool deterministic) {
     if (screen_ == Screen::Start) camInput_.dragDx += dt * 22.0; // Slow attract-mode orbit
     updateCamera(dt);
     toasts_.update(dt);
+    trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
 
     fpsTimer_ += dt;
     ++fpsFrames_;
@@ -609,6 +611,7 @@ void GameApp::handleGameplayInput(double dt) {
 
 void GameApp::updateCamera(double dt) {
     cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
     const input::CameraInput in = camInput_;
     camInput_ = {};
@@ -901,7 +904,16 @@ void GameApp::renderScene() {
     const auto showcase = showcaseCamera();
     f.camera = showcase.value_or(raylibCamera());
     f.table = &displayTable();
-    f.hideCanopy = (showcase_.empty() && cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2);
+    if (showcase_.empty()) {
+        const auto& light = scene_.lighting();
+        input::CanopyBox box{};
+        box.underY = light.canopyCenter.y;
+        box.topY = light.canopyCenter.y + 0.11; // Frame depth and its offset above the panel
+        box.halfX = light.canopyHalf.x + 0.05; // Plus the frame rim
+        box.halfZ = light.canopyHalf.y + 0.05;
+        f.hideCanopy = (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
+                       input::canopyBlocksView(cam_.pose(), box);
+    }
     const bool aiming = humanCanShoot() && dragBall_ < 0;
     f.showCue = aiming;
     f.cue.aimYaw = stroke_.aimYaw();
@@ -921,6 +933,7 @@ void GameApp::renderScene() {
         f.ringPos = mc_.table().balls[static_cast<std::size_t>(dragBall_)].pos;
         f.ringColor = Color{240, 210, 120, 200};
     }
+    if (settings_.ballTrails && trails_.visible() && showcase_.empty()) f.trails = &trails_;
     scene_.render(f);
 }
 

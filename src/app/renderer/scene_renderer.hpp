@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/ball_trails.hpp"
+
 #include "app/app_settings.hpp"
 #include "app/renderer/ball_renderer.hpp"
 #include "app/renderer/club_scene.hpp"
@@ -27,6 +29,7 @@ struct SceneFrame {
     bool showRing = false;  // Placement / selection ring
     Vec3 ringPos{};
     Color ringColor{255, 255, 255, 180};
+    const app::BallTrails* trails = nullptr; // Shot trails on the cloth (null: off)
 };
 
 class SceneRenderer {

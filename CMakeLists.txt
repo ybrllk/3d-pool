@@ -61,6 +61,7 @@ add_library(pool_app_logic STATIC
     src/app/audio/sfx_synth.cpp
     src/app/window_policy.cpp
     src/app/perf_stats.cpp
+    src/app/ball_trails.cpp
     src/app/ui/toast_queue.cpp
     src/app/ui/banner_text.cpp
 )
@@ -118,6 +119,7 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/club_scene.cpp
         src/app/renderer/scene_renderer.cpp
         src/app/renderer/gpu_timer.cpp
+        src/app/renderer/trail_renderer.cpp
         src/app/window_manager.cpp
         src/app/audio/audio_engine.cpp
     )
