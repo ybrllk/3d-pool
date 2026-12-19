@@ -64,6 +64,7 @@ add_library(pool_app_logic STATIC
     src/app/ball_trails.cpp
     src/app/ui/toast_queue.cpp
     src/app/ui/banner_text.cpp
+    src/app/ui/hud_layout.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_core)
 if(MSVC)

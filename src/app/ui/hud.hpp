@@ -47,7 +47,10 @@ struct HudModel {
     int frameNumber = 1;
     int bestOf = 3;
     std::string ballOn;
-    std::string banner;
+    std::string banner;              // Current rule banner (already faded in/out by the app)
+    float bannerAlpha = 1.0f;
+    std::string hint;                // Bottom-left control hint
+    float hintAlpha = 0.0f;
     std::vector<TrayBall> tableTray;  // 9-Ball: balls left in order
     int snookerBreak = 0;
     int pointsRemaining = 0;
@@ -91,9 +94,7 @@ struct HudModel {
 
 struct HudActions {
     bool pause = false;
-    bool fullscreen = false;
     bool cancelShot = false;
-    bool replay = false;
     bool replayStop = false;
     bool replayHalf = false;
     bool replayFull = false;
@@ -101,8 +102,6 @@ struct HudActions {
     bool retry = false;
     bool pushOut = false;
     bool extension = false;
-    bool mute = false;
-    bool cycleCamera = false;
     bool spinEdited = false;
     double spinX = 0.0, spinY = 0.0;
 };
@@ -114,7 +113,10 @@ public:
     static bool spinDial(const char* id, double& tipX, double& tipY, float radius, bool interactive);
 
 private:
-    void scoreboard(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
+    // Top left: match line and the two player cards (template C, "corner cards").
+    void playerCards(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
+    // Bottom right: the cue ball (spin) inside a ring that fills with power.
+    void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
     void toastsPanel(const ToastQueue& toasts, float s);
     void perfPanel(const PerfReadout& p, float s);
 };

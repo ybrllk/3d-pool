@@ -170,7 +170,8 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) 
     if (ImGui::SliderFloat("Volume", &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
 }
 
-MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, const ImGuiRaylibBackend& gui) {
+MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, bool replayAvailable,
+                             const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -194,6 +195,17 @@ MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool c
         if (ImGui::Button("Controls  (H)", ImVec2(inner * 0.5f - 4.0f, 0))) a.showControls = true;
         ImGui::SameLine();
         if (ImGui::Button("Main Menu", ImVec2(-1.0f, 0))) a.mainMenu = true;
+        // Quick actions that used to sit on the HUD
+        const float third = (inner - 8.0f) / 3.0f;
+        ImGui::BeginDisabled(!replayAvailable);
+        if (ImGui::Button("Replay  (R)", ImVec2(third, 0))) a.replay = true;
+        ImGui::EndDisabled();
+        ImGui::SameLine(0.0f, 4.0f);
+        char cam[48];
+        std::snprintf(cam, sizeof(cam), "%s  (C)", cameraName);
+        if (ImGui::Button(cam, ImVec2(third, 0))) a.cycleCamera = true;
+        ImGui::SameLine(0.0f, 4.0f);
+        if (ImGui::Button(settings.muted ? "Sound Off  (M)" : "Sound On  (M)", ImVec2(-1.0f, 0))) a.mute = true;
         ImGui::Separator();
         if (ImGui::BeginChild("##settings", ImVec2(0, -50.0f * s))) settingsBody(settings, fullscreen, a);
         ImGui::EndChild();

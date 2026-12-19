@@ -22,9 +22,11 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
   - Room: a canopy light over the table and club lighting.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.
-- **Broadcast HUD:**
-  - Scoreboard with ball trays, the frame count and a shot clock bar.
-  - Spin dial (6-red-dot cue ball), elevation and power meter.
+- **Corner-card HUD:**
+  - Top left: the match line (mode, length, ball on) and one card per player with the score, frame pips, group tray and shot clock.
+  - Bottom right: one gauge. The cue ball is the spin dial; the ring around it fills with power.
+  - Top right: the menu button, plus Undo / Retry / Push-out / +30 s only when they apply.
+  - Rule banners show for 3 s and fade. The control hint fades after your first three shots.
   - Toasts, foul / push-out / frame-over decisions, and instant replay at 0.5× / 1×.
 - **Cameras:** `1` Cue Aim, `2` Free Orbit, `3` Top-Down, `4` Shot Follow. Mode changes are smooth.
   - After the strike, Cue Aim rises over the whole table, facing down the shot line, and glides back to aiming once the balls stop.
@@ -42,11 +44,11 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 | Cancel the stroke | RMB, `Esc` or the on-screen button | `Esc` |
 | Tip offset (spin) | Drag the spin dial | `W` `A` `S` `D` |
 | Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
-| Replay · Undo · Retry | HUD buttons | `R` · `U` · `T` |
-| Push-out · Shot clock extension | HUD buttons | `P` · `E` |
+| Replay · Undo · Retry | Esc menu · HUD (practice) | `R` · `U` · `T` |
+| Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
 | Aim assist (Full / Short / Pro) | — | `Tab` |
-| Borderless fullscreen | HUD button | `F` / `F11` / `Alt`+`Enter` |
-| Pause drawer (settings) · Controls · Mute | HUD buttons | `Esc` · `H` · `M` |
+| Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
+| Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
 
 Velocity Push-Through stroking, sensitivities, frame rate cap, camera smoothing and field of
 view are in the pause drawer. They are saved to `3d-pool.ini` next to the executable.

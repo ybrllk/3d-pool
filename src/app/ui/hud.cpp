@@ -1,5 +1,7 @@
 #include "app/ui/hud.hpp"
 
+#include "app/ui/hud_layout.hpp"
+
 #include <imgui.h>
 
 #include <algorithm>
@@ -130,106 +132,160 @@ bool Hud::spinDial(const char* id, double& tipX, double& tipY, float R, bool int
     return edited;
 }
 
-void Hud::scoreboard(const HudModel& m, const ImGuiRaylibBackend& gui, float s) {
+void Hud::playerCards(const HudModel& m, const ImGuiRaylibBackend& gui, float s) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const ImVec2 disp = ImGui::GetIO().DisplaySize;
     ImFont* big = gui.display() ? gui.display() : ImGui::GetFont();
     ImFont* body = gui.body() ? gui.body() : ImGui::GetFont();
+    const float x0 = 24.0f * s;
+    const float W = 300.0f * s;
+    float y = 20.0f * s;
 
-    const float W = std::min(980.0f * s, disp.x - 24.0f);
-    const float H = 64.0f * s;
-    const float centerW = 210.0f * s;
-    const float x0 = (disp.x - W) * 0.5f;
-    const float y0 = disp.y - H - 18.0f * s;
-    const float sideW = (W - centerW) * 0.5f;
+    // Match line: mode, length and what is on
+    const std::string header = matchHeader(m.mode, m.play, m.bestOf, m.ballOn);
+    const float hs = 13.5f * s;
+    dl->AddRectFilled(ImVec2(x0 - 6.0f * s, y - 4.0f * s),
+                      ImVec2(x0 + body->CalcTextSizeA(hs, 1e9f, 0.0f, header.c_str()).x + 10.0f * s, y + hs + 4.0f * s),
+                      rgba(8, 9, 11, 150), 6.0f * s);
+    dl->AddText(body, hs, ImVec2(x0 + 2.0f * s, y), kGold, header.c_str());
+    y += hs + 10.0f * s;
+    if (m.mode == GameRulesetType::Snooker) {
+        const std::string line = snookerLine(m.snookerBreak, m.pointsRemaining);
+        const float ls = 14.5f * s;
+        dl->AddRectFilled(ImVec2(x0 - 6.0f * s, y - 4.0f * s),
+                          ImVec2(x0 + body->CalcTextSizeA(ls, 1e9f, 0.0f, line.c_str()).x + 10.0f * s, y + ls + 4.0f * s),
+                          rgba(8, 9, 11, 150), 6.0f * s);
+        dl->AddText(body, ls, ImVec2(x0 + 2.0f * s, y), rgba(232, 228, 218), line.c_str());
+        y += ls + 10.0f * s;
+    }
 
     for (int i = 0; i < 2; ++i) {
         const auto& p = m.players[static_cast<std::size_t>(i)];
-        const float px = i == 0 ? x0 : x0 + sideW + centerW;
-        const ImVec2 a(px, y0), b(px + sideW, y0 + H);
-        dl->AddRectFilled(a, b, p.active ? kPanelActive : kPanel, 8.0f * s,
-                          i == 0 ? ImDrawFlags_RoundCornersLeft : ImDrawFlags_RoundCornersRight);
+        if (p.name.empty()) continue; // Practice: one card
+        const bool tray = !p.tray.empty();
+        const float H = (tray ? 80.0f : 56.0f) * s;
+        const ImVec2 a(x0, y), b(x0 + W, y + H);
+        dl->AddRectFilled(a, b, p.active ? rgba(38, 31, 18, 236) : kPanel, 10.0f * s);
+        dl->AddRect(a, b, p.active ? kGold : rgba(255, 255, 255, 28), 10.0f * s, 0, p.active ? 1.5f * s : 1.0f);
+        const float rowY = a.y + 28.0f * s;
+        float nameX = a.x + 16.0f * s;
         if (p.active) {
-            dl->AddRectFilled(ImVec2(a.x, a.y), ImVec2(b.x, a.y + 3.0f * s), kGold,
-                              8.0f * s, i == 0 ? ImDrawFlags_RoundCornersTopLeft : ImDrawFlags_RoundCornersTopRight);
-            // Active-turn pip
-            const float pipX = i == 0 ? a.x + 14.0f * s : b.x - 14.0f * s;
-            dl->AddCircleFilled(ImVec2(pipX, a.y + H * 0.34f), 4.5f * s, kGold, 12);
+            dl->AddCircleFilled(ImVec2(nameX + 4.5f * s, rowY - (p.tag.empty() ? 0.0f : 7.0f * s)), 4.5f * s, kGold, 12);
+            nameX += 18.0f * s;
         }
-        // Name + tag
-        const float nameX = i == 0 ? a.x + 28.0f * s : b.x - 28.0f * s;
-        textAt(dl, body, 21.0f * s, ImVec2(nameX, a.y + H * 0.34f), p.active ? rgba(255, 255, 255) : kTextDim,
-               p.name.c_str(), i == 1);
-        if (!p.tag.empty()) {
-            textAt(dl, body, 14.0f * s, ImVec2(nameX, a.y + H * 0.72f), kGoldDim | IM_COL32_A_MASK, p.tag.c_str(), i == 1);
+        const ImU32 nameCol = p.active ? rgba(255, 255, 255) : kTextDim;
+        if (p.tag.empty()) {
+            textAt(dl, body, 19.0f * s, ImVec2(nameX, rowY), nameCol, p.name.c_str());
+        } else {
+            textAt(dl, body, 19.0f * s, ImVec2(nameX, rowY - 7.0f * s), nameCol, p.name.c_str());
+            textAt(dl, body, 12.0f * s, ImVec2(nameX, rowY + 12.0f * s), p.active ? kGold : rgba(170, 160, 136),
+                   p.tag.c_str());
         }
-        // Score box on the inner edge
-        const float boxW = 74.0f * s;
-        const ImVec2 sa(i == 0 ? b.x - boxW : a.x, a.y), sb(i == 0 ? b.x : a.x + boxW, b.y);
-        dl->AddRectFilled(sa, sb, p.active ? rgba(222, 184, 110, 40) : rgba(255, 255, 255, 10));
+        // Score on the right, frame pips just left of it
         char score[16];
         std::snprintf(score, sizeof(score), "%d", p.score);
-        textCentered(dl, big, 36.0f * s, ImVec2((sa.x + sb.x) * 0.5f, (sa.y + sb.y) * 0.5f),
-                     p.active ? rgba(255, 236, 190) : rgba(230, 230, 226), score);
-        // Ball tray (pool groups) just above the panel
-        const float r = 9.0f * s;
-        for (std::size_t k = 0; k < p.tray.size(); ++k) {
-            const float off = (r * 2.0f + 4.0f * s) * static_cast<float>(k) + r + 6.0f * s;
-            const ImVec2 bc(i == 0 ? a.x + off : b.x - off, a.y - r - 6.0f * s);
-            drawTrayBall(dl, bc, r, p.tray[k], body);
+        const float scoreSize = 28.0f * s;
+        const float scoreW = big->CalcTextSizeA(scoreSize, 1e9f, 0.0f, score).x;
+        textAt(dl, big, scoreSize, ImVec2(b.x - 16.0f * s, rowY), p.active ? rgba(255, 228, 160) : rgba(220, 220, 214),
+               score, true);
+        const FramePips pips = framePips(m.play, m.bestOf, p.frames);
+        float px = b.x - 16.0f * s - scoreW - 16.0f * s;
+        for (int k = pips.total - 1; k >= 0; --k) {
+            const ImVec2 c(px, rowY);
+            if (k < pips.filled) dl->AddCircleFilled(c, 4.5f * s, kGold, 12);
+            else dl->AddCircle(c, 4.5f * s, kGoldDim, 12, 1.4f * s);
+            px -= 13.0f * s;
         }
+        // Group tray (Heyball, once the table is decided)
+        if (tray) {
+            const float r = 8.5f * s;
+            float bx = a.x + 16.0f * s + r;
+            for (const auto& tb : p.tray) {
+                drawTrayBall(dl, ImVec2(bx, a.y + 62.0f * s), r, tb, body);
+                bx += r * 2.0f + 4.0f * s;
+            }
+        }
+        // Shot clock along the active card's bottom edge
+        if (m.shotClockOn && p.active) {
+            const float frac = static_cast<float>(std::clamp(m.clockRemaining / std::max(m.clockLimit, 1.0), 0.0, 1.0));
+            const ImU32 col = m.clockRemaining <= 5.0 ? rgba(230, 50, 40)
+                                                       : (m.clockRemaining <= 10.0 ? rgba(240, 170, 40) : rgba(80, 200, 120));
+            const float by0 = b.y - 6.0f * s, by1 = b.y - 3.0f * s;
+            const float bx0 = a.x + 12.0f * s, bx1 = b.x - 12.0f * s;
+            dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx1, by1), rgba(255, 255, 255, 25), 2.0f * s);
+            dl->AddRectFilled(ImVec2(bx0, by0), ImVec2(bx0 + (bx1 - bx0) * frac, by1), col, 2.0f * s);
+            char t[16];
+            std::snprintf(t, sizeof(t), "%.0f", std::ceil(m.clockRemaining));
+            textAt(dl, body, 17.0f * s, ImVec2(b.x + 10.0f * s, (a.y + b.y) * 0.5f), col, t);
+        }
+        y = b.y + 8.0f * s;
     }
 
-    // Centre block: frames + mode
-    const ImVec2 ca(x0 + sideW, y0 - 6.0f * s), cb(x0 + sideW + centerW, y0 + H + 6.0f * s);
-    dl->AddRectFilled(ca, cb, rgba(6, 7, 9, 245), 6.0f * s);
-    dl->AddRect(ca, cb, kGoldDim, 6.0f * s, 0, 1.0f);
-    char frames[32];
-    std::snprintf(frames, sizeof(frames), "%d  -  %d", m.players[0].frames, m.players[1].frames);
-    textCentered(dl, big, 28.0f * s, ImVec2((ca.x + cb.x) * 0.5f, ca.y + (cb.y - ca.y) * 0.42f), rgba(255, 255, 255), frames);
-    char sub[64];
-    if (m.play == PlayMode::FreePractice) std::snprintf(sub, sizeof(sub), "%s  ·  PRACTICE", rulesetDisplayName(m.mode));
-    else if (m.bestOf <= 1) std::snprintf(sub, sizeof(sub), "%s  ·  SINGLE FRAME", rulesetDisplayName(m.mode));
-    else std::snprintf(sub, sizeof(sub), "%s  ·  BEST OF %d", rulesetDisplayName(m.mode), m.bestOf);
-    textCentered(dl, body, 13.5f * s, ImVec2((ca.x + cb.x) * 0.5f, ca.y + (cb.y - ca.y) * 0.80f), kGold, sub);
-
-    // Shot clock bar under the active player
-    if (m.shotClockOn) {
-        const int ap = m.players[0].active ? 0 : 1;
-        const float px = ap == 0 ? x0 : x0 + sideW + centerW;
-        const float frac = static_cast<float>(std::clamp(m.clockRemaining / std::max(m.clockLimit, 1.0), 0.0, 1.0));
-        const ImU32 col = m.clockRemaining <= 5.0 ? rgba(230, 50, 40) : (m.clockRemaining <= 10.0 ? rgba(240, 170, 40) : rgba(80, 200, 120));
-        const float by = y0 + H + 4.0f * s;
-        dl->AddRectFilled(ImVec2(px, by), ImVec2(px + sideW, by + 5.0f * s), rgba(255, 255, 255, 25), 2.0f);
-        dl->AddRectFilled(ImVec2(px, by), ImVec2(px + sideW * frac, by + 5.0f * s), col, 2.0f);
-        char t[16];
-        std::snprintf(t, sizeof(t), "%.0f", std::ceil(m.clockRemaining));
-        textAt(dl, body, 16.0f * s, ImVec2(ap == 0 ? px + sideW + 6.0f * s : px - 6.0f * s, by + 2.5f * s), col, t, ap == 1);
-    }
-
-    // Context line above the board: ball on, break, banner, 9-Ball rail
-    std::string info = m.ballOn.empty() ? std::string() : "On: " + m.ballOn;
-    if (m.mode == GameRulesetType::Snooker) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%sBreak %d  ·  Remaining %d", info.empty() ? "" : "   ", m.snookerBreak, m.pointsRemaining);
-        info += buf;
-    }
-    const float infoY = y0 - (m.players[0].tray.empty() && m.players[1].tray.empty() ? 16.0f : 40.0f) * s;
+    // 9-Ball: the balls left, in order, the lowest ringed
     if (!m.tableTray.empty()) {
         const float r = 10.0f * s;
-        const float total = static_cast<float>(m.tableTray.size()) * (r * 2.0f + 5.0f * s);
-        float x = disp.x * 0.5f - total * 0.5f + r;
-        for (const auto& b : m.tableTray) {
-            drawTrayBall(dl, ImVec2(x, infoY - 4.0f * s), r, b, body);
-            x += r * 2.0f + 5.0f * s;
+        float bx = x0 + r + 2.0f * s;
+        for (const auto& tb : m.tableTray) {
+            drawTrayBall(dl, ImVec2(bx, y + r + 2.0f * s), r, tb, body);
+            bx += r * 2.0f + 5.0f * s;
         }
-    } else if (!info.empty()) {
-        const ImVec2 sz = body->CalcTextSizeA(16.0f * s, 1e9f, 0.0f, info.c_str());
-        const ImVec2 c(disp.x * 0.5f, infoY);
-        dl->AddRectFilled(ImVec2(c.x - sz.x * 0.5f - 12.0f * s, c.y - sz.y * 0.5f - 4.0f * s),
-                          ImVec2(c.x + sz.x * 0.5f + 12.0f * s, c.y + sz.y * 0.5f + 4.0f * s), rgba(8, 9, 11, 200), 12.0f * s);
-        textCentered(dl, body, 16.0f * s, c, rgba(236, 236, 232), info.c_str());
     }
+}
+
+void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s) {
+    ImFont* body = gui.body() ? gui.body() : ImGui::GetFont();
+    const ImVec2 disp = ImGui::GetIO().DisplaySize;
+    const float D = 188.0f * s;       // Dark disc
+    const float ringR = 82.0f * s;    // Power ring
+    const float ringW = 8.0f * s;
+    const float R = 54.0f * s;        // Cue ball (spin)
+    const float labelH = 34.0f * s;
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+                                   ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar;
+    ImGui::SetNextWindowPos(ImVec2(disp.x - 28.0f * s, disp.y - 20.0f * s), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    ImGui::SetNextWindowSize(ImVec2(D, D + labelH), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    if (ImGui::Begin("##hud_cue", nullptr, flags)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 wp = ImGui::GetWindowPos();
+        const ImVec2 c(wp.x + D * 0.5f, wp.y + D * 0.5f);
+        dl->AddCircleFilled(c, D * 0.5f, rgba(12, 13, 15, 218), 96);
+        dl->AddCircle(c, D * 0.5f, rgba(255, 255, 255, 28), 96, 1.0f);
+        dl->AddCircle(c, ringR, rgba(255, 255, 255, 30), 96, ringW);
+        const float f = static_cast<float>(std::clamp(m.power, 0.0, 1.0));
+        if (f > 0.002f) {
+            const int band = powerBand(m.power);
+            const ImU32 col = band == 2 ? rgba(232, 72, 52) : (band == 1 ? rgba(242, 170, 60) : kGold);
+            constexpr float kTop = -1.5707963f;
+            dl->PathArcTo(c, ringR, kTop, kTop + 6.2831853f * f, 96);
+            dl->PathStroke(col, 0, ringW);
+        }
+        ImGui::SetCursorScreenPos(ImVec2(c.x - R - 4.0f, c.y - R - 4.0f));
+        double tx = m.tipX, ty = m.tipY;
+        if (spinDial("##spin", tx, ty, R, !m.simulating)) {
+            act.spinEdited = true;
+            act.spinX = tx;
+            act.spinY = ty;
+        }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Spin: drag the tip; double-click to centre (W A S D)");
+        // Read-out under the gauge
+        char line[96];
+        const char* what = m.pushThrough ? "Push" : "Power";
+        if (m.minElevationDeg > 0.5)
+            std::snprintf(line, sizeof(line), "%s %.0f%%  ·  Elev %.1f°  ·  min %.1f°", what, m.power * 100.0, m.elevationDeg,
+                          m.minElevationDeg);
+        else
+            std::snprintf(line, sizeof(line), "%s %.0f%%  ·  Elev %.1f°", what, m.power * 100.0, m.elevationDeg);
+        const float ts = 14.0f * s;
+        const ImVec2 sz = body->CalcTextSizeA(ts, 1e9f, 0.0f, line);
+        const ImVec2 lc(c.x + std::min(0.0f, D * 0.5f - sz.x * 0.5f - 12.0f * s), wp.y + D + labelH * 0.5f + 2.0f * s);
+        dl->AddRectFilled(ImVec2(lc.x - sz.x * 0.5f - 12.0f * s, lc.y - sz.y * 0.5f - 4.0f * s),
+                          ImVec2(lc.x + sz.x * 0.5f + 12.0f * s, lc.y + sz.y * 0.5f + 4.0f * s), rgba(12, 13, 15, 200),
+                          99.0f);
+        textCentered(dl, body, ts, lc, rgba(232, 228, 218), line);
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
 }
 
 void Hud::toastsPanel(const ToastQueue& toasts, float s) {
@@ -279,7 +335,8 @@ void Hud::perfPanel(const PerfReadout& p, float s) {
     const float lineH = size * 1.35f;
     float w = 0.0f;
     for (int i = 0; i < n; ++i) w = std::max(w, f->CalcTextSizeA(size, 1e9f, 0.0f, lines[i]).x);
-    const ImVec2 p0(16.0f * s, 56.0f * s);
+    const ImVec2 disp = ImGui::GetIO().DisplaySize;
+    const ImVec2 p0(disp.x - 24.0f * s - w - 24.0f * s, 80.0f * s); // Under the menu button
     const ImVec2 p1(p0.x + w + 24.0f * s, p0.y + lineH * static_cast<float>(n) + 14.0f * s);
     dl->AddRectFilled(p0, p1, rgba(8, 9, 11, 215), 10.0f * s);
     dl->AddRect(p0, p1, rgba(212, 175, 90, 140), 10.0f * s, 0, 1.0f);
@@ -297,100 +354,84 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
                                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
-    scoreboard(m, gui, s);
-
-    // ---- Top-left: context chip ----
-    {
-        ImDrawList* dl = ImGui::GetBackgroundDrawList();
-        ImFont* f = ImGui::GetFont();
-        char buf[160];
-        const char* assist = m.assist == app::AimAssistMode::Full ? "Full aim" : (m.assist == app::AimAssistMode::Short ? "Short aim" : "Pro (no aim line)");
-        const char* tail = m.cursorLocked ? "Hold Alt for cursor  ·  H: controls" : "H: controls";
-        if (m.showFps)
-            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  %d FPS  ·  %s", m.cameraName, assist, m.fps, tail);
-        else
-            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  %s", m.cameraName, assist, tail);
-        const float size = 15.0f * s;
-        const ImVec2 sz = f->CalcTextSizeA(size, 1e9f, 0.0f, buf);
-        const ImVec2 p(16.0f * s, 16.0f * s);
-        dl->AddRectFilled(p, ImVec2(p.x + sz.x + 24.0f * s, p.y + sz.y + 12.0f * s), rgba(8, 9, 11, 190), 14.0f * s);
-        dl->AddText(f, size, ImVec2(p.x + 12.0f * s, p.y + 6.0f * s), rgba(220, 220, 214), buf);
-    }
+    playerCards(m, gui, s);
     if (m.perf.show) perfPanel(m.perf, s);
 
-    // ---- Top-right: action buttons ----
-    ImGui::SetNextWindowPos(ImVec2(disp.x - 14.0f * s, 12.0f * s), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+    // ---- Top right: the menu button, plus buttons that only exist right now ----
+    ImGui::SetNextWindowPos(ImVec2(disp.x - 24.0f * s, 20.0f * s), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
     ImGui::SetNextWindowBgAlpha(0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     if (ImGui::Begin("##hud_buttons", nullptr, overlay)) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 14.0f * s);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.06f, 0.07f, 0.08f, 0.82f));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 10.0f * s);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.05f, 0.055f, 0.06f, 0.82f));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 1.0f, 1.0f, 0.12f));
+        const float bh = 48.0f * s;
+        bool first = true;
+        auto next = [&]() {
+            if (!first) ImGui::SameLine(0.0f, 8.0f * s);
+            first = false;
+        };
         auto button = [&](const char* label, bool enabled = true) {
-            ImGui::SameLine();
+            next();
             ImGui::BeginDisabled(!enabled);
-            const bool r = ImGui::Button(label);
+            const bool r = ImGui::Button(label, ImVec2(0.0f, bh));
             ImGui::EndDisabled();
             return r;
         };
-        ImGui::NewLine();
-        if (m.practice) {
-            if (button("Undo", m.canUndo && !m.simulating)) act.undo = true;
-            if (button("Retry", m.canRetry && !m.simulating)) act.retry = true;
+        if (m.showFps) {
+            next();
+            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + (bh - ImGui::GetTextLineHeight()) * 0.5f);
+            ImGui::TextColored(ImVec4(0.85f, 0.83f, 0.78f, 0.9f), "%d FPS", m.fps);
+            ImGui::SetCursorPosY(0.0f);
         }
-        if (m.canPushOut && button("Push-Out")) act.pushOut = true;
-        if (m.shotClockOn && m.canExtend && button("+30s")) act.extension = true;
-        if (button("Replay", m.replayAvailable && !m.simulating && !m.replayPlaying)) act.replay = true;
-        if (button("Camera")) act.cycleCamera = true;
-        if (button(m.muted ? "Sound Off" : "Sound On")) act.mute = true;
-        if (button(m.fullscreen ? "Windowed" : "Fullscreen")) act.fullscreen = true;
-        if (button("Menu")) act.pause = true;
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
+        if (m.practice) {
+            if (button("Undo (U)", m.canUndo && !m.simulating)) act.undo = true;
+            if (button("Retry (T)", m.canRetry && !m.simulating)) act.retry = true;
+        }
+        if (m.canPushOut && button("Push-Out (P)")) act.pushOut = true;
+        if (m.shotClockOn && m.canExtend && button("+30 s (E)")) act.extension = true;
+        next();
+        if (ImGui::Button("##menu", ImVec2(bh, bh))) act.pause = true;
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Menu (Esc)");
+        {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+            const float cx = (a.x + b.x) * 0.5f, cy = (a.y + b.y) * 0.5f, hw = 9.0f * s;
+            for (int k = -1; k <= 1; ++k)
+                dl->AddLine(ImVec2(cx - hw, cy + k * 6.0f * s), ImVec2(cx + hw, cy + k * 6.0f * s), rgba(242, 238, 230),
+                            1.8f * s);
+        }
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
     }
     ImGui::End();
+    ImGui::PopStyleVar();
 
-    // ---- Right edge: spin dial, elevation and power ----
-    {
-        const float R = 50.0f * s;
-        ImGui::SetNextWindowPos(ImVec2(disp.x - 16.0f * s, disp.y * 0.5f), ImGuiCond_Always, ImVec2(1.0f, 0.5f));
-        ImGui::SetNextWindowBgAlpha(0.72f);
-        if (ImGui::Begin("##hud_cue", nullptr, overlay)) {
-            ImGui::TextDisabled("SPIN");
-            double tx = m.tipX, ty = m.tipY;
-            if (spinDial("##spin", tx, ty, R, !m.simulating)) {
-                act.spinEdited = true;
-                act.spinX = tx;
-                act.spinY = ty;
-            }
-            ImGui::Text("Elev %4.1f°", m.elevationDeg);
-            if (m.minElevationDeg > 0.5) ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.35f, 1.0f), "min %.1f°", m.minElevationDeg);
-            ImGui::Spacing();
-            ImGui::TextDisabled(m.pushThrough ? "PUSH" : "POWER");
-            // Vertical power meter
-            ImDrawList* dl = ImGui::GetWindowDrawList();
-            const ImVec2 p = ImGui::GetCursorScreenPos();
-            const float w = R * 2.0f + 8.0f, h = 16.0f * s;
-            dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), rgba(255, 255, 255, 22), 4.0f);
-            const float f = static_cast<float>(std::clamp(m.power, 0.0, 1.0));
-            const ImU32 col = f > 0.85f ? rgba(230, 70, 50) : (f > 0.55f ? rgba(240, 180, 50) : rgba(90, 205, 120));
-            if (f > 0.0f) dl->AddRectFilled(p, ImVec2(p.x + w * f, p.y + h), col, 4.0f);
-            for (int k = 1; k < 4; ++k) {
-                const float x = p.x + w * static_cast<float>(k) / 4.0f;
-                dl->AddLine(ImVec2(x, p.y + 2.0f), ImVec2(x, p.y + h - 2.0f), rgba(0, 0, 0, 90), 1.0f);
-            }
-            ImGui::Dummy(ImVec2(w, h));
-            char pct[16];
-            std::snprintf(pct, sizeof(pct), "%3.0f%%", m.power * 100.0);
-            ImGui::TextUnformatted(pct);
-        }
-        ImGui::End();
+    // ---- Bottom right: spin and power in one gauge ----
+    cueGauge(m, act, gui, s);
+
+    // ---- Bottom left: the control hint, for the first few shots ----
+    if (m.hintAlpha > 0.0f && !m.hint.empty()) {
+        ImDrawList* dl = ImGui::GetBackgroundDrawList();
+        ImFont* f = gui.body() ? gui.body() : ImGui::GetFont();
+        const float size = 14.0f * s;
+        const ImVec2 sz = f->CalcTextSizeA(size, 1e9f, 0.0f, m.hint.c_str());
+        const ImVec2 p0(24.0f * s, disp.y - 28.0f * s - sz.y - 16.0f * s);
+        const ImVec2 p1(p0.x + sz.x + 28.0f * s, disp.y - 28.0f * s);
+        dl->AddRectFilled(p0, p1, withAlpha(rgba(12, 13, 15, 170), m.hintAlpha), 99.0f);
+        dl->AddText(f, size, ImVec2(p0.x + 14.0f * s, p0.y + 8.0f * s), withAlpha(rgba(226, 222, 212), m.hintAlpha),
+                    m.hint.c_str());
     }
 
-    // ---- Centre prompts ----
-    auto pill = [&](const char* id, const char* text, ImVec4 col, float y) {
+    // ---- Top centre prompts ----
+    auto pill = [&](const char* id, const char* text, ImVec4 col, float y, float alpha) {
+        ImGui::PushStyleVar(ImGuiStyleVar_Alpha, alpha);
         ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, y), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-        ImGui::SetNextWindowBgAlpha(0.78f);
+        ImGui::SetNextWindowBgAlpha(0.80f);
         if (ImGui::Begin(id, nullptr, overlay | ImGuiWindowFlags_NoInputs)) ImGui::TextColored(col, "%s", text);
         ImGui::End();
+        ImGui::PopStyleVar();
     };
     if (m.aiThinking) {
         ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, 18.0f * s), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
@@ -403,7 +444,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     } else if (m.placingCueBall) {
         pill("##place", m.placementValid ? "Ball in hand: move the mouse or arrows (Shift: fine), click to place"
                                          : "Ball in hand: that spot is not allowed",
-             m.placementValid ? ImVec4(0.75f, 0.95f, 0.8f, 1.0f) : ImVec4(1.0f, 0.55f, 0.5f, 1.0f), 18.0f * s);
+             m.placementValid ? ImVec4(0.75f, 0.95f, 0.8f, 1.0f) : ImVec4(1.0f, 0.55f, 0.5f, 1.0f), 18.0f * s, 1.0f);
     }
     if (m.replayPlaying) {
         ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, 18.0f * s), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
@@ -423,7 +464,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::End();
     }
     if (m.strokeArmed) {
-        ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y - 150.0f * s), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+        ImGui::SetNextWindowPos(ImVec2(disp.x * 0.5f, disp.y - 28.0f * s), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
         ImGui::SetNextWindowBgAlpha(0.0f);
         if (ImGui::Begin("##cancel", nullptr, overlay)) {
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.12f, 0.10f, 0.9f));
@@ -433,8 +474,8 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         }
         ImGui::End();
     }
-    if (!m.banner.empty() && !m.simulating && !m.replayPlaying && !m.aiThinking && !m.placingCueBall)
-        pill("##banner", m.banner.c_str(), ImVec4(0.92f, 0.86f, 0.7f, 1.0f), 18.0f * s);
+    if (!m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating && !m.replayPlaying && !m.aiThinking && !m.placingCueBall)
+        pill("##banner", m.banner.c_str(), ImVec4(0.96f, 0.84f, 0.56f, 1.0f), 18.0f * s, m.bannerAlpha);
 
     toastsPanel(toasts, s);
     return act;

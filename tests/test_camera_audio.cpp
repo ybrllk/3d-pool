@@ -15,6 +15,7 @@
 #include "app/settings_io.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/banner_text.hpp"
+#include "app/ui/hud_layout.hpp"
 #include "app/window_policy.hpp"
 #include "core/table_geometry.hpp"
 
@@ -780,6 +781,66 @@ TEST_CASE("HUD banner drops stale placement hints and uses player names", "[ui]"
     CHECK(presentBanner("Player 1's turn - Red on", false, 0, vsAi) == "Your turn - Red on");
     CHECK(presentBanner("Player 2 to shoot - lowest ball is the 3", false, 1, {"", ""}) ==
           "Player 2 to shoot - lowest ball is the 3");
+}
+
+TEST_CASE("Corner-card HUD: match line, frame pips and the stroke hint", "[ui]") {
+    using namespace snooker::ui;
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, "Open table") ==
+          "HEYBALL  ·  BEST OF 3  ·  OPEN TABLE");
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "HEYBALL  ·  BEST OF 3  ·  BREAK");
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 1, "Solids") ==
+          "HEYBALL  ·  SINGLE FRAME  ·  ON SOLIDS");
+    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 5, "Lowest: 3") ==
+          "9-BALL  ·  BEST OF 5  ·  ON THE 3");
+    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, "Red") == "SNOOKER  ·  PRACTICE  ·  ON RED");
+    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 3, "-") == "9-BALL  ·  BEST OF 3");
+    CHECK(snookerLine(12, 135) == "Break 12  ·  135 remaining");
+
+    // Pips: frames needed to win, filled by frames won
+    CHECK(framePips(PlayMode::Local2Player, 3, 1).total == 2);
+    CHECK(framePips(PlayMode::Local2Player, 3, 1).filled == 1);
+    CHECK(framePips(PlayMode::Local2Player, 7, 9).filled == 4); // Clamped
+    CHECK(framePips(PlayMode::Local2Player, 1, 0).total == 0);  // Single frame: none
+    CHECK(framePips(PlayMode::FreePractice, 5, 0).total == 0);
+
+    CHECK(strokeHint(false, true) == "Hold the left button, pull back, release  ·  Alt: cursor  ·  H: controls");
+    CHECK(strokeHint(true, false) == "Hold the left button, pull back, push through  ·  H: controls");
+
+    CHECK(powerBand(0.30) == 0);
+    CHECK(powerBand(0.60) == 1);
+    CHECK(powerBand(0.90) == 2);
+}
+
+TEST_CASE("Corner-card HUD: the hint fades after the first shots, banners after a few seconds", "[ui]") {
+    using namespace snooker::ui;
+    HintFader hint;
+    for (int shots = 0; shots < HintFader::kShots; ++shots) {
+        hint.update(shots, 5.0);
+        CHECK(hint.alpha() == 1.0f); // However long the player takes
+    }
+    hint.update(HintFader::kShots, HintFader::kFade * 0.5);
+    CHECK(hint.alpha() == Approx(0.5f));
+    hint.update(HintFader::kShots, HintFader::kFade);
+    CHECK_FALSE(hint.visible());
+
+    BannerFader b;
+    CHECK(b.alpha() == 0.0f); // Nothing to show
+    b.update("Player 1 to break", true, 0.0);
+    CHECK(b.alpha() == 1.0f);
+    b.update("Player 1 to break", true, BannerFader::kHold - 0.1);
+    CHECK(b.alpha() == 1.0f);
+    b.update("Player 1 to break", true, 0.1 + BannerFader::kFade * 0.5);
+    CHECK(b.alpha() == Approx(0.5f).margin(1e-6));
+    b.update("Player 1 to break", true, BannerFader::kFade);
+    CHECK(b.alpha() == 0.0f);
+    // A new banner raised mid-shot keeps its full time until it can be seen
+    b.update("Foul - Player 2 to shoot", false, 10.0);
+    CHECK(b.text() == "Foul - Player 2 to shoot");
+    CHECK(b.alpha() == 1.0f);
+    b.update("Foul - Player 2 to shoot", true, BannerFader::kHold);
+    CHECK(b.alpha() == 1.0f);
+    b.update("Foul - Player 2 to shoot", true, BannerFader::kFade + 0.01);
+    CHECK(b.alpha() == 0.0f);
 }
 
 TEST_CASE("Opening aim finds a ball the cue ball can reach first", "[aim]") {

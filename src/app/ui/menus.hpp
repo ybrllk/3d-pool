@@ -43,6 +43,9 @@ struct MenuActions {
     bool displayToggle = false;
     bool fpsChanged = false;
     bool showControls = false;
+    bool replay = false;      // Pause drawer quick actions (the HUD keeps only the menu button)
+    bool cycleCamera = false;
+    bool mute = false;
     bool foulChoiceMade = false;
     FoulChoice foulChoice = FoulChoice::PlayFromHere;
     bool pushOutChoiceMade = false;
@@ -54,7 +57,8 @@ struct MenuActions {
 class Menus {
 public:
     MenuActions drawStart(StartChoice& choice, const ImGuiRaylibBackend& gui);
-    MenuActions drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, const ImGuiRaylibBackend& gui);
+    MenuActions drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, bool replayAvailable,
+                          const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 

@@ -1,5 +1,7 @@
 #include "app/game_app.hpp"
 
+#include "app/ui/hud_layout.hpp"
+
 #include "app/input/aim_helper.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/settings_io.hpp"
@@ -523,7 +525,10 @@ void GameApp::handleGameplayInput(double dt) {
     }
     const bool canShoot = humanCanShoot() && dragBall_ < 0;
     const auto res = stroke_.update(si, settings_, mc_.table(), mc_.geometry(), canShoot, dt);
-    if (res.shot && mc_.executeShot(*res.shot)) eventsSeen_ = 0;
+    if (res.shot && mc_.executeShot(*res.shot)) {
+        eventsSeen_ = 0;
+        ++humanShots_; // The control hint fades after the first few
+    }
 
     // Point-to-aim views
     const bool pointAim = !si.mouseAim && canShoot && !stroke_.strokeArmed() && !overUi &&
@@ -691,7 +696,7 @@ ui::HudModel GameApp::buildHud() const {
         p.active = r.activePlayer == i && !isFrameEndPhase(r.phase);
         if (cfg.ruleset == GameRulesetType::Heyball) {
             const BallGroup g = r.playerGroup[static_cast<std::size_t>(i)];
-            p.tag = r.tableOpen ? "OPEN TABLE" : groupName(g);
+            if (!r.tableOpen) p.tag = groupName(g); // An open table is in the match line
             if (!r.tableOpen && (g == BallGroup::Solid || g == BallGroup::Stripe)) {
                 bool any = false;
                 for (const auto& b : t.balls) {
@@ -706,7 +711,9 @@ ui::HudModel GameApp::buildHud() const {
                 }
             }
         }
-        if (cfg.playMode == PlayMode::VsAI && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? "AI" : p.tag + "  ·  AI";
+        // Mark the AI's card unless its name already says so ("AI Medium")
+        if (cfg.playMode == PlayMode::VsAI && i == MatchController::kAIPlayer && p.name.find("AI") == std::string::npos)
+            p.tag = p.tag.empty() ? "AI" : p.tag + "  ·  AI";
         if (cfg.ruleset == GameRulesetType::NineBall && r.consecutiveFouls[static_cast<std::size_t>(i)] > 0) {
             p.tag = std::to_string(r.consecutiveFouls[static_cast<std::size_t>(i)]) + " FOUL" +
                     (r.consecutiveFouls[static_cast<std::size_t>(i)] > 1 ? "S" : "");
@@ -806,15 +813,18 @@ void GameApp::drawUi() {
         if (a.showControls) showControls_ = true;
         if (a.quit) quit_ = true;
     } else {
-        const ui::HudModel m = buildHud();
+        ui::HudModel m = buildHud();
+        const double uiDt = GetFrameTime();
+        const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.aiThinking && !m.placingCueBall;
+        banner_.update(m.banner, bannerShowable, uiDt);
+        m.banner = banner_.text();
+        m.bannerAlpha = banner_.alpha();
+        hint_.update(humanShots_, uiDt);
+        m.hint = ui::strokeHint(m.pushThrough, m.cursorLocked);
+        m.hintAlpha = hint_.alpha();
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
-        if (h.fullscreen) hudFullscreenRequest_ = true;
         if (h.cancelShot) pendingCancel_ = true;
-        if (h.replay && mc_.replay().hasRecording()) {
-            mc_.replay().startPlayback(1.0);
-            replayEventIdx_ = 0;
-        }
         if (h.replayStop) mc_.replay().stopPlayback();
         if (h.replayHalf) mc_.replay().setSpeed(0.5);
         if (h.replayFull) mc_.replay().setSpeed(1.0);
@@ -822,14 +832,6 @@ void GameApp::drawUi() {
         if (h.retry && mc_.retryPracticeShot()) toast("Retrying the shot", ui::ToastKind::Info, 1.5);
         if (h.pushOut && mc_.declarePushOut()) toast("Push-out declared", ui::ToastKind::Warning);
         if (h.extension) mc_.requestShotClockExtension();
-        if (h.mute) {
-            settings_.muted = !settings_.muted;
-            settingsDirty_ = true;
-        }
-        if (h.cycleCamera) {
-            cam_.cycleMode();
-            showcase_.clear();
-        }
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
 
         // Decisions that belong to a human
@@ -866,8 +868,23 @@ void GameApp::drawUi() {
 
         if (paused_) {
             const auto a = menus_.drawPause(settings_, window_.display() == DisplayMode::BorderlessFullscreen,
-                                            !mc_.isPractice() && !isFrameEndPhase(ph), gui_);
+                                            !mc_.isPractice() && !isFrameEndPhase(ph),
+                                            mc_.replay().hasRecording() && ph != TurnPhase::Simulating, m.cameraName, gui_);
             if (a.resume) paused_ = false;
+            if (a.replay && mc_.replay().hasRecording()) {
+                paused_ = false;
+                mc_.replay().startPlayback(1.0);
+                replayEventIdx_ = 0;
+            }
+            if (a.cycleCamera) {
+                cam_.cycleMode();
+                showcase_.clear();
+                toast(std::string("Camera: ") + input::cameraModeName(cam_.mode()), ui::ToastKind::Info, 1.5);
+            }
+            if (a.mute) {
+                settings_.muted = !settings_.muted;
+                settingsDirty_ = true;
+            }
             if (a.restartFrame) {
                 mc_.restartFrame();
                 stroke_.resetForNewTurn(0.0);

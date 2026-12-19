@@ -13,6 +13,7 @@
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
 #include "app/ui/hud.hpp"
+#include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/menus.hpp"
 #include "app/ui/toast_queue.hpp"
@@ -88,6 +89,9 @@ private:
     WindowManager window_;
     ui::ImGuiRaylibBackend gui_;
     ui::Hud hud_;
+    ui::HintFader hint_;     // Bottom-left control hint: first few shots only
+    ui::BannerFader banner_; // Rule banners show for a few seconds, then fade
+    int humanShots_ = 0;
     ui::Menus menus_;
     ui::ToastQueue toasts_;
 
