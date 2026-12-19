@@ -39,7 +39,7 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 | Aim | Move the mouse (Cue Aim: cursor hidden, turn a full 360°) or point at the cloth (Orbit / Top-Down) | — |
 | Show the cursor (spin dial, HUD buttons) | — | Hold `Alt` |
 | Micro-aim (also while pulling back) | Scroll | `←` / `→` (`Shift` = 0.15× precision) |
-| Cue elevation | `Shift` + scroll | `↑` / `↓` |
+| Cue elevation (25° or more and a firm stroke jumps the ball) | `Shift` + scroll | `↑` / `↓` |
 | Stroke (Pull-Back & Release) | Hold LMB, pull back, release | `Space` toggles stroke mode for touchpads |
 | Cancel the stroke | RMB, `Esc` or the on-screen button | `Esc` |
 | Tip offset (spin) | Drag the spin dial | `W` `A` `S` `D` |
@@ -49,6 +49,10 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 | Aim assist (Full / Short / Pro) | — | `Tab` |
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
+
+The aim line plays the stroke you have set up to the first contact: the ghost ball, the object
+ball's line and the cue ball's line include throw, squirt and swerve for the current spin and
+power (a medium pace before you pull back). Line the object ball's line up with the pocket.
 
 Velocity Push-Through stroking, sensitivities, frame rate cap, camera smoothing and field of
 view are in the pause drawer. They are saved to `3d-pool.ini` next to the executable.
