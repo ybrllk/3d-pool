@@ -2,7 +2,7 @@ name: Build 3d-pool & Run Tests
 
 on:
   push:
-    branches: [ main, 'feat/**' ]
+    branches: [ main, 'feat/**', 'claude/**' ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
