@@ -6,6 +6,8 @@
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
+#include "app/input/esc_router.hpp"
+#include "app/perf_stats.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/launch_options.hpp"
 #include "app/settings_io.hpp"
@@ -782,7 +784,13 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(o.screenshot == "out.png");
         CHECK(o.overlay == "pause");
     }
+    {
+        LaunchOptions o;
+        CHECK(parse({"--overlay", "perf"}, o).empty());
+        CHECK(o.overlay == "perf");
+    }
     LaunchOptions bad;
+    CHECK_FALSE(parse({"--overlay", "debug"}, bad).empty());
     CHECK_FALSE(parse({"--mode", "carom"}, bad).empty());
     CHECK_FALSE(parse({"--width"}, bad).empty());
     CHECK_FALSE(parse({"--width", "12px"}, bad).empty());
@@ -849,4 +857,80 @@ TEST_CASE("Cursor locks for mouse-look aiming and frees for pointing", "[cursor]
     d = p.update(paused);
     CHECK_FALSE(d.locked);
     CHECK(d.changed);
+}
+
+TEST_CASE("Perf stats average a rolling window and name the bottleneck", "[perf]") {
+    using namespace snooker::app;
+    PerfStats ps;
+    CHECK(ps.summary().samples == 0);
+    CHECK(classify(ps.summary(), true) == Bottleneck::None);
+
+    // GPU-bound: 25 ms frames, 20 ms of it on the GPU scene.
+    for (int i = 0; i < 10; ++i) ps.add({25.0, 0.5, 1.5, 1.0, 22.0, 20.0});
+    PerfSummary s = ps.summary();
+    CHECK(s.samples == 10);
+    CHECK(s.avg.frameMs == Catch::Approx(25.0));
+    CHECK(s.fps == Catch::Approx(40.0));
+    CHECK(s.hasGpu);
+    CHECK(s.avg.gpuSceneMs == Catch::Approx(20.0));
+    CHECK(classify(s, true) == Bottleneck::Gpu);
+
+    // The window rolls: after kWindow light frames the heavy ones are gone.
+    for (std::size_t i = 0; i < PerfStats::kWindow; ++i) ps.add({16.7, 0.5, 1.5, 1.0, 13.7, 3.0});
+    s = ps.summary();
+    CHECK(s.samples == PerfStats::kWindow);
+    CHECK(s.worstFrameMs == Catch::Approx(16.7));
+    CHECK(classify(s, true) == Bottleneck::VSync);
+    CHECK(classify(s, false) == Bottleneck::Cpu);
+
+    // CPU-bound: logic + submit + UI fill the frame.
+    ps.clear();
+    for (int i = 0; i < 5; ++i) ps.add({30.0, 12.0, 8.0, 4.0, 6.0, 4.0});
+    CHECK(classify(ps.summary(), true) == Bottleneck::Cpu);
+
+    // A frame with no GPU result does not drag the GPU average down.
+    ps.clear();
+    ps.add({20.0, 1.0, 1.0, 1.0, 17.0, 10.0});
+    ps.add({20.0, 1.0, 1.0, 1.0, 17.0, -1.0});
+    CHECK(ps.summary().avg.gpuSceneMs == Catch::Approx(10.0));
+    // No GPU timer at all and no VSync: time spent in present means the GPU is the limit.
+    ps.clear();
+    ps.add({40.0, 1.0, 2.0, 1.0, 36.0, -1.0});
+    CHECK_FALSE(ps.summary().hasGpu);
+    CHECK(classify(ps.summary(), false) == Bottleneck::Gpu);
+}
+
+TEST_CASE("VSync uses adaptive swap when the driver supports tearing", "[perf]") {
+    CHECK(snooker::app::vsyncSwapInterval(true) == -1);
+    CHECK(snooker::app::vsyncSwapInterval(false) == 1);
+}
+
+TEST_CASE("Esc has exactly one owner each press", "[esc]") {
+    EscContext c{};
+    c.playing = true;
+    // Aiming: Esc opens the pause drawer.
+    CHECK(routeEscape(c) == EscAction::Pause);
+    // The drawer is open: the next press resumes (never pause and resume on one press).
+    c.paused = true;
+    CHECK(routeEscape(c) == EscAction::Resume);
+    // Controls sheet over the drawer closes first.
+    c.controlsOpen = true;
+    CHECK(routeEscape(c) == EscAction::CloseControls);
+    // An armed stroke is cancelled rather than pausing.
+    c = EscContext{};
+    c.playing = true;
+    c.strokeArmed = true;
+    CHECK(routeEscape(c) == EscAction::CancelStroke);
+    // Start screen: nothing.
+    c = EscContext{};
+    CHECK(routeEscape(c) == EscAction::None);
+
+    // Press, press, press from aiming: pause, resume, pause.
+    c = EscContext{};
+    c.playing = true;
+    for (int i = 0; i < 4; ++i) {
+        const EscAction a = routeEscape(c);
+        CHECK(a == (i % 2 == 0 ? EscAction::Pause : EscAction::Resume));
+        c.paused = a == EscAction::Pause;
+    }
 }

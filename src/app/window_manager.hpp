@@ -17,6 +17,11 @@ public:
     void setDisplay(DisplayMode m);
     DisplayMode display() const { return display_; }
     void applyFpsCap(FpsCapMode m);
+    // True once VSync runs in adaptive (swap-tear) mode.
+    bool adaptiveVsync() const { return adaptiveVsync_; }
+    // True while frames wait for VSync or an FPS cap (set by applyFpsCap).
+    bool frameLimited() const { return limit_ != FpsCapMode::Uncapped; }
+    bool vsyncOn() const { return limit_ == FpsCapMode::VSync; }
 
 private:
     void toggle();
@@ -24,6 +29,8 @@ private:
     WindowPolicy policy_{};
     DisplayMode display_ = DisplayMode::Windowed;
     int windowedW_ = 1600, windowedH_ = 900;
+    bool adaptiveVsync_ = false;
+    FpsCapMode limit_ = FpsCapMode::Uncapped; // Automated runs never call applyFpsCap
 };
 
 } // namespace snooker::app

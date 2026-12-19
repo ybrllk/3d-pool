@@ -258,6 +258,37 @@ void Hud::toastsPanel(const ToastQueue& toasts, float s) {
     }
 }
 
+void Hud::perfPanel(const PerfReadout& p, float s) {
+    const app::PerfSummary& ps = p.summary;
+    char lines[8][160];
+    int n = 0;
+    std::snprintf(lines[n++], sizeof(lines[0]), "GPU  %s", p.gpuName.empty() ? "(unknown)" : p.gpuName.c_str());
+    std::snprintf(lines[n++], sizeof(lines[0]), "%.0f FPS  ·  %.1f ms avg  ·  worst %.1f ms", ps.fps, ps.avg.frameMs, ps.worstFrameMs);
+    std::snprintf(lines[n++], sizeof(lines[0]), "%dx%d  ·  %s  ·  VSync %s", p.width, p.height, p.quality, p.vsync);
+    if (ps.hasGpu)
+        std::snprintf(lines[n++], sizeof(lines[0]), "GPU scene  %.2f ms", ps.avg.gpuSceneMs);
+    else
+        std::snprintf(lines[n++], sizeof(lines[0]), "GPU scene  (no timer)");
+    std::snprintf(lines[n++], sizeof(lines[0]), "CPU  logic %.2f  ·  scene %.2f  ·  UI %.2f ms", ps.avg.logicMs, ps.avg.sceneCpuMs, ps.avg.uiMs);
+    std::snprintf(lines[n++], sizeof(lines[0]), "Present / wait  %.2f ms", ps.avg.presentMs);
+    std::snprintf(lines[n++], sizeof(lines[0]), "%s", p.bottleneck);
+
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImFont* f = ImGui::GetFont();
+    const float size = 14.0f * s;
+    const float lineH = size * 1.35f;
+    float w = 0.0f;
+    for (int i = 0; i < n; ++i) w = std::max(w, f->CalcTextSizeA(size, 1e9f, 0.0f, lines[i]).x);
+    const ImVec2 p0(16.0f * s, 56.0f * s);
+    const ImVec2 p1(p0.x + w + 24.0f * s, p0.y + lineH * static_cast<float>(n) + 14.0f * s);
+    dl->AddRectFilled(p0, p1, rgba(8, 9, 11, 215), 10.0f * s);
+    dl->AddRect(p0, p1, rgba(212, 175, 90, 140), 10.0f * s, 0, 1.0f);
+    for (int i = 0; i < n; ++i) {
+        const ImU32 col = i == n - 1 ? rgba(240, 200, 110) : (i == 0 ? rgba(245, 245, 240) : rgba(210, 210, 204));
+        dl->AddText(f, size, ImVec2(p0.x + 12.0f * s, p0.y + 7.0f * s + lineH * static_cast<float>(i)), col, lines[i]);
+    }
+}
+
 HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRaylibBackend& gui) {
     HudActions act{};
     const float s = gui.scale();
@@ -285,6 +316,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         dl->AddRectFilled(p, ImVec2(p.x + sz.x + 24.0f * s, p.y + sz.y + 12.0f * s), rgba(8, 9, 11, 190), 14.0f * s);
         dl->AddText(f, size, ImVec2(p.x + 12.0f * s, p.y + 6.0f * s), rgba(220, 220, 214), buf);
     }
+    if (m.perf.show) perfPanel(m.perf, s);
 
     // ---- Top-right: action buttons ----
     ImGui::SetNextWindowPos(ImVec2(disp.x - 14.0f * s, 12.0f * s), ImGuiCond_Always, ImVec2(1.0f, 0.0f));

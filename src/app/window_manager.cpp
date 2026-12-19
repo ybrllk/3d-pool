@@ -1,6 +1,14 @@
 #include "app/window_manager.hpp"
 
+#include "app/perf_stats.hpp"
+
 #include <raylib.h>
+
+// Raylib links GLFW statically; these two are all we need for adaptive VSync.
+extern "C" {
+void glfwSwapInterval(int interval);
+int glfwExtensionSupported(const char* extension);
+}
 
 namespace snooker::app {
 
@@ -12,8 +20,18 @@ void WindowManager::init(const AppSettings& s) {
 }
 
 void WindowManager::applyFpsCap(FpsCapMode m) {
+    adaptiveVsync_ = false;
+    limit_ = m;
     switch (m) {
-        case FpsCapMode::VSync: SetWindowState(FLAG_VSYNC_HINT); SetTargetFPS(0); break;
+        case FpsCapMode::VSync:
+            SetWindowState(FLAG_VSYNC_HINT);
+            SetTargetFPS(0);
+            // Adaptive VSync: a frame that misses the refresh tears a little instead of the
+            // rate halving (60 -> 30 FPS on a 60 Hz laptop panel).
+            adaptiveVsync_ = glfwExtensionSupported("WGL_EXT_swap_control_tear") ||
+                             glfwExtensionSupported("GLX_EXT_swap_control_tear");
+            glfwSwapInterval(vsyncSwapInterval(adaptiveVsync_));
+            break;
         case FpsCapMode::Cap60: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(60); break;
         case FpsCapMode::Cap120: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(120); break;
         case FpsCapMode::Cap144: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(144); break;

@@ -1,0 +1,13 @@
+#include "app/input/esc_router.hpp"
+
+namespace snooker::input {
+
+EscAction routeEscape(const EscContext& c) {
+    if (c.controlsOpen) return EscAction::CloseControls;
+    if (!c.playing) return EscAction::None;
+    if (c.paused) return EscAction::Resume;
+    if (c.strokeArmed) return EscAction::CancelStroke;
+    return EscAction::Pause;
+}
+
+} // namespace snooker::input

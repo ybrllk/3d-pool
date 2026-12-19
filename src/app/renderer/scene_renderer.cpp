@@ -86,10 +86,10 @@ void SceneRenderer::render(const SceneFrame& f) {
     const int n = BallRenderer::collectOccluders(*f.table, ballRadius_, occ.data(), static_cast<int>(occ.size()));
     pbr_.setBallOccluders(occ.data(), n);
 
-    club_.draw(pbr_, light_, f.hideCanopy);
-    table_.draw(pbr_);
     balls_.draw(pbr_, *f.table, ballRadius_);
     if (f.showCue) cue_.drawCue(pbr_, f.table->cueBall().pos, ballRadius_, f.cue);
+    table_.draw(pbr_);
+    club_.draw(pbr_, light_, f.hideCanopy);
     if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);
     if (f.showRing) CueRenderer::drawGroundRing(f.ringPos, ballRadius_, f.ringColor);
     EndMode3D();

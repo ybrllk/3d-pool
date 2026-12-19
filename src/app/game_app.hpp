@@ -5,7 +5,10 @@
 #include "app/launch_options.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
+#include "app/input/esc_router.hpp"
 #include "app/input/stroke_controller.hpp"
+#include "app/perf_stats.hpp"
+#include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
 #include "app/ui/hud.hpp"
 #include "app/ui/imgui_raylib.hpp"
@@ -45,6 +48,7 @@ private:
     // ---- per frame ----
     void frame(double dt, bool deterministic);
     void handleGlobalKeys();
+    void routeEscapeKey();
     void handleGameplayInput(double dt);
     void updateCamera(double dt);
     void processAudio();
@@ -105,6 +109,12 @@ private:
     double fpsTimer_ = 0.0;
     int fpsFrames_ = 0, fps_ = 0;
     std::vector<double> frameMs_;
+    renderer::GpuTimer gpuTimer_;
+    PerfStats perf_;
+    FrameSample sample_{};
+    double prevFrameStart_ = -1.0;
+    input::EscAction escAction_ = input::EscAction::None; // This frame's Esc owner
+    bool perfOverlay_ = false;       // F3 readout: GPU name, frame-time breakdown, bottleneck
     input::CameraInput camInput_{};
     bool pendingCancel_ = false;
     bool scriptedInput_ = false;     // E2E drives the stroke controller directly

@@ -72,6 +72,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : Screen::Start;
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
     showControls_ = opts_.overlay == "controls";
+    perfOverlay_ = opts_.overlay == "perf";
 
     const std::string& v = opts_.view;
     if (v == "hero" || v == "pocket" || v == "legs" || v == "side_elevated") showcase_ = v;
@@ -93,6 +94,8 @@ bool GameApp::initWindowAndRenderer() {
     else window_.init(settings_);
 
     gui_.init();
+    gpuTimer_.init();
+    TraceLog(LOG_WARNING, "3D-POOL: GPU %s (%s)", gpuTimer_.rendererName().c_str(), gpuTimer_.vendorName().c_str());
     audio_.init(!opts_.noAudio && !automated);
     audio_.setMuted(settings_.muted);
     audio_.setVolume(settings_.masterVolume);
@@ -124,6 +127,7 @@ bool GameApp::initWindowAndRenderer() {
 void GameApp::shutdown() {
     if (!IsWindowReady()) return;
     scene_.shutdown();
+    gpuTimer_.shutdown();
     audio_.shutdown();
     gui_.shutdown();
     CloseWindow();
@@ -300,6 +304,14 @@ void GameApp::syncViewport() {
 
 // ============================================================================ frame
 void GameApp::frame(double dt, bool deterministic) {
+    const double tStart = GetTime();
+    if (prevFrameStart_ >= 0.0) {
+        sample_.frameMs = (tStart - prevFrameStart_) * 1000.0;
+        sample_.gpuSceneMs = gpuTimer_.lastMs();
+        perf_.add(sample_);
+    }
+    prevFrameStart_ = tStart;
+    sample_ = FrameSample{};
     const WindowActions wa = window_.update(hudFullscreenRequest_, !gui_.wantsKeyboard());
     hudFullscreenRequest_ = false;
     if (wa.cancelStroke) stroke_.cancelStroke();
@@ -314,6 +326,7 @@ void GameApp::frame(double dt, bool deterministic) {
     syncViewport();
     gui_.beginFrame();
 
+    routeEscapeKey();
     handleGlobalKeys();
     if (screen_ == Screen::Playing && !paused_) {
         if (!scriptedInput_) handleGameplayInput(dt);
@@ -334,11 +347,23 @@ void GameApp::frame(double dt, bool deterministic) {
         fpsFrames_ = 0;
     }
 
+    const double tLogic = GetTime();
+    sample_.logicMs = (tLogic - tStart) * 1000.0;
+
     BeginDrawing();
-    if (!wa.skipRender) renderScene();
-    else ClearBackground(BLACK);
+    if (!wa.skipRender) {
+        gpuTimer_.begin();
+        renderScene();
+        gpuTimer_.end();
+    } else {
+        ClearBackground(BLACK);
+    }
+    const double tScene = GetTime();
+    sample_.sceneCpuMs = (tScene - tLogic) * 1000.0;
     drawUi();
     gui_.endFrame();
+    const double tUi = GetTime();
+    sample_.uiMs = (tUi - tScene) * 1000.0;
     if (!captureNow_.empty()) {
         Image img = LoadImageFromScreen();
         ExportImage(img, captureNow_.c_str());
@@ -346,6 +371,7 @@ void GameApp::frame(double dt, bool deterministic) {
         captureNow_.clear();
     }
     EndDrawing();
+    sample_.presentMs = (GetTime() - tUi) * 1000.0;
     audio_.setMuted(settings_.muted);
 }
 
@@ -383,9 +409,31 @@ void GameApp::updateCursorLock(bool deterministic) {
     if (d.suppressDelta) suppressMouse_ = true;
 }
 
+void GameApp::routeEscapeKey() {
+    escAction_ = input::EscAction::None;
+    if (gui_.wantsTextInput() || !IsKeyPressed(KEY_ESCAPE)) return;
+    input::EscContext c{};
+    c.playing = screen_ == Screen::Playing;
+    c.paused = paused_;
+    c.controlsOpen = showControls_;
+    c.strokeArmed = stroke_.strokeArmed();
+    escAction_ = input::routeEscape(c);
+    switch (escAction_) {
+        case input::EscAction::CloseControls: showControls_ = false; break;
+        case input::EscAction::Resume: paused_ = false; saveSettingsIfDirty(); break;
+        case input::EscAction::Pause: paused_ = true; break;
+        case input::EscAction::CancelStroke: // The stroke controller cancels it this frame
+        case input::EscAction::None: break;
+    }
+}
+
 void GameApp::handleGlobalKeys() {
     if (gui_.wantsKeyboard()) return;
     if (IsKeyPressed(KEY_H)) showControls_ = !showControls_;
+    if (IsKeyPressed(KEY_F3)) {
+        perfOverlay_ = !perfOverlay_;
+        perf_.clear();
+    }
     if (screen_ != Screen::Playing) return;
     if (IsKeyPressed(KEY_ONE)) cam_.setMode(input::CameraMode::CueAim), showcase_.clear();
     if (IsKeyPressed(KEY_TWO)) cam_.setMode(input::CameraMode::FreeOrbit), showcase_.clear();
@@ -446,8 +494,7 @@ void GameApp::handleGameplayInput(double dt) {
     si.lmbReleased = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     const bool rmbPressed = !overUi && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
     si.rmbPressed = rmbPressed;
-    const bool escPressed = kb && IsKeyPressed(KEY_ESCAPE);
-    si.escPressed = escPressed;
+    si.escPressed = escAction_ == input::EscAction::CancelStroke;
     si.spacePressed = kb && IsKeyPressed(KEY_SPACE);
     si.cancelButton = pendingCancel_;
     pendingCancel_ = false;
@@ -527,11 +574,6 @@ void GameApp::handleGameplayInput(double dt) {
         dragBall_ = -1;
     }
 
-    // ---- Esc: pause, unless it just cancelled a stroke ----
-    if (escPressed && !res.consumedEsc) {
-        if (showControls_) showControls_ = false;
-        else paused_ = true;
-    }
 }
 
 void GameApp::updateCamera(double dt) {
@@ -696,6 +738,17 @@ ui::HudModel GameApp::buildHud() const {
     m.showFps = settings_.showFps;
     m.cursorLocked = cursor_.locked();
     m.fps = fps_;
+    m.perf.show = perfOverlay_;
+    if (perfOverlay_) {
+        const PerfSummary ps = perf_.summary();
+        m.perf.summary = ps;
+        m.perf.gpuName = gpuTimer_.rendererName();
+        m.perf.bottleneck = bottleneckLabel(classify(ps, window_.frameLimited()));
+        m.perf.vsync = !window_.vsyncOn() ? "off" : (window_.adaptiveVsync() ? "adaptive" : "on");
+        m.perf.quality = qualityName(settings_.quality);
+        m.perf.width = GetRenderWidth();
+        m.perf.height = GetRenderHeight();
+    }
     return m;
 }
 
@@ -1168,7 +1221,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
-            "               [--overlay pause|controls]\n",
+            "               [--overlay pause|controls|perf]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

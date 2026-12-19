@@ -1,6 +1,7 @@
 #pragma once
 
 #include "app/app_settings.hpp"
+#include "app/perf_stats.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "core/ruleset_types.hpp"
@@ -25,6 +26,17 @@ struct PlayerPanel {
     bool active = false;
     std::string tag;               // "SOLIDS", "STRIPES", "AI · PRO", ...
     std::vector<TrayBall> tray;    // Remaining balls of this player's group (pool)
+};
+
+// F3 performance readout.
+struct PerfReadout {
+    bool show = false;
+    app::PerfSummary summary{};
+    std::string gpuName;
+    const char* bottleneck = "-";
+    const char* vsync = "on";
+    const char* quality = "";
+    int width = 0, height = 0;
 };
 
 // Everything the HUD shows, filled by the app each frame (no game logic in the UI).
@@ -74,6 +86,7 @@ struct HudModel {
     bool muted = false;
     bool showFps = false;
     int fps = 0;
+    PerfReadout perf{};
 };
 
 struct HudActions {
@@ -103,6 +116,7 @@ public:
 private:
     void scoreboard(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
     void toastsPanel(const ToastQueue& toasts, float s);
+    void perfPanel(const PerfReadout& p, float s);
 };
 
 // Linear 0..255 sRGB colour for a tray ball.

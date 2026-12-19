@@ -168,6 +168,10 @@ float sphOcclusion(vec3 pos, vec3 nor, vec4 sph) {
 void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
     shadow = 1.0;
     ao = 1.0;
+    // Balls only shade what lies near the playing surface: skip the loop for the room, legs,
+    // apron and canopy (most of the screen), which would otherwise test every ball per pixel.
+    if (u_ballCount == 0 || P.y > 0.30 || P.y < -0.06 ||
+        abs(P.x) > u_table.x + u_table.w + 0.05 || abs(P.z) > u_table.y + u_table.w + 0.05) return;
     if (u_quality == 0) {
         // Low: contact darkening only
         for (int i = 0; i < u_ballCount; ++i) {
@@ -215,9 +219,27 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     vec3 f0 = mix(vec3(0.04), albedo, metal);
     vec3 diffuseColor = albedo * (1.0 - metal);
 
-    // Diffuse: exact polygon irradiance
-    float E = rectIrradiance(P, N);
+    // Diffuse: exact polygon irradiance near the table; a point-source estimate further away,
+    // where the canopy subtends a small angle and the exact four-edge integral is wasted work.
+    vec2 outside = max(abs(P.xz) - (u_table.xy + vec2(u_table.w)), vec2(0.0));
+    bool far = dot(outside, outside) > 0.36; // > 0.6 m beyond the cabinet
+    float E;
+    if (far) {
+        vec3 Lc = u_lightCenter - P;
+        float d2 = max(dot(Lc, Lc), 1e-4);
+        vec3 Ld = Lc * inversesqrt(d2);
+        E = Ld.y > 0.0 ? 4.0 * u_lightHalf.x * u_lightHalf.y * Ld.y * max(dot(N, Ld), 0.0) / d2 : 0.0;
+    } else {
+        E = rectIrradiance(P, N);
+    }
     vec3 col = diffuseColor / PI * u_lightRadiance * E * shadow;
+    if (far && rough > 0.55 && cc <= 0.0) {
+        // Matte room surfaces: diffuse canopy + fill + ambient is all that is visible
+        vec3 Lf0 = normalize(u_fillDir);
+        col += diffuseColor / PI * u_fillColor * clamp((dot(N, Lf0) + 0.35) / 1.35, 0.0, 1.0) * ao;
+        col += diffuseColor * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao;
+        return col;
+    }
 
     // Specular: representative point, energy normalised (Karis)
     vec3 R = reflect(-V, N);
@@ -257,7 +279,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         float NoLf = dot(N, Lf);
         float wrap = clamp((NoLf + 0.35) / 1.35, 0.0, 1.0);
         col += diffuseColor / PI * u_fillColor * wrap * ao;
-        if (NoLf > 0.0) {
+        if (NoLf > 0.0 && u_quality > 0) {
             vec3 Hf = normalize(Lf + V);
             float af = max(a, 0.12);
             col += D_GGX(clamp(dot(N, Hf), 0.0, 1.0), af) * V_SmithJoint(NoV, NoLf, af) *

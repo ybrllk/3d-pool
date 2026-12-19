@@ -74,7 +74,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--width") {
             if (!number(o.width)) return "--width needs a number";

@@ -197,7 +197,6 @@ MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool c
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.12f, 0.10f, 0.9f));
         if (ImGui::Button("Quit Game", ImVec2(-1.0f, 36.0f * s))) a.quit = true;
         ImGui::PopStyleColor();
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) a.resume = true;
     }
     ImGui::End();
     return a;
@@ -233,6 +232,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"U  ·  T", "Practice: undo / retry shot"},
             {"E  ·  P", "Shot-clock extension  ·  9-Ball push-out"},
             {"F  ·  F11  ·  Alt+Enter", "Borderless fullscreen"},
+            {"F3", "Performance readout (GPU, frame times)"},
             {"M", "Mute"},
             {"Esc", "Pause & settings"},
         };

@@ -297,4 +297,8 @@ bool ImGuiRaylibBackend::wantsKeyboard() const {
     return initialized_ && ImGui::GetIO().WantCaptureKeyboard;
 }
 
+bool ImGuiRaylibBackend::wantsTextInput() const {
+    return initialized_ && ImGui::GetIO().WantTextInput;
+}
+
 } // namespace snooker::ui

@@ -17,6 +17,7 @@ public:
     // While the game locks the cursor for mouse-look, ImGui sees no pointer (no hover, no clicks).
     void setMouseCaptured(bool captured) { mouseCaptured_ = captured; }
     bool wantsKeyboard() const;
+    bool wantsTextInput() const;
     bool ready() const { return initialized_; }
 
     // Regular body font and a large display font for the scoreboard.
