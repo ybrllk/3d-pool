@@ -1148,3 +1148,132 @@ TEST_CASE("Cushion impacts always release the ball and never add energy, whateve
     CHECK(cases == 324);
     CHECK(rehits > 0); // Heavy running spin makes some balls hug the rail and hit it again
 }
+
+TEST_CASE("Jump shots: a level stroke stays on the slate, an elevated one hops and lands", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    auto maxHop = [&](double elevationDeg, double speed) {
+        TableState s = emptyTableWithCue(geom, {0.0, 0.8});
+        ShotInput shot{};
+        shot.cueSpeed = speed;
+        shot.elevationDeg = elevationDeg;
+        solver.applyCueStrike(s, shot);
+        double hop = 0.0;
+        for (int i = 0; i < 240 * 20 && solver.stepFixed(s, nullptr); ++i) hop = std::max(hop, s.cueBall().pos.y - R);
+        REQUIRE(solver.isAtRest(s));
+        CHECK(s.cueBall().pos.y == Approx(R).margin(1e-12)); // Settled back on the slate
+        return hop;
+    };
+    CHECK(maxHop(0.0, 6.0) == Approx(0.0).margin(1e-12));
+    CHECK(maxHop(5.0, 2.0) == Approx(0.0).margin(1e-12)); // Ordinary cueing does not leave the slate
+    const double jump = maxHop(45.0, 4.0);
+    CHECK(jump > 0.05); // A ball height or more, as with a jump cue
+    CHECK(jump < 0.12);
+    CHECK(maxHop(55.0, 4.0) > jump); // Steeper cue, higher hop
+}
+
+TEST_CASE("Jump shots: a steep stroke clears a blocking ball, a level one hits it", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    for (double elev : {0.0, 55.0}) {
+        CAPTURE(elev);
+        TableState s = emptyTableWithCue(geom, {0.0, 0.8});
+        placeBall(s, geom, 2, {0.0, 0.65}); // 15 cm ahead
+        placeBall(s, geom, 1, {0.0, 0.20});
+        ShotInput shot{};
+        shot.cueSpeed = 4.0;
+        shot.elevationDeg = elev;
+        const ShotTelemetry tel = solver.simulateShotToRest(s, shot);
+        REQUIRE_FALSE(tel.timedOut);
+        if (elev > 0.0) {
+            CHECK(tel.firstHitBallId == 1);
+        } else {
+            CHECK(tel.firstHitBallId == 2);
+        }
+        for (const auto& b : s.balls) {
+            if (b.inTable && !b.pocketed) CHECK(b.pos.y == Approx(geom.spec().ballRadius).margin(1e-12));
+        }
+    }
+}
+
+TEST_CASE("Jump shots: a ball that clears the rail leaves the table", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const auto& spec = geom.spec();
+    // 20 cm from the right rail, between the diamonds, driven steeply and hard at it
+    TableState s = emptyTableWithCue(geom, {spec.halfWidth() - 0.20, -0.40});
+    ShotInput shot{};
+    shot.aimYaw = 3.14159265358979323846 / 2.0;
+    shot.cueSpeed = 7.0;
+    shot.elevationDeg = 55.0;
+    const ShotTelemetry tel = solver.simulateShotToRest(s, shot);
+    CHECK(tel.ballOffTable);
+    CHECK_FALSE(tel.timedOut);
+}
+
+TEST_CASE("Jump shots: ordinary elevated strokes never leave the slate", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    // Below the jump elevation, even a 10 m/s break or the automatic lift over a rail stays down.
+    for (double elev : {10.0, 20.0, 24.0}) {
+        for (double speed : {3.0, 10.0}) {
+            CAPTURE(elev, speed);
+            TableState s = geom.createStandardRack();
+            ShotInput shot{};
+            shot.cueSpeed = speed;
+            shot.elevationDeg = elev;
+            solver.applyCueStrike(s, shot);
+            CHECK(s.cueBall().vel.y == 0.0);
+            for (int i = 0; i < 240 * 3; ++i) {
+                solver.stepFixed(s, nullptr);
+                for (const auto& b : s.balls)
+                    if (b.inTable && !b.pocketed) REQUIRE(b.pos.y == R);
+            }
+        }
+    }
+}
+
+TEST_CASE("Jump shots are deterministic", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    auto run = [&]() {
+        TableState s = emptyTableWithCue(geom, {0.0, 0.8});
+        placeBall(s, geom, 2, {0.0, 0.65});
+        placeBall(s, geom, 1, {0.01, 0.20});
+        ShotInput shot{};
+        shot.cueSpeed = 4.5;
+        shot.elevationDeg = 50.0;
+        shot.tipOffsetX = 0.2;
+        solver.simulateShotToRest(s, shot);
+        return s;
+    };
+    const TableState a = run(), b = run();
+    for (int i = 0; i < kMaxBalls; ++i) {
+        CHECK(a.balls[i].pos.x == b.balls[i].pos.x);
+        CHECK(a.balls[i].pos.y == b.balls[i].pos.y);
+        CHECK(a.balls[i].pos.z == b.balls[i].pos.z);
+    }
+}
+
+TEST_CASE("Jump shots: a ball dropping onto a cushion bounces off it, never through it", "[physics][jump]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    const auto& spec = geom.spec();
+    const double R = spec.ballRadius;
+    // Underside just above the rail top, falling fast while moving at the right rail
+    for (double vy : {-1.0, -2.5}) {
+        CAPTURE(vy);
+        TableState s = emptyTableWithCue(geom, {spec.halfWidth() - R - 0.03, -0.40});
+        s.cueBall().pos.y = R + spec.railTopY + 0.001;
+        s.cueBall().vel = {2.5, vy, 0.0};
+        ShotTelemetry tel;
+        for (int i = 0; i < 240 * 6 && solver.stepFixed(s, &tel); ++i) {}
+        const auto& c = s.cueBall();
+        CHECK(c.pos.y == Approx(R).margin(1e-12));
+        if (!tel.ballOffTable) {
+            CHECK(c.pos.x <= spec.halfWidth() - R + 1e-6); // Back in play, not inside the rail
+        }
+    }
+}

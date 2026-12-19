@@ -296,6 +296,14 @@ struct TableSpec {
     // off wider than they went in (30 deg -> ~37 deg), as on a real K-66 cushion.
     double eCushion = 0.92;
     double muCushion = 0.14;      // Cushion tangential friction (running/check side)
+    // Jump shots. An elevated cue drives the ball into the slate, which throws it back up with
+    // this fraction of the impulse's downward part, and the slate's grip slows the ball, so it
+    // leaves at roughly half the cue elevation. Landings bounce with eSlateBounce (pool ball on
+    // cloth-covered slate) until the hop is under ~1 mm.
+    double eSlateStrike = 0.35;
+    double eSlateBounce = 0.50;
+    double minHopSpeed = 0.15;    // m/s; slower vertical speeds just settle on the slate
+    double minJumpElevationDeg = 25.0; // Player's cue elevation from which a stroke can jump
     double squirtFactor = 0.024;  // Cue tip squirt/deflection scale
     double swerveFactor = 0.22;   // Elevated-cue swerve coupling scale
     double cueMass = 0.540;       // ~19 oz tournament pool cue

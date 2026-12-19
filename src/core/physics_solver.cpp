@@ -14,6 +14,25 @@ constexpr double kApproachEps = 1e-9;
 constexpr int kMaxToiIterations = 64;
 constexpr int kMaxProjectionPasses = 6;
 constexpr double kDropDepth = 0.14;
+constexpr double kAirEps = 1e-7; // Height above resting (m) that counts as airborne
+
+// Squared horizontal centre distance at which two balls touch, given their height difference
+// (a jumping ball meets a lower one higher up its side). Negative: one passes clean over the other.
+inline double contactDistSq(const BallState& a, const BallState& b, double twoR) {
+    const double dy = b.pos.y - a.pos.y;
+    return twoR * twoR - dy * dy - (std::abs(dy) >= twoR ? 1.0 : 0.0);
+}
+inline bool isAirborne(const BallState& b, double R) { return b.pos.y > R + kAirEps || b.vel.y > 0.0; }
+// Centre height after t seconds of flight (never below the slate).
+inline double heightAfter(const BallState& b, double R, double g, double t) {
+    if (!isAirborne(b, R)) return b.pos.y;
+    return std::max(R, b.pos.y + b.vel.y * t - 0.5 * g * t * t);
+}
+// Ball-ball contact distance from the heights halfway through a slice.
+inline double contactDistSqMid(const BallState& a, const BallState& b, double twoR, double R, double g, double t) {
+    const double dy = heightAfter(b, R, g, 0.5 * t) - heightAfter(a, R, g, 0.5 * t);
+    return twoR * twoR - dy * dy - (std::abs(dy) >= twoR ? 1.0 : 0.0);
+}
 
 enum class ToiKind : uint8_t {
     None = 0,
@@ -89,7 +108,11 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     // Linear launch velocity on the horizontal slate
     const double vHoriz = (impulse * std::cos(theta)) / m;
     cue.vel = aimDir * vHoriz;
-    cue.vel.y = 0.0;
+    // The downward part of the stroke goes into the slate, which throws the ball back up.
+    // Only a deliberate jump stroke (the player's own elevation, not the automatic lift over a
+    // rail) leaves the slate; ordinary elevated shots are unchanged.
+    const double vUp = s.eSlateStrike * impulse * std::sin(theta) / m;
+    cue.vel.y = (shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed) ? vUp : 0.0;
 
     // Exact 3D angular velocity from tip contact point c x (J * d_cue) / I
     // Contact point lies on the back hemisphere of the cue ball facing the cue tip
@@ -100,6 +123,23 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const Vec3 strikeDir = aimDir * std::cos(theta) - up * effSinTheta;
 
     cue.angVel = contact.cross(strikeDir * impulse) / I;
+
+    // Jump: the slate's push-back during the strike, with Coulomb friction on the contact slip
+    // (the same impulse the slate gives a landing ball), so the ball leaves steeper and slower.
+    if (cue.vel.y > 0.0) {
+        const double pn = impulse * std::sin(theta) / m + cue.vel.y;
+        const double ux = cue.vel.x + cue.angVel.z * R;
+        const double uz = cue.vel.z - cue.angVel.x * R;
+        const double uMag = std::sqrt(ux * ux + uz * uz);
+        if (uMag > 1e-9) {
+            const double dv = std::min(s.muSlide * pn, uMag / 3.5);
+            const double dvx = -dv * ux / uMag, dvz = -dv * uz / uMag;
+            cue.vel.x += dvx;
+            cue.vel.z += dvz;
+            cue.angVel.x += -(2.5 / R) * dvz;
+            cue.angVel.z += (2.5 / R) * dvx;
+        }
+    }
 
     if (eventsOut) {
         eventsOut->push_back(ImpactEvent{
@@ -117,6 +157,7 @@ bool PhysicsSolver::isAtRest(const TableState& state) const {
         }
         if (b.vel.lengthSq() > kRestLinearSpeed * kRestLinearSpeed) return false;
         if (b.angVel.lengthSq() > kRestAngularSpeed * kRestAngularSpeed) return false;
+        if (isAirborne(b, geom_.spec().ballRadius)) return false;
     }
     return true;
 }
@@ -204,7 +245,20 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
     const double twoR = 2.0 * R;
-    const double twoRSq = twoR * twoR;
+
+    // While a ball is in the air its height changes by up to ~1 cm a step, so contacts that
+    // depend on it (ball over ball, ball over a cushion) are swept in 8 shorter slices.
+    constexpr int kAirSubsteps = 8;
+    if (dt > kFixedDt / kAirSubsteps + 1e-12) {
+        bool anyAir = false;
+        for (const auto& b : state.balls)
+            if (b.inTable && !b.pocketed && isAirborne(b, R)) anyAir = true;
+        if (anyAir) {
+            for (int k = 0; k < kAirSubsteps; ++k)
+                stepInterval(state, dt / kAirSubsteps, telemetry, touchingBallId, touchingInitPos);
+            return;
+        }
+    }
 
     const double startSimTime = state.simTime;
     double remaining = dt;
@@ -249,7 +303,9 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
                 const double bTerm = dpx * dvx + dpz * dvz;
                 if (bTerm >= -kApproachEps * twoR) continue; // Separating or parallel
 
-                const double cTerm = dpx * dpx + dpz * dpz - twoRSq;
+                const double contactSq = contactDistSqMid(ba, bb, twoR, R, s.gravity, remaining);
+                if (contactSq <= 0.0) continue; // One ball flies clean over the other
+                const double cTerm = dpx * dpx + dpz * dpz - contactSq;
                 double tHit = -1.0;
                 if (cTerm <= 1e-12) {
                     tHit = 0.0;
@@ -281,9 +337,14 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
             const double vx = ball.vel.x;
             const double vz = ball.vel.z;
             const double vSq = vx * vx + vz * vz;
+            // A jumping ball whose underside is above the rail top clears every cushion and jaw;
+            // one still in the air cannot drop into a pocket until it lands.
+            const bool inAir = isAirborne(ball, R);
+            if (inAir && std::min(ball.pos.y, heightAfter(ball, R, s.gravity, remaining)) - R > s.railTopY) continue;
 
             // 6. Swept Sphere-Pocket Drop Shelf (also checks already-inside at v = 0)
             for (const auto& pk : pockets) {
+                if (inAir) break;
                 const double dpx = ball.pos.x - pk.dropCenter.x;
                 const double dpz = ball.pos.z - pk.dropCenter.z;
                 const double cTerm = dpx * dpx + dpz * dpz - pk.dropRadius * pk.dropRadius;
@@ -504,11 +565,12 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
                 const double dx = bb.pos.x - ba.pos.x;
                 const double dz = bb.pos.z - ba.pos.z;
                 const double distSq = dx * dx + dz * dz;
-                if (distSq < twoRSq) {
+                const double contactSq = contactDistSq(ba, bb, twoR);
+                if (contactSq > 0.0 && distSq < contactSq) {
                     const double dist = std::sqrt(distSq);
                     const double nx = (dist > 1e-9) ? (dx / dist) : 1.0;
                     const double nz = (dist > 1e-9) ? (dz / dist) : 0.0;
-                    const double corr = 0.5 * (twoR - dist) + 1e-7;
+                    const double corr = 0.5 * (std::sqrt(contactSq) - dist) + 1e-7;
                     ba.pos.x -= nx * corr;
                     ba.pos.z -= nz * corr;
                     bb.pos.x += nx * corr;
@@ -631,10 +693,45 @@ void PhysicsSolver::integrateBallCloth(BallState& ball, double dt) const {
     const double R = s.ballRadius;
     const double g = s.gravity;
 
+    // Airborne (jump shot): ballistic flight, then bounces on the slate until it settles.
+    for (int bounce = 0; bounce < 8 && dt > 0.0 && (ball.pos.y > R + kAirEps || ball.vel.y > 0.0); ++bounce) {
+        const double h = std::max(0.0, ball.pos.y - R);
+        const double vy = ball.vel.y;
+        const double tLand = (vy + std::sqrt(vy * vy + 2.0 * g * h)) / g;
+        const double tFly = std::min(dt, tLand);
+        ball.pos.x += ball.vel.x * tFly;
+        ball.pos.z += ball.vel.z * tFly;
+        ball.pos.y = R + h + vy * tFly - 0.5 * g * tFly * tFly;
+        ball.vel.y = vy - g * tFly;
+        ball.orientation.integrate(ball.angVel, tFly);
+        dt -= tFly;
+        if (tLand > tFly) return; // Still in the air at the end of the interval
+
+        // Landing: the slate's normal impulse plus Coulomb friction on the contact slip
+        ball.pos.y = R;
+        const double vIn = -ball.vel.y;
+        const double vOut = s.eSlateBounce * vIn;
+        ball.vel.y = vOut >= s.minHopSpeed ? vOut : 0.0;
+        const double pn = vIn + ball.vel.y; // Normal impulse per unit mass
+        const double ux = ball.vel.x + ball.angVel.z * R;
+        const double uz = ball.vel.z - ball.angVel.x * R;
+        const double uMag = std::sqrt(ux * ux + uz * uz);
+        if (uMag > 1e-9) {
+            const double dv = std::min(s.muSlide * pn, uMag / 3.5); // 3.5: slip change per unit dv
+            const double dvx = -dv * ux / uMag, dvz = -dv * uz / uMag;
+            ball.vel.x += dvx;
+            ball.vel.z += dvz;
+            ball.angVel.x += -(2.5 / R) * dvz;
+            ball.angVel.z += (2.5 / R) * dvx;
+        }
+    }
+    if (dt <= 0.0) return;
+
     // Advance position & visual quaternion (matches swept TOI linear motion over slice)
     ball.pos.x += ball.vel.x * dt;
     ball.pos.z += ball.vel.z * dt;
     ball.pos.y = R;
+    ball.vel.y = 0.0;
     ball.orientation.integrate(ball.angVel, dt);
 
     // Bottom contact patch slip velocity: u = v + omega x (0, -R, 0) = (vx + wz*R, 0, vz - wx*R)
@@ -887,7 +984,9 @@ void PhysicsSolver::applyCushionImpulse(BallState& ball, const Vec2& normal,
         ball.vel.x += (jn / m) * n.x;
         ball.vel.z += (jn / m) * n.z;
     } else {
+        const double vyKeep = ball.vel.y; // A jumping ball keeps its vertical motion
         jn = resolveNoseImpact(ball, n, h, rh, eEff);
+        ball.vel.y = vyKeep;
     }
     if (telemetry) {
         if (!isBackLiner && jn > 1e-4) {
@@ -910,7 +1009,6 @@ void PhysicsSolver::projectOverlaps(TableState& state, ShotTelemetry* telemetry)
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
     const double twoR = 2.0 * R;
-    const double twoRSq = twoR * twoR;
 
     const auto& rails = geom_.rails();
     const auto& knuckles = geom_.knuckles();
@@ -932,12 +1030,13 @@ void PhysicsSolver::projectOverlaps(TableState& state, ShotTelemetry* telemetry)
                 const double dx = b.pos.x - a.pos.x;
                 const double dz = b.pos.z - a.pos.z;
                 const double distSq = dx * dx + dz * dz;
-                if (distSq >= twoRSq) continue;
+                const double contactSq = contactDistSq(a, b, twoR);
+                if (contactSq <= 0.0 || distSq >= contactSq) continue;
 
                 const double dist = std::sqrt(distSq);
                 const double nx = (dist > 1e-9) ? (dx / dist) : 1.0;
                 const double nz = (dist > 1e-9) ? (dz / dist) : 0.0;
-                const double overlap = twoR - dist;
+                const double overlap = std::sqrt(contactSq) - dist;
                 maxPen = std::max(maxPen, overlap);
 
                 const double corr = 0.5 * overlap + 1e-7;
@@ -953,6 +1052,7 @@ void PhysicsSolver::projectOverlaps(TableState& state, ShotTelemetry* telemetry)
         // (b)-(e) Walls, knuckles, throat walls & concave pocket back arcs
         for (auto& b : state.balls) {
             if (!b.inTable || b.pocketed) continue;
+            if (b.pos.y - R > s.railTopY) continue; // Jumped clear of the cushions
 
             // (b) Straight rail segments (NO -R lower cutoff: prevents rail-cluster skipping)
             for (const auto& rail : rails) {
@@ -1077,7 +1177,7 @@ void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
     for (auto& b : state.balls) {
         if (!b.inTable) continue;
 
-        if (!b.pocketed) {
+        if (!b.pocketed && !isAirborne(b, R)) {
             for (const auto& p : geom_.pockets()) {
                 const double dx = b.pos.x - p.dropCenter.x;
                 const double dz = b.pos.z - p.dropCenter.z;
@@ -1090,7 +1190,17 @@ void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
 
         if (!b.pocketed) {
             // Sanity bound: never silently teleport-pocket an off-table ball; flag ballOffTable instead
-            if (std::abs(b.pos.x) > halfOuterW || std::abs(b.pos.z) > halfOuterL) {
+            // A ball that jumped the cushions is off the table once it is over the rail.
+            // Its centre is past the cushion line and its underside above the cushion nose, away
+            // from the pocket mouths (where it may still drop in).
+            bool overRail = b.pos.y - R > s.cushionHeight &&
+                            (std::abs(b.pos.x) > s.halfWidth() || std::abs(b.pos.z) > s.halfLength());
+            for (const auto& p : geom_.pockets()) {
+                const double dx = b.pos.x - p.dropCenter.x, dz = b.pos.z - p.dropCenter.z;
+                const double near = p.dropRadius + 2.0 * R;
+                if (dx * dx + dz * dz < near * near) overRail = false;
+            }
+            if (overRail || std::abs(b.pos.x) > halfOuterW || std::abs(b.pos.z) > halfOuterL) {
                 if (telemetry) telemetry->ballOffTable = true;
                 b.vel = {0.0, 0.0, 0.0};
                 b.angVel = {0.0, 0.0, 0.0};
@@ -1165,6 +1275,8 @@ void PhysicsSolver::sanitizeAndSleep(TableState& state) const {
         if (!std::isfinite(b.dropAnim)) b.dropAnim = b.pocketed ? 1.0 : 0.0;
 
         if (!b.inTable || b.pocketed) continue;
+        if (b.pos.y < R) b.pos.y = R;
+        if (isAirborne(b, R)) continue; // Jump shot in flight
 
         b.pos.y = R;
         b.vel.y = 0.0;
