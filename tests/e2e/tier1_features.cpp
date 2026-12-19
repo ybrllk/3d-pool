@@ -993,7 +993,7 @@ TEST_CASE("T1.3.3 Heyball flukes are legal and non-called pot continues active t
     // Move ball 1 into straight corner pot line in practice setup to test clean pot continuation
     const TableGeometry geom(TableSpec::joyQ8Heyball());
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
     const Vec2 objPos = mouth + inward * 0.18;
     const Vec2 cuePos = mouth + inward * 0.50;
 
@@ -1184,7 +1184,7 @@ TEST_CASE("T1.4.4 9-Ball legal combination/early 9-ball pot progresses rack stat
 
     const TableGeometry geom(TableSpec::joyQ8NineBall());
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
     const Vec2 ninePos = mouth + inward * 0.14;
     const Vec2 onePos = mouth + inward * 0.30;
     const Vec2 cuePos = mouth + inward * 0.58;
@@ -1274,7 +1274,7 @@ TEST_CASE("T1.5.2 Legal Snooker red pot scores 1 point and advances turn cleanly
 
     const TableGeometry geom(TableSpec::joyQ8Snooker());
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
     const Vec2 redPos = mouth + inward * 0.16;
     const Vec2 cuePos = mouth + inward * 0.48;
 
@@ -1360,7 +1360,7 @@ TEST_CASE("T1.5.5 Snooker foul awards 4 to 7 penalty points to opponent",
     // Shoot straight into baulk cushion missing all balls -> 4-pt foul
     ShotInput miss{};
     miss.aimYaw = 3.14159265358979323846;
-    miss.cueSpeed = 1.0;
+    miss.cueSpeed = 0.6; // soft enough that the rebound cannot travel back to the reds
 
     REQUIRE(mc.executeShot(miss));
     stepMatchToRest(mc, TableSpec::joyQ8Snooker());

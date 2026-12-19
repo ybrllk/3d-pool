@@ -522,7 +522,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         }
 
         // WPBSA 3-Consecutive-Misses Rule (when NOT snookered before the shot)
-        if (foul.isMissEligible && !frame.wasSnookeredBeforeShot) {
+        if (frame.threeMissRuleEnabled && foul.isMissEligible && !frame.wasSnookeredBeforeShot) {
             ++frame.consecutiveMisses;
             if (frame.consecutiveMisses == 2) {
                 foul.twoMissWarning = true;

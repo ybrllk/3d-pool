@@ -1,101 +1,143 @@
 #pragma once
 
+#include "core/ai_player.hpp"
 #include "core/physics_solver.hpp"
-#include "core/snooker_rules.hpp"
+#include "core/replay_recorder.hpp"
+#include "core/ruleset.hpp"
 #include "core/table_geometry.hpp"
 #include "core/types.hpp"
 
 #include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace snooker {
 
-enum class GameMode : uint8_t {
-    SoloPractice,
-    Local2Player
-};
-
 struct MatchConfig {
-    GameMode mode = GameMode::SoloPractice;
-    PracticeDrill practiceDrill = PracticeDrill::Standard15Red;
-    int bestOfFrames = 3; // 1, 3, 5, or 7 for Local2Player
+    GameRulesetType ruleset = GameRulesetType::Heyball;
+    PlayMode playMode = PlayMode::Local2Player;
+    AIDifficulty aiDifficulty = AIDifficulty::Medium;
+    TableSizeOption tableSize = TableSizeOption::JoyQ8_9ft; // Snooker only
+    int bestOfFrames = 3;
+    bool shotClockEnabled = false;
+    double shotClockSeconds = 45.0;
+    uint64_t rngSeed = 42;
     std::array<std::string, 2> playerNames = {"Player 1", "Player 2"};
 };
 
-struct PracticeSnapshot {
-    TableState table{};
-    FrameState frame{};
-    ShotInput lastShot{};
-    bool hasLastShot = false;
-};
-
-// High-level controller managing Solo Practice (undo/retry/ball-dragging) & Best-of-N Local 2P
+// Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
+// shot clock. Real-time driven by update(frameDt), which runs physics on a fixed 1/240 s
+// accumulator (identical results at any frame rate) and exposes an interpolated renderTable().
 class MatchController {
 public:
-    explicit MatchController(const TableSpec& spec = TableSpec{});
+    static constexpr double kShotTimeoutSeconds = 35.0; // Physics safety timeout per shot
+    static constexpr int kAIPlayer = 1;                 // In VsAI the human is player 0
 
-    const TableGeometry& geometry() const { return geometry_; }
-    const PhysicsSolver& physics() const { return physics_; }
-    const SnookerRules& rules() const { return rules_; }
+    MatchController();
 
-    const MatchConfig& config() const { return config_; }
-    const TableState& table() const { return table_; }
-    TableState& tableMutable() { return table_; }
-    const FrameState& frame() const { return frame_; }
-    FrameState& frameMutable() { return frame_; }
-
-    const std::array<int, 2>& framesWon() const { return framesWon_; }
-    int currentFrameNumber() const { return currentFrameNumber_; }
-    int matchWinner() const { return matchWinner_; }
-    const ShotTelemetry& lastTelemetry() const { return activeTelemetry_; }
-
-    // Match lifecycle
+    // --- Lifecycle ---
     void startMatch(const MatchConfig& config);
     void startNextFrame();
-    void restartCurrentFrame();
+    void restartFrame();
     void concedeFrame();
 
-    // Cue ball placement in the D (or free dragging any ball in Solo Practice)
-    bool setCueBallPositionInD(const Vec2& pos);
-    bool confirmCueBallPlacement();
-    bool moveBallInPractice(int ballId, const Vec2& pos);
+    // Real-time tick: physics accumulator, interpolation, shot clock and AI.
+    void update(double frameDt);
 
-    // Shot execution & real-time frame stepping
+    // --- Actions (return false when not allowed in the current phase) ---
     bool executeShot(const ShotInput& shot);
-    void stepSimulation(double dt);
+    bool placeCueBall(const Vec2& pos);           // Validate, place and confirm in one step
+    bool setCueBallPosition(const Vec2& pos);     // Drag preview while placing
+    bool confirmCueBallPlacement();
+    bool isCuePlacementValid(const Vec2& pos) const;
+    bool declarePushOut();                        // 9-Ball, shot right after the break
+    bool canDeclarePushOut() const;
+    void applyPushOutChoice(bool playFromHere);
+    void applyFoulChoice(FoulChoice choice);
+    void requestShotClockExtension();
 
-    // Foul resolution (Local 2-Player)
-    void resolveFoulChoice(FoulChoice choice);
+    // --- Free Practice ---
+    bool moveBallInPractice(int ballId, const Vec2& pos);
+    bool undoPracticeShot();
+    bool retryPracticeShot();
+    bool canUndo() const { return isPractice() && !undoStack_.empty(); }
+    bool canRetry() const { return isPractice() && hasRetry_; }
 
-    // Solo Practice Undo / Retry
-    bool canUndo() const { return config_.mode == GameMode::SoloPractice && !undoStack_.empty(); }
-    bool canRetry() const {
-        return config_.mode == GameMode::SoloPractice && lastRetrySnapshot_.hasLastShot;
-    }
-    bool undoLastShot();
-    bool retryLastShot();
+    // --- Queries ---
+    const MatchConfig& config() const { return config_; }
+    const TableGeometry& geometry() const { return *geometry_; }
+    const PhysicsSolver& physics() const { return *physics_; }
+    const IRuleset& ruleset() const { return *ruleset_; }
+    const TableState& table() const { return table_; }
+    const TableState& renderTable() const { return renderTable_; }
+    const RulesState& rulesState() const { return rules_; }
+    TurnPhase phase() const { return rules_.phase; }
+    int activePlayer() const { return rules_.activePlayer; }
+    bool lastFoulOccurred() const { return rules_.lastFoul.occurred; }
+    const ShotClockState& shotClock() const { return rules_.shotClock; }
+    double shotClockRemaining() const { return rules_.shotClock.remainingSeconds; }
+    const ShotTelemetry& lastTelemetry() const { return telemetry_; }
+    const ReplayRecorder& replay() const { return replay_; }
+    ReplayRecorder& replay() { return replay_; }
+    const AIPlayer& ai() const { return ai_; }
+    std::string ballOnLabel() const { return ruleset_->ballOnLabel(rules_, table_); }
+
+    bool isPractice() const { return config_.playMode == PlayMode::FreePractice; }
+    bool isAITurn() const;
+    bool isHumanTurn() const { return !isAITurn(); }
+    double aiThinkProgress() const; // 0..1 while the AI is "thinking"
+    double shotElapsedSeconds() const { return shotTime_; }
+
+    int frameNumber() const { return frameNumber_; }
+    const std::array<int, 2>& framesWon() const { return framesWon_; }
+    int framesToWin() const { return config_.bestOfFrames / 2 + 1; }
+    int matchWinner() const { return matchWinner_; }
 
 private:
-    TableGeometry geometry_;
-    PhysicsSolver physics_;
-    SnookerRules rules_;
-
     MatchConfig config_{};
-    TableState table_{};
-    FrameState frame_{};
+    std::unique_ptr<TableGeometry> geometry_;
+    std::unique_ptr<PhysicsSolver> physics_;
+    std::unique_ptr<IRuleset> ruleset_;
+    AIPlayer ai_;
+    ReplayRecorder replay_;
 
+    TableState table_{};
+    TableState prevStep_{};
+    TableState renderTable_{};
+    RulesState rules_{};
+    ShotTelemetry telemetry_{};
+
+    double accumulator_ = 0.0;
+    double shotTime_ = 0.0;
+    int stepsSinceRecord_ = 0;
+    int touchingBallId_ = -1;
+    Vec2 touchingInitPos_{};
+    double aiTimer_ = 0.0;
+
+    int frameNumber_ = 1;
     std::array<int, 2> framesWon_ = {0, 0};
-    int currentFrameNumber_ = 1;
     int matchWinner_ = -1;
 
-    ShotTelemetry activeTelemetry_{};
-    int activeTouchingBallId_ = -1;
-
+    struct PracticeSnapshot {
+        TableState table;
+        RulesState rules;
+        ShotInput shot;
+    };
     std::vector<PracticeSnapshot> undoStack_;
-    PracticeSnapshot lastRetrySnapshot_{};
+    PracticeSnapshot retry_{};
+    bool hasRetry_ = false;
+    bool lastShotUndone_ = false;
 
-    void onFrameEnded();
+    void rebuildWorld(const TableSpec& spec, GameRulesetType type);
+    void beginFrame();
+    uint64_t rackSeed() const;
+    void finishShot();
+    void afterRulesChange();   // Practice auto-resolution, frame/match end, clock reset
+    void resetShotClock();
+    void tickShotClock(double dt);
+    void tickAI(double dt);
+    void syncRenderToTable();
 };
 
 } // namespace snooker

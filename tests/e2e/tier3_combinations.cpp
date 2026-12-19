@@ -481,7 +481,7 @@ TEST_CASE("T3.7 Free Practice moveBallInPractice + executeShot + ReplayRecorder 
     const TableSpec spec = TableSpec::joyQ8Heyball();
     const TableGeometry geom(spec);
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
     const Vec2 objPos = mouth + inward * 0.18;
     const Vec2 cuePos = mouth + inward * 0.50;
 

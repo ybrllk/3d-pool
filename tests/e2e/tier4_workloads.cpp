@@ -204,7 +204,7 @@ bool tryReplayUpdate(T& r, double dt) {
     }
 }
 
-TableSpec specForConfig(const MatchConfig& cfg) {
+[[maybe_unused]] TableSpec specForConfig(const MatchConfig& cfg) {
     if (cfg.ruleset == GameRulesetType::Heyball) return TableSpec::joyQ8Heyball();
     if (cfg.ruleset == GameRulesetType::NineBall) return TableSpec::joyQ8NineBall();
     if (cfg.tableSize == TableSizeOption::WPBSA_12ft) return TableSpec::wpbsa12ftSnooker();
@@ -693,7 +693,7 @@ TEST_CASE("T4.10 Free Practice training workflow: drag setup, shot, replay inspe
 
     // 1) Custom drag setup near Top-Right pocket
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
     const Vec2 objPos = mouth + inward * 0.17;
     const Vec2 cuePos = mouth + inward * 0.49;
 

@@ -85,6 +85,27 @@ int countActiveObjectBalls(const TableState& s) {
     return n;
 }
 
+// A ball travelling through a pocket throat is legitimately beyond the cushion
+// nose line until the solver captures it over the drop hole. Accept positions
+// within one ball diameter of the mouth-to-drop corridor (this bounds the
+// throat opening of every pocket) or over the drop hole itself.
+bool insidePocketThroat(const Vec3& pos, const TableSpec& spec) {
+    const TableGeometry geom(spec);
+    const Vec2 p{pos.x, pos.z};
+    for (const auto& pz : geom.pockets()) {
+        const Vec2 ab = pz.dropCenter - pz.mouthCenter;
+        const Vec2 ap = p - pz.mouthCenter;
+        const double len2 = ab.lengthSq();
+        const double t = len2 > 0.0 ? std::clamp((ap.x * ab.x + ap.z * ab.z) / len2, 0.0, 1.0) : 0.0;
+        const Vec2 closest = pz.mouthCenter + ab * t;
+        if ((p - closest).length() <= 2.0 * spec.ballRadius ||
+            (p - pz.dropCenter).length() <= pz.dropRadius + spec.ballRadius) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::optional<std::string> checkTableInvariants(const TableState& s, const TableSpec& spec,
                                                 const char* label) {
     const double hw = spec.halfWidth();
@@ -101,7 +122,8 @@ std::optional<std::string> checkTableInvariants(const TableState& s, const Table
         }
         if (!a.inTable || a.pocketed) continue;
 
-        if (std::abs(a.pos.x) > hw + 0.015 || std::abs(a.pos.z) > hl + 0.015) {
+        if ((std::abs(a.pos.x) > hw + 0.015 || std::abs(a.pos.z) > hl + 0.015) &&
+            !insidePocketThroat(a.pos, spec)) {
             std::ostringstream oss;
             oss << label << ": out-of-bounds ball id=" << a.id << " pos=(" << a.pos.x << ", "
                 << a.pos.z << ") limits=(" << hw << ", " << hl << ")";

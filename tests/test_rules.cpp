@@ -221,24 +221,25 @@ TEST_CASE("Re-spotted Black triggers when frame is tied after final black", "[ru
     REQUIRE(frame.scores[1] == 47);
 }
 
-TEST_CASE("Solo Practice Undo and Retry restore exact table and frame state", "[match]") {
+TEST_CASE("Free Practice undo restores the exact pre-shot table", "[match]") {
     MatchController mc;
     MatchConfig cfg{};
-    cfg.mode = GameMode::SoloPractice;
-    cfg.practiceDrill = PracticeDrill::LineUpDrill;
+    cfg.ruleset = GameRulesetType::Snooker;
+    cfg.playMode = PlayMode::FreePractice;
     mc.startMatch(cfg);
+    REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(false, true, mc.table())));
 
     const Vec3 beforePos = mc.table().cueBall().pos;
     ShotInput shot{};
     shot.aimYaw = 0.0;
     shot.cueSpeed = 1.5;
     REQUIRE(mc.executeShot(shot));
-    for (int i = 0; i < 600; ++i) {
-        mc.stepSimulation(0.016);
+    for (int i = 0; i < 2400 && mc.phase() == TurnPhase::Simulating; ++i) {
+        mc.update(1.0 / 60.0);
     }
 
     REQUIRE(mc.canUndo());
-    REQUIRE(mc.undoLastShot());
+    REQUIRE(mc.undoPracticeShot());
     REQUIRE(mc.table().cueBall().pos.x == beforePos.x);
     REQUIRE(mc.table().cueBall().pos.z == beforePos.z);
 }

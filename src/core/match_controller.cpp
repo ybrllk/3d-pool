@@ -1,195 +1,403 @@
 #include "core/match_controller.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace snooker {
 
-MatchController::MatchController(const TableSpec& spec)
-    : geometry_(spec), physics_(geometry_), rules_(geometry_) {
-    startMatch(MatchConfig{});
+MatchController::MatchController() { startMatch(MatchConfig{}); }
+
+void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) {
+    // Physics and rules hold references to the geometry, so rebuild all three together.
+    ruleset_.reset();
+    physics_.reset();
+    geometry_ = std::make_unique<TableGeometry>(spec);
+    physics_ = std::make_unique<PhysicsSolver>(*geometry_);
+    ruleset_ = makeRuleset(type, *geometry_);
 }
 
 void MatchController::startMatch(const MatchConfig& config) {
     config_ = config;
+    config_.bestOfFrames = std::max(1, config_.bestOfFrames | 1); // Odd: 1, 3, 5, 7...
+    rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize), config_.ruleset);
+    ai_.configure(config_.aiDifficulty, config_.rngSeed ^ 0xA11CE5EEDULL);
     framesWon_ = {0, 0};
-    currentFrameNumber_ = 1;
+    frameNumber_ = 1;
     matchWinner_ = -1;
-    undoStack_.clear();
-    lastRetrySnapshot_ = PracticeSnapshot{};
+    beginFrame();
+}
 
-    if (config_.mode == GameMode::SoloPractice) {
-        rules_.startPracticeDrill(frame_, table_, config_.practiceDrill);
-    } else {
-        rules_.startNewFrame(frame_, table_, 0);
-    }
+uint64_t MatchController::rackSeed() const {
+    return config_.rngSeed * 0x9E3779B97F4A7C15ULL + static_cast<uint64_t>(frameNumber_);
+}
+
+void MatchController::beginFrame() {
+    rules_ = RulesState{};
+    rules_.shotClock.enabled = config_.shotClockEnabled && !isPractice();
+    rules_.shotClock.limitSeconds = std::max(1.0, config_.shotClockSeconds);
+    rules_.shotClock.remainingSeconds = rules_.shotClock.limitSeconds;
+    const int breaker = isPractice() ? 0 : (frameNumber_ - 1) % 2;
+    ruleset_->startFrame(rules_, table_, breaker, rackSeed(), isPractice());
+    telemetry_.reset();
+    replay_.clear();
+    undoStack_.clear();
+    hasRetry_ = false;
+    accumulator_ = 0.0;
+    shotTime_ = 0.0;
+    aiTimer_ = 0.0;
+    touchingBallId_ = -1;
+    resetShotClock();
+    syncRenderToTable();
 }
 
 void MatchController::startNextFrame() {
-    if (matchWinner_ != -1) return;
-    ++currentFrameNumber_;
-    undoStack_.clear();
-    lastRetrySnapshot_ = PracticeSnapshot{};
-
-    if (config_.mode == GameMode::SoloPractice) {
-        rules_.startPracticeDrill(frame_, table_, config_.practiceDrill);
-    } else {
-        int breaker = (currentFrameNumber_ - 1) % 2;
-        rules_.startNewFrame(frame_, table_, breaker);
-    }
+    if (matchWinner_ >= 0) return;
+    if (!isFrameEndPhase(rules_.phase) && !isPractice()) return;
+    ++frameNumber_;
+    beginFrame();
 }
 
-void MatchController::restartCurrentFrame() {
-    undoStack_.clear();
-    lastRetrySnapshot_ = PracticeSnapshot{};
-    if (config_.mode == GameMode::SoloPractice) {
-        rules_.startPracticeDrill(frame_, table_, config_.practiceDrill);
-    } else {
-        int breaker = (currentFrameNumber_ - 1) % 2;
-        rules_.startNewFrame(frame_, table_, breaker);
-    }
-}
+void MatchController::restartFrame() { beginFrame(); }
 
 void MatchController::concedeFrame() {
-    if (config_.mode != GameMode::Local2Player) return;
-    if (frame_.phase == TurnPhase::FrameOver || frame_.phase == TurnPhase::MatchOver) return;
-
-    int winner = 1 - frame_.activePlayer;
-    frame_.frameWinner = winner;
-    frame_.phase = TurnPhase::FrameOver;
-    frame_.statusBanner = config_.playerNames[frame_.activePlayer] + " conceded - " +
-                          config_.playerNames[winner] + " wins Frame " +
-                          std::to_string(currentFrameNumber_);
-    onFrameEnded();
+    if (isPractice() || isFrameEndPhase(rules_.phase) || rules_.phase == TurnPhase::Simulating) return;
+    rules_.frameWinner = 1 - rules_.activePlayer;
+    rules_.phase = TurnPhase::FrameOver;
+    rules_.statusBanner = config_.playerNames[rules_.activePlayer] + " conceded the frame";
+    afterRulesChange();
 }
 
-bool MatchController::setCueBallPositionInD(const Vec2& pos) {
-    if (frame_.phase != TurnPhase::PlaceCueInD) return false;
-    Vec2 clamped = geometry_.clampToD(pos);
-    if (!geometry_.isPositionFree(table_, clamped, kCueBallId)) return false;
+void MatchController::syncRenderToTable() {
+    prevStep_ = table_;
+    renderTable_ = table_;
+}
 
-    BallState& cue = table_.cueBall();
-    cue.pos = {clamped.x, geometry_.spec().ballRadius, clamped.z};
-    cue.vel = {0.0, 0.0, 0.0};
-    cue.angVel = {0.0, 0.0, 0.0};
-    cue.pocketed = false;
-    cue.inTable = true;
-    cue.dropAnim = 0.0;
+// -------------------------------------------------------------------------------------------
+// Placement
+// -------------------------------------------------------------------------------------------
+bool MatchController::isCuePlacementValid(const Vec2& pos) const {
+    const TableGeometry& g = *geometry_;
+    switch (rules_.phase) {
+        case TurnPhase::PlaceCueInD:
+            if (!g.isInsideD(pos)) return false;
+            break;
+        case TurnPhase::BallInHandBehindHeadString:
+            if (!g.isBehindHeadString(pos)) return false;
+            break;
+        case TurnPhase::BallInHandAnywhere:
+            break;
+        default:
+            return false;
+    }
+    return g.isValidTablePosition(pos) && g.isPositionFree(table_, pos, kCueBallId);
+}
+
+bool MatchController::setCueBallPosition(const Vec2& pos) {
+    if (!isPlacementPhase(rules_.phase)) return false;
+    Vec2 p = pos;
+    if (rules_.phase == TurnPhase::PlaceCueInD) p = geometry_->clampToD(p);
+    else if (rules_.phase == TurnPhase::BallInHandBehindHeadString) p = geometry_->clampBehindHeadString(p);
+    if (!isCuePlacementValid(p)) return false;
+    pool::restoreToSlate(table_.cueBall(), p, geometry_->spec().ballRadius);
+    syncRenderToTable();
     return true;
 }
 
 bool MatchController::confirmCueBallPlacement() {
-    if (frame_.phase != TurnPhase::PlaceCueInD) return false;
+    if (!isPlacementPhase(rules_.phase)) return false;
     const auto& cue = table_.cueBall();
-    Vec2 pos{cue.pos.x, cue.pos.z};
-    if (!geometry_.isInsideD(pos) || !geometry_.isPositionFree(table_, pos, kCueBallId)) {
+    if (!cue.inTable || cue.pocketed || !isCuePlacementValid({cue.pos.x, cue.pos.z})) return false;
+    rules_.phase = TurnPhase::Aiming;
+    if (rules_.ruleset == GameRulesetType::Snooker) {
+        rules_.snooker.phase = TurnPhase::Aiming;
+        ruleset_->prepareShot(rules_, table_); // Refresh touching-ball / snookered state
+        rules_.phase = TurnPhase::Aiming;
+    }
+    aiTimer_ = 0.0;
+    return true;
+}
+
+bool MatchController::placeCueBall(const Vec2& pos) {
+    return setCueBallPosition(pos) && confirmCueBallPlacement();
+}
+
+// -------------------------------------------------------------------------------------------
+// Shots
+// -------------------------------------------------------------------------------------------
+bool MatchController::executeShot(const ShotInput& shot) {
+    if (rules_.phase != TurnPhase::Aiming) return false;
+    const auto& cue = table_.cueBall();
+    if (!cue.inTable || cue.pocketed) return false;
+
+    if (isPractice()) {
+        PracticeSnapshot snap{table_, rules_, shot};
+        undoStack_.push_back(snap);
+        if (undoStack_.size() > 64) undoStack_.erase(undoStack_.begin());
+        retry_ = snap;
+        hasRetry_ = true;
+        lastShotUndone_ = false;
+    }
+
+    ruleset_->prepareShot(rules_, table_);
+    touchingBallId_ = ruleset_->touchingBallId(rules_);
+    touchingInitPos_ = touchingBallId_ >= 0
+                           ? Vec2{table_.balls[touchingBallId_].pos.x, table_.balls[touchingBallId_].pos.z}
+                           : Vec2{};
+
+    telemetry_.reset();
+    replay_.beginShot(table_);
+    physics_->applyCueStrike(table_, shot, &telemetry_.events);
+    rules_.phase = TurnPhase::Simulating;
+    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Simulating;
+    accumulator_ = 0.0;
+    shotTime_ = 0.0;
+    stepsSinceRecord_ = 0;
+    prevStep_ = table_;
+    renderTable_ = table_;
+    return true;
+}
+
+void MatchController::update(double frameDt) {
+    const double dt = std::clamp(std::isfinite(frameDt) ? frameDt : 0.0, 0.0, 0.25);
+
+    if (rules_.phase == TurnPhase::Simulating) {
+        accumulator_ += dt;
+        constexpr double kStep = PhysicsSolver::kFixedDt;
+        constexpr int kStepsPerRecord = static_cast<int>(1.0 / (ReplayRecorder::kRecordHz * kStep) + 0.5);
+        // Small epsilon so 1.5 s of 1/144 s frames is exactly 360 steps despite FP summation.
+        while (accumulator_ >= kStep - 1e-9) {
+            accumulator_ -= kStep;
+            prevStep_ = table_;
+            const bool moving =
+                physics_->stepFixed(table_, &telemetry_, touchingBallId_, touchingInitPos_);
+            shotTime_ += kStep;
+            if (++stepsSinceRecord_ >= kStepsPerRecord) {
+                stepsSinceRecord_ = 0;
+                replay_.record(table_, shotTime_);
+            }
+            const bool timedOut = shotTime_ >= kShotTimeoutSeconds;
+            if (!moving || timedOut) {
+                if (timedOut && moving) {
+                    telemetry_.timedOut = true;
+                    for (auto& b : table_.balls) {
+                        b.vel = {};
+                        b.angVel = {};
+                    }
+                }
+                finishShot();
+                return;
+            }
+        }
+        const double alpha = std::clamp(accumulator_ / kStep, 0.0, 1.0);
+        renderTable_ = PhysicsSolver::interpolate(prevStep_, table_, alpha);
+        return;
+    }
+
+    tickShotClock(dt);
+    tickAI(dt);
+}
+
+void MatchController::finishShot() {
+    telemetry_.simulatedSeconds = shotTime_;
+    telemetry_.duration = shotTime_;
+    replay_.endShot(table_, shotTime_, telemetry_.events);
+    accumulator_ = 0.0;
+    ruleset_->evaluateShot(rules_, table_, telemetry_);
+    afterRulesChange();
+    syncRenderToTable();
+}
+
+void MatchController::afterRulesChange() {
+    if (isPractice()) {
+        // Free Practice: one player, decisions resolved automatically.
+        for (int guard = 0; guard < 4; ++guard) {
+            if (rules_.phase == TurnPhase::FoulDecision) {
+                ruleset_->applyFoulChoice(rules_, table_, FoulChoice::PlayFromHere);
+            } else if (rules_.phase == TurnPhase::PushOutDecision) {
+                ruleset_->applyPushOutChoice(rules_, table_, true);
+            } else {
+                break;
+            }
+        }
+        rules_.activePlayer = 0;
+        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.activePlayer = 0;
+    }
+
+    if (rules_.phase == TurnPhase::FrameOver && !isPractice() && rules_.frameWinner >= 0) {
+        ++framesWon_[rules_.frameWinner];
+        if (framesWon_[rules_.frameWinner] >= framesToWin()) {
+            matchWinner_ = rules_.frameWinner;
+            rules_.phase = TurnPhase::MatchOver;
+            rules_.statusBanner = config_.playerNames[matchWinner_] + " wins the match " +
+                                  std::to_string(framesWon_[0]) + "-" + std::to_string(framesWon_[1]);
+        }
+    }
+    aiTimer_ = 0.0;
+    resetShotClock();
+}
+
+// -------------------------------------------------------------------------------------------
+// Decisions
+// -------------------------------------------------------------------------------------------
+bool MatchController::canDeclarePushOut() const {
+    return !isPractice() && ruleset_->canDeclarePushOut(rules_);
+}
+
+bool MatchController::declarePushOut() {
+    if (!canDeclarePushOut()) return false;
+    rules_.pushOutDeclared = true;
+    rules_.statusBanner = "Push-out declared - " + config_.playerNames[rules_.activePlayer] + " to shoot";
+    return true;
+}
+
+void MatchController::applyPushOutChoice(bool playFromHere) {
+    if (rules_.phase != TurnPhase::PushOutDecision) return;
+    ruleset_->applyPushOutChoice(rules_, table_, playFromHere);
+    resetShotClock();
+    aiTimer_ = 0.0;
+}
+
+void MatchController::applyFoulChoice(FoulChoice choice) {
+    if (rules_.phase != TurnPhase::FoulDecision) return;
+    ruleset_->applyFoulChoice(rules_, table_, choice);
+    afterRulesChange();
+    syncRenderToTable();
+}
+
+// -------------------------------------------------------------------------------------------
+// Shot clock
+// -------------------------------------------------------------------------------------------
+void MatchController::resetShotClock() {
+    rules_.shotClock.remainingSeconds = rules_.shotClock.limitSeconds;
+}
+
+void MatchController::requestShotClockExtension() {
+    auto& c = rules_.shotClock;
+    if (!c.enabled || isFrameEndPhase(rules_.phase) || rules_.phase == TurnPhase::Simulating) return;
+    const int p = rules_.activePlayer;
+    if (c.extensionUsed[p]) return;
+    c.extensionUsed[p] = true;
+    c.remainingSeconds += c.extensionSeconds;
+}
+
+void MatchController::tickShotClock(double dt) {
+    auto& c = rules_.shotClock;
+    if (!c.enabled || dt <= 0.0) return;
+    const TurnPhase p = rules_.phase;
+    if (p != TurnPhase::Aiming && !isPlacementPhase(p)) return;
+    c.remainingSeconds -= dt;
+    if (c.remainingSeconds <= 1e-9) {
+        c.remainingSeconds = 0.0;
+        ruleset_->applyTimeFoul(rules_, table_);
+        afterRulesChange();
+        syncRenderToTable();
+    }
+}
+
+// -------------------------------------------------------------------------------------------
+// AI
+// -------------------------------------------------------------------------------------------
+bool MatchController::isAITurn() const {
+    return config_.playMode == PlayMode::VsAI && rules_.activePlayer == kAIPlayer &&
+           !isFrameEndPhase(rules_.phase);
+}
+
+double MatchController::aiThinkProgress() const {
+    if (!isAITurn() || rules_.phase == TurnPhase::Simulating) return 0.0;
+    return std::clamp(aiTimer_ / std::max(0.05, ai_.thinkSeconds()), 0.0, 1.0);
+}
+
+void MatchController::tickAI(double dt) {
+    if (!isAITurn()) {
+        aiTimer_ = 0.0;
+        return;
+    }
+    aiTimer_ += dt;
+    const TurnPhase p = rules_.phase;
+    const double placementDelay = 0.5 * ai_.thinkSeconds();
+
+    if (isPlacementPhase(p)) {
+        if (aiTimer_ < placementDelay) return;
+        const Vec2 spot = ai_.planCuePlacement(*ruleset_, rules_, table_);
+        if (!placeCueBall(spot)) {
+            placeCueBall(geometry_->findValidCueBallSpot(p == TurnPhase::BallInHandBehindHeadString,
+                                                         p == TurnPhase::PlaceCueInD, table_));
+        }
+        aiTimer_ = 0.0;
+        return;
+    }
+    if (aiTimer_ < ai_.thinkSeconds()) return;
+
+    if (p == TurnPhase::FoulDecision) {
+        applyFoulChoice(ai_.chooseFoulChoice(*ruleset_, rules_, table_));
+    } else if (p == TurnPhase::PushOutDecision) {
+        applyPushOutChoice(ai_.choosePlayAfterPushOut(*ruleset_, rules_, table_));
+    } else if (p == TurnPhase::Aiming) {
+        const ShotInput shot = ai_.planShot(*ruleset_, *physics_, rules_, table_);
+        executeShot(shot);
+    }
+    aiTimer_ = 0.0;
+}
+
+// -------------------------------------------------------------------------------------------
+// Free Practice
+// -------------------------------------------------------------------------------------------
+bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
+    if (!isPractice() || rules_.phase == TurnPhase::Simulating) return false;
+    if (ballId < 0 || ballId >= kMaxBalls) return false;
+    BallState& b = table_.balls[ballId];
+    if (ballId != kCueBallId && b.id != ballId) return false;
+    if (!geometry_->isValidTablePosition(pos) || !geometry_->isPositionFree(table_, pos, ballId)) {
         return false;
     }
-    frame_.phase = TurnPhase::Aiming;
-    rules_.updatePreShotState(frame_, table_);
-    frame_.statusBanner = (config_.mode == GameMode::SoloPractice)
-                              ? "Ready - Aim & deliver stroke"
-                              : config_.playerNames[frame_.activePlayer] + " to play";
-    return true;
-}
-
-bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
-    if (config_.mode != GameMode::SoloPractice) return false;
-    if (frame_.phase == TurnPhase::Simulating) return false;
-    if (ballId < 0 || ballId >= kMaxBalls) return false;
-    if (!geometry_.isValidTablePosition(pos)) return false;
-    if (!geometry_.isPositionFree(table_, pos, ballId)) return false;
-
-    BallState& b = table_.balls[ballId];
-    b.pos = {pos.x, geometry_.spec().ballRadius, pos.z};
-    b.vel = {0.0, 0.0, 0.0};
-    b.angVel = {0.0, 0.0, 0.0};
-    b.pocketed = false;
-    b.inTable = true;
-    b.dropAnim = 0.0;
-    rules_.updatePreShotState(frame_, table_);
-    return true;
-}
-
-bool MatchController::executeShot(const ShotInput& shot) {
-    if (frame_.phase != TurnPhase::Aiming) return false;
-
-    if (config_.mode == GameMode::SoloPractice) {
-        PracticeSnapshot snap{table_, frame_, shot, true};
-        undoStack_.push_back(snap);
-        if (undoStack_.size() > 64) {
-            undoStack_.erase(undoStack_.begin());
-        }
-        lastRetrySnapshot_ = snap;
+    pool::restoreToSlate(b, pos, geometry_->spec().ballRadius);
+    if (ballId != kCueBallId) {
+        // Rearranging an object ball breaks up the rack: the next shot is an
+        // ordinary shot, not a break (no break-legality checks, no 8 respot).
+        rules_.isBreakShot = false;
+        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.isBreakOffShot = false;
     }
-
-    rules_.recordPreShotSnapshot(frame_, table_);
-    activeTouchingBallId_ = frame_.touching.isTouching ? frame_.touching.ballId : -1;
-    activeTelemetry_ = ShotTelemetry{};
-
-    physics_.applyCueStrike(table_, shot, &activeTelemetry_.events);
-    frame_.phase = TurnPhase::Simulating;
-    return true;
-}
-
-void MatchController::stepSimulation(double dt) {
-    if (frame_.phase != TurnPhase::Simulating) return;
-
-    bool moving = physics_.step(table_, dt, &activeTelemetry_, activeTouchingBallId_);
-    if (!moving) {
-        rules_.evaluateShot(frame_, table_, activeTelemetry_);
-
-        // In Solo Practice, keep player 0 at the table seamlessly and auto-handle fouls
-        if (config_.mode == GameMode::SoloPractice) {
-            frame_.activePlayer = 0;
-            if (frame_.phase == TurnPhase::FoulDecision) {
-                rules_.applyFoulChoice(frame_, table_, FoulChoice::PlayFromHere);
-                frame_.activePlayer = 0;
-            }
-        } else if (frame_.phase == TurnPhase::FrameOver) {
-            onFrameEnded();
+    if (ballId == kCueBallId && isPlacementPhase(rules_.phase)) {
+        rules_.phase = TurnPhase::Aiming;
+        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
+    }
+    if (isFrameEndPhase(rules_.phase)) {
+        rules_.phase = TurnPhase::Aiming;
+        rules_.frameWinner = -1;
+        if (rules_.ruleset == GameRulesetType::Snooker) {
+            rules_.snooker.phase = TurnPhase::Aiming;
+            rules_.snooker.frameWinner = -1;
         }
     }
+    if (rules_.ruleset == GameRulesetType::Snooker) ruleset_->prepareShot(rules_, table_);
+    syncRenderToTable();
+    return true;
 }
 
-void MatchController::resolveFoulChoice(FoulChoice choice) {
-    if (frame_.phase != TurnPhase::FoulDecision) return;
-    rules_.applyFoulChoice(frame_, table_, choice);
-}
-
-bool MatchController::undoLastShot() {
-    if (!canUndo()) return false;
-    PracticeSnapshot snap = undoStack_.back();
+bool MatchController::undoPracticeShot() {
+    if (!canUndo() || rules_.phase == TurnPhase::Simulating) return false;
+    const PracticeSnapshot snap = undoStack_.back();
     undoStack_.pop_back();
     table_ = snap.table;
-    frame_ = snap.frame;
-    frame_.phase = TurnPhase::Aiming;
-    rules_.updatePreShotState(frame_, table_);
-    frame_.statusBanner = "Practice: Undid last shot";
+    rules_ = snap.rules;
+    rules_.phase = TurnPhase::Aiming;
+    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
+    replay_.stopPlayback();
+    lastShotUndone_ = true;
+    syncRenderToTable();
     return true;
 }
 
-bool MatchController::retryLastShot() {
-    if (!canRetry()) return false;
-    table_ = lastRetrySnapshot_.table;
-    frame_ = lastRetrySnapshot_.frame;
-    frame_.phase = TurnPhase::Aiming;
-    rules_.updatePreShotState(frame_, table_);
-    frame_.statusBanner = "Practice: Restored exact pre-shot position for retry";
-    return true;
-}
-
-void MatchController::onFrameEnded() {
-    if (frame_.frameWinner < 0 || frame_.frameWinner > 1) return;
-    ++framesWon_[frame_.frameWinner];
-
-    int framesNeeded = (config_.bestOfFrames / 2) + 1;
-    if (framesWon_[frame_.frameWinner] >= framesNeeded) {
-        matchWinner_ = frame_.frameWinner;
-        frame_.phase = TurnPhase::MatchOver;
-        frame_.statusBanner = config_.playerNames[matchWinner_] + " WINS THE MATCH (" +
-                              std::to_string(framesWon_[0]) + " - " +
-                              std::to_string(framesWon_[1]) + ")!";
-    }
+bool MatchController::retryPracticeShot() {
+    if (!canRetry() || rules_.phase == TurnPhase::Simulating) return false;
+    table_ = retry_.table;
+    rules_ = retry_.rules;
+    rules_.phase = TurnPhase::Aiming;
+    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
+    syncRenderToTable();
+    // executeShot pushes this snapshot again; drop the old copy unless undo already removed it.
+    if (!lastShotUndone_ && !undoStack_.empty()) undoStack_.pop_back();
+    return executeShot(retry_.shot);
 }
 
 } // namespace snooker

@@ -648,10 +648,19 @@ TEST_CASE("T2.3.2 9-Ball 2 consecutive fouls continue rack while 3rd consecutive
 
         ShotInput shot{};
         if (isP0) {
-            // Deliberate scratch / no-ball-contact foul
+            // Deliberate no-ball-contact foul: a soft tap directly away from the
+            // nearest object ball (a firm shot at a pocket can clip a ball and be legal).
             const Vec2 cuePos{mc.table().cueBall().pos.x, mc.table().cueBall().pos.z};
-            shot.aimYaw = aimYawFromTo(cuePos, geom.pockets()[4].dropCenter);
-            shot.cueSpeed = 2.6;
+            Vec2 nearest{0.0, spec.footSpotZ};
+            double best = 1e9;
+            for (const auto& b : mc.table().balls) {
+                if (!b.inTable || b.pocketed || b.id == kCueBallId) continue;
+                const Vec2 p{b.pos.x, b.pos.z};
+                const double d = (p - cuePos).length();
+                if (d < best) { best = d; nearest = p; }
+            }
+            shot.aimYaw = aimYawFromTo(cuePos, cuePos + (cuePos - nearest));
+            shot.cueSpeed = 0.15;
             ++player0Fouls;
         } else {
             // Legal contact on lowest active numbered ball
@@ -746,7 +755,7 @@ TEST_CASE("T2.3.4 Heyball early 8-ball pocketed before clearing group ends rack 
 
     const TableGeometry geom(TableSpec::joyQ8Heyball());
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
 
     REQUIRE(mc.moveBallInPractice(kCueBallId, mouth + inward * 0.48));
     REQUIRE(mc.moveBallInPractice(eightId, mouth + inward * 0.16));
@@ -782,7 +791,7 @@ TEST_CASE("T2.3.5 9-Ball scratch while pocketing 9-ball respots 9-ball rather th
     // Line up cue -> 9-ball straight into corner pocket with heavy follow so cue follows in (scratch + wrong first ball)
     const TableGeometry geom(TableSpec::joyQ8NineBall());
     const Vec2 mouth = geom.pockets()[1].mouthCenter;
-    const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+    const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
 
     REQUIRE(mc.moveBallInPractice(kCueBallId, mouth + inward * 0.36));
     REQUIRE(mc.moveBallInPractice(id9, mouth + inward * 0.14));

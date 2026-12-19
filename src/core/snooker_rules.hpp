@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/physics_solver.hpp"
+#include "core/ruleset_types.hpp"
 #include "core/table_geometry.hpp"
 #include "core/types.hpp"
 
@@ -15,21 +16,6 @@ enum class BallOnType : uint8_t {
     Red,
     AnyColor,
     SpecificColor // Clearance order: Yellow -> Green -> Brown -> Blue -> Pink -> Black
-};
-
-enum class TurnPhase : uint8_t {
-    PlaceCueInD,        // Break-off, after in-off foul, or re-spotted black
-    Aiming,             // Normal shot ready
-    Simulating,         // Balls moving
-    FoulDecision,       // Opponent decides: Play from here / Opponent plays / Restore & Replay
-    FrameOver,          // Frame ended (normal or conceded or 3-miss forfeit)
-    MatchOver           // Best-of-N match completed
-};
-
-enum class FoulChoice : uint8_t {
-    PlayFromHere,       // Non-offending player plays from current positions
-    MakeOpponentPlay,   // Force offending player to play again from current positions
-    RestoreAndReplay    // Foul & a Miss: restore exact pre-shot positions and force offender to replay
 };
 
 struct FoulInfo {
@@ -73,6 +59,7 @@ struct FrameState {
     TouchingBallInfo touching{};
 
     int consecutiveMisses = 0;             // WPBSA 3-consecutive-misses counter (when not snookered)
+    bool threeMissRuleEnabled = true;      // Off in Free Practice (a practice miss never forfeits)
     bool wasSnookeredBeforeShot = false;
 
     int frameWinner = -1;                  // 0 or 1 when FrameOver

@@ -1,0 +1,128 @@
+#pragma once
+
+#include "core/ruleset_types.hpp"
+#include "core/snooker_rules.hpp"
+#include "core/table_geometry.hpp"
+#include "core/types.hpp"
+
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace snooker {
+
+struct FoulRecord {
+    bool occurred = false;
+    int penaltyPoints = 0; // Snooker only; pool fouls award ball in hand
+    int offender = -1;
+    std::string reason;
+};
+
+struct ShotClockState {
+    bool enabled = false;
+    double limitSeconds = 45.0;
+    double remainingSeconds = 45.0;
+    double extensionSeconds = 30.0;
+    std::array<bool, 2> extensionUsed = {false, false}; // One extension per player per rack
+    static constexpr double kWarnSeconds = 10.0;
+    static constexpr double kCountdownSeconds = 5.0;
+    bool warning() const { return enabled && remainingSeconds <= kWarnSeconds; }
+    bool countdown() const { return enabled && remainingSeconds <= kCountdownSeconds; }
+};
+
+// Complete, copyable rules state for one frame/rack of any mode. The AI copies it freely to
+// evaluate simulated shots, so it must stay a plain value type.
+struct RulesState {
+    GameRulesetType ruleset = GameRulesetType::Heyball;
+    TurnPhase phase = TurnPhase::BallInHandBehindHeadString;
+    int activePlayer = 0;
+    int breaker = 0;
+    bool practice = false;
+
+    std::array<int, 2> scores = {0, 0}; // Snooker points; pool: balls legally potted
+    FoulRecord lastFoul{};
+    int frameWinner = -1;
+    std::string statusBanner;
+
+    // Pool (Heyball + 9-Ball)
+    bool isBreakShot = true;
+    bool tableOpen = true;                                         // Heyball groups not yet decided
+    std::array<BallGroup, 2> playerGroup = {BallGroup::Cue, BallGroup::Cue}; // Cue = unassigned
+    std::array<int, 2> consecutiveFouls = {0, 0};
+    int ballOnId = -1;            // 9-Ball: lowest numbered ball at the start of the shot
+    bool pushOutAvailable = false; // 9-Ball: shot right after a legal break may be a push-out
+    bool pushOutDeclared = false;
+    int pushOutShooter = -1;
+
+    // Snooker (WPBSA engine state)
+    FrameState snooker{};
+
+    ShotClockState shotClock{};
+};
+
+// Common interface implemented by HeyballRules, NineBallRules and SnookerRuleset.
+// All methods are const and act only on the passed state, so the AI can run them on copies.
+class IRuleset {
+public:
+    virtual ~IRuleset() = default;
+
+    virtual GameRulesetType type() const = 0;
+    virtual const TableGeometry& geometry() const = 0;
+
+    // Racks the balls and sets up the opening phase for `breaker`.
+    virtual void startFrame(RulesState& rules, TableState& table, int breaker, uint64_t seed,
+                            bool practice) const = 0;
+
+    // Called right before the cue strike (snapshots, touching ball, ball on).
+    virtual void prepareShot(RulesState& rules, const TableState& table) const = 0;
+
+    // Judges a finished shot, respots balls and moves the game to its next phase.
+    virtual void evaluateShot(RulesState& rules, TableState& table,
+                              const ShotTelemetry& telemetry) const = 0;
+
+    // Shot clock ran out for the active player.
+    virtual void applyTimeFoul(RulesState& rules, TableState& table) const = 0;
+
+    virtual void applyFoulChoice(RulesState&, TableState&, FoulChoice) const {}
+    virtual void applyPushOutChoice(RulesState&, TableState&, bool /*playFromHere*/) const {}
+    virtual bool canDeclarePushOut(const RulesState&) const { return false; }
+
+    // Ball ids the active player may legally contact first (AI targeting & aim assist).
+    virtual std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const = 0;
+
+    // Ball touching the cue ball that must not be disturbed (snooker push-shot rule), or -1.
+    virtual int touchingBallId(const RulesState&) const { return -1; }
+
+    // Short "ball on" label for the HUD, e.g. "Solids", "Lowest: 3", "Red".
+    virtual std::string ballOnLabel(const RulesState& rules, const TableState& table) const = 0;
+};
+
+std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry& geometry);
+TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size);
+
+// --- Shared pool helpers (used by Heyball and 9-Ball) ----------------------------------------
+namespace pool {
+
+int countBits(uint32_t mask);
+bool isOnTable(const BallState& b);
+int countOnTable(const TableState& table, BallGroup group);
+
+// Puts a ball back on the slate at `pos`, clearing every pocket/drop field.
+void restoreToSlate(BallState& b, const Vec2& pos, double radius);
+
+// WPA spotting: foot spot, else the nearest free point on the long string behind it (toward the
+// foot cushion), else in front of it.
+void spotBall(const TableGeometry& geom, TableState& table, int ballId);
+
+// After a scratch the cue ball is brought back up to a free default spot so it is visible while
+// the incoming player places it.
+void returnCueBallForPlacement(const TableGeometry& geom, TableState& table, bool kitchenOnly);
+
+// Hands ball in hand to the opponent of the offender and records the foul.
+void awardBallInHand(const TableGeometry& geom, RulesState& rules, TableState& table,
+                     const std::string& reason, bool kitchenOnly);
+
+} // namespace pool
+
+} // namespace snooker

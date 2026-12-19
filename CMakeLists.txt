@@ -29,6 +29,12 @@ add_library(snooker_core STATIC
     src/core/physics_solver.cpp
     src/core/snooker_rules.cpp
     src/core/match_controller.cpp
+    src/core/ruleset.cpp
+    src/core/heyball_rules.cpp
+    src/core/nineball_rules.cpp
+    src/core/snooker_ruleset.cpp
+    src/core/ai_player.cpp
+    src/core/replay_recorder.cpp
 )
 target_include_directories(snooker_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(MSVC)
@@ -112,6 +118,8 @@ if(SNOOKER_BUILD_TESTS)
     add_executable(snooker_tests
         tests/test_physics.cpp
         tests/test_rules.cpp
+        tests/test_heyball_rules.cpp
+        tests/test_nineball_rules.cpp
     )
     target_link_libraries(snooker_tests PRIVATE snooker_core Catch2::Catch2WithMain)
     include(CTest)

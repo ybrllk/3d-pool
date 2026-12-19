@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstdint>
+
+namespace snooker {
+
+// Shared enums for every game mode (WPA Heyball, WPA 9-Ball, WPBSA Snooker).
+
+enum class GameRulesetType : uint8_t { Heyball = 0, NineBall = 1, Snooker = 2 };
+enum class PlayMode : uint8_t { FreePractice = 0, Local2Player = 1, VsAI = 2 };
+enum class AIDifficulty : uint8_t { Easy = 0, Medium = 1, Pro = 2 };
+enum class TableSizeOption : uint8_t { JoyQ8_9ft = 0, WPBSA_12ft = 1 };
+
+enum class TurnPhase : uint8_t {
+    PlaceCueInD,                // Snooker: break-off, in-off, re-spotted black
+    BallInHandBehindHeadString, // Pool: break and break-scratch placement (kitchen)
+    BallInHandAnywhere,         // Pool: ball in hand after a foul
+    Aiming,                     // Ready to shoot
+    Simulating,                 // Balls moving
+    PushOutDecision,            // 9-Ball: opponent accepts or passes back a push-out
+    FoulDecision,               // Snooker: non-offender chooses after a foul
+    FrameOver,
+    MatchOver
+};
+
+enum class FoulChoice : uint8_t {
+    PlayFromHere,     // Non-offender plays from current positions
+    MakeOpponentPlay, // Offender plays again from current positions
+    RestoreAndReplay  // Foul & a Miss: restore pre-shot positions, offender replays
+};
+
+constexpr const char* rulesetDisplayName(GameRulesetType r) {
+    switch (r) {
+        case GameRulesetType::Heyball:  return "Heyball";
+        case GameRulesetType::NineBall: return "9-Ball";
+        case GameRulesetType::Snooker:  return "Snooker";
+    }
+    return "Unknown";
+}
+
+constexpr bool isPlacementPhase(TurnPhase p) {
+    return p == TurnPhase::PlaceCueInD || p == TurnPhase::BallInHandBehindHeadString ||
+           p == TurnPhase::BallInHandAnywhere;
+}
+
+constexpr bool isFrameEndPhase(TurnPhase p) {
+    return p == TurnPhase::FrameOver || p == TurnPhase::MatchOver;
+}
+
+} // namespace snooker
