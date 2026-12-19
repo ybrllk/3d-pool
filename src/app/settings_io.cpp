@@ -1,0 +1,198 @@
+#include "app/settings_io.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <charconv>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+
+namespace snooker::app {
+
+namespace {
+
+std::string_view trim(std::string_view v) {
+    while (!v.empty() && std::isspace(static_cast<unsigned char>(v.front()))) v.remove_prefix(1);
+    while (!v.empty() && std::isspace(static_cast<unsigned char>(v.back()))) v.remove_suffix(1);
+    return v;
+}
+
+std::string lower(std::string_view v) {
+    std::string out(v);
+    for (auto& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return out;
+}
+
+bool parseFloat(std::string_view v, float& out) {
+    // std::from_chars for floats is not available on every MinGW / libstdc++ we target.
+    std::string tmp(v);
+    char* end = nullptr;
+    const float f = std::strtof(tmp.c_str(), &end);
+    if (end == tmp.c_str() || *end != '\0') return false;
+    if (!(f == f)) return false; // NaN
+    out = f;
+    return true;
+}
+
+bool parseInt(std::string_view v, int& out) {
+    int x = 0;
+    const auto r = std::from_chars(v.data(), v.data() + v.size(), x);
+    if (r.ec != std::errc() || r.ptr != v.data() + v.size()) return false;
+    out = x;
+    return true;
+}
+
+bool parseBool(std::string_view v, bool& out) {
+    const std::string l = lower(v);
+    if (l == "1" || l == "true" || l == "yes" || l == "on") { out = true; return true; }
+    if (l == "0" || l == "false" || l == "no" || l == "off") { out = false; return true; }
+    return false;
+}
+
+template <typename E, std::size_t N>
+bool parseEnum(std::string_view v, const char* const (&names)[N], E& out) {
+    const std::string l = lower(v);
+    for (std::size_t i = 0; i < N; ++i) {
+        if (l == lower(names[i])) {
+            out = static_cast<E>(i);
+            return true;
+        }
+    }
+    int idx = 0;
+    if (parseInt(v, idx) && idx >= 0 && static_cast<std::size_t>(idx) < N) {
+        out = static_cast<E>(idx);
+        return true;
+    }
+    return false;
+}
+
+constexpr const char* kQuality[] = {"Low", "Medium", "High", "Ultra"};
+constexpr const char* kDisplay[] = {"Windowed", "BorderlessFullscreen"};
+constexpr const char* kFps[] = {"VSync", "60", "120", "144", "Uncapped"};
+constexpr const char* kAim[] = {"Full", "Short", "Off"};
+constexpr const char* kStroke[] = {"PullBackRelease", "VelocityPushThrough"};
+
+const char* fmtFloat(float f, char (&buf)[32]) {
+    std::snprintf(buf, sizeof(buf), "%.3f", static_cast<double>(f));
+    return buf;
+}
+
+} // namespace
+
+AppSettings sanitized(AppSettings s) {
+    s.strokeSensitivity = std::clamp(s.strokeSensitivity, 0.4f, 2.5f);
+    s.aimSensitivity = std::clamp(s.aimSensitivity, 0.3f, 2.0f);
+    s.microAimStepDeg = std::clamp(s.microAimStepDeg, 0.01f, 0.5f);
+    s.precisionFactor = std::clamp(s.precisionFactor, 0.05f, 1.0f);
+    s.cameraDamping = std::clamp(s.cameraDamping, 2.0f, 30.0f);
+    s.fieldOfView = std::clamp(s.fieldOfView, 30.0f, 75.0f);
+    s.defaultCamera = std::clamp(s.defaultCamera, 0, 3);
+    s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
+    s.aiLevel = std::clamp(s.aiLevel, 0, 2);
+    return s;
+}
+
+std::string serializeSettings(const AppSettings& in) {
+    const AppSettings s = sanitized(in);
+    char b[32];
+    std::ostringstream o;
+    o << "; 3d-pool settings (edit freely; invalid values fall back to defaults)\n";
+    o << "[graphics]\n";
+    o << "quality=" << kQuality[static_cast<int>(s.quality)] << "\n";
+    o << "display=" << kDisplay[static_cast<int>(s.display)] << "\n";
+    o << "fps_cap=" << kFps[static_cast<int>(s.fpsCap)] << "\n";
+    o << "show_fps=" << (s.showFps ? 1 : 0) << "\n";
+    o << "\n[controls]\n";
+    o << "aim_assist=" << kAim[static_cast<int>(s.aimAssist)] << "\n";
+    o << "stroke=" << kStroke[static_cast<int>(s.stroke)] << "\n";
+    o << "stroke_sensitivity=" << fmtFloat(s.strokeSensitivity, b) << "\n";
+    o << "aim_sensitivity=" << fmtFloat(s.aimSensitivity, b) << "\n";
+    o << "micro_aim_step_deg=" << fmtFloat(s.microAimStepDeg, b) << "\n";
+    o << "precision_factor=" << fmtFloat(s.precisionFactor, b) << "\n";
+    o << "\n[camera]\n";
+    o << "damping=" << fmtFloat(s.cameraDamping, b) << "\n";
+    o << "fov=" << fmtFloat(s.fieldOfView, b) << "\n";
+    o << "default_view=" << s.defaultCamera << "\n";
+    o << "\n[audio]\n";
+    o << "muted=" << (s.muted ? 1 : 0) << "\n";
+    o << "volume=" << fmtFloat(s.masterVolume, b) << "\n";
+    o << "\n[match]\n";
+    o << "shot_clock=" << (s.shotClock ? 1 : 0) << "\n";
+    o << "ai_level=" << s.aiLevel << "\n";
+    o << "snooker_12ft=" << (s.snooker12ft ? 1 : 0) << "\n";
+    return o.str();
+}
+
+AppSettings parseSettings(std::string_view text, std::vector<std::string>* warnings) {
+    AppSettings s{};
+    std::string section;
+    std::size_t lineNo = 0;
+    auto warn = [&](const std::string& msg) {
+        if (warnings) warnings->push_back("line " + std::to_string(lineNo) + ": " + msg);
+    };
+    while (!text.empty()) {
+        const std::size_t nl = text.find('\n');
+        std::string_view line = trim(text.substr(0, nl));
+        text = nl == std::string_view::npos ? std::string_view{} : text.substr(nl + 1);
+        ++lineNo;
+        if (line.empty() || line.front() == ';' || line.front() == '#') continue;
+        if (line.front() == '[') {
+            const std::size_t close = line.find(']');
+            section = lower(trim(line.substr(1, close == std::string_view::npos ? std::string_view::npos : close - 1)));
+            continue;
+        }
+        const std::size_t eq = line.find('=');
+        if (eq == std::string_view::npos) {
+            warn("ignored (no '=')");
+            continue;
+        }
+        const std::string key = section + "." + lower(trim(line.substr(0, eq)));
+        const std::string_view val = trim(line.substr(eq + 1));
+        bool ok = true;
+        if (key == "graphics.quality") ok = parseEnum(val, kQuality, s.quality);
+        else if (key == "graphics.display") ok = parseEnum(val, kDisplay, s.display);
+        else if (key == "graphics.fps_cap") ok = parseEnum(val, kFps, s.fpsCap);
+        else if (key == "graphics.show_fps") ok = parseBool(val, s.showFps);
+        else if (key == "controls.aim_assist") ok = parseEnum(val, kAim, s.aimAssist);
+        else if (key == "controls.stroke") ok = parseEnum(val, kStroke, s.stroke);
+        else if (key == "controls.stroke_sensitivity") ok = parseFloat(val, s.strokeSensitivity);
+        else if (key == "controls.aim_sensitivity") ok = parseFloat(val, s.aimSensitivity);
+        else if (key == "controls.micro_aim_step_deg") ok = parseFloat(val, s.microAimStepDeg);
+        else if (key == "controls.precision_factor") ok = parseFloat(val, s.precisionFactor);
+        else if (key == "camera.damping") ok = parseFloat(val, s.cameraDamping);
+        else if (key == "camera.fov") ok = parseFloat(val, s.fieldOfView);
+        else if (key == "camera.default_view") ok = parseInt(val, s.defaultCamera);
+        else if (key == "audio.muted") ok = parseBool(val, s.muted);
+        else if (key == "audio.volume") ok = parseFloat(val, s.masterVolume);
+        else if (key == "match.shot_clock") ok = parseBool(val, s.shotClock);
+        else if (key == "match.ai_level") ok = parseInt(val, s.aiLevel);
+        else if (key == "match.snooker_12ft") ok = parseBool(val, s.snooker12ft);
+        else warn("unknown key '" + key + "'");
+        if (!ok) warn("bad value for '" + key + "', using default");
+    }
+    return sanitized(s);
+}
+
+bool saveSettings(const AppSettings& s, const std::string& path) {
+    const std::string tmp = path + ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        if (!f) return false;
+        f << serializeSettings(s);
+        if (!f.good()) return false;
+    }
+    std::remove(path.c_str()); // rename() does not replace on Windows
+    return std::rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+AppSettings loadSettings(const std::string& path, bool* existed) {
+    std::ifstream f(path, std::ios::binary);
+    if (existed) *existed = static_cast<bool>(f);
+    if (!f) return AppSettings{};
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return parseSettings(ss.str());
+}
+
+} // namespace snooker::app

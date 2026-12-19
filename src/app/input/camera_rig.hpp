@@ -1,52 +1,121 @@
 #pragma once
 
+// Framerate-independent, polar-damped 4-mode camera. Pure C++ (no Raylib) so the
+// damping, transitions and wall clamp are unit-tested headless.
+//
+//   [1] CueAim      - behind the cue ball along the aim line, adjustable eye height / zoom
+//   [2] FreeOrbit   - drag to orbit, plain scroll zooms
+//   [3] TopDown     - full-table tactical view, framed for the window aspect
+//   [4] ShotFollow  - tracks the moving balls while a shot plays out
+
 #include "core/types.hpp"
 
-#include <raylib.h>
-
-#include <optional>
+#include <cstdint>
 
 namespace snooker::input {
 
-enum class CameraView : uint8_t {
-    CueAimPOV = 0, // [1] Sightline behind cue with adjustable standing/crouched pitch & zoom
-    FreeOrbit = 1, // [2] 3D walk-around orbit around the 12ft table
-    Overhead = 2   // [3] Crisp full-table top-down tactical view
+enum class CameraMode : uint8_t { CueAim = 0, FreeOrbit = 1, TopDown = 2, ShotFollow = 3 };
+
+const char* cameraModeName(CameraMode m);
+
+struct CamPose {
+    Vec3 position{0.0, 1.0, 2.0};
+    Vec3 target{0.0, 0.0, 0.0};
+    Vec3 up{0.0, 1.0, 0.0};
+    double fovyDeg = 45.0;
+};
+
+// The room the camera must stay inside (walls, floor, ceiling) with a margin.
+struct RoomBounds {
+    double halfX = 7.3;
+    double halfZ = 8.8;
+    double floorY = -0.62;
+    double ceilingY = 3.55;
+};
+
+// Per-frame scene facts the rig follows.
+struct CameraContext {
+    Vec3 cueBall{0.0, 0.0, 0.0};
+    double aimYaw = 0.0;          // Same convention as ShotInput: dir = (sin, 0, -cos)
+    double elevationDeg = 0.0;
+    bool simulating = false;      // A shot is playing out
+    bool anyMoving = false;
+    Vec3 motionFocus{0.0, 0.0, 0.0}; // Weighted centre of moving balls (ShotFollow)
+    double tableHalfLength = 1.41;   // Outer cabinet half extents (TopDown framing)
+    double tableHalfWidth = 0.77;
+    double aspect = 16.0 / 9.0;
+};
+
+// Per-frame user input aimed at the camera (already filtered for UI capture).
+struct CameraInput {
+    double dragDx = 0.0;  // Pixels, while the orbit / look drag is held
+    double dragDy = 0.0;
+    double zoom = 0.0;    // Scroll notches (+ = closer)
 };
 
 class CameraRig {
 public:
     CameraRig();
 
-    CameraView view() const { return view_; }
-    void setView(CameraView view);
-    const Camera3D& camera() const { return camera_; }
+    CameraMode mode() const { return mode_; }
+    void setMode(CameraMode m);
+    // Cycles CueAim -> FreeOrbit -> TopDown -> ShotFollow.
+    void cycleMode();
 
-    // Updates camera transform (stays steady during simulation shots as requested)
-    void update(const TableState& state, double aimYaw, double elevationDeg,
-                bool isSimulating, bool strokeActive, bool uiCapturesMouse, float dt);
+    void setDampingRate(double perSecond) { damping_ = perSecond; }
+    void setFieldOfView(double deg) { baseFov_ = deg; }
+    void setRoom(const RoomBounds& r) { room_ = r; }
 
-    // Projects a 2D screen pixel onto the horizontal slate plane (y = planeY)
-    std::optional<Vec2> screenToSlateXZ(Vector2 screenPos, double planeY = 0.02625) const;
+    void update(const CameraContext& ctx, const CameraInput& in, double dt);
+    // Jumps straight to the current goal (no transition), e.g. on a new frame.
+    void snap(const CameraContext& ctx);
+
+    const CamPose& pose() const { return pose_; }
+
+    // Exposed for tests / HUD.
+    double yaw() const { return cur_.yaw; }
+    double pitch() const { return cur_.pitch; }
+    double distance() const { return cur_.dist; }
+
+    // Longest distance along (target -> dir) that keeps the eye inside the room.
+    static double clampDistanceToRoom(const Vec3& target, const Vec3& dirUnit, double dist, const RoomBounds& room);
+    // Exponential smoothing factor for a rate over dt (framerate independent).
+    static double dampFactor(double rate, double dt);
+    // Shortest signed angular difference b - a, wrapped to (-pi, pi].
+    static double angleDelta(double a, double b);
 
 private:
-    CameraView view_ = CameraView::CueAimPOV;
-    Camera3D camera_{};
+    struct Polar {
+        Vec3 target{0.0, 0.0, 0.0};
+        double yaw = 0.0;   // Eye sits at target + (-sin yaw cos p, sin p, cos yaw cos p) * dist
+        double pitch = 0.4;
+        double dist = 2.5;
+        double fov = 45.0;
+    };
 
-    // Cue POV user-adjustable height/pitch & distance (RMB drag up/down, W/S zoom)
-    float cueEyeHeightOffset_ = 0.0f; // Added to base eye height (-0.08 .. +0.65 m)
-    float cueBackDist_ = 1.24f;       // Distance behind cue ball (0.90 .. 2.10 m)
+    Polar goalFor(const CameraContext& ctx) const;
+    void applyInput(const CameraInput& in, const CameraContext& ctx);
+    void buildPose(const CameraContext& ctx);
 
-    // Free Orbit parameters
-    float orbitYaw_ = 0.52f;
-    float orbitPitch_ = 0.56f;
-    float orbitDist_ = 3.20f;
-    Vector3 orbitTarget_ = {0.0f, 0.05f, 0.0f};
+    CameraMode mode_ = CameraMode::CueAim;
+    double damping_ = 10.0;
+    double baseFov_ = 45.0;
+    RoomBounds room_{};
 
-    // Cue POV cached steady pose (freezes during shot simulation)
-    bool hasFrozenCuePose_ = false;
-    Vector3 frozenPos_{};
-    Vector3 frozenTarget_{};
+    // User adjustments per mode
+    double cueEye_ = 0.0;      // Extra pitch (rad) in CueAim: crouched (<0) .. standing (>0)
+    double cueDist_ = 1.05;    // CueAim eye distance behind the cue ball
+    double orbitYaw_ = 0.6;
+    double orbitPitch_ = 0.62;
+    double orbitDist_ = 3.4;
+
+    // CueAim holds its pose while a shot runs (steady view of the outcome)
+    bool cueFrozen_ = false;
+    Polar cueFrozenGoal_{};
+
+    Polar cur_{};
+    bool initialised_ = false;
+    CamPose pose_{};
 };
 
 } // namespace snooker::input

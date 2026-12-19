@@ -54,11 +54,14 @@ struct AppSettings {
     // Camera
     float cameraDamping = 10.0f;     // Exponential damping rate (1/s)
     float fieldOfView = 45.0f;
+    int defaultCamera = 0;           // CameraMode at the start of a turn (0 Cue Aim .. 3 Shot Follow)
     // Audio
     bool muted = false;
     float masterVolume = 0.8f;
     // Match defaults
     bool shotClock = false;
+    int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro
+    bool snooker12ft = false;        // WPBSA 12-ft table for Snooker (JOY Q8 9-ft otherwise)
 };
 
 } // namespace snooker::app

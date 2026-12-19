@@ -6,165 +6,155 @@
 namespace snooker::input {
 
 namespace {
-constexpr float kPi = 3.1415926535f;
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kDeg = kPi / 180.0;
+
+Vec3 eyeDirection(double yaw, double pitch) {
+    return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+}
 } // namespace
 
-CameraRig::CameraRig() {
-    camera_.position = {0.0f, 0.45f, 2.5f};
-    camera_.target = {0.0f, 0.03f, 0.0f};
-    camera_.up = {0.0f, 1.0f, 0.0f};
-    camera_.fovy = 44.0f;
-    camera_.projection = CAMERA_PERSPECTIVE;
+const char* cameraModeName(CameraMode m) {
+    switch (m) {
+        case CameraMode::CueAim: return "Cue Aim";
+        case CameraMode::FreeOrbit: return "Free Orbit";
+        case CameraMode::TopDown: return "Top-Down";
+        case CameraMode::ShotFollow: return "Shot Follow";
+    }
+    return "Cue Aim";
 }
 
-void CameraRig::setView(CameraView view) {
-    view_ = view;
-    hasFrozenCuePose_ = false;
+CameraRig::CameraRig() = default;
+
+void CameraRig::setMode(CameraMode m) { mode_ = m; }
+
+void CameraRig::cycleMode() {
+    mode_ = static_cast<CameraMode>((static_cast<int>(mode_) + 1) % 4);
 }
 
-void CameraRig::update(const TableState& state, double aimYaw, double elevationDeg,
-                       bool isSimulating, bool strokeActive, bool uiCapturesMouse, float dt) {
-    if (view_ == CameraView::Overhead) {
-        camera_.position = {0.0f, 5.75f, -0.22f};
-        camera_.target = {0.0f, 0.0f, -0.222f};
-        camera_.up = {0.0f, 0.0f, -1.0f};
-        camera_.fovy = 44.0f;
-        hasFrozenCuePose_ = false;
-        return;
-    }
-
-    camera_.up = {0.0f, 1.0f, 0.0f};
-    camera_.fovy = 45.0f;
-
-    if (view_ == CameraView::FreeOrbit) {
-        hasFrozenCuePose_ = false;
-        if (!uiCapturesMouse && !strokeActive) {
-            if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
-                Vector2 delta = GetMouseDelta();
-                orbitYaw_ += delta.x * 0.0065f;
-                orbitPitch_ = std::clamp(orbitPitch_ + delta.y * 0.0055f, 0.14f, 1.42f);
-            }
-            bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-            float wheel = GetMouseWheelMove();
-            if (ctrl && std::abs(wheel) > 0.001f) {
-                orbitDist_ = std::clamp(orbitDist_ - wheel * 0.25f, 1.1f, 5.4f);
-            }
-            if (IsKeyDown(KEY_EQUAL) || IsKeyDown(KEY_KP_ADD)) {
-                orbitDist_ = std::clamp(orbitDist_ - 1.8f * dt, 1.1f, 5.4f);
-            }
-            if (IsKeyDown(KEY_MINUS) || IsKeyDown(KEY_KP_SUBTRACT)) {
-                orbitDist_ = std::clamp(orbitDist_ + 1.8f * dt, 1.1f, 5.4f);
-            }
-            if (!IsKeyDown(KEY_LEFT_ALT) && !IsKeyDown(KEY_RIGHT_ALT)) {
-                float panSpeed = 1.4f * dt;
-                float sinY = std::sin(orbitYaw_);
-                float cosY = std::cos(orbitYaw_);
-                if (IsKeyDown(KEY_W)) { orbitTarget_.x -= sinY * panSpeed; orbitTarget_.z -= cosY * panSpeed; }
-                if (IsKeyDown(KEY_S)) { orbitTarget_.x += sinY * panSpeed; orbitTarget_.z += cosY * panSpeed; }
-                if (IsKeyDown(KEY_A)) { orbitTarget_.x -= cosY * panSpeed; orbitTarget_.z += sinY * panSpeed; }
-                if (IsKeyDown(KEY_D)) { orbitTarget_.x += cosY * panSpeed; orbitTarget_.z -= sinY * panSpeed; }
-                orbitTarget_.x = std::clamp(orbitTarget_.x, -1.1f, 1.1f);
-                orbitTarget_.z = std::clamp(orbitTarget_.z, -2.0f, 2.0f);
-            }
-        }
-
-        float horiz = orbitDist_ * std::cos(orbitPitch_);
-        camera_.position = {
-            orbitTarget_.x + horiz * std::sin(orbitYaw_),
-            orbitTarget_.y + orbitDist_ * std::sin(orbitPitch_),
-            orbitTarget_.z + horiz * std::cos(orbitYaw_)
-        };
-        camera_.target = orbitTarget_;
-        return;
-    }
-
-    // -----------------------------------------------------------------------
-    // View == CueAimPOV: Clear, unobstructed sightline even near rails or at high elevation!
-    // -----------------------------------------------------------------------
-    if (isSimulating && hasFrozenCuePose_) {
-        camera_.position = frozenPos_;
-        camera_.target = frozenTarget_;
-        return;
-    }
-
-    // Allow player to smoothly raise/lower head height (RMB drag up/down) and zoom back/in (W/S)
-    if (!uiCapturesMouse && !strokeActive) {
-        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
-            Vector2 delta = GetMouseDelta();
-            // Dragging mouse down raises camera view taller to inspect the pot; up crouches lower
-            cueEyeHeightOffset_ = std::clamp(cueEyeHeightOffset_ + delta.y * 0.0028f, -0.06f, 0.72f);
-        }
-        bool altDown = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
-        if (!altDown) {
-            if (IsKeyDown(KEY_W)) cueBackDist_ = std::clamp(cueBackDist_ - 1.1f * dt, 0.88f, 2.15f);
-            if (IsKeyDown(KEY_S)) cueBackDist_ = std::clamp(cueBackDist_ + 1.1f * dt, 0.88f, 2.15f);
-            // Reset Cue POV height & zoom to default with Home or Tab
-            if (IsKeyPressed(KEY_HOME)) {
-                cueEyeHeightOffset_ = 0.0f;
-                cueBackDist_ = 1.24f;
-            }
-        }
-    }
-
-    const auto& cue = state.cueBall();
-    const float cx = static_cast<float>(cue.pos.x);
-    const float cy = static_cast<float>(cue.pos.y);
-    const float cz = static_cast<float>(cue.pos.z);
-
-    const float dirX = static_cast<float>(std::sin(aimYaw));
-    const float dirZ = static_cast<float>(-std::cos(aimYaw));
-
-    const float elevRad = static_cast<float>(std::clamp(elevationDeg, 0.0, 60.0) * (kPi / 180.0));
-    const float elevFactor = static_cast<float>(std::clamp(elevationDeg / 60.0, 0.0, 1.0));
-
-    // Step slightly back when cue is steeply elevated so the player sees the cue ball AND distant pot clearly
-    const float backDist = cueBackDist_ + 0.30f * elevFactor;
-
-    // CRITICAL FIX: Compute the exact height of the elevated cue shaft at camera distance (up to cue length 1.45 m)
-    // and ensure the camera eye ALWAYS sits comfortably ABOVE the cue shaft (+0.22 m clearance) so the
-    // cue butt NEVER blocks the lens when near a side cushion or at high elevation!
-    const float cueLenAtCam = std::min(backDist, 1.35f);
-    const float cueShaftYAtCam = cy + cueLenAtCam * std::sin(elevRad);
-    const float baseEyeY = cy + 0.34f + cueEyeHeightOffset_;
-    const float minClearEyeY = cueShaftYAtCam + 0.22f;
-    const float eyeY = std::clamp(std::max(baseEyeY, minClearEyeY), cy + 0.22f, 1.65f);
-
-    // Clamp camera inside the Classic Snooker Club room walls so side-rail shots never clip through walls
-    float camX = std::clamp(cx - dirX * backDist, -3.55f, 3.55f);
-    float camZ = std::clamp(cz - dirZ * backDist, -4.45f, 4.45f);
-
-    // Look well down the shot line (1.50 m ahead of cue ball) so both the cue ball AND target pocket stay framed
-    const float lookAhead = 1.50f;
-    Vector3 desiredPos{camX, eyeY, camZ};
-    Vector3 desiredTarget{cx + dirX * lookAhead, cy + 0.015f, cz + dirZ * lookAhead};
-
-    if (!hasFrozenCuePose_) {
-        camera_.position = desiredPos;
-        camera_.target = desiredTarget;
-        hasFrozenCuePose_ = true;
-    } else {
-        float alpha = std::clamp(1.0f - std::exp(-24.0f * dt), 0.0f, 1.0f);
-        camera_.position.x += (desiredPos.x - camera_.position.x) * alpha;
-        camera_.position.y += (desiredPos.y - camera_.position.y) * alpha;
-        camera_.position.z += (desiredPos.z - camera_.position.z) * alpha;
-        camera_.target.x += (desiredTarget.x - camera_.target.x) * alpha;
-        camera_.target.y += (desiredTarget.y - camera_.target.y) * alpha;
-        camera_.target.z += (desiredTarget.z - camera_.target.z) * alpha;
-    }
-
-    frozenPos_ = camera_.position;
-    frozenTarget_ = camera_.target;
+double CameraRig::dampFactor(double rate, double dt) {
+    if (rate <= 0.0) return 1.0;
+    return 1.0 - std::exp(-rate * std::max(dt, 0.0));
 }
 
-std::optional<Vec2> CameraRig::screenToSlateXZ(Vector2 screenPos, double planeY) const {
-    Ray ray = GetScreenToWorldRay(screenPos, camera_);
-    if (std::abs(ray.direction.y) < 1e-6f) return std::nullopt;
-    float t = (static_cast<float>(planeY) - ray.position.y) / ray.direction.y;
-    if (t <= 0.0f) return std::nullopt;
-    return Vec2{
-        static_cast<double>(ray.position.x + ray.direction.x * t),
-        static_cast<double>(ray.position.z + ray.direction.z * t)
+double CameraRig::angleDelta(double a, double b) {
+    double d = std::fmod(b - a + kPi, 2.0 * kPi);
+    if (d < 0.0) d += 2.0 * kPi;
+    return d - kPi;
+}
+
+double CameraRig::clampDistanceToRoom(const Vec3& target, const Vec3& dir, double dist, const RoomBounds& room) {
+    constexpr double kMargin = 0.05;
+    double tExit = dist;
+    auto axis = [&](double p, double d, double lo, double hi) {
+        if (d > 1e-9) tExit = std::min(tExit, (hi - kMargin - p) / d);
+        else if (d < -1e-9) tExit = std::min(tExit, (lo + kMargin - p) / d);
     };
+    axis(target.x, dir.x, -room.halfX, room.halfX);
+    axis(target.y, dir.y, room.floorY, room.ceilingY);
+    axis(target.z, dir.z, -room.halfZ, room.halfZ);
+    return std::clamp(tExit, 0.1, std::max(dist, 0.1));
+}
+
+CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
+    Polar g{};
+    g.fov = baseFov_;
+    switch (mode_) {
+        case CameraMode::CueAim: {
+            if (cueFrozen_) return cueFrozenGoal_;
+            const Vec3 dir{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
+            g.target = ctx.cueBall + dir * 0.32;
+            g.target.y = 0.03;
+            g.yaw = ctx.aimYaw;
+            g.pitch = std::clamp(0.16 + ctx.elevationDeg * kDeg * 0.6 + cueEye_, 0.04, 1.25);
+            g.dist = cueDist_;
+            break;
+        }
+        case CameraMode::FreeOrbit:
+            g.target = {0.0, 0.0, 0.0};
+            g.yaw = orbitYaw_;
+            g.pitch = orbitPitch_;
+            g.dist = orbitDist_;
+            break;
+        case CameraMode::TopDown: {
+            // Table length across the screen; fit both extents with a small margin.
+            g.target = {0.0, 0.0, 0.0};
+            g.yaw = kPi * 0.5;
+            g.pitch = 89.0 * kDeg;
+            const double tanH = std::tan(baseFov_ * kDeg * 0.5);
+            const double aspect = std::max(ctx.aspect, 0.2);
+            g.dist = std::max(ctx.tableHalfLength * 1.08 / (tanH * aspect), ctx.tableHalfWidth * 1.14 / tanH);
+            break;
+        }
+        case CameraMode::ShotFollow: {
+            const Vec3 focus = ctx.anyMoving ? ctx.cueBall * 0.3 + ctx.motionFocus * 0.7 : ctx.cueBall;
+            g.target = {focus.x, 0.02, focus.z};
+            g.yaw = initialised_ ? cur_.yaw : ctx.aimYaw;
+            g.pitch = 0.66;
+            g.dist = 1.9;
+            break;
+        }
+    }
+    return g;
+}
+
+void CameraRig::applyInput(const CameraInput& in, const CameraContext& ctx) {
+    (void)ctx;
+    switch (mode_) {
+        case CameraMode::CueAim:
+            cueEye_ = std::clamp(cueEye_ + in.dragDy * 0.004, -0.12, 0.90);
+            cueDist_ = std::clamp(cueDist_ * std::pow(0.9, in.zoom), 0.45, 2.4);
+            break;
+        case CameraMode::FreeOrbit:
+            orbitYaw_ += in.dragDx * 0.005;
+            orbitPitch_ = std::clamp(orbitPitch_ + in.dragDy * 0.004, 0.08, 1.50);
+            orbitDist_ = std::clamp(orbitDist_ * std::pow(0.9, in.zoom), 0.6, 7.0);
+            break;
+        case CameraMode::TopDown:
+        case CameraMode::ShotFollow:
+            break;
+    }
+}
+
+void CameraRig::buildPose(const CameraContext& ctx) {
+    (void)ctx;
+    const Vec3 dir = eyeDirection(cur_.yaw, cur_.pitch);
+    const double d = clampDistanceToRoom(cur_.target, dir, cur_.dist, room_);
+    pose_.target = cur_.target;
+    pose_.position = cur_.target + dir * d;
+    pose_.fovyDeg = cur_.fov;
+    // Near-vertical views use the horizontal forward as "up" so the basis never degenerates.
+    pose_.up = cur_.pitch > 1.45 ? Vec3{std::sin(cur_.yaw), 0.0, -std::cos(cur_.yaw)} : Vec3{0.0, 1.0, 0.0};
+}
+
+void CameraRig::snap(const CameraContext& ctx) {
+    cur_ = goalFor(ctx);
+    initialised_ = true;
+    buildPose(ctx);
+}
+
+void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double dt) {
+    // CueAim keeps a steady view of the outcome while the shot runs.
+    if (ctx.simulating && !cueFrozen_ && mode_ == CameraMode::CueAim) {
+        cueFrozenGoal_ = goalFor(ctx);
+        cueFrozen_ = true;
+    } else if (!ctx.simulating) {
+        cueFrozen_ = false;
+    }
+    applyInput(in, ctx);
+    if (!initialised_) {
+        snap(ctx);
+        return;
+    }
+    const Polar g = goalFor(ctx);
+    const double rate = mode_ == CameraMode::ShotFollow ? std::min(damping_, 4.0) : damping_;
+    const double f = dampFactor(rate, dt);
+    cur_.target += (g.target - cur_.target) * f;
+    cur_.yaw += angleDelta(cur_.yaw, g.yaw) * f;
+    cur_.pitch += (g.pitch - cur_.pitch) * f;
+    cur_.dist += (g.dist - cur_.dist) * f;
+    cur_.fov += (g.fov - cur_.fov) * f;
+    buildPose(ctx);
 }
 
 } // namespace snooker::input

@@ -1,7 +1,5 @@
 #include "app/input/stroke_controller.hpp"
 
-#include <raylib.h>
-
 #include <algorithm>
 #include <cmath>
 
@@ -9,13 +7,19 @@ namespace snooker::input {
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kMaxPullBack = 0.36;          // 36 cm full backswing
-constexpr double kMinPullBackToShoot = 0.022;  // Must pull back at least 2.2 cm to arm shot
-constexpr double kVelWindowSec = 0.045;        // 45 ms rolling velocity capture window
+constexpr double kDeg = kPi / 180.0;
+constexpr double kMouseAimRadPerPixel = 0.0022;
+constexpr double kArrowAimDegPerSec = 1.5;
+constexpr double kArrowElevDegPerSec = 12.0;
+constexpr double kScrollElevDeg = 1.0;
+constexpr double kSpinPerSec = 1.2;
+constexpr double kMaxTipOffset = 0.75;
+constexpr double kMaxElevationDeg = 60.0;
+constexpr double kPushGain = 4.0; // Virtual cue speed -> tip speed (mouse travel is short)
 } // namespace
 
-void StrokeController::resetForNewTurn(const TableState& /*state*/, double defaultYaw) {
-    aimYaw_ = defaultYaw;
+void StrokeController::resetForNewTurn(double defaultYaw) {
+    setAimYaw(defaultYaw);
     manualElevationDeg_ = 0.0;
     tipOffsetX_ = 0.0;
     tipOffsetY_ = 0.0;
@@ -23,242 +27,178 @@ void StrokeController::resetForNewTurn(const TableState& /*state*/, double defau
 }
 
 void StrokeController::cancelStroke() {
-    strokeActive_ = false;
-    strokeViaSpaceToggle_ = false;
-    pullBackMeters_ = 0.0;
-    maxPullBackReached_ = 0.0;
-    normalizedPowerPreview_ = 0.0;
-    velHistory_.clear();
+    armed_ = false;
+    viaSpace_ = false;
+    pullBack_ = 0.0;
+    maxPull_ = 0.0;
+    velCount_ = 0;
+    velHead_ = 0;
 }
 
-void StrokeController::clampTipOffset() {
-    double r = std::sqrt(tipOffsetX_ * tipOffsetX_ + tipOffsetY_ * tipOffsetY_);
-    if (r > 0.75) {
-        tipOffsetX_ *= 0.75 / r;
-        tipOffsetY_ *= 0.75 / r;
-    }
+void StrokeController::setAimYaw(double yaw) {
+    aimYaw_ = std::remainder(yaw, 2.0 * kPi);
+}
+
+void StrokeController::setAimTowards(const Vec2& cueBall, const Vec2& point) {
+    const double dx = point.x - cueBall.x, dz = point.z - cueBall.z;
+    if (dx * dx + dz * dz < 1e-10) return;
+    setAimYaw(std::atan2(dx, -dz));
+}
+
+void StrokeController::setManualElevationDeg(double deg) {
+    manualElevationDeg_ = std::clamp(deg, 0.0, kMaxElevationDeg);
 }
 
 void StrokeController::setTipOffset(double ox, double oy) {
     tipOffsetX_ = ox;
     tipOffsetY_ = oy;
-    clampTipOffset();
+    const double r = std::sqrt(ox * ox + oy * oy);
+    if (r > kMaxTipOffset) {
+        tipOffsetX_ *= kMaxTipOffset / r;
+        tipOffsetY_ *= kMaxTipOffset / r;
+    }
 }
 
-std::optional<ShotInput> StrokeController::update(
-    const TableState& state, const TableGeometry& geom,
-    CameraView activeView, const app::AppSettings& settings,
-    bool canAimAndShoot, bool uiCapturesMouse, bool uiCapturesKeyboard, float dt) {
+double StrokeController::pullReleaseSpeed(double pull, double maxSpeed) {
+    const double p = std::clamp(pull / kMaxPullBack, 0.0, 1.0);
+    // Gentle low end for touch shots, full power at the end of the backswing.
+    return 0.12 + (maxSpeed - 0.12) * std::pow(p, 1.5);
+}
 
-    elapsedTime_ += static_cast<double>(dt);
-    const double safeDt = std::max(static_cast<double>(dt), 1e-4);
+double StrokeController::powerPreview() const {
+    if (style_ == app::StrokeStyle::PullBackRelease)
+        return armed_ ? pullReleaseSpeed(pullBack_, maxCueSpeed_) / maxCueSpeed_ : 0.0;
+    return std::clamp(pullBack_ / kMaxPullBack, 0.0, 1.0);
+}
 
-    if (!canAimAndShoot) {
-        cancelStroke();
+void StrokeController::pushVelocitySample(double v) {
+    vel_[static_cast<std::size_t>(velHead_)] = v;
+    velHead_ = (velHead_ + 1) % static_cast<int>(vel_.size());
+    velCount_ = std::min(velCount_ + 1, static_cast<int>(vel_.size()));
+}
+
+double StrokeController::recentForwardSpeed() const {
+    const int n = std::min(velCount_, 3);
+    if (n == 0) return 0.0;
+    double sum = 0.0, peak = 0.0;
+    for (int i = 1; i <= n; ++i) {
+        const int idx = (velHead_ - i + static_cast<int>(vel_.size())) % static_cast<int>(vel_.size());
+        const double v = vel_[static_cast<std::size_t>(idx)];
+        sum += v;
+        peak = std::max(peak, v);
+    }
+    return std::max(0.0, 0.6 * (sum / n) + 0.4 * peak);
+}
+
+ShotInput StrokeController::makeShot(double speed) const {
+    ShotInput s{};
+    s.aimYaw = aimYaw_;
+    s.elevationDeg = effectiveElevationDeg_;
+    s.cueSpeed = std::clamp(speed, 0.05, maxCueSpeed_);
+    s.tipOffsetX = tipOffsetX_;
+    s.tipOffsetY = tipOffsetY_;
+    return s;
+}
+
+StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSettings& settings,
+                                      const TableState& state, const TableGeometry& geom, bool canShoot,
+                                      double dt) {
+    StrokeResult out{};
+    const double step = std::max(dt, 1e-4);
+    maxCueSpeed_ = geom.spec().maxCueSpeed;
+    if (!armed_) style_ = settings.stroke; // The style never changes mid-stroke
+
+    auto refreshElevation = [&]() {
         minAutoElevationDeg_ = geom.computeMinCueElevationDeg(state, aimYaw_);
         effectiveElevationDeg_ = std::max(manualElevationDeg_, minAutoElevationDeg_);
-        return std::nullopt;
-    }
+    };
 
-    const bool shiftDown = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-    const bool ctrlDown  = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
-    const bool altDown   = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
-
-    // -----------------------------------------------------------------------
-    // 1. LIVE MICRO-ADJUSTMENTS (ALWAYS ACTIVE — EVEN DURING PULL-BACK PHASE!)
-    // -----------------------------------------------------------------------
-    const double microStepRad = static_cast<double>(settings.microAimStepDeg) * (kPi / 180.0);
-
-    // Scroll Wheel (or Touchpad two-finger scroll):
-    //   Plain scroll  -> micro-adjust aimYaw (even while pulled back!)
-    //   Shift+scroll  -> micro-adjust cue elevation
-    //   (Ctrl+scroll reserved for FreeOrbit zoom)
-    if (!uiCapturesMouse && !ctrlDown) {
-        float wheel = GetMouseWheelMove();
-        if (std::abs(wheel) > 0.001f) {
-            if (shiftDown) {
-                manualElevationDeg_ = std::clamp(manualElevationDeg_ + wheel * 2.0, 0.0, 60.0);
-            } else {
-                aimYaw_ += static_cast<double>(wheel) * microStepRad;
-            }
-        }
-    }
-
-    // Arrow Keys (also active during pull-back for crisp mouse + touchpad micro-adjustments):
-    if (!uiCapturesKeyboard) {
-        // Left/Right tap -> crisp single micro-step; hold -> smooth micro-rotation
-        if (IsKeyPressed(KEY_LEFT))  aimYaw_ -= microStepRad;
-        if (IsKeyPressed(KEY_RIGHT)) aimYaw_ += microStepRad;
-        if (IsKeyDown(KEY_LEFT))     aimYaw_ -= microStepRad * 8.5 * safeDt;
-        if (IsKeyDown(KEY_RIGHT))    aimYaw_ += microStepRad * 8.5 * safeDt;
-
-        // Up/Down -> cue elevation
-        if (IsKeyPressed(KEY_UP))    manualElevationDeg_ = std::clamp(manualElevationDeg_ + 1.5, 0.0, 60.0);
-        if (IsKeyPressed(KEY_DOWN))  manualElevationDeg_ = std::clamp(manualElevationDeg_ - 1.5, 0.0, 60.0);
-        if (IsKeyDown(KEY_UP))       manualElevationDeg_ = std::clamp(manualElevationDeg_ + 18.0 * safeDt, 0.0, 60.0);
-        if (IsKeyDown(KEY_DOWN))     manualElevationDeg_ = std::clamp(manualElevationDeg_ - 18.0 * safeDt, 0.0, 60.0);
-
-        // Alt + WASD -> keyboard/touchpad-friendly tip spin nudges; Alt+X resets spin
-        if (altDown) {
-            const double spinSpeed = 1.2 * safeDt;
-            if (IsKeyDown(KEY_W)) tipOffsetY_ += spinSpeed;
-            if (IsKeyDown(KEY_S)) tipOffsetY_ -= spinSpeed;
-            if (IsKeyDown(KEY_D)) tipOffsetX_ += spinSpeed;
-            if (IsKeyDown(KEY_A)) tipOffsetX_ -= spinSpeed;
-            if (IsKeyPressed(KEY_X)) resetTipOffset();
-            clampTipOffset();
-        }
-    }
-
-    // Recompute auto-elevation clearance for current aimYaw
-    minAutoElevationDeg_ = geom.computeMinCueElevationDeg(state, aimYaw_);
-    if (manualElevationDeg_ < minAutoElevationDeg_) {
-        effectiveElevationDeg_ = minAutoElevationDeg_;
-    } else {
-        effectiveElevationDeg_ = manualElevationDeg_;
-    }
-
-    // -----------------------------------------------------------------------
-    // 2. STROKE ENTRY & CANCELLATION (Mouse Hold LMB + Touchpad Space Toggle)
-    // -----------------------------------------------------------------------
-    if (!uiCapturesKeyboard && IsKeyPressed(KEY_SPACE)) {
-        if (!strokeActive_) {
-            strokeActive_ = true;
-            strokeViaSpaceToggle_ = true;
-            pullBackMeters_ = 0.0;
-            maxPullBackReached_ = 0.0;
-            velHistory_.clear();
-        } else {
-            cancelStroke();
-            return std::nullopt;
-        }
-    }
-
-    if (!strokeActive_ && !uiCapturesMouse && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        strokeActive_ = true;
-        strokeViaSpaceToggle_ = false;
-        pullBackMeters_ = 0.0;
-        maxPullBackReached_ = 0.0;
-        velHistory_.clear();
-    }
-
-    // Right-click or Esc always cancels an armed stroke cleanly
-    if (strokeActive_ && (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) || IsKeyPressed(KEY_ESCAPE))) {
+    if (!canShoot) {
         cancelStroke();
-        return std::nullopt;
+        refreshElevation();
+        return out;
     }
 
-    // -----------------------------------------------------------------------
-    // 3. COARSE MOUSE AIMING (When not currently in Stroke Mode)
-    // -----------------------------------------------------------------------
-    const Vector2 mouseDelta = GetMouseDelta();
-
-    if (!strokeActive_) {
-        if (!uiCapturesMouse) {
-            // In Cue POV: right-drag OR plain mouse drag (or moving mouse with RMB held) aims smoothly.
-            // To stay super comfortable on laptop touchpads without pointer-lock traps:
-            //   - Right-Click drag always rotates aim smoothly in Cue POV
-            //   - In Cue POV, plain Left-Click enters stroke; drag while holding Shift+hover or
-            //     moving mouse horizontally in Cue POV with RMB rotates aim cleanly.
-            //   - Additionally, let Q / E rotate aim smoothly for effortless touchpad play!
-            const double fineScale = shiftDown ? 0.12 : 1.0;
-            if (activeView == CameraView::CueAimPOV && IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
-                aimYaw_ += static_cast<double>(mouseDelta.x) * 0.0032 * settings.aimSensitivity * fineScale;
-            }
-            if (!uiCapturesKeyboard && !altDown) {
-                const double keyRate = 0.85 * settings.aimSensitivity * fineScale;
-                if (IsKeyDown(KEY_Q) || (activeView == CameraView::CueAimPOV && IsKeyDown(KEY_A))) {
-                    aimYaw_ -= keyRate * safeDt;
-                }
-                if (IsKeyDown(KEY_E) || (activeView == CameraView::CueAimPOV && IsKeyDown(KEY_D))) {
-                    aimYaw_ += keyRate * safeDt;
-                }
-            }
+    // Cancel first, so the same RMB / Esc press is never seen by the camera or the pause drawer.
+    if (in.cancelButton || (armed_ && (in.rmbPressed || in.escPressed))) {
+        if (armed_) {
+            out.consumedRmb = in.rmbPressed;
+            out.consumedEsc = in.escPressed;
         }
-        return std::nullopt;
-    }
-
-    // -----------------------------------------------------------------------
-    // 4. ACTIVE PULL-BACK & PUSH-FORWARD VELOCITY DELIVERY
-    // -----------------------------------------------------------------------
-    // If entered via Hold-LMB and user releases LMB without pushing through -> cancel cleanly
-    if (!strokeViaSpaceToggle_ && !IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
         cancelStroke();
-        return std::nullopt;
+        refreshElevation();
+        return out;
     }
 
-    // Positive mouseDelta.y = mouse pulled DOWN toward user = pulling cue BACK
-    // Negative mouseDelta.y = mouse pushed UP away from user = pushing cue FORWARD to strike
-    const double metersPerPixel = 0.00115 * static_cast<double>(settings.strokeSensitivity);
-    const double dyMeters = static_cast<double>(mouseDelta.y) * metersPerPixel;
-    const double dxPixels = static_cast<double>(mouseDelta.x);
-
-    const double prevPullBack = pullBackMeters_;
-    pullBackMeters_ = std::clamp(pullBackMeters_ + dyMeters, 0.0, kMaxPullBack);
-    maxPullBackReached_ = std::max(maxPullBackReached_, pullBackMeters_);
-
-    // Forward cue velocity sample (positive when pushing forward, i.e., mouseDelta.y < 0)
-    const double forwardVel = (-dyMeters) / safeDt;
-    const double lateralVel = dxPixels / safeDt;
-    velHistory_.push_back(VelSample{elapsedTime_, forwardVel, lateralVel});
-    while (!velHistory_.empty() && (elapsedTime_ - velHistory_.front().time) > kVelWindowSec) {
-        velHistory_.pop_front();
+    // ---- Live micro-adjustments (also while the cue is drawn back) ----
+    const double precision = in.shift ? static_cast<double>(settings.precisionFactor) : 1.0;
+    if (std::abs(in.scroll) > 1e-9) {
+        if (in.shift) setManualElevationDeg(manualElevationDeg_ + in.scroll * kScrollElevDeg);
+        else if (in.scrollAims) setAimYaw(aimYaw_ + in.scroll * static_cast<double>(settings.microAimStepDeg) * kDeg);
     }
+    const double arrow = (in.right ? 1.0 : 0.0) - (in.left ? 1.0 : 0.0);
+    if (arrow != 0.0) setAimYaw(aimYaw_ + arrow * kArrowAimDegPerSec * kDeg * precision * step);
+    const double elev = (in.up ? 1.0 : 0.0) - (in.down ? 1.0 : 0.0);
+    if (elev != 0.0) setManualElevationDeg(manualElevationDeg_ + elev * kArrowElevDegPerSec * step);
+    const double sx = (in.spinRight ? 1.0 : 0.0) - (in.spinLeft ? 1.0 : 0.0);
+    const double sy = (in.spinUp ? 1.0 : 0.0) - (in.spinDown ? 1.0 : 0.0);
+    if (sx != 0.0 || sy != 0.0) setTipOffset(tipOffsetX_ + sx * kSpinPerSec * step, tipOffsetY_ + sy * kSpinPerSec * step);
 
-    // Show intuitive live stroke gauge (tracks backswing depth while drawing back)
-    normalizedPowerPreview_ = std::clamp(pullBackMeters_ / kMaxPullBack, 0.0, 1.0);
+    // Coarse mouse aim only while no stroke is armed (the aim line is locked during the stroke)
+    if (!armed_ && in.mouseAim && !in.lmbDown)
+        setAimYaw(aimYaw_ + in.mouseDx * kMouseAimRadPerPixel * static_cast<double>(settings.aimSensitivity) * precision);
 
-    // Strike triggers when cue crosses forward through zero (impact with cue ball)
-    if (maxPullBackReached_ >= kMinPullBackToShoot && prevPullBack > 0.0 && pullBackMeters_ <= 0.0001) {
-        // Compute smoothed forward velocity from recent delivery window (rejects cheap-mouse spikes)
-        double weightedSum = 0.0;
-        double weightTotal = 0.0;
-        double peakVel = 0.0;
-        double avgLateral = 0.0;
-        int latCount = 0;
+    refreshElevation();
 
-        for (const auto& smp : velHistory_) {
-            if (smp.forwardVel > 0.02) {
-                double age = elapsedTime_ - smp.time;
-                double w = std::max(0.1, 1.0 - age / kVelWindowSec);
-                weightedSum += smp.forwardVel * w;
-                weightTotal += w;
-                peakVel = std::max(peakVel, smp.forwardVel);
-                avgLateral += smp.lateralVel;
-                ++latCount;
-            }
+    // ---- Arm ----
+    if (!armed_) {
+        if (in.lmbPressed) {
+            armed_ = true;
+            viaSpace_ = false;
+        } else if (in.spacePressed) {
+            armed_ = true;
+            viaSpace_ = true;
         }
+        pullBack_ = maxPull_ = 0.0;
+        velCount_ = velHead_ = 0;
+        return out; // The arming frame never moves the cue
+    }
 
-        const double avgForward = (weightTotal > 0.0) ? (weightedSum / weightTotal) : 0.0;
-        // Blend 65% smoothed average + 35% peak for crisp, jitter-free responsiveness
-        const double rawStrokeSpeed = 0.65 * avgForward + 0.35 * peakVel;
+    const double travel = in.mouseDy * kPixelsToMeters * static_cast<double>(settings.strokeSensitivity);
+    const bool released = viaSpace_ ? in.spacePressed : (in.lmbReleased || !in.lmbDown);
 
-        if (rawStrokeSpeed > 0.08) {
-            // Natural snooker touch curve: gentle touch stays delicate, brisk push reaches full power
-            const double scaled = rawStrokeSpeed * 1.45;
-            const double cueSpeed = std::clamp(scaled, 0.16, geom.spec().maxCueSpeed);
-
-            ShotInput shot{};
-            shot.aimYaw = aimYaw_;
-            shot.elevationDeg = effectiveElevationDeg_;
-            shot.cueSpeed = cueSpeed;
-            shot.tipOffsetX = tipOffsetX_;
-            shot.tipOffsetY = tipOffsetY_;
-
-            // Optional Pro Free-Stroke: horizontal delivery drift adds realistic aim/side deviation
-            if (settings.proFreeStroke && latCount > 0) {
-                const double meanLat = avgLateral / static_cast<double>(latCount);
-                const double clampedLat = std::clamp(meanLat * 0.00012, -0.045, 0.045);
-                shot.aimYaw += clampedLat;
-                shot.tipOffsetX = std::clamp(shot.tipOffsetX + clampedLat * 4.0, -0.75, 0.75);
-            }
-
+    if (style_ == app::StrokeStyle::PullBackRelease) {
+        pullBack_ = std::clamp(pullBack_ + travel, 0.0, kMaxPullBack);
+        maxPull_ = std::max(maxPull_, pullBack_);
+        if (released) {
+            if (pullBack_ >= kMinPullToShoot) out.shot = makeShot(pullReleaseSpeed(pullBack_, maxCueSpeed_));
             cancelStroke();
-            return shot;
         }
+        return out;
     }
 
-    return std::nullopt;
+    // Velocity Push-Through
+    const double next = pullBack_ + travel;
+    pushVelocitySample(-travel / step);
+    if (released) {
+        cancelStroke(); // Letting go without striking is a cancel
+        return out;
+    }
+    if (maxPull_ >= kMinPullToShoot && next <= 0.0 && travel < 0.0) {
+        const double v = recentForwardSpeed();
+        if (v >= kMinPushSpeed) {
+            out.shot = makeShot(v * kPushGain);
+            cancelStroke();
+            return out;
+        }
+        // Too gentle: the cue came back to the ball without a stroke. Stay armed.
+        pullBack_ = 0.0;
+        maxPull_ = 0.0;
+        return out;
+    }
+    pullBack_ = std::clamp(next, 0.0, kMaxPullBack);
+    maxPull_ = std::max(maxPull_, pullBack_);
+    return out;
 }
 
 } // namespace snooker::input

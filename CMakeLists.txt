@@ -46,13 +46,31 @@ else()
 endif()
 
 # ---------------------------------------------------------------------------
+# snooker_app_logic: Raylib-free app logic (camera rig, stroke, settings INI,
+# SFX synthesis, window policy) so the unit tests cover it headless
+# ---------------------------------------------------------------------------
+add_library(snooker_app_logic STATIC
+    src/app/input/camera_rig.cpp
+    src/app/input/stroke_controller.cpp
+    src/app/settings_io.cpp
+    src/app/audio/sfx_synth.cpp
+    src/app/window_policy.cpp
+)
+target_link_libraries(snooker_app_logic PUBLIC snooker_core)
+if(MSVC)
+    target_compile_options(snooker_app_logic PRIVATE /W4)
+else()
+    target_compile_options(snooker_app_logic PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---------------------------------------------------------------------------
 # snooker: Windows / Linux OpenGL 3.3 Application (Raylib 5.5 + Dear ImGui)
 # ---------------------------------------------------------------------------
 if(SNOOKER_BUILD_APP)
     set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(BUILD_GAMES OFF CACHE BOOL "" FORCE)
     set(OPENGL_VERSION "3.3" CACHE STRING "" FORCE)
-    set(USE_AUDIO OFF CACHE BOOL "" FORCE)
+    set(USE_AUDIO ON CACHE BOOL "" FORCE) # raudio / miniaudio (no external DLLs)
 
     FetchContent_Declare(
         raylib
@@ -87,8 +105,10 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/cue_renderer.cpp
         src/app/renderer/club_scene.cpp
         src/app/renderer/scene_renderer.cpp
+        src/app/window_manager.cpp
+        src/app/audio/audio_engine.cpp
     )
-    target_link_libraries(snooker PRIVATE snooker_core raylib imgui_lib)
+    target_link_libraries(snooker PRIVATE snooker_app_logic snooker_core raylib imgui_lib)
     target_include_directories(snooker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     if(WIN32)
@@ -120,8 +140,9 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_rules.cpp
         tests/test_heyball_rules.cpp
         tests/test_nineball_rules.cpp
+        tests/test_camera_audio.cpp
     )
-    target_link_libraries(snooker_tests PRIVATE snooker_core Catch2::Catch2WithMain)
+    target_link_libraries(snooker_tests PRIVATE snooker_app_logic snooker_core Catch2::Catch2WithMain)
     include(CTest)
     include(Catch)
     catch_discover_tests(snooker_tests)
