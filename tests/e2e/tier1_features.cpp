@@ -354,7 +354,7 @@ TEST_CASE("T1.1.1 JOY Q8 Heyball and 9-Ball TableSpec exact proportions and phys
     REQUIRE(hey.ballRadius == Approx(0.028575).margin(1e-6));
     REQUIRE(hey.ballMass == Approx(0.170).margin(1e-5));
     REQUIRE(hey.cornerMouthWidth == Approx(0.085).margin(1e-6));
-    REQUIRE(hey.middleMouthWidth == Approx(0.082).margin(1e-6));
+    REQUIRE(hey.middleMouthWidth == Approx(0.088).margin(1e-6));
     REQUIRE(hey.headStringZ == Approx(0.635).margin(1e-6));
     REQUIRE(hey.footSpotZ == Approx(-0.635).margin(1e-6));
 

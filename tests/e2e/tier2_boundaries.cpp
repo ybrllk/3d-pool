@@ -424,7 +424,7 @@ TEST_CASE("T2.2.1 Tight 85 mm corner pocket rejects severe off-center jaw clip w
     REQUIRE(hitJawOrRail);
 }
 
-TEST_CASE("T2.2.2 Tight 82 mm middle pocket pots center-line shot and rejects acute jaw-clip",
+TEST_CASE("T2.2.2 Tight 88 mm middle pocket pots center-line shot and rejects acute jaw-clip",
           "[e2e][tier2][pockets]") {
     const TableGeometry geom(TableSpec::joyQ8Heyball());
     const PhysicsSolver solver(geom);

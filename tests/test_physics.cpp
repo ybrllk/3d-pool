@@ -98,6 +98,14 @@ TEST_CASE("WPBSA Official Table Dimensions and Spots", "[geometry]") {
     REQUIRE(midDist == Approx(spec.middleMouthWidth).margin(0.0005));
 }
 
+TEST_CASE("Heyball table pockets: 85 mm corners, wider 88 mm waist pockets", "[physics][geometry]") {
+    const TableSpec spec = TableSpec::joyQ8Heyball();
+    CHECK(spec.cornerMouthWidth == Approx(0.085));
+    CHECK(spec.middleMouthWidth == Approx(0.088));
+    CHECK(spec.middleMouthWidth > spec.cornerMouthWidth); // Chinese tables open the waist pocket wider
+    CHECK(spec.playLength == Approx(2.540));
+}
+
 TEST_CASE("Straight screw (backspin) shot reverses cue ball after head-on impact", "[physics]") {
     TableGeometry geom(TableSpec::wpbsa12ftSnooker());
     PhysicsSolver solver(geom);
@@ -298,7 +306,7 @@ TEST_CASE("JOY Q8 9-ft dimensions, non-overlapping pocket jaws on all 4 presets,
     REQUIRE(spec.totalHeight == Approx(0.850));
     REQUIRE(spec.ballRadius * 2.0 == Approx(0.05715));
     REQUIRE(spec.cornerMouthWidth == Approx(0.085));
-    REQUIRE(spec.middleMouthWidth == Approx(0.082));
+    REQUIRE(spec.middleMouthWidth == Approx(0.088));
     REQUIRE(spec.headStringZ == Approx(+0.635));
     REQUIRE(spec.footSpotZ == Approx(-0.635));
 
@@ -548,7 +556,7 @@ TEST_CASE("JOY Q8 rounded pocket jaws pocket center-line shots and reject severe
         REQUIRE_FALSE(tel.cueBallPocketed);
     }
 
-    // 2. Side pocket (82 mm) straight center-line shot -> pots cleanly into pocket 3
+    // 2. Side pocket (88 mm) straight center-line shot -> pots cleanly into pocket 3
     {
         const auto& pk = geom.pockets()[3]; // Middle-Right side pocket
         Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z}; // (-1, 0)

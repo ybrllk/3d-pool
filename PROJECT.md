@@ -76,7 +76,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 1 | Fixed-timestep physics + interpolation | `1/240s` accumulator (`dt<=0.05s`) + `pos` lerp & `Quat` slerp rendering | M1, M2, M3 | ORIGINAL_REQUEST Phase 1 |
 | 2 | Swept TOI CCD & zero overlap | Event-driven sphere-sphere/rail/knuckle TOI + interleaved projection passes | M1 | ORIGINAL_REQUEST Phase 1 |
 | 3 | Realistic billiard physics & full English | `0.94–0.96` ball-ball, `0.78–0.85` rail, slide-to-roll cloth, follow/draw/rail-local side/throw/squirt/swerve | M1 | ORIGINAL_REQUEST Phase 1 |
-| 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `82 mm` side rounded jaws, throat walls, back-liner arc, WPA shelf depths (corner drop clear of the jaws; side-pocket hole overlaps the jaw zone, as on a real table), realistic rattle/reject | M1 | ORIGINAL_REQUEST Phase 1 & 2 |
+| 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `88 mm` side rounded jaws, throat walls, back-liner arc, WPA shelf depths (corner drop clear of the jaws; side-pocket hole overlaps the jaw zone, as on a real table), realistic rattle/reject | M1 | ORIGINAL_REQUEST Phase 1 & 2 |
 | 5 | Sleep guards, timeout & zero hot-path allocs | Aligned linear/angular rest thresholds, `35s` shot timeout, `NaN/Inf` guard, pre-reserved vectors/fixed ring buffers, VSync default | M1, M2, M4 | ORIGINAL_REQUEST Phase 1 |
 | 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `2540×1260 mm` play, `2820×1540×850 mm` outer, 6 diamond-faceted gold legs w/ flanged feet & leveling rings | M3 | ORIGINAL_REQUEST Phase 2 |
 | 7 | Espresso apron, black rails, trim & nameplates | Dark mahogany/espresso apron w/ champagne-gold trim & brass cue hooks; satin/gloss black rails w/ gold banding, 18 sight markers & JOY Q8 nameplates | M3 | ORIGINAL_REQUEST Phase 2 |
@@ -112,7 +112,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 - **Phase 0 (Audit & Plan Gate):** Completed and approved (`PROJECT.md`, `TEST_INFRA.md`, `.agents/teamwork/orchestrator_1/phase0_plan.md`).
 - **M1 — Core Physics & JOY Q8 Parametric Geometry (Code & Unit Tests Done):**
   - Updated `src/core/types.hpp` (JOY Q8 / 12-ft `TableSpec` presets, `BallGroup`, `ShotTelemetry` rail masks & zero-realloc `reset()`).
-  - Updated `src/core/table_geometry.hpp/.cpp` (JOY Q8 `2540×1260 mm` + `85/82 mm` rounded pocket jaws/throats/back-arcs, Heyball/9-Ball/Snooker racks, head-string/D/kitchen validation).
+  - Updated `src/core/table_geometry.hpp/.cpp` (JOY Q8 `2540×1260 mm` + `85/88 mm` rounded pocket jaws/throats/back-arcs, Heyball/9-Ball/Snooker racks, head-string/D/kitchen validation).
   - Updated `src/core/physics_solver.hpp/.cpp` (`1/240s` fixed-step swept TOI CCD for ball-ball/rail/knuckle/throat/back-arc/drop, interleaved projection, full English/spin/throw/squirt/swerve, sleep guards, `NaN` sanitizer, `interpolate()`).
   - Expanded `tests/test_physics.cpp` (`18` physics tests + `7` existing Snooker rules tests = **`25/25` Catch2 tests passing in `0.27s`**; `build-linux/snooker` also builds cleanly).
 - **E2E Testing Track (Files Written):**

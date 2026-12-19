@@ -270,7 +270,9 @@ struct TableSpec {
     double cornerKnuckleRadius = 0.040; // 40 mm C1-tangent corner knuckle radius
     double cornerMouthWidth = 0.085;    // 85 mm tight JOY Q8 corner pocket opening
     double middleKnuckleRadius = 0.030; // 30 mm C1-tangent side knuckle radius
-    double middleMouthWidth = 0.082;    // 82 mm tight JOY Q8 side pocket opening
+    // Chinese 8-ball tables measure the mouth as the shortest gap between the cushion noses. Makers
+    // list the waist (side) pocket wider than the corner: 84/86, 85/88 mm. CBSA publishes no figure.
+    double middleMouthWidth = 0.088;    // 88 mm JOY-style waist pocket opening
 
     // Physics parameters
     double gravity = 9.81;
