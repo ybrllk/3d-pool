@@ -441,6 +441,13 @@ TEST_CASE("Pull-Back & Release power grows with the draw", "[stroke]") {
     CHECK(hard.shot->cueSpeed > soft.shot->cueSpeed * 3.0);
     CHECK(hard.shot->cueSpeed <= f.geom.spec().maxCueSpeed);
     CHECK(StrokeController::pullReleaseSpeed(StrokeController::kMaxPullBack, 7.5) == Approx(7.5));
+    // Real speed bands (tip speed, pool max 10.5 m/s): a third of a pull is a slow shot, half is
+    // medium-firm, and break speed needs nearly the full backswing.
+    const double maxPull = StrokeController::kMaxPullBack;
+    CHECK(StrokeController::pullReleaseSpeed(maxPull / 3.0, 10.5) < 0.8);
+    CHECK(StrokeController::pullReleaseSpeed(maxPull * 0.5, 10.5) < 2.2);
+    CHECK(StrokeController::pullReleaseSpeed(maxPull * 0.5, 10.5) > 1.2);
+    CHECK(StrokeController::pullReleaseSpeed(maxPull * 0.8, 10.5) < 6.5);
     // A tiny twitch is not a shot
     auto none = f.pullAndRelease(5);
     CHECK_FALSE(none.shot);

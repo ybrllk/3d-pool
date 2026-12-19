@@ -61,8 +61,10 @@ void StrokeController::setTipOffset(double ox, double oy) {
 
 double StrokeController::pullReleaseSpeed(double pull, double maxSpeed) {
     const double p = std::clamp(pull / kMaxPullBack, 0.0, 1.0);
-    // Gentle low end for touch shots, full power at the end of the backswing.
-    return 0.12 + (maxSpeed - 0.12) * std::pow(p, 1.5);
+    // Most of the backswing covers real playing speeds (ball speed ~1.3x the tip speed): a third
+    // of a pull is a slow roll, half is a medium-firm shot, and only the last fifth reaches power
+    // and break speeds. The old p^1.5 curve made half a pull a power shot.
+    return 0.12 + (maxSpeed - 0.12) * std::pow(p, 2.5);
 }
 
 double StrokeController::powerPreview() const {
