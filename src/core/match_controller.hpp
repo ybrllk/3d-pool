@@ -8,6 +8,7 @@
 #include "core/types.hpp"
 
 #include <array>
+#include <future>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +36,9 @@ public:
     static constexpr int kAIPlayer = 1;                 // In VsAI the human is player 0
 
     MatchController();
+    ~MatchController();
+    MatchController(const MatchController&) = delete;
+    MatchController& operator=(const MatchController&) = delete;
 
     // --- Lifecycle ---
     void startMatch(const MatchConfig& config);
@@ -100,6 +104,13 @@ private:
     std::unique_ptr<PhysicsSolver> physics_;
     std::unique_ptr<IRuleset> ruleset_;
     AIPlayer ai_;
+    struct AIPlanResult {
+        ShotInput shot{};
+        AIPlayer ai;
+    };
+    std::future<AIPlanResult> aiPlan_;
+    void startAIPlan();
+    void cancelAIPlan();
     ReplayRecorder replay_;
 
     TableState table_{};

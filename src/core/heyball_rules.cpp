@@ -103,18 +103,21 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
             foul(std::string("Wrong ball first (") +
                  (fb.group == BallGroup::Eight ? "8-ball" : groupName(fb.group)) + ")");
         }
-        const bool anyObjectPotted = eightPotted || !pottedGroupBalls.empty();
-        if (!anyObjectPotted && !tel.cushionHitAfterFirstContact) {
+        // Only a legal pot excuses the rail requirement: own group (or any group ball on an open
+        // table). Potting an opponent ball or the 8 does not.
+        bool legalPot = false;
+        for (int id : pottedGroupBalls) {
+            if (!groupsAssigned || table.balls[id].group == myGroup) legalPot = true;
+        }
+        if (!legalPot && !tel.cushionHitAfterFirstContact) {
             foul("No rail after contact");
         }
     }
 
-    bool illegalBreak = false;
     if (breakShot) {
         const int rails = pool::countBits(tel.objectBallsHitRailMask);
         const bool anyPot = eightPotted || !pottedGroupBalls.empty();
         if (!anyPot && rails < 4) {
-            illegalBreak = true;
             foul("Illegal break - fewer than 4 balls reached a rail");
         }
     }
@@ -147,7 +150,7 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
     // --- Fouls -------------------------------------------------------------------------
     if (!foulReason.empty()) {
         // Kitchen ball in hand after any break foul; anywhere otherwise.
-        const bool kitchen = breakShot && (tel.cueBallPocketed || illegalBreak);
+        const bool kitchen = breakShot; // Every break foul: ball in hand behind the head string
         pool::awardBallInHand(geom_, rules, table, foulReason, kitchen);
         return;
     }
@@ -190,8 +193,9 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
 }
 
 void HeyballRules::applyTimeFoul(RulesState& rules, TableState& table) const {
-    rules.isBreakShot = false;
-    pool::awardBallInHand(geom_, rules, table, "Shot clock expired", false);
+    // No shot was played: an unbroken rack stays unbroken, so the incoming player breaks from
+    // the kitchen; otherwise ball in hand anywhere.
+    pool::awardBallInHand(geom_, rules, table, "Shot clock expired", rules.isBreakShot);
 }
 
 std::vector<int> HeyballRules::legalTargets(const RulesState& rules, const TableState& table) const {

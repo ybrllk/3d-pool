@@ -243,3 +243,71 @@ TEST_CASE("Free Practice undo restores the exact pre-shot table", "[match]") {
     REQUIRE(mc.table().cueBall().pos.x == beforePos.x);
     REQUIRE(mc.table().cueBall().pos.z == beforePos.z);
 }
+
+TEST_CASE("Free Practice undo twice then retry replays the earlier shot on the same timeline",
+          "[match]") {
+    MatchController mc;
+    MatchConfig cfg{};
+    cfg.ruleset = GameRulesetType::Heyball;
+    cfg.playMode = PlayMode::FreePractice;
+    mc.startMatch(cfg);
+    REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(true, false, mc.table())));
+    auto settle = [&] {
+        for (int i = 0; i < 4000 && mc.phase() == TurnPhase::Simulating; ++i) mc.update(1.0 / 60.0);
+    };
+
+    ShotInput first{};
+    first.aimYaw = 0.0;
+    first.cueSpeed = 4.0;
+    REQUIRE(mc.executeShot(first));
+    settle();
+    const TableState afterFirst = mc.table();
+
+    ShotInput second{};
+    second.aimYaw = 1.2;
+    second.cueSpeed = 1.0;
+    if (mc.phase() != TurnPhase::Aiming) {
+        REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(false, false, mc.table())));
+    }
+    REQUIRE(mc.executeShot(second));
+    settle();
+
+    REQUIRE(mc.undoPracticeShot());
+    REQUIRE(mc.undoPracticeShot());
+    REQUIRE(mc.retryPracticeShot()); // Must replay `first`, not jump forward to `second`
+    settle();
+    for (std::size_t i = 0; i < afterFirst.balls.size(); ++i) {
+        REQUIRE(mc.table().balls[i].pos.x == afterFirst.balls[i].pos.x);
+        REQUIRE(mc.table().balls[i].pos.z == afterFirst.balls[i].pos.z);
+    }
+}
+
+TEST_CASE("Snooker shot-clock foul resets ball on to red and offers the foul decision",
+          "[rules][snooker]") {
+    TableGeometry geom(TableSpec::joyQ8Snooker());
+    auto ruleset = makeRuleset(GameRulesetType::Snooker, geom);
+    RulesState rules{};
+    TableState table{};
+    ruleset->startFrame(rules, table, 0, 1, false);
+    rules.phase = TurnPhase::Aiming;
+    ruleset->onControllerEdit(rules, table);
+
+    // Player 1 pots a red: a colour is now on.
+    ruleset->prepareShot(rules, table);
+    table.balls[kFirstRedId].pocketed = true;
+    ShotTelemetry t{};
+    t.firstHitBallId = kFirstRedId;
+    t.pocketedBallIds = {kFirstRedId};
+    ruleset->evaluateShot(rules, table, t);
+    REQUIRE(rules.snooker.ballOn == BallOnType::AnyColor);
+    REQUIRE(rules.activePlayer == 0);
+
+    ruleset->applyTimeFoul(rules, table);
+    REQUIRE(rules.lastFoul.occurred);
+    REQUIRE(rules.lastFoul.penaltyPoints == 7); // Colour on: max(4, black) is charged
+    REQUIRE(rules.scores[1] == 7);
+    REQUIRE(rules.activePlayer == 1);
+    REQUIRE(rules.phase == TurnPhase::FoulDecision);
+    REQUIRE(rules.snooker.ballOn == BallOnType::Red);
+    REQUIRE_FALSE(rules.lastFoul.replayAvailable);
+}

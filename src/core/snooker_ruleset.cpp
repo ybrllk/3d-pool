@@ -16,6 +16,8 @@ void SnookerRuleset::sync(RulesState& rules) {
     rules.lastFoul.penaltyPoints = f.lastFoul.penaltyPoints;
     rules.lastFoul.offender = f.lastFoul.occurred ? f.lastFoul.offenderPlayer : -1;
     rules.lastFoul.reason = f.lastFoul.reason;
+    rules.lastFoul.replayAvailable = f.lastFoul.occurred && f.lastFoul.isMissEligible;
+    rules.lastFoul.freeBallAvailable = f.lastFoul.occurred && f.lastFoul.freeBallAvailable;
 }
 
 void SnookerRuleset::startFrame(RulesState& rules, TableState& table, int breaker, uint64_t,
@@ -48,22 +50,17 @@ void SnookerRuleset::evaluateShot(RulesState& rules, TableState& table,
 }
 
 void SnookerRuleset::applyTimeFoul(RulesState& rules, TableState& table) const {
+    engine_.applyTimeFoul(rules.snooker, table);
+    sync(rules);
+}
+
+void SnookerRuleset::onControllerEdit(RulesState& rules, const TableState& table) const {
     FrameState& f = rules.snooker;
-    const int offender = f.activePlayer;
-    const int opponent = 1 - offender;
-    const int penalty = std::max(4, engine_.currentBallOnValue(f));
-    f.scores[opponent] += penalty;
-    f.currentBreak = 0;
-    f.lastFoul = FoulInfo{};
-    f.lastFoul.occurred = true;
-    f.lastFoul.penaltyPoints = penalty;
-    f.lastFoul.reason = "Foul: Shot clock expired";
-    f.lastFoul.offenderPlayer = offender;
-    f.activePlayer = opponent;
-    if (f.phase != TurnPhase::PlaceCueInD) f.phase = TurnPhase::Aiming;
-    engine_.updatePreShotState(f, table);
-    f.statusBanner = "Shot clock expired (+" + std::to_string(penalty) + " pts to P" +
-                     std::to_string(opponent + 1) + ")";
+    f.phase = rules.phase;
+    f.activePlayer = rules.activePlayer;
+    f.isBreakOffShot = rules.isBreakShot;
+    f.frameWinner = rules.frameWinner;
+    if (f.phase == TurnPhase::Aiming) engine_.updatePreShotState(f, table); // touching / snookered
     sync(rules);
 }
 

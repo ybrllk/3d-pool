@@ -7,8 +7,11 @@ namespace snooker {
 
 MatchController::MatchController() { startMatch(MatchConfig{}); }
 
+MatchController::~MatchController() { cancelAIPlan(); }
+
 void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) {
     // Physics and rules hold references to the geometry, so rebuild all three together.
+    cancelAIPlan(); // A pending AI plan reads the old ruleset/physics
     ruleset_.reset();
     physics_.reset();
     geometry_ = std::make_unique<TableGeometry>(spec);
@@ -32,6 +35,7 @@ uint64_t MatchController::rackSeed() const {
 }
 
 void MatchController::beginFrame() {
+    cancelAIPlan();
     rules_ = RulesState{};
     rules_.shotClock.enabled = config_.shotClockEnabled && !isPractice();
     rules_.shotClock.limitSeconds = std::max(1.0, config_.shotClockSeconds);
@@ -61,6 +65,7 @@ void MatchController::restartFrame() { beginFrame(); }
 
 void MatchController::concedeFrame() {
     if (isPractice() || isFrameEndPhase(rules_.phase) || rules_.phase == TurnPhase::Simulating) return;
+    cancelAIPlan();
     rules_.frameWinner = 1 - rules_.activePlayer;
     rules_.phase = TurnPhase::FrameOver;
     rules_.statusBanner = config_.playerNames[rules_.activePlayer] + " conceded the frame";
@@ -108,11 +113,7 @@ bool MatchController::confirmCueBallPlacement() {
     const auto& cue = table_.cueBall();
     if (!cue.inTable || cue.pocketed || !isCuePlacementValid({cue.pos.x, cue.pos.z})) return false;
     rules_.phase = TurnPhase::Aiming;
-    if (rules_.ruleset == GameRulesetType::Snooker) {
-        rules_.snooker.phase = TurnPhase::Aiming;
-        ruleset_->prepareShot(rules_, table_); // Refresh touching-ball / snookered state
-        rules_.phase = TurnPhase::Aiming;
-    }
+    ruleset_->onControllerEdit(rules_, table_); // e.g. refresh touching-ball / snookered state
     aiTimer_ = 0.0;
     return true;
 }
@@ -148,7 +149,7 @@ bool MatchController::executeShot(const ShotInput& shot) {
     replay_.beginShot(table_);
     physics_->applyCueStrike(table_, shot, &telemetry_.events);
     rules_.phase = TurnPhase::Simulating;
-    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Simulating;
+    ruleset_->onControllerEdit(rules_, table_);
     accumulator_ = 0.0;
     shotTime_ = 0.0;
     stepsSinceRecord_ = 0;
@@ -220,7 +221,7 @@ void MatchController::afterRulesChange() {
             }
         }
         rules_.activePlayer = 0;
-        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.activePlayer = 0;
+        ruleset_->onControllerEdit(rules_, table_);
     }
 
     if (rules_.phase == TurnPhase::FrameOver && !isPractice() && rules_.frameWinner >= 0) {
@@ -288,6 +289,7 @@ void MatchController::tickShotClock(double dt) {
     c.remainingSeconds -= dt;
     if (c.remainingSeconds <= 1e-9) {
         c.remainingSeconds = 0.0;
+        cancelAIPlan();
         ruleset_->applyTimeFoul(rules_, table_);
         afterRulesChange();
         syncRenderToTable();
@@ -309,11 +311,13 @@ double MatchController::aiThinkProgress() const {
 
 void MatchController::tickAI(double dt) {
     if (!isAITurn()) {
+        cancelAIPlan();
         aiTimer_ = 0.0;
         return;
     }
     aiTimer_ += dt;
     const TurnPhase p = rules_.phase;
+    if (p != TurnPhase::Aiming) cancelAIPlan(); // A plan is only valid for the position it saw
     const double placementDelay = 0.5 * ai_.thinkSeconds();
 
     if (isPlacementPhase(p)) {
@@ -326,6 +330,7 @@ void MatchController::tickAI(double dt) {
         aiTimer_ = 0.0;
         return;
     }
+    if (p == TurnPhase::Aiming && !aiPlan_.valid()) startAIPlan();
     if (aiTimer_ < ai_.thinkSeconds()) return;
 
     if (p == TurnPhase::FoulDecision) {
@@ -333,10 +338,32 @@ void MatchController::tickAI(double dt) {
     } else if (p == TurnPhase::PushOutDecision) {
         applyPushOutChoice(ai_.choosePlayAfterPushOut(*ruleset_, rules_, table_));
     } else if (p == TurnPhase::Aiming) {
-        const ShotInput shot = ai_.planShot(*ruleset_, *physics_, rules_, table_);
-        executeShot(shot);
+        // Planning started on a worker thread when the think pause began (see below); if it is
+        // still running when the pause ends we wait, so headless runs stay deterministic.
+        if (!aiPlan_.valid()) startAIPlan();
+        AIPlanResult plan = aiPlan_.get();
+        ai_ = plan.ai;
+        executeShot(plan.shot);
     }
     aiTimer_ = 0.0;
+}
+
+void MatchController::startAIPlan() {
+    // Copies only: the worker never touches live state. ruleset_/physics_ are const-only and
+    // outlive the task because cancelAIPlan() runs before either is replaced.
+    aiPlan_ = std::async(std::launch::async,
+                         [ai = ai_, ruleset = ruleset_.get(), physics = physics_.get(),
+                          rules = rules_, table = table_]() mutable {
+                             AIPlanResult r;
+                             r.shot = ai.planShot(*ruleset, *physics, rules, table);
+                             r.ai = ai;
+                             return r;
+                         });
+}
+
+void MatchController::cancelAIPlan() {
+    if (aiPlan_.valid()) aiPlan_.wait();
+    aiPlan_ = {};
 }
 
 // -------------------------------------------------------------------------------------------
@@ -355,21 +382,15 @@ bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
         // Rearranging an object ball breaks up the rack: the next shot is an
         // ordinary shot, not a break (no break-legality checks, no 8 respot).
         rules_.isBreakShot = false;
-        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.isBreakOffShot = false;
     }
     if (ballId == kCueBallId && isPlacementPhase(rules_.phase)) {
         rules_.phase = TurnPhase::Aiming;
-        if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
     }
     if (isFrameEndPhase(rules_.phase)) {
         rules_.phase = TurnPhase::Aiming;
         rules_.frameWinner = -1;
-        if (rules_.ruleset == GameRulesetType::Snooker) {
-            rules_.snooker.phase = TurnPhase::Aiming;
-            rules_.snooker.frameWinner = -1;
-        }
     }
-    if (rules_.ruleset == GameRulesetType::Snooker) ruleset_->prepareShot(rules_, table_);
+    ruleset_->onControllerEdit(rules_, table_);
     syncRenderToTable();
     return true;
 }
@@ -381,8 +402,11 @@ bool MatchController::undoPracticeShot() {
     table_ = snap.table;
     rules_ = snap.rules;
     rules_.phase = TurnPhase::Aiming;
-    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
+    ruleset_->onControllerEdit(rules_, table_);
     replay_.stopPlayback();
+    // Keep retry on the same timeline: retrying now replays the shot that was just undone.
+    retry_ = snap;
+    hasRetry_ = true;
     lastShotUndone_ = true;
     syncRenderToTable();
     return true;
@@ -393,7 +417,7 @@ bool MatchController::retryPracticeShot() {
     table_ = retry_.table;
     rules_ = retry_.rules;
     rules_.phase = TurnPhase::Aiming;
-    if (rules_.ruleset == GameRulesetType::Snooker) rules_.snooker.phase = TurnPhase::Aiming;
+    ruleset_->onControllerEdit(rules_, table_);
     syncRenderToTable();
     // executeShot pushes this snapshot again; drop the old copy unless undo already removed it.
     if (!lastShotUndone_ && !undoStack_.empty()) undoStack_.pop_back();

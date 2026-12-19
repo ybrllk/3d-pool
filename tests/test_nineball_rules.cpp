@@ -154,3 +154,30 @@ TEST_CASE("9-Ball push-out: opponent accepting plays from the new position",
     REQUIRE(f.state.activePlayer == 1);
     REQUIRE(f.state.phase == TurnPhase::Aiming);
 }
+
+TEST_CASE("9-Ball shot-clock foul before the break keeps the rack unbroken",
+          "[rules][nineball]") {
+    NineBallFixture f;
+    f.rules.applyTimeFoul(f.state, f.table);
+    REQUIRE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.activePlayer == 1);
+    REQUIRE(f.state.isBreakShot);
+    REQUIRE(f.state.phase == TurnPhase::BallInHandBehindHeadString);
+}
+
+TEST_CASE("9-Ball Free Practice never loses the rack on repeated fouls", "[rules][nineball]") {
+    TableGeometry geom{TableSpec::joyQ8Heyball()};
+    NineBallRules rules{geom};
+    RulesState state{};
+    TableState table{};
+    rules.startFrame(state, table, 0, 3, /*practice=*/true);
+    for (int i = 0; i < 5; ++i) {
+        state.phase = TurnPhase::Aiming;
+        state.activePlayer = 0; // Practice: one player
+        rules.prepareShot(state, table);
+        ShotTelemetry t{};
+        rules.evaluateShot(state, table, t); // Complete miss
+        REQUIRE(state.lastFoul.occurred);
+        REQUIRE(state.phase != TurnPhase::FrameOver);
+    }
+}

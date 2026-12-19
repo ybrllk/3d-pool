@@ -619,6 +619,45 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
     }
 }
 
+void SnookerRules::applyTimeFoul(FrameState& frame, TableState& table) const {
+    const int offender = frame.activePlayer;
+    const int opponent = 1 - offender;
+
+    FoulInfo foul{};
+    foul.occurred = true;
+    foul.penaltyPoints = std::max(4, currentBallOnValue(frame));
+    foul.reason = "Foul: Shot clock expired";
+    foul.offenderPlayer = offender;
+    foul.isMissEligible = false;                       // No shot was played: nothing to restore
+    foul.cueInOff = (frame.phase == TurnPhase::PlaceCueInD); // Cue ball still in hand
+
+    frame.scores[opponent] += foul.penaltyPoints;
+    frame.currentBreak = 0;
+    frame.consecutiveMisses = 0;
+    frame.freeBallActive = false;
+    frame.freeBallNominatedId = -1;
+
+    if (frame.isRespottedBlack) {
+        frame.lastFoul = foul;
+        frame.phase = TurnPhase::FrameOver;
+        frame.frameWinner = opponent;
+        frame.statusBanner = foul.reason + " on the re-spotted black - Player " +
+                             std::to_string(opponent + 1) + " wins the frame";
+        return;
+    }
+
+    // After any foul the incoming player is on a red while reds remain.
+    advanceNextBallOnAfterClearance(frame, table);
+    if (!foul.cueInOff) foul.freeBallAvailable = isSnookered(frame, table);
+
+    frame.lastFoul = foul;
+    frame.activePlayer = opponent;
+    frame.phase = TurnPhase::FoulDecision;
+    frame.statusBanner = foul.reason + " (+" + std::to_string(foul.penaltyPoints) + " pts to P" +
+                         std::to_string(opponent + 1) + ")" +
+                         (foul.freeBallAvailable ? " | FREE BALL available" : "");
+}
+
 void SnookerRules::applyFoulChoice(FrameState& frame, TableState& table, FoulChoice choice) const {
     if (frame.phase != TurnPhase::FoulDecision) return;
 

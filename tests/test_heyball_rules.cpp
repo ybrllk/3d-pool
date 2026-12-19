@@ -188,3 +188,39 @@ TEST_CASE("Heyball Free Practice: rearranging object balls ends break status",
     REQUIRE(mc.moveBallInPractice(solid, Vec2{0.3, 0.2}));
     REQUIRE_FALSE(mc.rulesState().isBreakShot);
 }
+
+TEST_CASE("Heyball no rail after contact is a foul even when an opponent ball drops",
+          "[rules][heyball]") {
+    HeyballFixture f;
+    f.legalBreak();
+    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Solid)}, true); // P1 = solids
+    REQUIRE(f.state.playerGroup[0] == BallGroup::Solid);
+    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Stripe)}, false);
+    REQUIRE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.activePlayer == 1);
+}
+
+TEST_CASE("Heyball any foul on the break gives ball in hand behind the head string",
+          "[rules][heyball]") {
+    HeyballFixture f;
+    f.rules.prepareShot(f.state, f.table);
+    ShotTelemetry t{};
+    t.firstHitBallId = f.firstOf(BallGroup::Solid);
+    t.cushionHitAfterFirstContact = true;
+    t.objectBallsHitRailMask = 0b11111u << 1; // Legal 5-rail break ...
+    t.ballOffTable = true;                    // ... but a ball left the table
+    f.rules.evaluateShot(f.state, f.table, t);
+    REQUIRE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.phase == TurnPhase::BallInHandBehindHeadString);
+}
+
+TEST_CASE("Heyball shot-clock foul before the break keeps the rack unbroken",
+          "[rules][heyball]") {
+    HeyballFixture f;
+    REQUIRE(f.state.isBreakShot);
+    f.rules.applyTimeFoul(f.state, f.table);
+    REQUIRE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.activePlayer == 1);
+    REQUIRE(f.state.isBreakShot);
+    REQUIRE(f.state.phase == TurnPhase::BallInHandBehindHeadString);
+}

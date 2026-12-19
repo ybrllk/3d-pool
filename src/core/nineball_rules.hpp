@@ -36,7 +36,8 @@ private:
     const TableGeometry& geom_;
 
     int nineBallId(const TableState& table) const;
-    void registerFoul(RulesState& rules, TableState& table, const std::string& reason) const;
+    void registerFoul(RulesState& rules, TableState& table, const std::string& reason,
+                      bool kitchenOnly = false) const;
 };
 
 } // namespace snooker

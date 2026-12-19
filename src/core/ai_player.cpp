@@ -178,7 +178,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
     };
 
     // Pool power break straight at the head ball.
-    if (rules.isBreakShot && ruleset.type() != GameRulesetType::Snooker) {
+    if (rules.isBreakShot && ruleset.usesPowerBreak()) {
         Vec2 head{0.0, spec.footSpotZ};
         double bestZ = -1e9;
         for (int id : targets) {
@@ -210,7 +210,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         ShotTelemetry tel{};
         tel.reset();
         physics.applyCueStrike(sim, shot, &tel.events);
-        const int maxSteps = static_cast<int>(20.0 / PhysicsSolver::kFixedDt);
+        const int maxSteps = static_cast<int>(kMaxSimSeconds / PhysicsSolver::kFixedDt);
         for (int i = 0; i < maxSteps; ++i) {
             if (!physics.stepFixed(sim, &tel, touching, touchPos)) break;
         }
@@ -328,8 +328,7 @@ Vec2 AIPlayer::planCuePlacement(const IRuleset& ruleset, const RulesState& rules
 
 FoulChoice AIPlayer::chooseFoulChoice(const IRuleset& ruleset, const RulesState& rules,
                                       const TableState& table) const {
-    const auto& f = rules.snooker;
-    if (difficulty_ != AIDifficulty::Easy && f.lastFoul.isMissEligible &&
+    if (difficulty_ != AIDifficulty::Easy && rules.lastFoul.replayAvailable &&
         bestPotOpportunity(ruleset, rules, table) < 0.4) {
         return FoulChoice::RestoreAndReplay;
     }

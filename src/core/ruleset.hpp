@@ -17,6 +17,8 @@ struct FoulRecord {
     int penaltyPoints = 0; // Snooker only; pool fouls award ball in hand
     int offender = -1;
     std::string reason;
+    bool replayAvailable = false;   // Snooker foul & a miss: the non-offender may restore and replay
+    bool freeBallAvailable = false; // Snooker: the incoming player is snookered after the foul
 };
 
 struct ShotClockState {
@@ -96,6 +98,14 @@ public:
 
     // Short "ball on" label for the HUD, e.g. "Solids", "Lowest: 3", "Red".
     virtual std::string ballOnLabel(const RulesState& rules, const TableState& table) const = 0;
+
+    // Pool modes open with a power break at the rack; snooker opens with a soft break-off.
+    virtual bool usesPowerBreak() const { return true; }
+
+    // The controller edited shared fields (phase, activePlayer, isBreakShot, frameWinner),
+    // e.g. after cue-ball placement, practice ball moves or undo. A ruleset with its own engine
+    // state mirrors them here; this keeps the controller free of mode-specific code.
+    virtual void onControllerEdit(RulesState&, const TableState&) const {}
 };
 
 std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry& geometry);

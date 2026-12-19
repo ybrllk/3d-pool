@@ -25,6 +25,8 @@ public:
     std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const override;
     int touchingBallId(const RulesState& rules) const override;
     std::string ballOnLabel(const RulesState& rules, const TableState& table) const override;
+    bool usesPowerBreak() const override { return false; }
+    void onControllerEdit(RulesState& rules, const TableState& table) const override;
 
     // Mirrors the engine's FrameState into the shared RulesState fields.
     static void sync(RulesState& rules);

@@ -52,10 +52,11 @@ bool NineBallRules::canDeclarePushOut(const RulesState& rules) const {
     return rules.pushOutAvailable && !rules.pushOutDeclared && rules.phase == TurnPhase::Aiming;
 }
 
-void NineBallRules::registerFoul(RulesState& rules, TableState& table,
-                                 const std::string& reason) const {
+void NineBallRules::registerFoul(RulesState& rules, TableState& table, const std::string& reason,
+                                 bool kitchenOnly) const {
     const int striker = rules.activePlayer;
-    ++rules.consecutiveFouls[striker];
+    // Free Practice has one player and no opponent: a practice foul never loses the rack.
+    if (!rules.practice) ++rules.consecutiveFouls[striker];
     if (rules.consecutiveFouls[striker] >= 3) {
         rules.lastFoul = {true, 0, striker, reason};
         rules.frameWinner = 1 - striker;
@@ -64,7 +65,7 @@ void NineBallRules::registerFoul(RulesState& rules, TableState& table,
                              std::to_string(2 - striker) + " wins the rack";
         return;
     }
-    pool::awardBallInHand(geom_, rules, table, reason, false);
+    pool::awardBallInHand(geom_, rules, table, reason, kitchenOnly);
     if (rules.consecutiveFouls[striker] == 2) {
         rules.statusBanner += " | WARNING: Player " + std::to_string(striker + 1) +
                               " is on two fouls";
@@ -157,10 +158,10 @@ void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
 }
 
 void NineBallRules::applyTimeFoul(RulesState& rules, TableState& table) const {
-    rules.isBreakShot = false;
+    // No shot was played: an unbroken rack stays unbroken and is broken from the kitchen.
     rules.pushOutDeclared = false;
     rules.pushOutAvailable = false;
-    registerFoul(rules, table, "Shot clock expired");
+    registerFoul(rules, table, "Shot clock expired", rules.isBreakShot);
 }
 
 void NineBallRules::applyPushOutChoice(RulesState& rules, TableState&, bool playFromHere) const {

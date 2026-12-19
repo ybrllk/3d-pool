@@ -18,6 +18,9 @@ namespace snooker {
 // pace error is added when the chosen shot is played.
 class AIPlayer {
 public:
+    // Lookahead simulations use the same cap as the live 35 s shot safety timeout.
+    static constexpr double kMaxSimSeconds = 35.0;
+
     struct Profile {
         int potCandidates;      // Ghost-ball pots simulated
         int potVariants;        // Pace/spin variants per pot

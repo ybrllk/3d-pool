@@ -99,6 +99,10 @@ public:
     // Evaluates the outcome of a completed shot and updates frame + table (respots, fouls, etc.)
     void evaluateShot(FrameState& frame, TableState& table, const ShotTelemetry& telemetry) const;
 
+    // Shot clock expired for the active player: max(4, value of ball on) to the opponent, ball on
+    // reset for the incoming player, free ball checked, then the usual foul decision.
+    void applyTimeFoul(FrameState& frame, TableState& table) const;
+
     // Applies opponent's choice after a foul (PlayFromHere / MakeOpponentPlay / RestoreAndReplay)
     void applyFoulChoice(FrameState& frame, TableState& table, FoulChoice choice) const;
 

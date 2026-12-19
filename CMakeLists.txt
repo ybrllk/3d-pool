@@ -37,6 +37,8 @@ add_library(snooker_core STATIC
     src/core/replay_recorder.cpp
 )
 target_include_directories(snooker_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+find_package(Threads REQUIRED)
+target_link_libraries(snooker_core PUBLIC Threads::Threads) # AI plans on a worker thread
 if(MSVC)
     target_compile_options(snooker_core PRIVATE /W4 /fp:precise)
 else()
