@@ -37,7 +37,13 @@ const Surface kPearl{{236, 232, 220, 255}, 0.22f, 0.0f};
 const Surface kUnderside{{20, 14, 10, 255}, 0.80f, 0.0f};
 const Surface kWhite{{255, 255, 255, 255}, 0.42f, 0.0f};
 const Surface kLeather{{236, 226, 204, 255}, 0.46f, 0.0f};      // Pocket rim leather (cream)
-const Surface kLeatherLiner{{150, 140, 124, 255}, 0.55f, 0.0f}; // Same leather inside the cut
+// Inside the pocket cut the leather is in the rail's shadow: it darkens toward the slate, so
+// the pocket reads as a hole and not as a lit cylinder standing in the rail.
+Surface linerShade(float t) { // t = 0 at the leather lip, 1 at the slate
+    const float k = 1.0f - std::pow(t, 0.6f);
+    auto ch = [&](float hi, float lo) { return static_cast<unsigned char>(lo + (hi - lo) * k); };
+    return {{ch(96.0f, 16.0f), ch(84.0f, 13.0f), ch(68.0f, 11.0f), 255}, 0.6f + 0.25f * t, 0.0f};
+}
 const Surface kPlate{{255, 255, 255, 255}, 0.30f, 1.0f};
 const Surface kNet{{226, 218, 200, 255}, 0.85f, 0.0f};
 const Surface kCloth{{255, 255, 255, 255}, 0.9f, 0.0f};
@@ -526,10 +532,17 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality) {
         const V2 a = contour_[i], b = contour_[j];
         const float ua = 18.0f * a.x + 18.0f * a.y, ub = 18.0f * b.x + 18.0f * b.y;
         const Vector3 na{-outward[i].x, 0.0f, -outward[i].y}, nb{-outward[j].x, 0.0f, -outward[j].y};
-        const Vector3 pa{a.x, top - 0.012f, a.y}, pb{b.x, top - 0.012f, b.y};
-        const Vector3 qa{a.x, -0.004f, a.y}, qb{b.x, -0.004f, b.y};
-        hoods.triangle(pa, qb, pb, na, nb, nb, {ua, 0.0f}, {ub, 1.0f}, {ub, 0.0f}, kLeatherLiner);
-        hoods.triangle(pa, qa, qb, na, na, nb, {ua, 0.0f}, {ua, 1.0f}, {ub, 1.0f}, kLeatherLiner);
+        constexpr int kBands = 10;
+        const float y0 = top - 0.012f, y1 = -0.004f;
+        for (int band = 0; band < kBands; ++band) {
+            const float va = static_cast<float>(band) / kBands, vb = static_cast<float>(band + 1) / kBands;
+            const float ya = y0 + (y1 - y0) * va, yb = y0 + (y1 - y0) * vb;
+            const Surface shade = linerShade(0.5f * (va + vb));
+            const Vector3 pa{a.x, ya, a.y}, pb{b.x, ya, b.y};
+            const Vector3 qa{a.x, yb, a.y}, qb{b.x, yb, b.y};
+            hoods.triangle(pa, qb, pb, na, nb, nb, {ua, va}, {ub, vb}, {ub, va}, shade);
+            hoods.triangle(pa, qa, qb, na, na, nb, {ua, va}, {ua, vb}, {ub, vb}, shade);
+        }
     }
     Texture2D leatherTex = proctex::upload(proctex::leather(quality >= 2 ? 256 : 128));
     textures_.push_back(leatherTex);
