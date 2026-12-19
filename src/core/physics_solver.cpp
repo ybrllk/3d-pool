@@ -726,7 +726,7 @@ bool PhysicsSolver::resolveBallBallImpulse(BallState& a, BallState& b, double si
     const double vtMag = vt.length();
     if (vtMag > 1e-6) {
         const Vec3 tDir = vt / vtMag;
-        const double jt = std::min(s.muBallBall * jn, (m / 7.0) * vtMag);
+        const double jt = std::min(s.muBallBall(vtMag) * jn, (m / 7.0) * vtMag);
         const Vec3 jVec = tDir * jt;
 
         // Horizontal linear velocity throw (slate absorbs vertical reaction)
@@ -1287,6 +1287,63 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
         preview.ghostCenter = origin + dir * 3.0;
     }
 
+    return preview;
+}
+
+AimPreview PhysicsSolver::computeAimPreview(const TableState& state, const ShotInput& shot) const {
+    AimPreview preview = computeAimPreview(state, shot.aimYaw);
+    if (!preview.hitBall) return preview;
+
+    // Strike the full table first so the minimum-elevation clamp sees every ball, then keep only
+    // the cue ball and the target: the preview asks where that one contact sends them.
+    TableState sim = state;
+    applyCueStrike(sim, shot);
+    const int target = preview.hitBallId;
+    for (auto& b : sim.balls) {
+        if (b.id != kCueBallId && b.id != target) b.inTable = false;
+    }
+
+    constexpr int kMaxSteps = 240 * 4; // 4 s: a slow roll across the table
+    const double twoR = 2.0 * geom_.spec().ballRadius;
+    const BallState& cue = sim.cueBall();
+    const BallState& obj = sim.balls[target];
+    const Vec2 objStart{state.balls[target].pos.x, state.balls[target].pos.z};
+    const Vec2 launch = Vec2{cue.vel.x, cue.vel.z}.normalized();
+    for (int i = 0; i < kMaxSteps; ++i) {
+        const Vec2 p0{cue.pos.x, cue.pos.z};
+        const Vec2 v0{cue.vel.x, cue.vel.z};
+        stepInterval(sim, kFixedDt, nullptr, -1, {});
+        if (!cue.inTable || cue.pocketed) return preview;
+        const Vec2 objVel{obj.vel.x, obj.vel.z};
+        if (objVel.lengthSq() > 1e-10) {
+            // Contact happened inside this step. Over 1/240 s the cue ball's path is straight to
+            // well under 0.1 mm, so solve |p0 + v0 t - objStart| = 2R for the contact position.
+            const Vec2 d = p0 - objStart;
+            const double a = v0.dot(v0), b = d.dot(v0), c = d.dot(d) - twoR * twoR;
+            double t = 0.0;
+            if (a > 1e-12 && c > 0.0) t = std::max(0.0, (-b - std::sqrt(std::max(0.0, b * b - a * c))) / a);
+            preview.ghostCenter = p0 + v0 * t;
+            preview.distance = (preview.ghostCenter - preview.cueStart).length();
+            // The object ball leaves along the line of centres plus the throw
+            preview.objectTargetDir = objVel.normalized();
+            const Vec2 cueVel{cue.vel.x, cue.vel.z};
+            const Vec2 normal = (objStart - preview.ghostCenter).normalized();
+            if (cueVel.lengthSq() > 1e-10 && cueVel.normalized().dot(normal) < 0.999) {
+                preview.cueTangentDir = cueVel.normalized();
+            } else {
+                // Full ball or stopped cue ball: keep the 90-degree tangent on the travel side.
+                const Vec2 t1{-normal.z, normal.x};
+                preview.cueTangentDir = (t1.dot(v0) >= 0.0) ? t1 : Vec2{-t1.x, -t1.z};
+            }
+            return preview;
+        }
+        // A cushion before the ball makes it a bank shot: the aim line stays geometric.
+        if (Vec2{cue.vel.x, cue.vel.z}.dot(launch) < 0.5 * Vec2{cue.vel.x, cue.vel.z}.length()) break;
+        if (cue.vel.lengthSq() < kRestLinearSpeed * kRestLinearSpeed &&
+            cue.angVel.lengthSq() < kRestAngularSpeed * kRestAngularSpeed) {
+            break; // Stopped short
+        }
+    }
     return preview;
 }
 

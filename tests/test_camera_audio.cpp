@@ -462,6 +462,29 @@ TEST_CASE("Shot carries aim, elevation and spin", "[stroke]") {
     CHECK(f.sc.tipOffsetX() == Approx(0.75)); // Miscue limit
 }
 
+TEST_CASE("The aim line predicts the shot the stroke would play now", "[stroke]") {
+    StrokeFixture f;
+    f.sc.setAimYaw(0.25);
+    f.sc.setTipOffset(-0.3, 0.2);
+    // Before the stroke is armed: a medium pace with the current aim and spin
+    ShotInput idle = f.sc.previewShot();
+    CHECK(idle.cueSpeed == Approx(StrokeController::kPreviewSpeed));
+    CHECK(idle.aimYaw == Approx(0.25));
+    CHECK(idle.tipOffsetX == Approx(-0.3));
+    CHECK(idle.tipOffsetY == Approx(0.2));
+    // During the backswing: the speed a release would play
+    StrokeInput press{};
+    press.lmbPressed = press.lmbDown = true;
+    f.step(press);
+    StrokeInput drag{};
+    drag.lmbDown = true;
+    drag.mouseDy = 300;
+    f.step(drag);
+    REQUIRE(f.sc.strokeArmed());
+    CHECK(f.sc.previewShot().cueSpeed ==
+          Approx(StrokeController::pullReleaseSpeed(f.sc.pullBack(), f.geom.spec().maxCueSpeed)));
+}
+
 TEST_CASE("Velocity Push-Through speed follows the stroke speed", "[stroke]") {
     auto strike = [](double pushPixelsPerFrame) {
         StrokeFixture f;

@@ -20,6 +20,7 @@
 #include "app/window_manager.hpp"
 #include "core/match_controller.hpp"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -92,6 +93,14 @@ private:
     ui::HintFader hint_;     // Bottom-left control hint: first few shots only
     ui::BannerFader banner_; // Rule banners show for a few seconds, then fade
     int humanShots_ = 0;
+    // The aim line simulates the stroke up to first contact; redo it only when its inputs change.
+    struct AimCache {
+        bool valid = false;
+        ShotInput shot{};
+        std::array<Vec3, kMaxBalls> ballPos{};
+        double simTime = 0.0;
+        AimPreview preview{};
+    } aimCache_;
     ui::Menus menus_;
     ui::ToastQueue toasts_;
 

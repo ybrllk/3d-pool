@@ -77,6 +77,11 @@ public:
     double pullBack() const { return pullBack_; }     // Current virtual draw (m), for the cue pose
     double powerPreview() const;                       // 0..1 for the HUD power bar
 
+    // The shot the aim line should predict: the current aim, spin and elevation at the speed the
+    // backswing would release now, or a medium pace (kPreviewSpeed) before the stroke is armed.
+    static constexpr double kPreviewSpeed = 2.0;
+    ShotInput previewShot() const;
+
     // Power curve used by Pull-Back & Release (exposed for tests and HUD ticks).
     static double pullReleaseSpeed(double pull, double maxSpeed);
 

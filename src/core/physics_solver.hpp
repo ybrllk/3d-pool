@@ -61,6 +61,15 @@ public:
     // Computes analytical first-contact ghost-ball preview for aiming assistance overlays.
     AimPreview computeAimPreview(const TableState& state, double aimYaw) const;
 
+    // Shot-aware preview: starts from the geometric preview, then strikes a copy of the table with
+    // `shot` and runs the cue ball and the first ball it would hit up to their contact. The ghost
+    // ball, the object ball's line and the cue ball's line then include squirt, swerve and throw
+    // for the spin and speed actually set. Falls back to the geometric preview if the simulated
+    // cue ball misses that ball, banks off a cushion first or stops short. Other balls are left
+    // out of the run, so a ball that squirt or swerve would clip first is not shown.
+    // No heap allocation; deterministic.
+    AimPreview computeAimPreview(const TableState& state, const ShotInput& shot) const;
+
     // Interpolates render state between consecutive fixed-step snapshots (linear pos/dropAnim + Quat::slerp).
     static TableState interpolate(const TableState& prev, const TableState& curr, double alpha);
 

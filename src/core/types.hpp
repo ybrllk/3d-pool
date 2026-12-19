@@ -280,7 +280,14 @@ struct TableSpec {
     // ~11 rad/s^2 (pooltool / Marlow). The old 0.044 gave ~38 rad/s^2 and erased side before the rail.
     double muSpin = 0.0127;
     double eBallBall = 0.95;      // Ball-ball normal restitution (phenolic resin)
-    double muBallBall = 0.055;    // Ball-ball friction (cut & spin throw)
+    // Ball-ball friction falls with the sliding speed at the contact (Alciatore's fit to measured
+    // throw, "The Illustrated Principles of Pool and Billiards" TP A.14):
+    //   mu(v) = muBBa + muBBb * exp(-muBBc * v),  v = relative tangential speed (m/s).
+    // ~0.11 for a slow cut, ~0.06 at 0.5 m/s, ~0.02 at 2 m/s: throw is largest on slow stun shots.
+    double muBBa = 9.951e-3;
+    double muBBb = 0.108;
+    double muBBc = 1.088;
+    double muBallBall(double slideSpeed) const { return muBBa + muBBb * std::exp(-muBBc * slideSpeed); }
     // Cushion: energetic restitution and nose friction for the stepped nose-contact impact
     // (Mathavan et al. 2010). Calibrated so a rolling ball leaves the rail at ~0.89 of its speed
     // and, once its old topspin has dragged it back to rolling, keeps ~0.57; angled shots come

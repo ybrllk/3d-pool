@@ -820,6 +820,156 @@ TEST_CASE("computeAimPreview hits touching ball when aiming into it and clears w
     REQUIRE(away.distance > 0.5);
 }
 
+namespace {
+// Object ball 0.6 m out from corner pocket 1 on its bisector, cue ball 0.6 m back from the
+// ghost-ball position at the given cut angle. Returns the ghost-ball aim yaw.
+double setupCut(TableState& s, const TableGeometry& geom, double cutDeg, Vec2& obPos, Vec2& pocketDir) {
+    const double R = geom.spec().ballRadius;
+    const auto& P = geom.pockets()[1];
+    pocketDir = Vec2{P.outwardDir.x, P.outwardDir.z};
+    obPos = P.mouthCenter - pocketDir * 0.6;
+    const Vec2 ghost = obPos - pocketDir * (2.0 * R);
+    const double a = cutDeg * 3.14159265358979323846 / 180.0;
+    const Vec2 cueDir{pocketDir.x * std::cos(a) - pocketDir.z * std::sin(a),
+                      pocketDir.x * std::sin(a) + pocketDir.z * std::cos(a)};
+    const Vec2 cuePos = ghost - cueDir * 0.6;
+    s = emptyTableWithCue(geom, cuePos);
+    placeBall(s, geom, 1, obPos);
+    const Vec2 aim = (ghost - cuePos).normalized();
+    return std::atan2(aim.x, -aim.z);
+}
+
+double signedAngle(Vec2 from, Vec2 to) { return std::atan2(from.x * to.z - from.z * to.x, from.dot(to)); }
+
+// Object ball launch direction after the cue ball first reaches it.
+Vec2 simulatedObjectDir(const PhysicsSolver& solver, TableState s, const ShotInput& shot) {
+    solver.applyCueStrike(s, shot);
+    for (int i = 0; i < 240 * 4 && s.balls[1].vel.lengthSq() < 1e-12; ++i) solver.step(s, PhysicsSolver::kFixedDt);
+    return Vec2{s.balls[1].vel.x, s.balls[1].vel.z}.normalized();
+}
+} // namespace
+
+TEST_CASE("Ball-ball friction falls with sliding speed (Alciatore)", "[physics][throw]") {
+    const TableSpec s = TableSpec::joyQ8Heyball();
+    CHECK(s.muBallBall(0.0) == Approx(0.118).margin(0.002));
+    CHECK(s.muBallBall(0.5) == Approx(0.072).margin(0.003));
+    CHECK(s.muBallBall(2.0) == Approx(0.022).margin(0.002));
+    CHECK(s.muBallBall(5.0) < 0.011);
+
+    // So a stun cut throws less when hit harder
+    TableGeometry geom(s);
+    PhysicsSolver solver(geom);
+    TableState st;
+    Vec2 obPos, pocketDir;
+    const double yaw = setupCut(st, geom, 30.0, obPos, pocketDir);
+    ShotInput slow{};
+    slow.aimYaw = yaw;
+    slow.cueSpeed = 1.0;
+    ShotInput fast = slow;
+    fast.cueSpeed = 5.0;
+    const double throwSlow = std::fabs(signedAngle(pocketDir, simulatedObjectDir(solver, st, slow)));
+    const double throwFast = std::fabs(signedAngle(pocketDir, simulatedObjectDir(solver, st, fast)));
+    CHECK(throwSlow > throwFast);
+    CHECK(throwFast * 180.0 / 3.14159265358979323846 < 1.5); // ~1 degree on a firm 30-degree cut
+}
+
+TEST_CASE("Shot-aware aim preview includes throw and following it pots the ball", "[physics][aim][throw]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    for (double cut : {15.0, 30.0, 45.0}) {
+        for (double side : {-0.4, 0.0, 0.4}) {
+            CAPTURE(cut, side);
+            TableState st;
+            Vec2 obPos, pocketDir;
+            ShotInput shot{};
+            shot.aimYaw = setupCut(st, geom, cut, obPos, pocketDir);
+            shot.cueSpeed = 2.5;
+            shot.tipOffsetX = side;
+
+            // The preview's object line is the ball's real launch line
+            const AimPreview pv = solver.computeAimPreview(st, shot);
+            REQUIRE(pv.hitBall);
+            REQUIRE(pv.hitBallId == 1);
+            const Vec2 real = simulatedObjectDir(solver, st, shot);
+            CHECK(std::fabs(signedAngle(pv.objectTargetDir, real)) < 1e-6);
+            // The ghost ball touches the object ball where the real cue ball does
+            CHECK((pv.ghostCenter - obPos).length() == Approx(2.0 * geom.spec().ballRadius).margin(1e-6));
+            {
+                TableState t = st;
+                solver.applyCueStrike(t, shot);
+                Vec2 prev{t.balls[0].pos.x, t.balls[0].pos.z}, prevVel{};
+                for (int i = 0; i < 240 * 4 && t.balls[1].vel.lengthSq() < 1e-12; ++i) {
+                    prev = {t.balls[0].pos.x, t.balls[0].pos.z};
+                    prevVel = {t.balls[0].vel.x, t.balls[0].vel.z};
+                    solver.step(t, PhysicsSolver::kFixedDt);
+                }
+                // On the cue ball's path within the step that made contact
+                const Vec2 along = pv.ghostCenter - prev;
+                CHECK(along.length() <= prevVel.length() * PhysicsSolver::kFixedDt + 1e-6);
+                CHECK(std::fabs(along.x * prevVel.z - along.z * prevVel.x) < 1e-4 * prevVel.length());
+            }
+            // ... and it differs from the plain ghost-ball line by the throw
+            const AimPreview geo = solver.computeAimPreview(st, shot.aimYaw);
+            CHECK(std::fabs(signedAngle(geo.objectTargetDir, pv.objectTargetDir)) > 0.002);
+
+            // A player who lines the preview up with the pocket pots the ball
+            auto err = [&](double y) {
+                ShotInput t = shot;
+                t.aimYaw = y;
+                const AimPreview p = solver.computeAimPreview(st, t);
+                return signedAngle(pocketDir, p.objectTargetDir);
+            };
+            double y0 = shot.aimYaw - 0.01, y1 = shot.aimYaw + 0.01, e0 = err(y0), e1 = err(y1);
+            for (int it = 0; it < 30 && std::fabs(e1) > 1e-8; ++it) {
+                const double y2 = y1 - e1 * (y1 - y0) / (e1 - e0);
+                y0 = y1;
+                e0 = e1;
+                y1 = y2;
+                e1 = err(y1);
+            }
+            REQUIRE(std::fabs(e1) < 1e-6);
+            TableState run = st;
+            ShotInput aimed = shot;
+            aimed.aimYaw = y1;
+            solver.simulateShotToRest(run, aimed);
+            CHECK(run.balls[1].pocketed);
+            CHECK(run.balls[1].pocketIndex == 1);
+        }
+    }
+}
+
+TEST_CASE("Shot-aware aim preview stays geometric for a bank shot", "[physics][aim]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    // Aim straight into the side rail with heavy check side: the cue ball comes back toward a ball
+    // behind it. The geometric preview finds no ball, and the shot-aware one must not report a hit.
+    TableState st = emptyTableWithCue(geom, {0.40, 0.30});
+    placeBall(st, geom, 1, {0.40, 0.42});
+    ShotInput shot{};
+    shot.aimYaw = 3.14159265358979323846 / 2.0; // Toward +x, the right side rail
+    shot.cueSpeed = 3.0;
+    shot.tipOffsetX = -0.6;
+    const AimPreview pv = solver.computeAimPreview(st, shot);
+    CHECK_FALSE(pv.hitBall);
+    CHECK(pv.hitCushion);
+}
+
+TEST_CASE("Shot-aware aim preview falls back to the ghost ball when the cue ball stops short", "[physics][aim]") {
+    TableGeometry geom(TableSpec::joyQ8Heyball());
+    PhysicsSolver solver(geom);
+    TableState st;
+    Vec2 obPos, pocketDir;
+    ShotInput shot{};
+    shot.aimYaw = setupCut(st, geom, 0.0, obPos, pocketDir);
+    shot.cueSpeed = 0.15; // Dies long before the object ball
+    const AimPreview pv = solver.computeAimPreview(st, shot);
+    const AimPreview geo = solver.computeAimPreview(st, shot.aimYaw);
+    REQUIRE(pv.hitBall);
+    CHECK(pv.ghostCenter.x == Approx(geo.ghostCenter.x));
+    CHECK(pv.ghostCenter.z == Approx(geo.ghostCenter.z));
+    CHECK(pv.objectTargetDir.x == Approx(geo.objectTargetDir.x));
+}
+
 TEST_CASE("ShotTelemetry accurately tracks objectBallsHitRailMask, cushionHitAfterFirstContact, and reset() capacity", "[physics][telemetry]") {
     TableGeometry geom(TableSpec::joyQ8Heyball());
     PhysicsSolver solver(geom);

@@ -71,6 +71,13 @@ double StrokeController::powerPreview() const {
     return std::clamp(pullBack_ / kMaxPullBack, 0.0, 1.0);
 }
 
+ShotInput StrokeController::previewShot() const {
+    double speed = kPreviewSpeed;
+    if (armed_ && style_ == app::StrokeStyle::PullBackRelease && pullBack_ > 0.005)
+        speed = pullReleaseSpeed(pullBack_, maxCueSpeed_);
+    return makeShot(speed);
+}
+
 void StrokeController::pushVelocitySample(double v) {
     vel_[static_cast<std::size_t>(velHead_)] = v;
     velHead_ = (velHead_ + 1) % static_cast<int>(vel_.size());

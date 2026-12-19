@@ -941,7 +941,34 @@ void GameApp::renderScene() {
     f.cue.pullBack = 0.012 + stroke_.pullBack() * 0.8;
     f.showAim = aiming && settings_.aimAssist != AimAssistMode::Off;
     f.assist = settings_.aimAssist == AimAssistMode::Full ? renderer::AimAssist::Full : renderer::AimAssist::Short;
-    if (f.showAim) f.preview = mc_.physics().computeAimPreview(mc_.table(), f.cue.aimYaw);
+    if (f.showAim) {
+        const ShotInput shot = stroke_.previewShot();
+        const TableState& table = mc_.table();
+        std::array<Vec3, kMaxBalls> ballPos{};
+        for (int i = 0; i < kMaxBalls; ++i)
+            ballPos[static_cast<std::size_t>(i)] = table.balls[static_cast<std::size_t>(i)].inTable
+                                                       ? table.balls[static_cast<std::size_t>(i)].pos
+                                                       : Vec3{-99.0, -99.0, -99.0};
+        auto samePos = [&]() {
+            for (std::size_t i = 0; i < ballPos.size(); ++i)
+                if (ballPos[i].x != aimCache_.ballPos[i].x || ballPos[i].z != aimCache_.ballPos[i].z) return false;
+            return true;
+        };
+        const bool same = aimCache_.valid && aimCache_.shot.aimYaw == shot.aimYaw &&
+                          aimCache_.shot.cueSpeed == shot.cueSpeed &&
+                          aimCache_.shot.elevationDeg == shot.elevationDeg &&
+                          aimCache_.shot.tipOffsetX == shot.tipOffsetX &&
+                          aimCache_.shot.tipOffsetY == shot.tipOffsetY && aimCache_.simTime == table.simTime &&
+                          samePos();
+        if (!same) {
+            aimCache_.preview = mc_.physics().computeAimPreview(table, shot);
+            aimCache_.shot = shot;
+            aimCache_.ballPos = ballPos;
+            aimCache_.simTime = table.simTime;
+            aimCache_.valid = true;
+        }
+        f.preview = aimCache_.preview;
+    }
     if (humanPlacing()) {
         f.showRing = true;
         f.ringPos = mc_.table().cueBall().pos;
