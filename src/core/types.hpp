@@ -276,7 +276,9 @@ struct TableSpec {
     double gravity = 9.81;
     double muSlide = 0.20;        // Ball-cloth sliding friction
     double muRoll = 0.012;        // Ball-cloth rolling resistance
-    double muSpin = 0.044;        // Vertical (side) spin decay friction on cloth
+    // Vertical (side) spin decay: alpha = 2.5 * muSpin * g / R. 0.0127 ~= (4/9) * R_pool, giving
+    // ~11 rad/s^2 (pooltool / Marlow). The old 0.044 gave ~38 rad/s^2 and erased side before the rail.
+    double muSpin = 0.0127;
     double eBallBall = 0.95;      // Ball-ball normal restitution (phenolic resin)
     double muBallBall = 0.055;    // Ball-ball friction (cut & spin throw)
     double eCushion = 0.82;       // Cushion normal restitution

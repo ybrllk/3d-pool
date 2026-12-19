@@ -636,20 +636,27 @@ TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw,
 
     // Rail English deflection + energy passivity
     {
-        TableState sR = emptyTableWithCue(geom, {0.0, -0.75});
-        ShotInput shotR{};
-        shotR.aimYaw = 0.0;
-        shotR.cueSpeed = 2.8;
-        shotR.tipOffsetX = +0.65;
-        solver.simulateShotToRest(sR, shotR);
-
-        TableState sL = emptyTableWithCue(geom, {0.0, -0.75});
-        ShotInput shotL = shotR;
-        shotL.tipOffsetX = -0.65;
-        solver.simulateShotToRest(sL, shotL);
-
-        REQUIRE(sR.cueBall().pos.x > 0.08);
-        REQUIRE(sL.cueBall().pos.x < -0.08);
+        // Lateral velocity right after the FIRST cushion contact (final rest after several
+        // cushions does not isolate English).
+        auto lateralAfterFirstRail = [&](double tipX) {
+            TableState st = emptyTableWithCue(geom, {0.0, -0.75});
+            ShotInput sh{};
+            sh.aimYaw = 0.0;
+            sh.cueSpeed = 2.8;
+            sh.tipOffsetX = tipX;
+            ShotTelemetry t{};
+            t.reset();
+            solver.applyCueStrike(st, sh, &t.events);
+            for (int i = 0; i < 2400; ++i) {
+                const std::size_t before = t.events.size();
+                solver.stepFixed(st, t);
+                for (std::size_t k = before; k < t.events.size(); ++k)
+                    if (t.events[k].type == ImpactType::BallCushion) return st.cueBall().vel.x;
+            }
+            return 0.0;
+        };
+        REQUIRE(lateralAfterFirstRail(+0.65) > 0.08);
+        REQUIRE(lateralAfterFirstRail(-0.65) < -0.08);
 
         // Energy passivity on stun cushion rebound
         TableState sPass = emptyTableWithCue(geom, {0.0, -geom.spec().halfLength() + geom.spec().ballRadius + 0.02});

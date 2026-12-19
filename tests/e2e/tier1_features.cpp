@@ -603,9 +603,10 @@ TEST_CASE("T1.2.2 Straight center-line pot into corner and middle pockets emits 
     // Corner pocket pot (Top-Right pocket index 1)
     {
         TableState s = makeEmptyTable(geom);
+        // Line up along the pocket's own axis (45 deg), not toward table center: on a 2:1 table the
+        // center line is ~19 deg off-axis and a tight 85 mm JOY Q8 corner correctly rejects that.
         const Vec2 mouth = geom.pockets()[1].mouthCenter;
-        const Vec2 drop = geom.pockets()[1].dropCenter;
-        const Vec2 inward = (Vec2{0.0, 0.0} - mouth).normalized();
+        const Vec2 inward{-geom.pockets()[1].outwardDir.x, -geom.pockets()[1].outwardDir.z};
         const Vec2 objPos = mouth + inward * 0.20;
         const Vec2 cuePos = mouth + inward * 0.56;
 
@@ -613,7 +614,7 @@ TEST_CASE("T1.2.2 Straight center-line pot into corner and middle pockets emits 
         placeBall(s, 1, objPos, spec.ballRadius);
 
         ShotInput shot{};
-        shot.aimYaw = aimYawFromTo(cuePos, drop);
+        shot.aimYaw = aimYawFromTo(cuePos, objPos);
         shot.cueSpeed = 2.3;
 
         ShotTelemetry tel = solver.simulateShotToRest(s, shot);
@@ -664,32 +665,41 @@ TEST_CASE("T1.2.3 Topspin follow rolls cue ball forward and backspin draw pulls 
     const PhysicsSolver solver(geom);
     const auto& spec = geom.spec();
 
+    // Pot the object ball along the corner-pocket axis so it cannot rebound into the cue ball;
+    // then the cue ball's rest position relative to the contact point isolates follow vs draw.
+    const auto& pocket = geom.pockets()[1];
+    const Vec2 inward{-pocket.outwardDir.x, -pocket.outwardDir.z};
+    const Vec2 objPos = pocket.mouthCenter + inward * 0.55;
+    const Vec2 cuePos = objPos + inward * 0.38;
+    const Vec2 aim = (objPos - cuePos).normalized();
+
     auto runSpinShot = [&](double tipOffsetY) {
         TableState s = makeEmptyTable(geom);
-        placeBall(s, kCueBallId, {0.0, 0.35}, spec.ballRadius);
-        placeBall(s, 1, {0.0, 0.0}, spec.ballRadius);
+        placeBall(s, kCueBallId, cuePos, spec.ballRadius);
+        placeBall(s, 1, objPos, spec.ballRadius);
 
         ShotInput shot{};
-        shot.aimYaw = 0.0; // straight -Z
-        shot.cueSpeed = 2.6;
+        shot.aimYaw = aimYawFromTo(cuePos, objPos);
+        shot.cueSpeed = 2.0;
         shot.tipOffsetY = tipOffsetY;
 
         ShotTelemetry tel = solver.simulateShotToRest(s, shot);
         REQUIRE_FALSE(tel.timedOut);
         REQUIRE(tel.firstHitBallId == 1);
+        REQUIRE(s.balls[1].pocketed);
         assertTablePhysicsInvariants(s, spec);
-        return s.cueBall().pos.z;
+        const Vec2 rest{s.cueBall().pos.x, s.cueBall().pos.z};
+        return (rest - objPos).dot(aim); // + = past the object ball, - = drawn back
     };
 
-    const double followZ = runSpinShot(+0.65);
-    const double stunZ = runSpinShot(0.0);
-    const double drawZ = runSpinShot(-0.65);
+    const double follow = runSpinShot(+0.65);
+    const double stun = runSpinShot(0.0);
+    const double draw = runSpinShot(-0.65);
 
-    // -Z is forward toward foot cushion; +Z is backward toward head cushion
-    REQUIRE(followZ < -0.10);
-    REQUIRE(drawZ > +0.08);
-    REQUIRE(followZ < stunZ - 0.05);
-    REQUIRE(drawZ > stunZ + 0.05);
+    REQUIRE(follow > 0.10);
+    REQUIRE(draw < -0.08);
+    REQUIRE(follow > stun + 0.05);
+    REQUIRE(draw < stun - 0.05);
 }
 
 TEST_CASE("T1.2.4 Side English alters cushion rebound angle symmetrically",
@@ -698,29 +708,45 @@ TEST_CASE("T1.2.4 Side English alters cushion rebound angle symmetrically",
     const PhysicsSolver solver(geom);
     const auto& spec = geom.spec();
 
-    auto runEnglish = [&](double tipOffsetX) {
+    // Measure the lateral velocity right after the FIRST cushion contact. Final rest position after
+    // several cushions says nothing about English, so it is not used.
+    auto lateralAfterFirstRail = [&](double tipOffsetX, double cueSpeed) {
         TableState s = makeEmptyTable(geom);
         placeBall(s, kCueBallId, {0.0, 0.0}, spec.ballRadius);
 
         ShotInput shot{};
-        shot.aimYaw = 0.0; // perpendicular into top cushion (-Z)
-        shot.cueSpeed = 3.2;
+        shot.aimYaw = 0.0; // perpendicular into the foot cushion (-Z), ~1.24 m away
+        shot.cueSpeed = cueSpeed;
         shot.tipOffsetX = tipOffsetX;
 
-        ShotTelemetry tel = solver.simulateShotToRest(s, shot);
-        REQUIRE_FALSE(tel.timedOut);
-        assertTablePhysicsInvariants(s, spec);
-        return s.cueBall().pos.x;
+        ShotTelemetry tel{};
+        tel.reset();
+        solver.applyCueStrike(s, shot, &tel.events);
+        for (int i = 0; i < 240 * 10; ++i) {
+            const std::size_t before = tel.events.size();
+            solver.stepFixed(s, tel);
+            for (std::size_t k = before; k < tel.events.size(); ++k) {
+                if (tel.events[k].type == ImpactType::BallCushion) {
+                    assertTablePhysicsInvariants(s, spec);
+                    return s.cueBall().vel.x;
+                }
+            }
+        }
+        FAIL("cue ball never reached the cushion");
+        return 0.0;
     };
 
-    const double rightX = runEnglish(+0.65);
-    const double leftX = runEnglish(-0.65);
-    const double centerX = runEnglish(0.0);
+    // Slow and medium pace: side spin must survive the 1.24 m roll to the rail
+    for (const double speed : {1.4, 3.2}) {
+        const double rightVx = lateralAfterFirstRail(+0.65, speed);
+        const double leftVx = lateralAfterFirstRail(-0.65, speed);
+        const double centerVx = lateralAfterFirstRail(0.0, speed);
 
-    REQUIRE(std::abs(centerX) < 0.01);
-    REQUIRE(rightX > centerX + 0.05);
-    REQUIRE(leftX < centerX - 0.05);
-    REQUIRE(rightX == Approx(-leftX).margin(0.02));
+        REQUIRE(std::abs(centerVx) < 0.01);
+        REQUIRE(rightVx > centerVx + 0.05);
+        REQUIRE(leftVx < centerVx - 0.05);
+        REQUIRE(rightVx == Approx(-leftVx).margin(0.02));
+    }
 }
 
 TEST_CASE("T1.2.5 Elevated cue masse shot produces lateral swerve",
@@ -872,7 +898,9 @@ TEST_CASE("T1.2.8 Render interpolation lerps positions and slerps unit quaternio
     ShotTelemetry tel{};
     tel.reset();
     solver.applyCueStrike(curr, shot, &tel.events);
-    for (int i = 0; i < 30; ++i) {
+    // Interpolation is between consecutive fixed steps in practice; 4 steps at 2.5 m/s (~4 cm)
+    // stays well under the 0.25 m teleport snap guard (a 30-step / 0.31 m jump would snap).
+    for (int i = 0; i < 4; ++i) {
         solver.stepFixed(curr, tel);
     }
 

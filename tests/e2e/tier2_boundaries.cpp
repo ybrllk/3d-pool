@@ -540,8 +540,9 @@ TEST_CASE("T2.2.6 PhysicsSolver::interpolate exact alpha 0.0, 0.5, 1.0 and out-o
 
     TableState a = makeEmptyTable(geom);
     TableState b = makeEmptyTable(geom);
-    placeBall(a, kCueBallId, {-0.20, 0.40}, spec.ballRadius);
-    placeBall(b, kCueBallId, {+0.20, -0.40}, spec.ballRadius);
+    // Endpoints 0.10 m apart: under the 0.25 m snap guard, so true lerp applies.
+    placeBall(a, kCueBallId, {-0.04, 0.03}, spec.ballRadius);
+    placeBall(b, kCueBallId, {+0.04, -0.03}, spec.ballRadius);
     b.cueBall().orientation = Quat{0.70710678, 0.0, 0.70710678, 0.0};
     b.cueBall().orientation.normalize();
 
@@ -551,18 +552,25 @@ TEST_CASE("T2.2.6 PhysicsSolver::interpolate exact alpha 0.0, 0.5, 1.0 and out-o
     const TableState below0 = PhysicsSolver::interpolate(a, b, -0.5);
     const TableState above1 = PhysicsSolver::interpolate(a, b, 1.75);
 
-    REQUIRE(at0.cueBall().pos.x == Approx(-0.20).margin(1e-6));
-    REQUIRE(at0.cueBall().pos.z == Approx(0.40).margin(1e-6));
+    REQUIRE(at0.cueBall().pos.x == Approx(-0.04).margin(1e-6));
+    REQUIRE(at0.cueBall().pos.z == Approx(0.03).margin(1e-6));
 
     REQUIRE(atHalf.cueBall().pos.x == Approx(0.0).margin(1e-6));
     REQUIRE(atHalf.cueBall().pos.z == Approx(0.0).margin(1e-6));
 
-    REQUIRE(at1.cueBall().pos.x == Approx(0.20).margin(1e-6));
-    REQUIRE(at1.cueBall().pos.z == Approx(-0.40).margin(1e-6));
+    REQUIRE(at1.cueBall().pos.x == Approx(0.04).margin(1e-6));
+    REQUIRE(at1.cueBall().pos.z == Approx(-0.03).margin(1e-6));
 
     // Clamped out-of-range alphas must not extrapolate beyond endpoints
-    REQUIRE(below0.cueBall().pos.x == Approx(-0.20).margin(1e-6));
-    REQUIRE(above1.cueBall().pos.x == Approx(0.20).margin(1e-6));
+    REQUIRE(below0.cueBall().pos.x == Approx(-0.04).margin(1e-6));
+    REQUIRE(above1.cueBall().pos.x == Approx(0.04).margin(1e-6));
+
+    // Teleport guard: a jump over 0.25 m (respot, practice move) snaps to the current pose
+    TableState far = makeEmptyTable(geom);
+    placeBall(far, kCueBallId, {+0.30, -0.40}, spec.ballRadius);
+    const TableState snapped = PhysicsSolver::interpolate(a, far, 0.5);
+    REQUIRE(snapped.cueBall().pos.x == Approx(0.30).margin(1e-9));
+    REQUIRE(snapped.cueBall().pos.z == Approx(-0.40).margin(1e-9));
     REQUIRE(isFiniteQuat(below0.cueBall().orientation));
     REQUIRE(isFiniteQuat(above1.cueBall().orientation));
 }
