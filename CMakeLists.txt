@@ -53,6 +53,7 @@ add_library(pool_app_logic STATIC
     src/app/input/camera_rig.cpp
     src/app/input/stroke_controller.cpp
     src/app/input/aim_helper.cpp
+    src/app/input/cursor_policy.cpp
     src/app/settings_io.cpp
     src/app/launch_options.cpp
     src/app/audio/sfx_synth.cpp

@@ -1,6 +1,7 @@
 #include "app/game_app.hpp"
 
 #include "app/input/aim_helper.hpp"
+#include "app/input/cursor_policy.hpp"
 #include "app/settings_io.hpp"
 #include "app/ui/banner_text.hpp"
 #include "core/ruleset.hpp"
@@ -305,6 +306,7 @@ void GameApp::frame(double dt, bool deterministic) {
     // Raylib reports the first cursor position as a jump from (0,0); screenshots never read the mouse
     suppressMouse_ = wa.suppressMouse || framesRun_ < 3 || deterministic;
     ++framesRun_;
+    updateCursorLock(deterministic);
     if (wa.toggleDisplay) {
         settingsDirty_ = true;
         toast(window_.display() == DisplayMode::BorderlessFullscreen ? "Borderless fullscreen" : "Windowed");
@@ -345,6 +347,40 @@ void GameApp::frame(double dt, bool deterministic) {
     }
     EndDrawing();
     audio_.setMuted(settings_.muted);
+}
+
+bool GameApp::overlayOpen() const {
+    if (paused_ || showControls_) return true;
+    const TurnPhase ph = mc_.phase();
+    if (ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) return true;
+    return (ph == TurnPhase::FoulDecision || ph == TurnPhase::PushOutDecision) && mc_.isHumanTurn();
+}
+
+void GameApp::updateCursorLock(bool deterministic) {
+    input::CursorContext c{};
+    c.focused = IsWindowFocused();
+    c.playing = screen_ == Screen::Playing && !mc_.replay().isPlaying();
+    c.overlayOpen = overlayOpen();
+    c.automated = deterministic || scriptedInput_ || opts_.e2eSuite || !opts_.screenshot.empty();
+    c.mouseLookView = showcase_.empty() && (cam_.mode() == input::CameraMode::CueAim ||
+                                            cam_.mode() == input::CameraMode::ShotFollow);
+    c.canAim = humanCanShoot() && dragBall_ < 0;
+    c.strokeArmed = stroke_.strokeArmed();
+    c.placing = humanPlacing();
+    c.cameraDrag = rmbCameraDrag_ && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
+    c.freeHeld = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
+    const input::CursorDecision d = cursor_.update(c);
+    if (d.changed) {
+        if (d.locked) {
+            cursorRestore_ = GetMousePosition();
+            DisableCursor();
+        } else {
+            EnableCursor();
+            SetMousePosition(static_cast<int>(cursorRestore_.x), static_cast<int>(cursorRestore_.y));
+        }
+    }
+    gui_.setMouseCaptured(d.locked);
+    if (d.suppressDelta) suppressMouse_ = true;
 }
 
 void GameApp::handleGlobalKeys() {
@@ -658,6 +694,7 @@ ui::HudModel GameApp::buildHud() const {
     m.fullscreen = window_.display() == DisplayMode::BorderlessFullscreen;
     m.muted = settings_.muted;
     m.showFps = settings_.showFps;
+    m.cursorLocked = cursor_.locked();
     m.fps = fps_;
     return m;
 }

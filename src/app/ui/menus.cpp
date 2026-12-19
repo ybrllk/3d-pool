@@ -214,7 +214,8 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             const char* what;
         };
         const Row rows[] = {
-            {"Mouse move", "Aim (Cue view) / point to aim (Top-Down, Orbit)"},
+            {"Mouse move", "Aim, a full 360 (Cue view, cursor hidden) / point to aim (Top-Down, Orbit)"},
+            {"Hold Alt", "Show the cursor to use the spin dial and buttons"},
             {"Scroll  ·  Left / Right", "Micro-aim, live even while pulled back"},
             {"Shift", "0.15x precision aiming"},
             {"Shift + Scroll  ·  Up / Down", "Cue elevation"},

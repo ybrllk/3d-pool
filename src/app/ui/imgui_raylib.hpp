@@ -14,6 +14,8 @@ public:
     void endFrame();
 
     bool wantsMouse() const;
+    // While the game locks the cursor for mouse-look, ImGui sees no pointer (no hover, no clicks).
+    void setMouseCaptured(bool captured) { mouseCaptured_ = captured; }
     bool wantsKeyboard() const;
     bool ready() const { return initialized_; }
 
@@ -24,6 +26,7 @@ public:
     float scale() const { return scale_; }
 
 private:
+    bool mouseCaptured_ = false;
     ImFont* body_ = nullptr;
     ImFont* display_ = nullptr;
     float scale_ = 1.0f;

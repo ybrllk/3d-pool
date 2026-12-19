@@ -274,10 +274,11 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImFont* f = ImGui::GetFont();
         char buf[160];
         const char* assist = m.assist == app::AimAssistMode::Full ? "Full aim" : (m.assist == app::AimAssistMode::Short ? "Short aim" : "Pro (no aim line)");
+        const char* tail = m.cursorLocked ? "Hold Alt for cursor  ·  H: controls" : "H: controls";
         if (m.showFps)
-            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  %d FPS  ·  H: controls", m.cameraName, assist, m.fps);
+            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  %d FPS  ·  %s", m.cameraName, assist, m.fps, tail);
         else
-            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  H: controls", m.cameraName, assist);
+            std::snprintf(buf, sizeof(buf), "%s  ·  %s  ·  %s", m.cameraName, assist, tail);
         const float size = 15.0f * s;
         const ImVec2 sz = f->CalcTextSizeA(size, 1e9f, 0.0f, buf);
         const ImVec2 p(16.0f * s, 16.0f * s);

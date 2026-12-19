@@ -53,6 +53,7 @@ struct HudModel {
     double elevationDeg = 0.0;
     double minElevationDeg = 0.0;
     const char* cameraName = "";
+    bool cursorLocked = false;   // Mouse-look aiming: hint that Alt frees the cursor
     app::AimAssistMode assist = app::AimAssistMode::Full;
 
     bool aiThinking = false;

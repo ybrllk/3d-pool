@@ -3,6 +3,7 @@
 #include <rlgl.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -168,8 +169,12 @@ void ImGuiRaylibBackend::updateInput() {
     float dt = GetFrameTime();
     io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);
 
-    Vector2 mouse = GetMousePosition();
-    io.AddMousePosEvent(mouse.x, mouse.y);
+    if (mouseCaptured_) {
+        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+    } else {
+        Vector2 mouse = GetMousePosition();
+        io.AddMousePosEvent(mouse.x, mouse.y);
+    }
     io.AddMouseButtonEvent(0, IsMouseButtonDown(MOUSE_BUTTON_LEFT));
     io.AddMouseButtonEvent(1, IsMouseButtonDown(MOUSE_BUTTON_RIGHT));
     io.AddMouseButtonEvent(2, IsMouseButtonDown(MOUSE_BUTTON_MIDDLE));

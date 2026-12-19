@@ -5,6 +5,7 @@
 #include "app/audio/sfx_synth.hpp"
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
+#include "app/input/cursor_policy.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/launch_options.hpp"
 #include "app/settings_io.hpp"
@@ -789,4 +790,63 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     CHECK_FALSE(parse({"--quality", "insane"}, bad).empty());
     CHECK_FALSE(parse({"--frobnicate"}, bad).empty());
     CHECK(parse({"--help"}, bad) == "help");
+}
+
+TEST_CASE("Cursor locks for mouse-look aiming and frees for pointing", "[cursor]") {
+    using snooker::input::CursorContext;
+    using snooker::input::CursorPolicy;
+    CursorContext aim{};
+    aim.playing = true;
+    aim.mouseLookView = true;
+    aim.canAim = true;
+    CHECK(CursorPolicy::wantsLock(aim)); // Cue Aim: unlimited turning, no screen edge
+
+    auto with = [&](auto edit) {
+        CursorContext c = aim;
+        edit(c);
+        return CursorPolicy::wantsLock(c);
+    };
+    CHECK_FALSE(with([](CursorContext& c) { c.freeHeld = true; }));     // Alt: use the HUD
+    CHECK_FALSE(with([](CursorContext& c) { c.overlayOpen = true; }));  // Pause / dialogs
+    CHECK_FALSE(with([](CursorContext& c) { c.focused = false; }));     // Alt-tab
+    CHECK_FALSE(with([](CursorContext& c) { c.playing = false; }));     // Start menu
+    CHECK_FALSE(with([](CursorContext& c) { c.automated = true; }));    // E2E / screenshots
+    CHECK_FALSE(with([](CursorContext& c) { c.mouseLookView = false; })); // Orbit / Top-Down point-aim
+    CHECK_FALSE(with([](CursorContext& c) { c.canAim = false; }));      // Shot running / AI turn
+    CHECK_FALSE(with([](CursorContext& c) {
+        c.canAim = false;
+        c.placing = true;
+    })); // Ball in hand is placed with the cursor
+    // Mid-stroke the lock holds even if Alt is pressed
+    CHECK(with([](CursorContext& c) {
+        c.strokeArmed = true;
+        c.freeHeld = true;
+    }));
+    // A camera drag locks in any view, but not over a menu
+    CHECK(with([](CursorContext& c) {
+        c.mouseLookView = false;
+        c.canAim = false;
+        c.cameraDrag = true;
+    }));
+    CHECK_FALSE(with([](CursorContext& c) {
+        c.cameraDrag = true;
+        c.overlayOpen = true;
+    }));
+
+    // Flips are reported once and motion is ignored while the cursor re-centres
+    CursorPolicy p;
+    auto d = p.update(aim);
+    CHECK(d.locked);
+    CHECK(d.changed);
+    CHECK(d.suppressDelta);
+    d = p.update(aim);
+    CHECK_FALSE(d.changed);
+    CHECK(d.suppressDelta);
+    d = p.update(aim);
+    CHECK_FALSE(d.suppressDelta);
+    CursorContext paused = aim;
+    paused.overlayOpen = true;
+    d = p.update(paused);
+    CHECK_FALSE(d.locked);
+    CHECK(d.changed);
 }

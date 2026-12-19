@@ -4,6 +4,7 @@
 #include "app/audio/audio_engine.hpp"
 #include "app/launch_options.hpp"
 #include "app/input/camera_rig.hpp"
+#include "app/input/cursor_policy.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/renderer/scene_renderer.hpp"
 #include "app/ui/hud.hpp"
@@ -52,6 +53,8 @@ private:
     void drawUi();
     void renderScene();
     void syncViewport();
+    bool overlayOpen() const;
+    void updateCursorLock(bool deterministic);
 
     // ---- helpers ----
     Camera3D raylibCamera() const;
@@ -108,6 +111,8 @@ private:
     std::string captureNow_;         // Screenshot path to grab before the buffer swap
     bool prevTableOpen_ = true;
     int framesRun_ = 0;
+    input::CursorPolicy cursor_;
+    Vector2 cursorRestore_{0.0f, 0.0f};
 };
 
 int runApp(int argc, char** argv);

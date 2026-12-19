@@ -32,7 +32,8 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 ## Controls
 | Action | Mouse / touchpad | Keyboard |
 |---|---|---|
-| Aim | Move the mouse (Cue Aim) or point at the cloth (Orbit / Top-Down) | — |
+| Aim | Move the mouse (Cue Aim: cursor hidden, turn a full 360°) or point at the cloth (Orbit / Top-Down) | — |
+| Show the cursor (spin dial, HUD buttons) | — | Hold `Alt` |
 | Micro-aim (also while pulling back) | Scroll | `←` / `→` (`Shift` = 0.15× precision) |
 | Cue elevation | `Shift` + scroll | `↑` / `↓` |
 | Stroke (Pull-Back & Release) | Hold LMB, pull back, release | `Space` toggles stroke mode for touchpads |
