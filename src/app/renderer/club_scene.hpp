@@ -1,33 +1,27 @@
 #pragma once
 
-#include "app/app_settings.hpp"
-#include "app/renderer/club_shader.hpp"
-#include "core/table_geometry.hpp"
+#include "app/renderer/pbr_shader.hpp"
 
 #include <raylib.h>
 
 namespace snooker::renderer {
 
-// Classic Snooker Club room rendered with ClubLitShader:
-// warm mahogany wainscoting, brass wall trim, club carpet, wall cue rack, and triple green-enamel pendant canopy.
+// Dimmed modern tournament arena: dark floor, charcoal walls and a suspended rectangular LED
+// canopy whose emissive panel matches the area light used by the shader.
 class ClubScene {
 public:
-    void init(const TableGeometry& geom, const ClubLitShader& litShader);
+    void init(PbrShader& shader, const SceneLighting& light, float floorY, int quality);
     void shutdown();
-    void draw(const ClubLitShader& litShader, const app::AppSettings& settings,
-              bool hideOverheadFixtures = false) const;
+    // hideCanopy: top-down views look through the canopy.
+    void draw(PbrShader& shader, const SceneLighting& light, bool hideCanopy) const;
 
 private:
-    Model unitCube_{};
-    Model unitCyl_{};
-    bool initialized_ = false;
-    double halfW_ = 0.889;
-    double halfL_ = 1.7845;
-
-    void drawLitBox(const ClubLitShader& lit, Vector3 center, Vector3 size,
-                    Color color, float roughness, float metallic, int matType) const;
-    void drawLitCyl(const ClubLitShader& lit, Vector3 bottomCenter, float radius, float height,
-                    Color color, float roughness, float metallic, int matType) const;
+    struct Batch {
+        Mesh mesh{};
+        Material material{};
+        bool loaded = false;
+    };
+    Batch room_, canopyFrame_, canopyPanel_;
 };
 
 } // namespace snooker::renderer

@@ -1,36 +1,51 @@
 #pragma once
 
-#include "app/app_settings.hpp"
-#include "app/renderer/club_shader.hpp"
+#include "app/renderer/pbr_shader.hpp"
 #include "core/table_geometry.hpp"
 
 #include <raylib.h>
 
+#include <vector>
+
 namespace snooker::renderer {
 
-// Procedural WPBSA 12ft Snooker Table using ClubLitShader:
-// - High-res Strachan green baize with baked pendant light falloff, crisp baulk/"D"/spots, & dark pocket mouths
-// - 3D-lit beveled baize cushions & curved WPBSA pocket knuckles
-// - High-contrast black leather pocket liners + gleaming antique brass rail caps + varnished mahogany rails & 8 legs
+// JOY Q8 Gold-Leg table built procedurally from the physics TableGeometry: the cushion nose,
+// knuckles, throats and pocket liners follow the exact collision contour. ~10 static draw calls.
 class TableMesh {
 public:
-    void init(const TableGeometry& geom, const ClubLitShader& litShader);
+    // quality 0..3 (Low..Ultra) controls tessellation.
+    void init(const TableGeometry& geom, PbrShader& shader, int quality);
     void shutdown();
-    void draw(const TableGeometry& geom, const ClubLitShader& litShader,
-              bool highlightDZone, const app::AppSettings& settings) const;
+    void draw(PbrShader& shader) const;
+
+    // 2D contour (x, z) of the cushion nose / pocket liners, counter-clockwise. Exposed for tests
+    // and debugging overlays.
+    const std::vector<Vector2>& contour() const { return contour_; }
+
+    // Height of the rail top (metres above the slate).
+    float railTopY() const { return railTopY_; }
+    float floorY() const { return floorY_; }
 
 private:
-    Texture2D baizeTexture_{};
-    Model clothPlane_{};
-    Model unitCube_{};
-    Model unitCyl_{};
-    bool initialized_ = false;
+    struct Batch {
+        Mesh mesh{};
+        Material material{};
+        ShadingModel model = ShadingModel::Standard;
+        float clearcoat = 0.0f;
+        bool loaded = false;
+    };
 
-    void generateBaizeTexture(const TableGeometry& geom);
-    void drawLitBox(const ClubLitShader& lit, Vector3 center, Vector3 size,
-                    Color color, float roughness, float metallic, int matType) const;
-    void drawLitCyl(const ClubLitShader& lit, Vector3 bottomCenter, float radius, float height,
-                    Color color, float roughness, float metallic, int matType) const;
+    std::vector<Vector2> contour_;
+    std::vector<bool> contourIsLiner_;
+    std::vector<Batch> batches_;
+    std::vector<Texture2D> textures_;
+    float railTopY_ = 0.05f;
+    float floorY_ = -0.80f;
+
+    void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, Shader& shader);
 };
+
+// Splits a simple polygon (any winding) into triangles. Returns index triples.
+std::vector<int> triangulatePolygon(const std::vector<Vector2>& poly);
 
 } // namespace snooker::renderer

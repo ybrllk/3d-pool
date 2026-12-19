@@ -4,35 +4,61 @@
 
 namespace snooker::app {
 
-enum class AimAssistMode : uint8_t {
-    FullAssist = 0, // Ghost ball + object-ball direction line + cue tangent line
-    Amateur = 1,    // Short cue-alignment line only
-    Pro = 2         // No aiming line at all (pure sight down the cue)
+enum class GraphicsQuality : uint8_t { Low = 0, Medium = 1, High = 2, Ultra = 3 };
+enum class AimAssistMode : uint8_t { Full = 0, Short = 1, Off = 2 };
+enum class StrokeStyle : uint8_t { PullBackRelease = 0, VelocityPushThrough = 1 };
+enum class DisplayMode : uint8_t { Windowed = 0, BorderlessFullscreen = 1 };
+enum class FpsCapMode : uint8_t { VSync = 0, Cap60 = 1, Cap120 = 2, Cap144 = 3, Uncapped = 4 };
+
+// Derived rendering parameters for a quality preset.
+struct QualityPreset {
+    int level = 2;            // 0..3 passed to the shader and mesh builders
+    bool msaa = true;         // Requested at window creation
+    bool hdrBloom = false;    // Ultra: RGBA16F + bloom + FXAA
+    int ballTextureSize = 1024;
 };
 
-enum class GraphicsQuality : uint8_t {
-    Low = 0,    // Minimal room detail, low sphere tessellation (ultra potato PC)
-    Medium = 1, // Balanced club lighting & sphere detail
-    High = 2    // Crisp spheres, rich baize weave & club trim
-};
+constexpr QualityPreset presetFor(GraphicsQuality q) {
+    switch (q) {
+        case GraphicsQuality::Low: return {0, false, false, 512};
+        case GraphicsQuality::Medium: return {1, true, false, 512};
+        case GraphicsQuality::High: return {2, true, false, 1024};
+        case GraphicsQuality::Ultra: return {3, true, true, 1024};
+    }
+    return {};
+}
 
-enum class FpsCapMode : uint8_t {
-    VSync = 0,
-    Cap60 = 1,
-    Cap120 = 2,
-    Cap144 = 3,
-    Uncapped = 4
-};
+constexpr const char* qualityName(GraphicsQuality q) {
+    switch (q) {
+        case GraphicsQuality::Low: return "Low";
+        case GraphicsQuality::Medium: return "Medium";
+        case GraphicsQuality::High: return "High";
+        case GraphicsQuality::Ultra: return "Ultra";
+    }
+    return "High";
+}
 
 struct AppSettings {
-    AimAssistMode aimAssist = AimAssistMode::FullAssist;
-    bool proFreeStroke = false;         // false = aim-locked during stroke (default)
-    float strokeSensitivity = 1.0f;     // 0.4 .. 2.5 (raise for short laptop touchpads)
-    float aimSensitivity = 1.0f;        // 0.3 .. 2.0
-    float microAimStepDeg = 0.08f;      // Scroll wheel / Arrow key micro-aim step in degrees
-    GraphicsQuality quality = GraphicsQuality::Medium;
-    FpsCapMode fpsCap = FpsCapMode::Cap120;
-    bool showFpsCounter = true;
+    // Graphics
+    GraphicsQuality quality = GraphicsQuality::High;
+    DisplayMode display = DisplayMode::Windowed;
+    FpsCapMode fpsCap = FpsCapMode::VSync;
+    bool showFps = false;
+    // Aiming & stroke
+    AimAssistMode aimAssist = AimAssistMode::Full;
+    StrokeStyle stroke = StrokeStyle::PullBackRelease;
+    float strokeSensitivity = 1.0f;  // 0.4 .. 2.5 (raise for short touchpads)
+    float aimSensitivity = 1.0f;     // 0.3 .. 2.0
+    float microAimStepDeg = 0.05f;   // Scroll / arrow micro-aim step
+    float precisionFactor = 0.15f;   // Shift-held aim multiplier
+    // Camera
+    float cameraDamping = 10.0f;     // Exponential damping rate (1/s)
+    float fieldOfView = 45.0f;
+    // Audio
+    bool muted = false;
+    float masterVolume = 0.8f;
+    // Match defaults
+    bool shotClock = false;
 };
 
 } // namespace snooker::app

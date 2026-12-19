@@ -78,17 +78,15 @@ if(SNOOKER_BUILD_APP)
 
     add_executable(snooker
         src/app/main.cpp
-        src/app/renderer/club_shader.cpp
-        src/app/renderer/club_scene.cpp
+        src/app/renderer/pbr_shader.cpp
+        src/app/renderer/mesh_builder.cpp
+        src/app/renderer/procedural_textures.cpp
+        src/app/renderer/post_process.cpp
         src/app/renderer/table_mesh.cpp
         src/app/renderer/ball_renderer.cpp
         src/app/renderer/cue_renderer.cpp
-        src/app/input/camera_rig.cpp
-        src/app/input/stroke_controller.cpp
-        src/app/ui/imgui_raylib.cpp
-        src/app/ui/hud.cpp
-        src/app/ui/spin_widget.cpp
-        src/app/ui/menus.cpp
+        src/app/renderer/club_scene.cpp
+        src/app/renderer/scene_renderer.cpp
     )
     target_link_libraries(snooker PRIVATE snooker_core raylib imgui_lib)
     target_include_directories(snooker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)

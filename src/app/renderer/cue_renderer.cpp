@@ -1,6 +1,9 @@
 #include "app/renderer/cue_renderer.hpp"
 
+#include "app/renderer/mesh_builder.hpp"
+
 #include <raymath.h>
+#include <rlgl.h>
 
 #include <algorithm>
 #include <cmath>
@@ -8,144 +11,153 @@
 namespace snooker::renderer {
 
 namespace {
-constexpr double kPi = 3.14159265358979323846;
+
+struct Section {
+    float y0, y1, r0, r1;
+    Surface s;
+};
+
+constexpr float kCueLength = 1.47f;
+
+void ribbon(Vector3 a, Vector3 b, float halfW, Color c) {
+    const Vector3 d = Vector3Subtract(b, a);
+    const float len = Vector3Length(d);
+    if (len < 1e-5f) return;
+    const Vector3 side = Vector3Scale(Vector3Normalize(Vector3CrossProduct(d, {0, 1, 0})), halfW);
+    const Vector3 a0 = Vector3Subtract(a, side), a1 = Vector3Add(a, side);
+    const Vector3 b0 = Vector3Subtract(b, side), b1 = Vector3Add(b, side);
+    DrawTriangle3D(a0, b1, b0, c);
+    DrawTriangle3D(a0, a1, b1, c);
+    DrawTriangle3D(a0, b0, b1, c); // both windings: visible from any camera
+    DrawTriangle3D(a0, b1, a1, c);
+}
+
+void dashedRibbon(Vector3 a, Vector3 b, float halfW, float dash, Color c) {
+    const float len = Vector3Distance(a, b);
+    const Vector3 dir = Vector3Normalize(Vector3Subtract(b, a));
+    for (float t = 0.0f; t < len; t += dash * 2.0f) {
+        ribbon(Vector3Add(a, Vector3Scale(dir, t)), Vector3Add(a, Vector3Scale(dir, std::min(len, t + dash))), halfW, c);
+    }
+}
+
 } // namespace
 
-void CueRenderer::init(const ClubLitShader& litShader) {
-    if (initialized_) return;
-    unitCyl_ = LoadModelFromMesh(GenMeshCylinder(1.0f, 1.0f, 12));
-    unitCyl_.materials[0].shader = litShader.shader();
-    initialized_ = true;
+void CueRenderer::init(PbrShader& shader, int quality) {
+    shutdown();
+    const int seg = quality >= 2 ? 32 : 16;
+    const Surface chalk{{58, 96, 158, 255}, 0.95f, 0.0f};
+    const Surface ivory{{238, 232, 216, 255}, 0.28f, 0.0f};
+    const Surface maple{{226, 194, 146, 255}, 0.32f, 0.0f};
+    const Surface steel{{205, 205, 212, 255}, 0.18f, 1.0f};
+    const Surface ebony{{24, 15, 11, 255}, 0.22f, 0.0f};
+    const Surface gold{{214, 176, 98, 255}, 0.24f, 1.0f};
+    const Surface linen{{18, 18, 20, 255}, 0.88f, 0.0f};
+    const Surface rubber{{12, 12, 12, 255}, 0.9f, 0.0f};
+    const Section sections[] = {
+        {0.000f, 0.011f, 0.0063f, 0.0064f, chalk}, {0.011f, 0.036f, 0.0065f, 0.0065f, ivory},
+        {0.036f, 0.740f, 0.0065f, 0.0104f, maple}, {0.740f, 0.757f, 0.0110f, 0.0110f, steel},
+        {0.757f, 1.020f, 0.0110f, 0.0124f, ebony}, {1.020f, 1.027f, 0.0126f, 0.0126f, gold},
+        {1.027f, 1.268f, 0.0127f, 0.0127f, linen}, {1.268f, 1.275f, 0.0128f, 0.0128f, gold},
+        {1.275f, 1.380f, 0.0128f, 0.0138f, ebony}, {1.380f, 1.388f, 0.0139f, 0.0139f, gold},
+        {1.388f, 1.455f, 0.0139f, 0.0145f, ebony}, {1.455f, 1.470f, 0.0142f, 0.0138f, rubber},
+    };
+    MeshBuilder mb;
+    const Vector3 o{0, 0, 0};
+    for (const auto& s : sections) mb.lathe(o, {{s.r0, s.y0}, {s.r1, s.y1}}, seg, s.s);
+    mb.lathe(o, {{0.0f, 0.0f}, {0.0063f, 0.0f}}, seg, chalk);
+    mb.lathe(o, {{0.0138f, kCueLength}, {0.0f, kCueLength}}, seg, rubber);
+    mesh_ = mb.upload();
+    material_ = LoadMaterialDefault();
+    material_.shader = shader.shader();
+    loaded_ = true;
 }
 
 void CueRenderer::shutdown() {
-    if (!initialized_) return;
-    UnloadModel(unitCyl_);
-    initialized_ = false;
+    if (!loaded_) return;
+    UnloadMesh(mesh_);
+    material_.shader = Shader{};
+    RL_FREE(material_.maps);
+    loaded_ = false;
 }
 
-void CueRenderer::drawLitSegment(const ClubLitShader& lit, Vector3 a, Vector3 b, float radius,
-                                 Color color, float roughness, float metallic, int matType) const {
-    Vector3 diff = Vector3Subtract(b, a);
-    float len = Vector3Length(diff);
-    if (len < 1e-5f) return;
-
-    Vector3 dir = Vector3Scale(diff, 1.0f / len);
-    Vector3 up{0.0f, 1.0f, 0.0f};
-    Quaternion rot = QuaternionFromVector3ToVector3(up, dir);
-
-    Matrix sMat = MatrixScale(radius, len, radius);
-    Matrix rMat = QuaternionToMatrix(rot);
-    Matrix tMat = MatrixTranslate(a.x, a.y, a.z);
-    Matrix mat = MatrixMultiply(MatrixMultiply(sMat, rMat), tMat);
-
-    lit.setMaterial(color, roughness, metallic, matType);
-    Model m = unitCyl_;
-    m.transform = mat;
-    DrawModel(m, {0.0f, 0.0f, 0.0f}, 1.0f, WHITE);
+void CueRenderer::drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const {
+    if (!loaded_) return;
+    const float yaw = static_cast<float>(pose.aimYaw);
+    const float elev = static_cast<float>(pose.elevationDeg) * DEG2RAD;
+    const Vector3 aimFlat{std::sin(yaw), 0.0f, -std::cos(yaw)};
+    const Vector3 up{0, 1, 0};
+    const Vector3 right = Vector3Normalize(Vector3CrossProduct(aimFlat, up));
+    // Cue axis points forward (toward the ball) and down by the elevation angle.
+    const Vector3 fwd = Vector3Normalize(Vector3Subtract(Vector3Scale(aimFlat, std::cos(elev)), Vector3Scale(up, std::sin(elev))));
+    const Vector3 up2 = Vector3CrossProduct(right, fwd);
+    const float R = static_cast<float>(ballRadius);
+    const float ox = std::clamp(static_cast<float>(pose.tipOffsetX), -0.8f, 0.8f);
+    const float oy = std::clamp(static_cast<float>(pose.tipOffsetY), -0.8f, 0.8f);
+    const float depth = std::sqrt(std::max(0.0f, 1.0f - ox * ox - oy * oy));
+    const Vector3 C{static_cast<float>(cueBallPos.x), static_cast<float>(cueBallPos.y), static_cast<float>(cueBallPos.z)};
+    const Vector3 contact = Vector3Add(C, Vector3Add(Vector3Scale(fwd, -R * depth),
+                                                     Vector3Add(Vector3Scale(right, ox * R), Vector3Scale(up2, oy * R))));
+    const float gap = 0.006f + static_cast<float>(std::max(0.0, pose.pullBack));
+    const Vector3 tip = Vector3Subtract(contact, Vector3Scale(fwd, gap));
+    const Vector3 back = Vector3Negate(fwd);
+    const Vector3 xAxis = right;
+    const Vector3 zAxis = Vector3CrossProduct(xAxis, back);
+    Matrix m{};
+    m.m0 = xAxis.x; m.m1 = xAxis.y; m.m2 = xAxis.z;
+    m.m4 = back.x;  m.m5 = back.y;  m.m6 = back.z;
+    m.m8 = zAxis.x; m.m9 = zAxis.y; m.m10 = zAxis.z;
+    m.m12 = tip.x;  m.m13 = tip.y;  m.m14 = tip.z;
+    m.m15 = 1.0f;
+    shader.setModel(ShadingModel::Standard);
+    shader.setSurfaceOverride(false);
+    shader.setClearcoat(0.6f, 0.08f);
+    DrawMesh(mesh_, material_, m);
+    shader.setClearcoat(0.0f);
 }
 
-void CueRenderer::drawCue(const TableState& state, const ClubLitShader& litShader,
-                          double aimYaw, double elevationDeg,
-                          double tipOffsetX, double tipOffsetY, double pullBackMeters,
-                          bool visible) const {
-    if (!visible || !initialized_) return;
-    const auto& cue = state.cueBall();
-    if (!cue.inTable || cue.pocketed) return;
-
-    const double R = 0.02625;
-    const double theta = elevationDeg * (kPi / 180.0);
-
-    const Vec3 aimDir{std::sin(aimYaw), 0.0, -std::cos(aimYaw)};
-    const Vec3 right{std::cos(aimYaw), 0.0, std::sin(aimYaw)};
-    const Vec3 up{0.0, 1.0, 0.0};
-
-    // Axis going BACKWARD along cue shaft (rises with elevation angle)
-    const Vec3 shaftDir = (-aimDir) * std::cos(theta) + up * std::sin(theta);
-
-    const double tipGap = R + 0.012 + pullBackMeters;
-    const Vec3 tipPos = cue.pos + shaftDir * tipGap +
-                        right * (tipOffsetX * R * 0.85) +
-                        up * (tipOffsetY * R * 0.85);
-
-    auto toV3 = [](const Vec3& v) {
-        return Vector3{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
-    };
-
-    // Slender, authentic 1.45 m snooker cue built from smoothly tapered lit segments
-    const Vec3 pTip  = tipPos;
-    const Vec3 pFer  = tipPos + shaftDir * 0.008;
-    const Vec3 pSh1  = tipPos + shaftDir * 0.018;
-    const Vec3 pSh2  = tipPos + shaftDir * 0.380;
-    const Vec3 pSh3  = tipPos + shaftDir * 0.780;
-    const Vec3 pButt = tipPos + shaftDir * 1.040;
-    const Vec3 pEnd  = tipPos + shaftDir * 1.440;
-
-    drawLitSegment(litShader, toV3(pTip),  toV3(pFer),  0.0046f, Color{42, 128, 206, 255}, 0.85f, 0.0f, 0); // Blue chalked tip
-    drawLitSegment(litShader, toV3(pFer),  toV3(pSh1),  0.0048f, Color{220, 182, 84, 255}, 0.20f, 0.88f, 3); // Brass ferrule
-    drawLitSegment(litShader, toV3(pSh1),  toV3(pSh2),  0.0062f, Color{232, 204, 152, 255}, 0.35f, 0.02f, 4); // Upper ash shaft
-    drawLitSegment(litShader, toV3(pSh2),  toV3(pSh3),  0.0085f, Color{224, 194, 140, 255}, 0.35f, 0.02f, 4); // Mid ash shaft
-    drawLitSegment(litShader, toV3(pSh3),  toV3(pButt), 0.0108f, Color{216, 184, 130, 255}, 0.35f, 0.02f, 4); // Lower ash shaft
-    drawLitSegment(litShader, toV3(pButt), toV3(pEnd),  0.0132f, Color{34, 22, 16, 255},    0.26f, 0.05f, 2); // Ebony butt
-}
-
-void CueRenderer::drawAimAssist(const TableState& state, const AimPreview& preview,
-                                double aimYaw, app::AimAssistMode mode, double ballRadius) const {
-    if (mode == app::AimAssistMode::Pro) return;
-    const auto& cue = state.cueBall();
-    if (!cue.inTable || cue.pocketed) return;
-
-    const float lineY = static_cast<float>(ballRadius);
-    const float slateY = 0.003f;
-    const Vec2 dir{std::sin(aimYaw), -std::cos(aimYaw)};
-
-    if (mode == app::AimAssistMode::Amateur) {
-        double len = std::min(0.75, preview.distance);
-        Vec2 end = preview.cueStart + dir * len;
-        DrawLine3D(
-            {static_cast<float>(preview.cueStart.x), lineY, static_cast<float>(preview.cueStart.z)},
-            {static_cast<float>(end.x), lineY, static_cast<float>(end.z)},
-            Color{250, 246, 224, 195}
-        );
+void CueRenderer::drawAimAssist(const AimPreview& p, double aimYaw, double ballRadius, AimAssist mode, Color tint) {
+    if (mode == AimAssist::Off) return;
+    const float y = 0.0015f;
+    const float R = static_cast<float>(ballRadius);
+    const Vector3 start{static_cast<float>(p.cueStart.x), y, static_cast<float>(p.cueStart.z)};
+    const Vector3 dir{std::sin(static_cast<float>(aimYaw)), 0.0f, -std::cos(static_cast<float>(aimYaw))};
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    if (mode == AimAssist::Short) {
+        dashedRibbon(Vector3Add(start, Vector3Scale(dir, R * 1.1f)), Vector3Add(start, Vector3Scale(dir, 0.42f)), 0.0012f,
+                     0.02f, tint);
+        rlDrawRenderBatchActive(); // Batched geometry must flush while the depth mask is off
+    rlEnableDepthMask();
         return;
     }
-
-    // Full Assist: main aim ray -> crisp ghost ball ring -> vivid gold object-ball path + cue tangent line
-    Vector3 pStart{static_cast<float>(preview.cueStart.x), lineY, static_cast<float>(preview.cueStart.z)};
-    Vector3 pGhost{static_cast<float>(preview.ghostCenter.x), lineY, static_cast<float>(preview.ghostCenter.z)};
-    DrawLine3D(pStart, pGhost, Color{252, 248, 228, 215});
-
-    if (preview.hitBall) {
-        // Crisp ghost circle on the slate + light wireframe ghost ball
-        DrawCircle3D(
-            {static_cast<float>(preview.ghostCenter.x), slateY, static_cast<float>(preview.ghostCenter.z)},
-            static_cast<float>(ballRadius), {1.0f, 0.0f, 0.0f}, 90.0f, Color{255, 250, 218, 225}
-        );
-        DrawSphereWires(pGhost, static_cast<float>(ballRadius), 8, 12, Color{255, 250, 220, 120});
-
-        // Object ball predicted travel direction (bright gold line, 0.65 m so pocket alignment is crystal clear)
-        const auto& obj = state.balls[preview.hitBallId];
-        Vector3 objStart{static_cast<float>(obj.pos.x), lineY, static_cast<float>(obj.pos.z)};
-        Vector3 objEnd{
-            static_cast<float>(obj.pos.x + preview.objectTargetDir.x * 0.65),
-            lineY,
-            static_cast<float>(obj.pos.z + preview.objectTargetDir.z * 0.65)
-        };
-        DrawLine3D(objStart, objEnd, Color{255, 216, 78, 240});
-
-        // Cue ball 90-degree stun tangent line (cool ivory, 0.28 m)
-        Vector3 cueTangEnd{
-            static_cast<float>(preview.ghostCenter.x + preview.cueTangentDir.x * 0.28),
-            lineY,
-            static_cast<float>(preview.ghostCenter.z + preview.cueTangentDir.z * 0.28)
-        };
-        DrawLine3D(pGhost, cueTangEnd, Color{196, 232, 255, 190});
-    } else if (preview.hitCushion) {
-        DrawCircle3D(
-            {static_cast<float>(preview.ghostCenter.x), slateY, static_cast<float>(preview.ghostCenter.z)},
-            static_cast<float>(ballRadius * 0.75), {1.0f, 0.0f, 0.0f}, 90.0f, Color{240, 230, 190, 185}
-        );
+    const Vector3 ghost{static_cast<float>(p.ghostCenter.x), y, static_cast<float>(p.ghostCenter.z)};
+    ribbon(Vector3Add(start, Vector3Scale(dir, R * 1.05f)), Vector3Subtract(ghost, Vector3Scale(dir, R)), 0.0011f, tint);
+    if (p.hitBall) {
+        // Ghost ball outline + translucent body
+        DrawCircle3D({ghost.x, y, ghost.z}, R, {1, 0, 0}, 90.0f, tint);
+        DrawSphereEx({ghost.x, R, ghost.z}, R * 0.995f, 10, 14, Color{255, 255, 255, 38});
+        const Vector3 obj{ghost.x + static_cast<float>(p.objectTargetDir.x) * 2.0f * R, y,
+                          ghost.z + static_cast<float>(p.objectTargetDir.z) * 2.0f * R};
+        const Vector3 objEnd = Vector3Add(obj, Vector3Scale({static_cast<float>(p.objectTargetDir.x), 0,
+                                                             static_cast<float>(p.objectTargetDir.z)}, 0.32f));
+        ribbon(obj, objEnd, 0.0011f, Color{255, 214, 90, tint.a});
+        const Vector3 tanEnd = Vector3Add(ghost, Vector3Scale({static_cast<float>(p.cueTangentDir.x), 0,
+                                                               static_cast<float>(p.cueTangentDir.z)}, 0.20f));
+        dashedRibbon(ghost, tanEnd, 0.0009f, 0.012f, Color{170, 220, 255, static_cast<unsigned char>(tint.a * 0.8f)});
+    } else {
+        DrawCircle3D({ghost.x, y, ghost.z}, R, {1, 0, 0}, 90.0f, Color{tint.r, tint.g, tint.b, 120});
     }
+    rlDrawRenderBatchActive(); // Batched geometry must flush while the depth mask is off
+    rlEnableDepthMask();
+}
+
+void CueRenderer::drawGroundRing(const Vec3& pos, double radius, Color color) {
+    const Vector3 c{static_cast<float>(pos.x), 0.0012f, static_cast<float>(pos.z)};
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int i = 0; i < 3; ++i) DrawCircle3D(c, static_cast<float>(radius) * (1.08f + 0.04f * i), {1, 0, 0}, 90.0f, color);
+    rlDrawRenderBatchActive(); // Batched geometry must flush while the depth mask is off
+    rlEnableDepthMask();
 }
 
 } // namespace snooker::renderer

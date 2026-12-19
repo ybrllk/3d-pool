@@ -1,235 +1,127 @@
 #include "app/renderer/ball_renderer.hpp"
 
-#include <raymath.h>
-#include <rlgl.h>
+#include "app/renderer/procedural_textures.hpp"
 
-#include <algorithm>
+#include <raymath.h>
+
 #include <cmath>
-#include <cstdint>
-#include <vector>
+#include <cstring>
 
 namespace snooker::renderer {
 
-namespace {
-const char* kBallVertexShader = R"(
-#version 330
-in vec3 vertexPosition;
-in vec2 vertexTexCoord;
-in vec3 vertexNormal;
-
-uniform mat4 mvp;
-uniform mat4 matModel;
-uniform mat4 matNormal;
-
-out vec3 fragPos;
-out vec3 fragNormal;
-out vec3 localPos;
-
-void main() {
-    vec4 worldPos = matModel * vec4(vertexPosition, 1.0);
-    fragPos = worldPos.xyz;
-    fragNormal = normalize(vec3(matNormal * vec4(vertexNormal, 0.0)));
-    localPos = vertexPosition;
-    gl_Position = mvp * vec4(vertexPosition, 1.0);
-}
-)";
-
-// Lightweight phenolic resin shader: 3 warm overhead pendant reflections + green baize bounce + subtle fresnel
-const char* kBallFragmentShader = R"(
-#version 330
-in vec3 fragPos;
-in vec3 fragNormal;
-in vec3 localPos;
-
-uniform vec3 viewPos;
-uniform vec3 ballColor;
-uniform float highlightGlow;
-
-out vec4 finalColor;
-
-void main() {
-    vec3 N = normalize(fragNormal);
-    vec3 V = normalize(viewPos - fragPos);
-
-    // Subtle orientation sheen cue on cue ball / colored balls so 3D spin is visually readable
-    float microPole = smoothstep(0.92, 0.99, abs(normalize(localPos).y));
-    vec3 baseCol = mix(ballColor, ballColor * 0.94 + vec3(0.03), microPole * 0.35);
-
-    // Hemisphere ambient: warm overhead canopy from above, subtle green baize bounce from below
-    vec3 skyAmb = vec3(0.42, 0.39, 0.34);
-    vec3 feltBounce = vec3(0.09, 0.22, 0.12);
-    vec3 ambient = mix(feltBounce, skyAmb, N.y * 0.5 + 0.5) * baseCol;
-
-    vec3 diffuseSum = vec3(0.0);
-    vec3 specSum = vec3(0.0);
-
-    // 3 classic overhead pendant lamps along Z = {-0.96, 0.0, +0.96}, Y = 1.18
-    vec3 lamps[3];
-    lamps[0] = vec3(0.0, 1.18, -0.96);
-    lamps[1] = vec3(0.0, 1.18,  0.00);
-    lamps[2] = vec3(0.0, 1.18, +0.96);
-    vec3 lampCol = vec3(1.00, 0.95, 0.85);
-
-    for (int i = 0; i < 3; ++i) {
-        vec3 toL = lamps[i] - fragPos;
-        float dist2 = dot(toL, toL);
-        vec3 L = toL * inversesqrt(max(dist2, 0.001));
-        float atten = 1.30 / (1.0 + 0.30 * dist2);
-
-        float ndl = max(dot(N, L), 0.0);
-        diffuseSum += baseCol * lampCol * ndl * atten * 0.66;
-
-        // Sharp phenolic resin specular highlight (Blinn-Phong)
-        vec3 H = normalize(L + V);
-        float specSharp = pow(max(dot(N, H), 0.0), 120.0);
-        float specBroad = pow(max(dot(N, H), 0.0), 24.0);
-        specSum += lampCol * (specSharp * 0.95 + specBroad * 0.18) * atten;
+Mesh genBallSphere(int rings, int slices) {
+    Mesh m{};
+    const int vc = (rings + 1) * (slices + 1);
+    m.vertexCount = vc;
+    m.triangleCount = rings * slices * 2;
+    m.vertices = static_cast<float*>(MemAlloc(vc * 3 * sizeof(float)));
+    m.normals = static_cast<float*>(MemAlloc(vc * 3 * sizeof(float)));
+    m.texcoords = static_cast<float*>(MemAlloc(vc * 2 * sizeof(float)));
+    m.indices = static_cast<unsigned short*>(MemAlloc(m.triangleCount * 3 * sizeof(unsigned short)));
+    int k = 0;
+    for (int i = 0; i <= rings; ++i) {
+        const float v = static_cast<float>(i) / rings;
+        for (int j = 0; j <= slices; ++j) {
+            const float u = static_cast<float>(j) / slices;
+            const Vector3 d = proctex::directionFromUV(u, v);
+            m.vertices[k * 3 + 0] = d.x;
+            m.vertices[k * 3 + 1] = d.y;
+            m.vertices[k * 3 + 2] = d.z;
+            m.normals[k * 3 + 0] = d.x;
+            m.normals[k * 3 + 1] = d.y;
+            m.normals[k * 3 + 2] = d.z;
+            m.texcoords[k * 2 + 0] = u;
+            m.texcoords[k * 2 + 1] = v;
+            ++k;
+        }
     }
-
-    // Subtle grazing Fresnel reflection of warm club room
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-    vec3 fresnelCol = vec3(0.32, 0.29, 0.23) * fresnel * 0.45;
-
-    vec3 col = ambient + diffuseSum + specSum + fresnelCol;
-    col += vec3(0.25, 0.22, 0.08) * highlightGlow;
-
-    // Crisp filmic rolloff so ivory white stays luminous and reds stay rich
-    col = col / (col + vec3(0.68)) * 1.48;
-    finalColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-}
-)";
-} // namespace
-
-Color BallRenderer::colorForBall(BallColor c) {
-    switch (c) {
-        case BallColor::Cue:    return Color{242, 238, 224, 255}; // Warm Aramith ivory white
-        case BallColor::Red:    return Color{178, 18, 22, 255};   // Deep crimson tournament red
-        case BallColor::Yellow: return Color{232, 188, 18, 255};
-        case BallColor::Green:  return Color{16, 118, 48, 255};
-        case BallColor::Brown:  return Color{118, 62, 24, 255};
-        case BallColor::Blue:   return Color{22, 74, 178, 255};
-        case BallColor::Pink:   return Color{232, 118, 146, 255};
-        case BallColor::Black:  return Color{18, 18, 22, 255};
+    int t = 0;
+    for (int i = 0; i < rings; ++i) {
+        for (int j = 0; j < slices; ++j) {
+            const auto a = static_cast<unsigned short>(i * (slices + 1) + j);
+            const auto b = static_cast<unsigned short>((i + 1) * (slices + 1) + j);
+            const auto c = static_cast<unsigned short>((i + 1) * (slices + 1) + j + 1);
+            const auto d = static_cast<unsigned short>(i * (slices + 1) + j + 1);
+            m.indices[t++] = a; m.indices[t++] = c; m.indices[t++] = b; // outward (CCW)
+            m.indices[t++] = a; m.indices[t++] = d; m.indices[t++] = c;
+        }
     }
-    return WHITE;
+    UploadMesh(&m, false);
+    return m;
 }
 
-void BallRenderer::init(double ballRadius) {
-    if (initialized_) return;
-    radius_ = ballRadius;
-
-    sphereLow_  = LoadModelFromMesh(GenMeshSphere(static_cast<float>(ballRadius), 12, 12));
-    sphereHigh_ = LoadModelFromMesh(GenMeshSphere(static_cast<float>(ballRadius), 24, 24));
-
-    ballShader_ = LoadShaderFromMemory(kBallVertexShader, kBallFragmentShader);
-    locViewPos_   = GetShaderLocation(ballShader_, "viewPos");
-    locBallColor_ = GetShaderLocation(ballShader_, "ballColor");
-    locHighlight_ = GetShaderLocation(ballShader_, "highlightGlow");
-
-    sphereLow_.materials[0].shader = ballShader_;
-    sphereHigh_.materials[0].shader = ballShader_;
-
-    createShadowTexture();
-    initialized_ = true;
+void BallRenderer::init(PbrShader& shader, int quality) {
+    shutdown();
+    const int rings = quality == 0 ? 14 : quality == 1 ? 22 : 36;
+    sphere_ = genBallSphere(rings, rings * 2);
+    material_ = LoadMaterialDefault();
+    material_.shader = shader.shader();
+    const int texW = quality >= 2 ? 1024 : 512;
+    cue_ = proctex::upload(proctex::cueBall(texW));
+    for (int n = 1; n <= 15; ++n) pool_[n] = proctex::upload(proctex::poolBall(n, texW));
+    const Color snookerCols[8] = {{248, 246, 240, 255}, {176, 16, 22, 255}, {242, 200, 28, 255}, {18, 118, 58, 255},
+                                  {104, 58, 26, 255},   {24, 70, 170, 255}, {232, 122, 150, 255}, {16, 16, 18, 255}};
+    for (int c = 1; c < 8; ++c) snooker_[c] = proctex::upload(proctex::plainBall(snookerCols[c], 64));
+    loaded_ = true;
 }
 
 void BallRenderer::shutdown() {
-    if (!initialized_) return;
-    UnloadModel(sphereLow_);
-    UnloadModel(sphereHigh_);
-    UnloadShader(ballShader_);
-    UnloadTexture(shadowDecal_);
-    initialized_ = false;
+    if (!loaded_) return;
+    UnloadMesh(sphere_);
+    material_.maps[MATERIAL_MAP_DIFFUSE].texture = Texture2D{};
+    material_.shader = Shader{};
+    RL_FREE(material_.maps);
+    UnloadTexture(cue_);
+    for (int n = 1; n <= 15; ++n) UnloadTexture(pool_[n]);
+    for (int c = 1; c < 8; ++c) UnloadTexture(snooker_[c]);
+    loaded_ = false;
 }
 
-void BallRenderer::createShadowTexture() {
-    const int size = 64;
-    std::vector<uint8_t> pixels(static_cast<size_t>(size) * size * 4);
-    for (int y = 0; y < size; ++y) {
-        float fy = (static_cast<float>(y) + 0.5f) / size * 2.0f - 1.0f;
-        for (int x = 0; x < size; ++x) {
-            float fx = (static_cast<float>(x) + 0.5f) / size * 2.0f - 1.0f;
-            float r = std::sqrt(fx * fx + fy * fy);
-            float alpha = std::clamp(1.0f - r, 0.0f, 1.0f);
-            alpha = alpha * alpha * 0.62f;
-            size_t idx = (static_cast<size_t>(y) * size + x) * 4;
-            pixels[idx + 0] = 6;
-            pixels[idx + 1] = 18;
-            pixels[idx + 2] = 9;
-            pixels[idx + 3] = static_cast<uint8_t>(alpha * 255.0f);
-        }
+Texture2D BallRenderer::textureFor(const BallState& b) const {
+    if (b.id == kCueBallId || b.group == BallGroup::Cue) return cue_;
+    switch (b.group) {
+        case BallGroup::Solid:
+        case BallGroup::Stripe:
+        case BallGroup::Eight:
+        case BallGroup::Nine:
+            if (b.number >= 1 && b.number <= 15) return pool_[b.number];
+            break;
+        default: break;
     }
-
-    Image img{};
-    img.data = pixels.data();
-    img.width = size;
-    img.height = size;
-    img.mipmaps = 1;
-    img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-    shadowDecal_ = LoadTextureFromImage(img);
-    SetTextureFilter(shadowDecal_, TEXTURE_FILTER_BILINEAR);
+    const int c = static_cast<int>(b.color);
+    return (c >= 1 && c < 8) ? snooker_[c] : cue_;
 }
 
-void BallRenderer::draw(const TableState& state, const Camera3D& camera,
-                        int highlightBallId, const app::AppSettings& settings) const {
-    if (!initialized_) return;
-
-    const float viewPos[3] = {camera.position.x, camera.position.y, camera.position.z};
-    SetShaderValue(ballShader_, locViewPos_, viewPos, SHADER_UNIFORM_VEC3);
-
-    // 1. Soft analytical contact shadows directly under resting balls (zero real-time shadow maps!)
-    const float shHalf = static_cast<float>(radius_ * 1.45);
-    rlDisableDepthMask();
-    rlSetTexture(shadowDecal_.id);
-    rlBegin(RL_QUADS);
-    for (const auto& b : state.balls) {
-        if (!b.inTable) continue;
-        if (b.pocketed && b.dropAnim >= 0.35) continue;
-        float fade = b.pocketed ? static_cast<float>(1.0 - b.dropAnim / 0.35) : 1.0f;
-        uint8_t a = static_cast<uint8_t>(std::clamp(fade, 0.0f, 1.0f) * 255.0f);
-        float cx = static_cast<float>(b.pos.x);
-        float cz = static_cast<float>(b.pos.z);
-        float cy = 0.0012f;
-
-        rlColor4ub(255, 255, 255, a);
-        rlTexCoord2f(0.0f, 0.0f); rlVertex3f(cx - shHalf, cy, cz - shHalf);
-        rlTexCoord2f(0.0f, 1.0f); rlVertex3f(cx - shHalf, cy, cz + shHalf);
-        rlTexCoord2f(1.0f, 1.0f); rlVertex3f(cx + shHalf, cy, cz + shHalf);
-        rlTexCoord2f(1.0f, 0.0f); rlVertex3f(cx + shHalf, cy, cz - shHalf);
+int BallRenderer::collectOccluders(const TableState& table, double radius, Vector4* out, int maxCount) {
+    int n = 0;
+    for (const auto& b : table.balls) {
+        if (n >= maxCount) break;
+        if (!b.inTable || b.pocketed) continue;
+        out[n++] = Vector4{static_cast<float>(b.pos.x), static_cast<float>(b.pos.y), static_cast<float>(b.pos.z),
+                           static_cast<float>(radius)};
     }
-    rlEnd();
-    rlSetTexture(0);
-    rlEnableDepthMask();
+    return n;
+}
 
-    // 2. Render phenolic balls using orientation quaternion
-    Model model = (settings.quality == app::GraphicsQuality::Low) ? sphereLow_ : sphereHigh_;
-
-    for (const auto& b : state.balls) {
+void BallRenderer::draw(PbrShader& shader, const TableState& table, double radius) const {
+    if (!loaded_) return;
+    shader.setModel(ShadingModel::Ball);
+    shader.setSurfaceOverride(true, 0.07f, 0.0f);
+    shader.setClearcoat(0.0f);
+    Material mat = material_;
+    const float R = static_cast<float>(radius);
+    for (const auto& b : table.balls) {
         if (!b.inTable) continue;
-        if (b.pocketed && b.dropAnim >= 1.0) continue;
-
-        Color c = colorForBall(b.color);
-        float colVec[3] = {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f};
-        SetShaderValue(ballShader_, locBallColor_, colVec, SHADER_UNIFORM_VEC3);
-
-        float hl = (b.id == highlightBallId) ? 1.0f : 0.0f;
-        SetShaderValue(ballShader_, locHighlight_, &hl, SHADER_UNIFORM_FLOAT);
-
-        Quaternion q{
-            static_cast<float>(b.orientation.x),
-            static_cast<float>(b.orientation.y),
-            static_cast<float>(b.orientation.z),
-            static_cast<float>(b.orientation.w)
-        };
-        Matrix rot = QuaternionToMatrix(q);
-        Matrix trans = MatrixTranslate(
-            static_cast<float>(b.pos.x),
-            static_cast<float>(b.pos.y),
-            static_cast<float>(b.pos.z)
-        );
-        model.transform = MatrixMultiply(rot, trans);
-        DrawModel(model, {0.0f, 0.0f, 0.0f}, 1.0f, WHITE);
+        if (b.pocketed && (b.dropAnim >= 1.0 || b.pos.y < -0.16)) continue;
+        mat.maps[MATERIAL_MAP_DIFFUSE].texture = textureFor(b);
+        const Quaternion q{static_cast<float>(b.orientation.x), static_cast<float>(b.orientation.y),
+                           static_cast<float>(b.orientation.z), static_cast<float>(b.orientation.w)};
+        const Matrix xf = MatrixMultiply(MatrixMultiply(MatrixScale(R, R, R), QuaternionToMatrix(q)),
+                                         MatrixTranslate(static_cast<float>(b.pos.x), static_cast<float>(b.pos.y),
+                                                         static_cast<float>(b.pos.z)));
+        DrawMesh(sphere_, mat, xf);
     }
+    shader.setSurfaceOverride(false);
 }
 
 } // namespace snooker::renderer

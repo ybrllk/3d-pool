@@ -1,0 +1,65 @@
+#pragma once
+
+#include "app/app_settings.hpp"
+#include "app/renderer/ball_renderer.hpp"
+#include "app/renderer/club_scene.hpp"
+#include "app/renderer/cue_renderer.hpp"
+#include "app/renderer/pbr_shader.hpp"
+#include "app/renderer/post_process.hpp"
+#include "app/renderer/table_mesh.hpp"
+#include "core/ruleset_types.hpp"
+#include "core/table_geometry.hpp"
+
+#include <raylib.h>
+
+namespace snooker::renderer {
+
+// Everything the 3D pass needs for one frame.
+struct SceneFrame {
+    Camera3D camera{};
+    const TableState* table = nullptr;
+    bool hideCanopy = false;
+    bool showCue = false;
+    CuePose cue{};
+    bool showAim = false;
+    AimPreview preview{};
+    AimAssist assist = AimAssist::Full;
+    bool showRing = false;  // Placement / selection ring
+    Vec3 ringPos{};
+    Color ringColor{255, 255, 255, 180};
+};
+
+class SceneRenderer {
+public:
+    bool init(const TableGeometry& geom, GameRulesetType mode, app::GraphicsQuality quality, int width, int height);
+    void shutdown();
+    // Mode or table size changed: rebuild the table mesh and markings.
+    void setTable(const TableGeometry& geom, GameRulesetType mode);
+    // Window size changed (HDR targets).
+    void resize(int width, int height);
+    bool hdrActive() const { return post_.ready(); }
+    int qualityLevel() const { return preset_.level; }
+
+    // Clears, draws the 3D scene (and post-processing) into the current framebuffer.
+    void render(const SceneFrame& f);
+
+    SceneLighting& lighting() { return light_; }
+    const ClothParams& cloth() const { return cloth_; }
+
+private:
+    PbrShader pbr_;
+    TableMesh table_;
+    BallRenderer balls_;
+    CueRenderer cue_;
+    ClubScene club_;
+    PostProcess post_;
+    SceneLighting light_{};
+    ClothParams cloth_{};
+    app::QualityPreset preset_{};
+    double ballRadius_ = 0.028575;
+    bool ready_ = false;
+
+    void buildCloth(const TableGeometry& geom, GameRulesetType mode);
+};
+
+} // namespace snooker::renderer

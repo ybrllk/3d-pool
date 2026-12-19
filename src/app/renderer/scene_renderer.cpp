@@ -1,0 +1,102 @@
+#include "app/renderer/scene_renderer.hpp"
+
+#include <rlgl.h>
+
+#include <array>
+
+namespace snooker::renderer {
+
+bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::GraphicsQuality quality,
+                         int width, int height) {
+    shutdown();
+    preset_ = app::presetFor(quality);
+    if (!pbr_.init()) return false;
+    light_ = SceneLighting{};
+    light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
+    setTable(geom, mode);
+    balls_.init(pbr_, preset_.level);
+    cue_.init(pbr_, preset_.level);
+    club_.init(pbr_, light_, table_.floorY(), preset_.level);
+    if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
+    ready_ = true;
+    return true;
+}
+
+void SceneRenderer::shutdown() {
+    post_.shutdown();
+    club_.shutdown();
+    cue_.shutdown();
+    balls_.shutdown();
+    table_.shutdown();
+    pbr_.shutdown();
+    ready_ = false;
+}
+
+void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
+    ballRadius_ = geom.spec().ballRadius;
+    table_.init(geom, pbr_, preset_.level);
+    buildCloth(geom, mode);
+}
+
+void SceneRenderer::resize(int width, int height) { post_.resize(width, height); }
+
+void SceneRenderer::buildCloth(const TableGeometry& geom, GameRulesetType mode) {
+    const TableSpec& s = geom.spec();
+    cloth_ = ClothParams{};
+    cloth_.halfWidth = static_cast<float>(s.halfWidth());
+    cloth_.halfLength = static_cast<float>(s.halfLength());
+    cloth_.cushionDepth = 0.05f;
+    cloth_.railOuter = static_cast<float>(s.outerWidth * 0.5 - s.halfWidth());
+    cloth_.clothColor = {0.0050f, 0.1300f, 0.0460f}; // Tournament green (linear)
+    if (mode == GameRulesetType::Snooker) {
+        cloth_.markMode = 1;
+        cloth_.lineZ = static_cast<float>(s.baulkLineZ());
+        cloth_.dRadius = static_cast<float>(s.dRadius);
+        const BallColor spots[6] = {BallColor::Yellow, BallColor::Green, BallColor::Brown,
+                                    BallColor::Blue,   BallColor::Pink,  BallColor::Black};
+        for (int i = 0; i < 6; ++i) {
+            const Vec2 p = geom.spotForColor(spots[i]);
+            cloth_.spots[i] = {static_cast<float>(p.x), static_cast<float>(p.z), 0.0032f};
+        }
+        cloth_.spotCount = 6;
+    } else {
+        cloth_.markMode = 0;
+        cloth_.lineZ = static_cast<float>(s.headStringZ);
+        cloth_.spots[0] = {0.0f, static_cast<float>(s.footSpotZ), 0.0045f};
+        cloth_.spots[1] = {0.0f, static_cast<float>(s.headStringZ), 0.0035f};
+        cloth_.spots[2] = {0.0f, 0.0f, 0.0030f};
+        cloth_.spotCount = 3;
+    }
+    for (int i = 0; i < 6; ++i) {
+        const auto& p = geom.pockets()[i];
+        cloth_.pockets[i] = {static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z),
+                             static_cast<float>(p.dropRadius)};
+    }
+}
+
+void SceneRenderer::render(const SceneFrame& f) {
+    if (!ready_ || f.table == nullptr) return;
+    const bool hdr = post_.ready();
+    if (hdr) post_.beginScene();
+    ClearBackground(BLACK);
+    BeginMode3D(f.camera);
+    const Vector2 res{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
+    pbr_.beginFrame(f.camera, light_, cloth_, preset_.level, !hdr, res, static_cast<float>(GetTime()));
+    std::array<Vector4, 24> occ{};
+    const int n = BallRenderer::collectOccluders(*f.table, ballRadius_, occ.data(), static_cast<int>(occ.size()));
+    pbr_.setBallOccluders(occ.data(), n);
+
+    club_.draw(pbr_, light_, f.hideCanopy);
+    table_.draw(pbr_);
+    balls_.draw(pbr_, *f.table, ballRadius_);
+    if (f.showCue) cue_.drawCue(pbr_, f.table->cueBall().pos, ballRadius_, f.cue);
+    if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);
+    if (f.showRing) CueRenderer::drawGroundRing(f.ringPos, ballRadius_, f.ringColor);
+    EndMode3D();
+    if (hdr) {
+        post_.endScene();
+        post_.present();
+    }
+}
+
+} // namespace snooker::renderer

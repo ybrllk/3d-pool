@@ -1,0 +1,554 @@
+#include "app/renderer/pbr_shader.hpp"
+
+#include <raymath.h>
+#include <rlgl.h>
+
+#include <algorithm>
+
+namespace snooker::renderer {
+
+namespace {
+
+const char* kVertexShader = R"GLSL(
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec2 vertexTexCoord2;
+in vec3 vertexNormal;
+in vec4 vertexColor;
+
+uniform mat4 mvp;
+uniform mat4 matModel;
+uniform mat4 matNormal;
+
+out vec3 fragPos;
+out vec3 fragNormal;
+out vec2 fragUV;
+out vec2 fragPBR;
+out vec4 fragColor;
+
+void main() {
+    vec4 wp = matModel * vec4(vertexPosition, 1.0);
+    fragPos = wp.xyz;
+    fragNormal = normalize(mat3(matNormal) * vertexNormal);
+    fragUV = vertexTexCoord;
+    fragPBR = vertexTexCoord2;
+    fragColor = vertexColor;
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)GLSL";
+
+const char* kFragmentShader = R"GLSL(
+#version 330
+in vec3 fragPos;
+in vec3 fragNormal;
+in vec2 fragUV;
+in vec2 fragPBR;
+in vec4 fragColor;
+
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+
+uniform vec3 viewPos;
+uniform int u_model;
+uniform vec3 u_override;      // x: enabled, y: roughness, z: metallic
+uniform vec2 u_clearcoat;     // x: amount, y: roughness
+uniform vec3 u_emissive;
+
+uniform vec3 u_lightCenter;
+uniform vec2 u_lightHalf;
+uniform vec3 u_lightRadiance;
+uniform vec3 u_ambTop;
+uniform vec3 u_ambBottom;
+uniform vec3 u_fillDir;
+uniform vec3 u_fillColor;
+uniform float u_exposure;
+uniform int u_tonemap;
+uniform vec2 u_resolution;
+uniform int u_quality;
+uniform float u_time;
+
+uniform vec4 u_balls[24];
+uniform int u_ballCount;
+
+uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
+uniform vec3 u_clothColor;
+uniform int u_markMode;
+uniform float u_lineZ;
+uniform float u_dRadius;
+uniform vec3 u_spots[8];
+uniform int u_spotCount;
+uniform vec3 u_pockets[6];
+
+out vec4 finalColor;
+
+const float PI = 3.14159265359;
+
+vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash12(i), hash12(i + vec2(1, 0)), u.x),
+               mix(hash12(i + vec2(0, 1)), hash12(i + vec2(1, 1)), u.x), u.y);
+}
+
+// ---------------------------------------------------------------- BRDF
+float D_GGX(float NoH, float a) {
+    float a2 = a * a;
+    float d = NoH * NoH * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+float V_SmithJoint(float NoV, float NoL, float a) {
+    float a2 = a * a;
+    float gv = NoL * sqrt(NoV * NoV * (1.0 - a2) + a2);
+    float gl = NoV * sqrt(NoL * NoL * (1.0 - a2) + a2);
+    return 0.5 / max(gv + gl, 1e-5);
+}
+vec3 F_Schlick(vec3 f0, float VoH) { return f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0); }
+vec3 envBRDFApprox(vec3 f0, float rough, float NoV) {
+    const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+    const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+    vec4 r = rough * c0 + c1;
+    float a004 = min(r.x * r.x, exp2(-9.28 * NoV)) * r.x + r.y;
+    vec2 AB = vec2(-1.04, 1.04) * a004 + r.zw;
+    return f0 * AB.x + AB.y;
+}
+
+// ---------------------------------------------------------------- Canopy area light
+// Exact Lambert irradiance factor of the rectangular canopy (polygon form factor * pi).
+float rectIrradiance(vec3 P, vec3 N) {
+    vec3 c = u_lightCenter;
+    vec3 p0 = vec3(c.x - u_lightHalf.x, c.y, c.z - u_lightHalf.y) - P;
+    vec3 p1 = vec3(c.x + u_lightHalf.x, c.y, c.z - u_lightHalf.y) - P;
+    vec3 p2 = vec3(c.x + u_lightHalf.x, c.y, c.z + u_lightHalf.y) - P;
+    vec3 p3 = vec3(c.x - u_lightHalf.x, c.y, c.z + u_lightHalf.y) - P;
+    if (p0.y <= 0.0) return 0.0; // Point above the canopy plane
+    vec3 v0 = normalize(p0), v1 = normalize(p1), v2 = normalize(p2), v3 = normalize(p3);
+    float s = 0.0;
+    vec3 e;
+    e = cross(v0, v1); s += acos(clamp(dot(v0, v1), -1.0, 1.0)) * dot(normalize(e), N);
+    e = cross(v1, v2); s += acos(clamp(dot(v1, v2), -1.0, 1.0)) * dot(normalize(e), N);
+    e = cross(v2, v3); s += acos(clamp(dot(v2, v3), -1.0, 1.0)) * dot(normalize(e), N);
+    e = cross(v3, v0); s += acos(clamp(dot(v3, v0), -1.0, 1.0)) * dot(normalize(e), N);
+    // Corners wind clockwise as seen from below, so the sum is negative for lit surfaces.
+    return max(0.0, -s * 0.5);
+}
+
+// Representative point on the canopy for specular (reflection ray clamped to the rectangle).
+vec3 rectSpecPoint(vec3 P, vec3 R) {
+    vec3 c = u_lightCenter;
+    vec3 hit;
+    if (R.y > 1e-4) hit = P + R * ((c.y - P.y) / R.y);
+    else hit = vec3(P.x + R.x * 4.0, c.y, P.z + R.z * 4.0);
+    vec2 local = clamp(hit.xz - c.xz, -u_lightHalf, u_lightHalf);
+    return vec3(c.x + local.x, c.y, c.z + local.y);
+}
+
+// ---------------------------------------------------------------- Ball occlusion
+float sphSoftShadow(vec3 ro, vec3 rd, vec4 sph, float k) {
+    vec3 oc = ro - sph.xyz;
+    float b = dot(oc, rd);
+    float c = dot(oc, oc) - sph.w * sph.w;
+    float h = b * b - c;
+    float d = sqrt(max(0.0, sph.w * sph.w - h)) - sph.w;
+    float t = -b - sqrt(max(h, 0.0));
+    return (t < 0.0) ? 1.0 : smoothstep(0.0, 1.0, 2.5 * k * d / t);
+}
+float sphOcclusion(vec3 pos, vec3 nor, vec4 sph) {
+    vec3 r = sph.xyz - pos;
+    float l = length(r);
+    return clamp(dot(nor, r) * (sph.w * sph.w) / (l * l * l), 0.0, 1.0);
+}
+void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
+    shadow = 1.0;
+    ao = 1.0;
+    if (u_quality == 0) {
+        // Low: contact darkening only
+        for (int i = 0; i < u_ballCount; ++i) {
+            vec4 s = u_balls[i];
+            vec2 d = P.xz - s.xz;
+            if (dot(d, d) > 16.0 * s.w * s.w) continue;
+            ao *= 1.0 - 0.85 * sphOcclusion(P, N, s);
+        }
+        return;
+    }
+    // Shadow rays toward the canopy: centre only on Medium, a 2x2 pattern on High/Ultra
+    // so balls cast the wide, soft penumbra a large area light really gives.
+    vec3 c = u_lightCenter;
+    vec2 h = u_lightHalf * 0.5;
+    vec3 L0 = normalize(c - P);
+    vec3 L1 = normalize(c + vec3(-h.x, 0.0, -h.y) - P);
+    vec3 L2 = normalize(c + vec3(h.x, 0.0, -h.y) - P);
+    vec3 L3 = normalize(c + vec3(h.x, 0.0, h.y) - P);
+    vec3 L4 = normalize(c + vec3(-h.x, 0.0, h.y) - P);
+    float s1 = 1.0, s2 = 1.0, s3 = 1.0, s4 = 1.0;
+    for (int i = 0; i < u_ballCount; ++i) {
+        vec4 s = u_balls[i];
+        vec2 d = P.xz - s.xz;
+        float r2 = dot(d, d);
+        if (r2 > 64.0 * s.w * s.w) continue;
+        ao *= 1.0 - sphOcclusion(P, N, s);
+        if (u_quality >= 2) {
+            s1 *= sphSoftShadow(P, L1, s, 2.0);
+            s2 *= sphSoftShadow(P, L2, s, 2.0);
+            s3 *= sphSoftShadow(P, L3, s, 2.0);
+            s4 *= sphSoftShadow(P, L4, s, 2.0);
+        } else {
+            shadow *= sphSoftShadow(P, L0, s, 1.6);
+        }
+    }
+    if (u_quality >= 2) shadow = 0.25 * (s1 + s2 + s3 + s4);
+}
+
+// ---------------------------------------------------------------- Lighting
+vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough,
+                  vec3 P, vec3 N, vec3 V, float shadow, float ao) {
+    rough = clamp(rough, 0.03, 1.0);
+    float a = rough * rough;
+    float NoV = clamp(dot(N, V), 1e-4, 1.0);
+    vec3 f0 = mix(vec3(0.04), albedo, metal);
+    vec3 diffuseColor = albedo * (1.0 - metal);
+
+    // Diffuse: exact polygon irradiance
+    float E = rectIrradiance(P, N);
+    vec3 col = diffuseColor / PI * u_lightRadiance * E * shadow;
+
+    // Specular: representative point, energy normalised (Karis)
+    vec3 R = reflect(-V, N);
+    vec3 Lp = rectSpecPoint(P, R);
+    vec3 Lv = Lp - P;
+    float dist = length(Lv);
+    vec3 L = Lv / max(dist, 1e-4);
+    float NoL = dot(N, L);
+    if (NoL > 0.0 && L.y > 0.0) {
+        vec3 H = normalize(L + V);
+        float NoH = clamp(dot(N, H), 0.0, 1.0);
+        float VoH = clamp(dot(V, H), 0.0, 1.0);
+        float srcR = 0.5 * min(u_lightHalf.x, u_lightHalf.y);
+        float aP = clamp(a + srcR / (2.0 * dist), 0.0, 1.0);
+        float norm = (a / aP) * (a / aP);
+        float area = 4.0 * u_lightHalf.x * u_lightHalf.y;
+        float cosLight = clamp(L.y, 0.0, 1.0);
+        vec3 Eptl = u_lightRadiance * area * cosLight / (dist * dist) * NoL;
+        vec3 F = F_Schlick(f0, VoH);
+        vec3 spec = D_GGX(NoH, aP) * V_SmithJoint(NoV, NoL, aP) * F * norm;
+        // Clearcoat lobe (fixed IOR 1.5)
+        vec3 ccSpec = vec3(0.0);
+        float ccAtten = 1.0;
+        if (cc > 0.0) {
+            float ca = max(ccRough * ccRough, 0.0009);
+            float caP = clamp(ca + srcR / (2.0 * dist), 0.0, 1.0);
+            float Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+            ccSpec = vec3(D_GGX(NoH, caP) * V_SmithJoint(NoV, NoL, caP) * Fc * (ca / caP) * (ca / caP)) * cc;
+            ccAtten = 1.0 - Fc * cc;
+        }
+        col = col * ccAtten + (spec * ccAtten + ccSpec) * Eptl * shadow;
+    }
+
+    // Hall fill: soft wrapped directional light from the arena rig (keeps the cabinet readable)
+    {
+        vec3 Lf = normalize(u_fillDir);
+        float NoLf = dot(N, Lf);
+        float wrap = clamp((NoLf + 0.35) / 1.35, 0.0, 1.0);
+        col += diffuseColor / PI * u_fillColor * wrap * ao;
+        if (NoLf > 0.0) {
+            vec3 Hf = normalize(Lf + V);
+            float af = max(a, 0.12);
+            col += D_GGX(clamp(dot(N, Hf), 0.0, 1.0), af) * V_SmithJoint(NoV, NoLf, af) *
+                   F_Schlick(f0, clamp(dot(V, Hf), 0.0, 1.0)) * u_fillColor * NoLf * ao * 0.6;
+        }
+    }
+    // Green bounce from the lit cloth onto whatever sits just above it (balls, cue, cushion noses)
+    if (P.y > -0.005 && P.y < 0.30 && abs(P.x) < u_table.x + 0.05 && abs(P.z) < u_table.y + 0.05) {
+        float facing = max(-N.y, 0.0) * 0.75 + 0.25 * (1.0 - abs(N.y));
+        float fade = 1.0 - smoothstep(0.05, 0.30, P.y);
+        col += diffuseColor * u_clothColor * u_lightRadiance * 0.32 * facing * fade * ao;
+    }
+
+    // Ambient arena: hemisphere diffuse + split-sum specular of a dim room
+    vec3 amb = mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5);
+    col += diffuseColor * amb * ao;
+    vec3 envR = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
+    col += envR * envBRDFApprox(f0, rough, NoV) * ao;
+    if (cc > 0.0) col += envR * (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) * cc * ao;
+    return col;
+}
+
+// Napped tournament wool: wrapped diffuse + sheen, very low specular.
+vec3 shadeCloth(vec3 albedo, vec3 P, vec3 N, vec3 V, float shadow, float ao) {
+    float NoV = clamp(dot(N, V), 1e-4, 1.0);
+    float E = rectIrradiance(P, N);
+    vec3 col = albedo / PI * u_lightRadiance * E * shadow;
+    // Sheen (Charlie-like): fibres catch light at grazing view angles
+    vec3 L = normalize(u_lightCenter - P);
+    vec3 H = normalize(L + V);
+    float NoH = clamp(dot(N, H), 0.0, 1.0);
+    float sinH = sqrt(max(0.0, 1.0 - NoH * NoH));
+    float sheenD = (2.0 + 1.0 / 0.6) * pow(sinH, 1.0 / 0.6) / (2.0 * PI);
+    vec3 sheenColor = mix(albedo, vec3(1.0), 0.35) * 0.55;
+    col += sheenColor * sheenD * u_lightRadiance * E * shadow * 0.25 / (4.0 * NoV + 0.5);
+    col += albedo * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao * 1.4;
+    return col;
+}
+
+float lineMask(float d, float halfW) {
+    float w = fwidth(d) * 0.75;
+    return 1.0 - smoothstep(halfW - w, halfW + w, abs(d));
+}
+
+vec3 clothAlbedo(vec3 P, bool markings) {
+    vec3 base = u_clothColor;
+    if (u_quality > 0) {
+        // Fine weave and large-scale nap, faded out where it would alias
+        vec2 q = P.xz * 650.0;
+        float fw = clamp(1.0 - length(fwidth(q)) * 0.6, 0.0, 1.0);
+        float weave = (vnoise(q) - 0.5) * 0.10 * fw;
+        float nap = (vnoise(P.xz * 7.0) - 0.5) * 0.06 + (vnoise(P.xz * 31.0) - 0.5) * 0.03;
+        base *= 1.0 + weave + nap;
+    }
+    if (!markings) return base;
+    float m = 0.0;
+    float hw = u_table.x, hl = u_table.y;
+    if (abs(P.x) < hw && abs(P.z) < hl) {
+        if (u_markMode == 1) {
+            // Snooker: baulk line and D (D opens toward the baulk cushion, +Z)
+            m = max(m, lineMask(P.z - u_lineZ, 0.0008));
+            float r = length(P.xz - vec2(0.0, u_lineZ));
+            if (P.z > u_lineZ) m = max(m, lineMask(r - u_dRadius, 0.0008));
+        } else {
+            // Pool: head string as a faint chalk line
+            m = max(m, 0.45 * lineMask(P.z - u_lineZ, 0.0007));
+        }
+        for (int i = 0; i < u_spotCount; ++i) {
+            float d = length(P.xz - u_spots[i].xy) - u_spots[i].z;
+            float w = fwidth(d);
+            m = max(m, 1.0 - smoothstep(-w, w, d));
+        }
+    }
+    return mix(base, vec3(0.80, 0.82, 0.80), m * 0.85);
+}
+
+vec3 tonemapACES(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+    vec4 tex = texture(texture0, fragUV);
+    vec3 N = normalize(fragNormal);
+    vec3 V = normalize(viewPos - fragPos);
+    if (dot(N, V) < 0.0 && u_model != 1) N = -N; // Two-sided lighting for thin/hand-built parts
+    vec3 P = fragPos;
+    vec3 color;
+    float alpha = 1.0;
+
+    if (u_model == 3) {
+        // Unlit overlay: colours already in display space
+        vec4 c = tex * colDiffuse * fragColor;
+        finalColor = c;
+        return;
+    }
+
+    if (u_model == 5) {
+        color = u_emissive;
+    } else if (u_model == 1 || u_model == 4) {
+        bool slate = P.y < 0.002;
+        bool clothRegion = true;
+        if (u_model == 4) {
+            float cw = u_table.z;
+            clothRegion = abs(P.x) < u_table.x + cw && abs(P.z) < u_table.y + cw;
+        }
+        if (slate) {
+            for (int i = 0; i < 6; ++i) {
+                if (length(P.xz - u_pockets[i].xy) < u_pockets[i].z) discard;
+            }
+        }
+        float shadow, ao;
+        ballOcclusion(P, N, shadow, ao);
+        if (clothRegion) {
+            vec3 alb = clothAlbedo(P, slate);
+            // Soft occlusion along the cushion base and inside the pocket throats
+            if (slate) {
+                float dx = u_table.x - abs(P.x), dz = u_table.y - abs(P.z);
+                float edge = min(dx, dz);
+                float cushAO = mix(0.55, 1.0, smoothstep(0.0, 0.035, edge));
+                if (edge < 0.0) cushAO = 0.55;
+                for (int i = 0; i < 6; ++i) {
+                    float dp = length(P.xz - u_pockets[i].xy) - u_pockets[i].z;
+                    cushAO *= mix(0.35, 1.0, smoothstep(0.0, 0.03, dp));
+                }
+                ao *= cushAO;
+                shadow *= mix(0.6, 1.0, cushAO);
+            }
+            color = shadeCloth(alb, P, N, V, shadow, ao);
+        } else {
+            // Black lacquer rail with an inset champagne-gold line
+            float ox = u_table.x + u_table.w - abs(P.x);
+            float oz = u_table.y + u_table.w - abs(P.z);
+            float dEdge = min(ox, oz);
+            float gold = lineMask(dEdge - 0.014, 0.0016);
+            vec3 alb = mix(vec3(0.012), toLinear(vec3(0.86, 0.70, 0.40)), gold);
+            color = shadeSurface(alb, mix(0.32, 0.28, gold), gold, 1.0 - gold, 0.05, P, N, V, shadow, ao);
+        }
+    } else {
+        vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);
+        float rough = fragPBR.x;
+        float metal = fragPBR.y;
+        if (u_override.x > 0.5) { rough = u_override.y; metal = u_override.z; }
+        if (u_model == 6) {
+            // Woven net lattice
+            vec2 g = vec2(fragUV.x * 28.0 + fragUV.y * 9.0, fragUV.x * 28.0 - fragUV.y * 9.0);
+            vec2 f = abs(fract(g) - 0.5);
+            if (min(f.x, f.y) > 0.13) discard;
+        }
+        float shadow = 1.0, ao = 1.0;
+        if (P.y < -0.25) {
+            // Below the cabinet: the table body blocks the canopy (soft, widening with depth)
+            vec2 hO = u_table.xy + vec2(u_table.w);
+            vec2 q = abs(P.xz) - hO;
+            float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+            float pen = 0.10 + 0.35 * (0.05 - P.y);
+            float s = smoothstep(-pen, pen, sd);
+            shadow *= s;
+            ao *= mix(0.45, 1.0, s);
+        }
+        if (u_model == 2) {
+            // Balls: shadowing from other balls only, plus floor-of-ball darkening
+            ao = mix(0.35, 1.0, smoothstep(-0.9, 0.2, N.y));
+        }
+        color = shadeSurface(alb, rough, metal, u_clearcoat.x, u_clearcoat.y, P, N, V, shadow, ao);
+        alpha = colDiffuse.a;
+    }
+
+    color *= u_exposure;
+    if (u_tonemap == 1) {
+        color = tonemapACES(color);
+        vec2 uv = gl_FragCoord.xy / max(u_resolution, vec2(1.0));
+        float vig = 1.0 - 0.28 * pow(length(uv - 0.5) * 1.25, 2.2);
+        color *= vig;
+        color = pow(color, vec3(1.0 / 2.2));
+        color += (hash12(gl_FragCoord.xy + fract(u_time) * 61.0) - 0.5) / 255.0; // dither
+    }
+    finalColor = vec4(color, alpha);
+}
+)GLSL";
+
+void setVec3(Shader& s, int loc, Vector3 v) { SetShaderValue(s, loc, &v, SHADER_UNIFORM_VEC3); }
+
+} // namespace
+
+bool PbrShader::init() {
+    shader_ = LoadShaderFromMemory(kVertexShader, kFragmentShader);
+    if (shader_.id == 0 || shader_.id == rlGetShaderIdDefault()) {
+        shader_ = Shader{};
+        return false;
+    }
+    Shader& s = shader_;
+    s.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(s, "matModel");
+    s.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(s, "matNormal");
+    s.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(s, "viewPos");
+    locViewPos_ = s.locs[SHADER_LOC_VECTOR_VIEW];
+    locModel_ = GetShaderLocation(s, "u_model");
+    locOverride_ = GetShaderLocation(s, "u_override");
+    locClearcoat_ = GetShaderLocation(s, "u_clearcoat");
+    locEmissive_ = GetShaderLocation(s, "u_emissive");
+    locLightCenter_ = GetShaderLocation(s, "u_lightCenter");
+    locLightHalf_ = GetShaderLocation(s, "u_lightHalf");
+    locLightRad_ = GetShaderLocation(s, "u_lightRadiance");
+    locAmbTop_ = GetShaderLocation(s, "u_ambTop");
+    locAmbBot_ = GetShaderLocation(s, "u_ambBottom");
+    locFillDir_ = GetShaderLocation(s, "u_fillDir");
+    locFillColor_ = GetShaderLocation(s, "u_fillColor");
+    locExposure_ = GetShaderLocation(s, "u_exposure");
+    locTonemap_ = GetShaderLocation(s, "u_tonemap");
+    locResolution_ = GetShaderLocation(s, "u_resolution");
+    locQuality_ = GetShaderLocation(s, "u_quality");
+    locTime_ = GetShaderLocation(s, "u_time");
+    locBalls_ = GetShaderLocation(s, "u_balls");
+    locBallCount_ = GetShaderLocation(s, "u_ballCount");
+    locTable_ = GetShaderLocation(s, "u_table");
+    locClothColor_ = GetShaderLocation(s, "u_clothColor");
+    locMarkMode_ = GetShaderLocation(s, "u_markMode");
+    locLineZ_ = GetShaderLocation(s, "u_lineZ");
+    locDRadius_ = GetShaderLocation(s, "u_dRadius");
+    locSpots_ = GetShaderLocation(s, "u_spots");
+    locSpotCount_ = GetShaderLocation(s, "u_spotCount");
+    locPockets_ = GetShaderLocation(s, "u_pockets");
+    setModel(ShadingModel::Standard);
+    setSurfaceOverride(false);
+    setClearcoat(0.0f);
+    return true;
+}
+
+void PbrShader::shutdown() {
+    if (shader_.id != 0) UnloadShader(shader_);
+    shader_ = Shader{};
+}
+
+void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, const ClothParams& cloth,
+                           int quality, bool tonemap, Vector2 resolution, float timeSeconds) {
+    if (!ready()) return;
+    Shader& s = shader_;
+    setVec3(s, locViewPos_, cam.position);
+    setVec3(s, locLightCenter_, light.canopyCenter);
+    SetShaderValue(s, locLightHalf_, &light.canopyHalf, SHADER_UNIFORM_VEC2);
+    setVec3(s, locLightRad_, light.canopyRadiance);
+    setVec3(s, locAmbTop_, light.ambientTop);
+    setVec3(s, locAmbBot_, light.ambientBottom);
+    setVec3(s, locFillDir_, light.fillDir);
+    setVec3(s, locFillColor_, light.fillColor);
+    SetShaderValue(s, locExposure_, &light.exposure, SHADER_UNIFORM_FLOAT);
+    const int tm = tonemap ? 1 : 0;
+    SetShaderValue(s, locTonemap_, &tm, SHADER_UNIFORM_INT);
+    SetShaderValue(s, locResolution_, &resolution, SHADER_UNIFORM_VEC2);
+    SetShaderValue(s, locQuality_, &quality, SHADER_UNIFORM_INT);
+    SetShaderValue(s, locTime_, &timeSeconds, SHADER_UNIFORM_FLOAT);
+
+    const Vector4 table{cloth.halfWidth, cloth.halfLength, cloth.cushionDepth, cloth.railOuter};
+    SetShaderValue(s, locTable_, &table, SHADER_UNIFORM_VEC4);
+    setVec3(s, locClothColor_, cloth.clothColor);
+    SetShaderValue(s, locMarkMode_, &cloth.markMode, SHADER_UNIFORM_INT);
+    SetShaderValue(s, locLineZ_, &cloth.lineZ, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(s, locDRadius_, &cloth.dRadius, SHADER_UNIFORM_FLOAT);
+    SetShaderValueV(s, locSpots_, cloth.spots.data(), SHADER_UNIFORM_VEC3, 8);
+    const int spotCount = std::clamp(cloth.spotCount, 0, 8);
+    SetShaderValue(s, locSpotCount_, &spotCount, SHADER_UNIFORM_INT);
+    SetShaderValueV(s, locPockets_, cloth.pockets.data(), SHADER_UNIFORM_VEC3, 6);
+}
+
+void PbrShader::setBallOccluders(const Vector4* balls, int count) {
+    if (!ready()) return;
+    count = std::clamp(count, 0, 24);
+    if (count > 0) SetShaderValueV(shader_, locBalls_, balls, SHADER_UNIFORM_VEC4, count);
+    SetShaderValue(shader_, locBallCount_, &count, SHADER_UNIFORM_INT);
+}
+
+void PbrShader::setModel(ShadingModel m) {
+    if (!ready()) return;
+    const int v = static_cast<int>(m);
+    SetShaderValue(shader_, locModel_, &v, SHADER_UNIFORM_INT);
+}
+
+void PbrShader::setSurfaceOverride(bool enabled, float roughness, float metallic) {
+    if (!ready()) return;
+    const Vector3 v{enabled ? 1.0f : 0.0f, roughness, metallic};
+    SetShaderValue(shader_, locOverride_, &v, SHADER_UNIFORM_VEC3);
+}
+
+void PbrShader::setClearcoat(float amount, float roughness) {
+    if (!ready()) return;
+    const Vector2 v{amount, roughness};
+    SetShaderValue(shader_, locClearcoat_, &v, SHADER_UNIFORM_VEC2);
+}
+
+void PbrShader::setEmissive(Vector3 radiance) {
+    if (!ready()) return;
+    setVec3(shader_, locEmissive_, radiance);
+}
+
+} // namespace snooker::renderer

@@ -1,0 +1,79 @@
+#pragma once
+
+#include <raylib.h>
+
+#include <array>
+
+namespace snooker::renderer {
+
+// Shading models understood by the unified fragment shader.
+enum class ShadingModel : int {
+    Standard = 0, // GGX metal/dielectric, roughness/metallic from texcoord2 (or override)
+    Cloth = 1,    // Napped wool: sheen, weave, mode-aware markings, pocket holes, ball shadows
+    Ball = 2,     // Phenolic resin with clearcoat, texture albedo
+    Unlit = 3,    // Overlays: aim lines, ghost ball (alpha from colDiffuse)
+    RailTop = 4,  // Position-based: cloth-covered cushion tops, black lacquer rail, gold inlay
+    Emissive = 5, // LED canopy panel
+    Net = 6       // Woven pocket net (alpha-tested lattice)
+};
+
+// Per-frame scene parameters shared by every draw.
+struct SceneLighting {
+    Vector3 canopyCenter{0.0f, 1.05f, 0.0f};
+    Vector2 canopyHalf{0.55f, 1.25f}; // Half extents along X (table width) and Z (table length)
+    Vector3 canopyRadiance{4.6f, 4.4f, 4.1f};
+    Vector3 ambientTop{0.060f, 0.057f, 0.055f};
+    Vector3 ambientBottom{0.020f, 0.017f, 0.015f};
+    Vector3 fillDir{0.35f, 0.80f, 0.48f};    // Hall rig fill (toward the light)
+    Vector3 fillColor{0.55f, 0.52f, 0.48f};
+    float exposure = 1.0f;
+};
+
+// Table and markings data for the cloth shader.
+struct ClothParams {
+    float halfWidth = 0.63f;
+    float halfLength = 1.27f;
+    float cushionDepth = 0.05f;  // Nose line to where the black rail starts
+    float railOuter = 0.14f;     // Nose line to cabinet edge
+    Vector3 clothColor{0.0f, 0.0f, 0.0f}; // linear
+    // Markings: 0 = pool (head string + spots), 1 = snooker (baulk line, D, colour spots)
+    int markMode = 0;
+    float lineZ = 0.635f;
+    float dRadius = 0.0f;
+    std::array<Vector3, 8> spots{}; // x, z, radius
+    int spotCount = 0;
+    std::array<Vector3, 6> pockets{}; // x, z, drop radius
+};
+
+class PbrShader {
+public:
+    bool init();
+    void shutdown();
+    bool ready() const { return shader_.id != 0; }
+
+    Shader& shader() { return shader_; }
+
+    // Call once per frame (inside BeginMode3D) before any draw.
+    void beginFrame(const Camera3D& cam, const SceneLighting& light, const ClothParams& cloth,
+                    int quality, bool tonemap, Vector2 resolution, float timeSeconds);
+    // Up to 24 balls (x, y, z, radius) used for contact shadows and occlusion.
+    void setBallOccluders(const Vector4* balls, int count);
+
+    void setModel(ShadingModel m);
+    // Overrides texcoord2 roughness/metallic for meshes without per-vertex surface data.
+    void setSurfaceOverride(bool enabled, float roughness = 0.5f, float metallic = 0.0f);
+    void setClearcoat(float amount, float roughness = 0.06f);
+    void setEmissive(Vector3 radiance);
+
+private:
+    Shader shader_{};
+    int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locEmissive_ = -1;
+    int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
+    int locFillDir_ = -1, locFillColor_ = -1;
+    int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
+    int locBalls_ = -1, locBallCount_ = -1;
+    int locTable_ = -1, locClothColor_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
+    int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1;
+};
+
+} // namespace snooker::renderer

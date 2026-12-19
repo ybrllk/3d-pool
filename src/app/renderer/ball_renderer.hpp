@@ -1,35 +1,39 @@
 #pragma once
 
-#include "app/app_settings.hpp"
+#include "app/renderer/pbr_shader.hpp"
 #include "core/types.hpp"
 
 #include <raylib.h>
 
+#include <array>
+#include <vector>
+
 namespace snooker::renderer {
 
-// Potato-PC-friendly glossy phenolic snooker ball renderer:
-// Uses a lightweight OpenGL 3.3 analytical pendant-canopy specular shader + soft dark contact shadow decals.
+// Clearcoat phenolic balls: numbered pool set, Pro-Cup 6-dot cue ball and snooker colours.
 class BallRenderer {
 public:
-    void init(double ballRadius);
+    void init(PbrShader& shader, int quality);
     void shutdown();
-    void draw(const TableState& state, const Camera3D& camera,
-              int highlightBallId, const app::AppSettings& settings) const;
 
-    static Color colorForBall(BallColor c);
+    // Draws every visible ball (on the slate or still dropping into a pocket).
+    void draw(PbrShader& shader, const TableState& table, double radius) const;
+
+    // Sphere occluders (x, y, z, r) for contact shadows on the cloth.
+    static int collectOccluders(const TableState& table, double radius, Vector4* out, int maxCount);
+
+    Texture2D textureFor(const BallState& b) const;
 
 private:
-    Model sphereLow_{};
-    Model sphereHigh_{};
-    Shader ballShader_{};
-    Texture2D shadowDecal_{};
-    int locViewPos_ = -1;
-    int locBallColor_ = -1;
-    int locHighlight_ = -1;
-    double radius_ = 0.02625;
-    bool initialized_ = false;
-
-    void createShadowTexture();
+    Mesh sphere_{};
+    Material material_{};
+    bool loaded_ = false;
+    Texture2D cue_{};
+    std::array<Texture2D, 16> pool_{};    // index = number (1..15)
+    std::array<Texture2D, 8> snooker_{};  // index = BallColor
 };
+
+// Unit sphere with u = atan2(z, x)/2pi + 0.5, v = acos(y)/pi (matches proctex mapping).
+Mesh genBallSphere(int rings, int slices);
 
 } // namespace snooker::renderer

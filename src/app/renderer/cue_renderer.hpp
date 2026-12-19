@@ -1,7 +1,6 @@
 #pragma once
 
-#include "app/app_settings.hpp"
-#include "app/renderer/club_shader.hpp"
+#include "app/renderer/pbr_shader.hpp"
 #include "core/physics_solver.hpp"
 #include "core/types.hpp"
 
@@ -9,26 +8,35 @@
 
 namespace snooker::renderer {
 
-// Renders the lit spliced ash snooker cue stick + crisp configurable Aim Assist overlays
+enum class AimAssist : int { Full = 0, Short = 1, Off = 2 };
+
+struct CuePose {
+    double aimYaw = 0.0;       // Core convention: 0 = -Z, + = right
+    double elevationDeg = 3.0;
+    double tipOffsetX = 0.0;   // In ball radii
+    double tipOffsetY = 0.0;
+    double pullBack = 0.0;     // Metres the tip is drawn back from the ball
+};
+
+// Tournament two-piece cue (maple shaft, ebony forearm, linen wrap, gold rings) and the
+// aim-assist overlays (ghost ball, aim line, object-ball path, cue-ball tangent).
 class CueRenderer {
 public:
-    void init(const ClubLitShader& litShader);
+    void init(PbrShader& shader, int quality);
     void shutdown();
 
-    void drawCue(const TableState& state, const ClubLitShader& litShader,
-                 double aimYaw, double elevationDeg,
-                 double tipOffsetX, double tipOffsetY, double pullBackMeters,
-                 bool visible) const;
+    void drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const;
 
-    void drawAimAssist(const TableState& state, const AimPreview& preview,
-                       double aimYaw, app::AimAssistMode mode, double ballRadius) const;
+    // Unlit overlays drawn with raylib's default shader (call inside BeginMode3D).
+    static void drawAimAssist(const AimPreview& preview, double aimYaw, double ballRadius, AimAssist mode,
+                              Color tint = Color{255, 255, 255, 200});
+    // Soft ring on the cloth (ball-in-hand placement, selection highlight).
+    static void drawGroundRing(const Vec3& pos, double radius, Color color);
 
 private:
-    Model unitCyl_{};
-    bool initialized_ = false;
-
-    void drawLitSegment(const ClubLitShader& lit, Vector3 a, Vector3 b, float radius,
-                        Color color, float roughness, float metallic, int matType) const;
+    Mesh mesh_{};
+    Material material_{};
+    bool loaded_ = false;
 };
 
 } // namespace snooker::renderer
