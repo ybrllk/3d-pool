@@ -58,4 +58,80 @@ std::optional<Vec2> openingAimPoint(const TableState& table, double R, Vec2 rack
     return std::nullopt;
 }
 
+int pocketAlongLine(const TableGeometry& geom, Vec2 from, Vec2 dir, double maxAngleRad) {
+    const double dl = dir.length();
+    if (dl < 1e-9) return -1;
+    const Vec2 d = dir * (1.0 / dl);
+    const double minCos = std::cos(maxAngleRad);
+    double bestCos = minCos;
+    int best = -1;
+    for (const auto& p : geom.pockets()) {
+        const Vec2 to = p.mouthCenter - from;
+        const double len = to.length();
+        if (len < 1e-6) return p.index;
+        const double c = (to.x * d.x + to.z * d.z) / len;
+        if (c > bestCos) {
+            bestCos = c;
+            best = p.index;
+        }
+    }
+    return best;
+}
+
+int nearestPocket(const TableGeometry& geom, Vec2 pos) {
+    double best = std::numeric_limits<double>::infinity();
+    int idx = 0;
+    for (const auto& p : geom.pockets()) {
+        const double d = (p.mouthCenter - pos).lengthSq();
+        if (d < best) {
+            best = d;
+            idx = p.index;
+        }
+    }
+    return idx;
+}
+
+std::string pocketNameFacing(const TableGeometry& geom, int pocket, Vec2 far) {
+    if (pocket < 0 || pocket >= static_cast<int>(geom.pockets().size())) return "No pocket";
+    const auto& p = geom.pockets()[static_cast<std::size_t>(pocket)];
+    // Snap to the nearest table axis so every pocket gets its own name from any view angle.
+    Vec2 f{0.0, -1.0};
+    if (std::abs(far.x) > std::abs(far.z)) f = {far.x > 0.0 ? 1.0 : -1.0, 0.0};
+    else if (far.z != 0.0) f = {0.0, far.z > 0.0 ? 1.0 : -1.0};
+    const Vec2 right{-f.z, f.x}; // Facing -z, right is +x
+    const double along = p.mouthCenter.x * f.x + p.mouthCenter.z * f.z;
+    const double across = p.mouthCenter.x * right.x + p.mouthCenter.z * right.z;
+    if (!p.isCorner) {
+        if (std::abs(across) >= std::abs(along)) return across < 0.0 ? "Left side" : "Right side";
+        return along > 0.0 ? "Far side" : "Near side";
+    }
+    return std::string(along > 0.0 ? "Far-" : "Near-") + (across < 0.0 ? "left" : "right") + " corner";
+}
+
+int cyclePocket(int pocket, int step) {
+    // Clockwise from above: top-left, top-right, right side, bottom-right, bottom-left, left side.
+    static constexpr int kRing[6] = {0, 1, 3, 5, 4, 2};
+    int at = 0;
+    for (int i = 0; i < 6; ++i)
+        if (kRing[i] == pocket) at = i;
+    if (pocket < 0 || pocket > 5) return kRing[0];
+    return kRing[((at + step) % 6 + 6) % 6];
+}
+
+void PocketCaller::update(bool needed, int aimed, int fallback) {
+    if (!needed) {
+        pocket_ = -1;
+        manual_ = false;
+        return;
+    }
+    if (manual_) return;
+    if (aimed >= 0) pocket_ = aimed;
+    else if (pocket_ < 0) pocket_ = fallback;
+}
+
+void PocketCaller::cycle(int step) {
+    pocket_ = pocket_ < 0 ? cyclePocket(-1, 0) : cyclePocket(pocket_, step);
+    manual_ = true;
+}
+
 } // namespace snooker::input

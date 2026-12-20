@@ -1,8 +1,10 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "core/ai_player.hpp"
 #include "core/heyball_rules.hpp"
 #include "core/match_controller.hpp"
+#include "core/physics_solver.hpp"
 
 using namespace snooker;
 
@@ -13,6 +15,7 @@ struct HeyballFixture {
     HeyballRules rules{geom};
     RulesState state{};
     TableState table{};
+    int potPocket = 0; // Pocket index the next shoot() drops its potted balls into
 
     HeyballFixture() {
         rules.startFrame(state, table, 0, 7, false);
@@ -35,6 +38,7 @@ struct HeyballFixture {
         t.objectBallsHitRailMask = railMask;
         for (int id : potted) {
             table.balls[id].pocketed = true;
+            table.balls[id].pocketIndex = potPocket;
             t.pocketedBallIds.push_back(id);
             if (id == kCueBallId) t.cueBallPocketed = true;
         }
@@ -44,6 +48,14 @@ struct HeyballFixture {
     // Plays a legal break that pots one solid, leaving the table open.
     void legalBreak() {
         shoot(firstOf(BallGroup::Solid), {firstOf(BallGroup::Solid)}, true);
+    }
+
+    // Break, P1 takes solids, then every solid leaves the table: P1 is on the 8.
+    void onTheEight() {
+        legalBreak();
+        shoot(firstOf(BallGroup::Solid), {firstOf(BallGroup::Solid)}, true);
+        for (auto& b : table.balls)
+            if (b.inTable && b.group == BallGroup::Solid) b.pocketed = true;
     }
 };
 
@@ -143,18 +155,178 @@ TEST_CASE("Heyball potting the 8 before clearing the group loses the rack", "[ru
     REQUIRE(f.state.frameWinner == 1);
 }
 
-TEST_CASE("Heyball potting the 8 legally after clearing the group wins the rack",
-          "[rules][heyball]") {
+TEST_CASE("Heyball potting the 8 legally in the called pocket wins the rack",
+          "[rules][heyball][called]") {
     HeyballFixture f;
-    f.legalBreak();
-    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Solid)}, true);
-    // Clear the remaining solids off the table.
-    for (auto& b : f.table.balls)
-        if (b.inTable && b.group == BallGroup::Solid) b.pocketed = true;
+    f.onTheEight();
     const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 4;
+    f.potPocket = 4;
     f.shoot(eight, {eight}, true);
     REQUIRE(f.state.phase == TurnPhase::FrameOver);
     REQUIRE(f.state.frameWinner == 0);
+    REQUIRE(f.state.calledPocket == -1);
+}
+
+TEST_CASE("Heyball potting the 8 needs no rail afterwards (the pot is the rail)",
+          "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 3;
+    f.potPocket = 3;
+    f.shoot(eight, {eight}, false);
+    REQUIRE_FALSE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.frameWinner == 0);
+}
+
+TEST_CASE("Heyball 8 in a pocket other than the called one loses the rack",
+          "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 0;
+    f.potPocket = 3;
+    f.shoot(eight, {eight}, true);
+    REQUIRE(f.state.phase == TurnPhase::FrameOver);
+    REQUIRE(f.state.frameWinner == 1);
+    REQUIRE_FALSE(f.state.lastFoul.occurred); // Not a foul: the rack is simply lost
+    REQUIRE(f.state.statusBanner.find("wrong pocket") != std::string::npos);
+}
+
+TEST_CASE("Heyball scratch with the 8 in the called pocket still loses",
+          "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 1;
+    f.potPocket = 1;
+    f.shoot(eight, {eight, kCueBallId}, true);
+    REQUIRE(f.state.frameWinner == 1);
+}
+
+TEST_CASE("Heyball last group ball and the 8 on one shot is an early 8",
+          "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.legalBreak();
+    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Solid)}, true);
+    int last = -1;
+    for (auto& b : f.table.balls) {
+        if (!b.inTable || b.pocketed || b.group != BallGroup::Solid) continue;
+        if (last < 0) last = b.id;
+        else b.pocketed = true;
+    }
+    REQUIRE_FALSE(f.rules.needsCalledPocket(f.state, f.table));
+    const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 2;
+    f.potPocket = 2;
+    f.shoot(last, {last, eight}, true);
+    REQUIRE(f.state.frameWinner == 1);
+}
+
+TEST_CASE("Heyball a shot-clock foul drops the call", "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    f.state.calledPocket = 3;
+    f.rules.applyTimeFoul(f.state, f.table);
+    REQUIRE(f.state.calledPocket == -1);
+    REQUIRE(f.state.activePlayer == 1);
+}
+
+TEST_CASE("Heyball 8 potted with no pocket called loses the rack", "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    const int eight = f.firstOf(BallGroup::Eight);
+    REQUIRE(f.state.calledPocket == -1);
+    f.shoot(eight, {eight}, true);
+    REQUIRE(f.state.phase == TurnPhase::FrameOver);
+    REQUIRE(f.state.frameWinner == 1);
+}
+
+TEST_CASE("Heyball calling the pocket is needed only when shooting at the 8",
+          "[rules][heyball][called]") {
+    HeyballFixture f;
+    REQUIRE_FALSE(f.rules.needsCalledPocket(f.state, f.table)); // Break
+    f.legalBreak();
+    REQUIRE_FALSE(f.rules.needsCalledPocket(f.state, f.table)); // Open table
+    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Solid)}, true);
+    REQUIRE_FALSE(f.rules.needsCalledPocket(f.state, f.table)); // Solids still on the table
+    for (auto& b : f.table.balls)
+        if (b.inTable && b.group == BallGroup::Solid) b.pocketed = true;
+    REQUIRE(f.rules.needsCalledPocket(f.state, f.table)); // P1 on the 8
+    f.state.activePlayer = 1;
+    REQUIRE_FALSE(f.rules.needsCalledPocket(f.state, f.table)); // P2 still has stripes
+}
+
+TEST_CASE("Heyball a called pocket covers one shot only", "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.onTheEight();
+    const int eight = f.firstOf(BallGroup::Eight);
+    f.state.calledPocket = 2;
+    f.shoot(eight, {}, true); // Miss: legal, turn passes
+    REQUIRE(f.state.calledPocket == -1);
+    REQUIRE(f.state.activePlayer == 1);
+    REQUIRE(f.state.phase == TurnPhase::Aiming);
+}
+
+TEST_CASE("Heyball group balls still count as flukes in any pocket", "[rules][heyball][called]") {
+    HeyballFixture f;
+    f.legalBreak();
+    f.potPocket = 5;
+    f.shoot(f.firstOf(BallGroup::Solid), {f.firstOf(BallGroup::Stripe)}, true);
+    REQUIRE_FALSE(f.state.lastFoul.occurred);
+    REQUIRE(f.state.activePlayer == 0);
+}
+
+TEST_CASE("Match controller takes a called pocket only when the shot needs one",
+          "[rules][heyball][called]") {
+    MatchConfig cfg{};
+    cfg.ruleset = GameRulesetType::Heyball;
+    MatchController mc;
+    mc.startMatch(cfg);
+    REQUIRE_FALSE(mc.needsCalledPocket());
+    REQUIRE_FALSE(mc.setCalledPocket(2));
+    REQUIRE(mc.calledPocket() == -1);
+    REQUIRE(mc.setCalledPocket(-1)); // Clearing is always allowed
+    REQUIRE_FALSE(mc.setCalledPocket(6));
+}
+
+TEST_CASE("AI calls the pocket it plays the 8 into", "[rules][heyball][called][ai]") {
+    HeyballFixture f;
+    f.onTheEight();
+    // Only the 8 and some stripes remain; put the 8 near the right side pocket with the cue
+    // ball straight behind it.
+    const int eight = f.firstOf(BallGroup::Eight);
+    const auto& pk = f.geom.pockets()[3];
+    const Vec2 inward{-pk.outwardDir.x, -pk.outwardDir.z};
+    const double R = f.geom.spec().ballRadius;
+    pool::restoreToSlate(f.table.balls[eight], pk.mouthCenter + inward * 0.20, R);
+    pool::restoreToSlate(f.table.cueBall(), pk.mouthCenter + inward * 0.55, R);
+    for (auto& b : f.table.balls) {
+        if (b.id == kCueBallId || b.id == eight || !pool::isOnTable(b)) continue;
+        const Vec2 p{b.pos.x, b.pos.z};
+        if ((p - (pk.mouthCenter + inward * 0.37)).length() < 0.25) b.pocketed = true;
+    }
+    REQUIRE(f.rules.needsCalledPocket(f.state, f.table));
+
+    PhysicsSolver physics(f.geom);
+    AIPlayer ai;
+    ai.configure(AIDifficulty::Pro, 11);
+    int called = -7;
+    AIPlayer twin = ai;
+    const ShotInput shot = ai.planShot(f.rules, physics, f.state, f.table, &called);
+    REQUIRE(called == 3);
+    int calledAgain = -7;
+    const ShotInput again = twin.planShot(f.rules, physics, f.state, f.table, &calledAgain);
+    REQUIRE(calledAgain == called); // Same seed, same plan
+    REQUIRE(again.aimYaw == shot.aimYaw);
+
+    // Outside the 8, nothing is called.
+    HeyballFixture g;
+    g.legalBreak();
+    int none = -7;
+    ai.planShot(g.rules, physics, g.state, g.table, &none);
+    REQUIRE(none == -1);
 }
 
 TEST_CASE("Heyball scratch while potting the 8 loses the rack", "[rules][heyball]") {

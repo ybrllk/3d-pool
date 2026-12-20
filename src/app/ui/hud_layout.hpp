@@ -16,6 +16,9 @@ std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const s
 // Snooker's second line: "Break 12 · 135 remaining".
 std::string snookerLine(int currentBreak, int pointsRemaining);
 
+// Heyball's called-pocket line on the 8: "8-ball called: Right side · Q to change".
+std::string calledPocketLine(const std::string& pocketName, bool canChange);
+
 // Frame pips on a player card: how many to draw (frames needed to win) and how many are filled.
 // None for a single frame or practice.
 struct FramePips {

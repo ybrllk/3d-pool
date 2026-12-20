@@ -40,8 +40,10 @@ public:
     const Profile& profile() const { return profile_; }
     double thinkSeconds() const { return profile_.thinkSeconds; }
 
+    // calledPocketOut (optional) receives the pocket the chosen shot plays the object ball into
+    // when the ruleset needs a called pocket, else -1.
     ShotInput planShot(const IRuleset& ruleset, const PhysicsSolver& physics, const RulesState& rules,
-                       const TableState& table);
+                       const TableState& table, int* calledPocketOut = nullptr);
     Vec2 planCuePlacement(const IRuleset& ruleset, const RulesState& rules, const TableState& table);
     FoulChoice chooseFoulChoice(const IRuleset& ruleset, const RulesState& rules,
                                 const TableState& table) const;

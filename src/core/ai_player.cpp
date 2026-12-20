@@ -163,7 +163,10 @@ double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
 }
 
 ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physics,
-                             const RulesState& rules, const TableState& table) {
+                             const RulesState& rules, const TableState& table,
+                             int* calledPocketOut) {
+    if (calledPocketOut) *calledPocketOut = -1;
+    const bool mustCall = ruleset.needsCalledPocket(rules, table);
     const TableGeometry& geom = ruleset.geometry();
     const TableSpec& spec = geom.spec();
     const int me = rules.activePlayer;
@@ -197,15 +200,17 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
 
     struct Candidate {
         ShotInput shot;
+        int pocket = -1;
         double score = -1e18;
     };
     Candidate best;
     const int touching = ruleset.touchingBallId(rules);
     const Vec2 touchPos = touching >= 0 ? xz(table.balls[touching].pos) : Vec2{};
 
-    auto evaluate = [&](const ShotInput& shot) {
+    auto evaluate = [&](const ShotInput& shot, int pocket) {
         TableState sim = table;
         RulesState r = rules;
+        r.calledPocket = mustCall ? pocket : -1;
         ruleset.prepareShot(r, sim);
         ShotTelemetry tel{};
         tel.reset();
@@ -223,6 +228,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         if (sc > best.score) {
             best.score = sc;
             best.shot = shot;
+            best.pocket = pocket;
         }
     };
 
@@ -238,7 +244,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             s.aimYaw = pots[i].yaw;
             s.cueSpeed = pace * kPaceScale[v];
             s.tipOffsetY = kSpins[v];
-            evaluate(s);
+            evaluate(s, pots[i].pocket);
         }
     }
 
@@ -259,7 +265,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
                 ShotInput s{};
                 s.aimYaw = yawFromTo(cue, obj) + kOffsets[k] * halfAngle;
                 s.cueSpeed = std::clamp(0.9 + 0.6 * d, 1.0, 3.2);
-                evaluate(s);
+                evaluate(s, -1);
             }
         }
     }
@@ -271,6 +277,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         s.cueSpeed = 1.5;
         return s;
     }
+    if (calledPocketOut && mustCall) *calledPocketOut = best.pocket;
     return applyNoise(best.shot);
 }
 

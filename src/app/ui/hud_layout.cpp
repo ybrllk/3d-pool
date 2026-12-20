@@ -39,6 +39,12 @@ std::string snookerLine(int currentBreak, int pointsRemaining) {
     return buf;
 }
 
+std::string calledPocketLine(const std::string& pocketName, bool canChange) {
+    std::string s = "8-ball called: " + pocketName;
+    if (canChange) s += "  ·  Q to change";
+    return s;
+}
+
 FramePips framePips(PlayMode play, int bestOf, int framesWon) {
     if (play == PlayMode::FreePractice || bestOf <= 1) return {};
     FramePips p;

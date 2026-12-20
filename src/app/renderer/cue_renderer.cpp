@@ -160,4 +160,22 @@ void CueRenderer::drawGroundRing(const Vec3& pos, double radius, Color color) {
     rlEnableDepthMask();
 }
 
+void CueRenderer::drawPocketCall(const Vec3& mouth, float radius, float t) {
+    const float pulse = 0.5f + 0.5f * std::sin(t * 4.0f);
+    const Vector3 c{static_cast<float>(mouth.x), static_cast<float>(mouth.y) + 0.0015f, static_cast<float>(mouth.z)};
+    const Color gold{255, 206, 96, static_cast<unsigned char>(170 + 70 * pulse)};
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (int i = 0; i < 3; ++i)
+        DrawCircle3D(c, radius * (1.0f + 0.05f * i + 0.08f * pulse), {1, 0, 0}, 90.0f, gold);
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+    // Downward marker hovering over the pocket
+    const float bob = 0.012f * std::sin(t * 3.0f);
+    const Vector3 tip{c.x, c.y + 0.11f + bob, c.z};
+    const Vector3 top{c.x, c.y + 0.17f + bob, c.z};
+    DrawCylinderEx(tip, top, 0.0f, 0.022f, 16, Color{255, 206, 96, 235});
+    DrawCylinderWiresEx(tip, top, 0.0f, 0.022f, 16, Color{120, 84, 20, 200});
+}
+
 } // namespace snooker::renderer

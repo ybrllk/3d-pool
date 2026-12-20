@@ -57,6 +57,11 @@ public:
     bool isCuePlacementValid(const Vec2& pos) const;
     bool declarePushOut();                        // 9-Ball, shot right after the break
     bool canDeclarePushOut() const;
+    // Called pocket (Heyball 8-ball): only while aiming at a shot that needs one; -1 clears it.
+    bool needsCalledPocket() const;
+    bool setCalledPocket(int pocketIndex);
+    // The live call: while aiming at a shot that needs one, or during that shot. -1 otherwise.
+    int calledPocket() const;
     void applyPushOutChoice(bool playFromHere);
     void applyFoulChoice(FoulChoice choice);
     void requestShotClockExtension();
@@ -108,6 +113,7 @@ private:
     AIPlayer ai_;
     struct AIPlanResult {
         ShotInput shot{};
+        int calledPocket = -1;
         AIPlayer ai;
     };
     std::future<AIPlanResult> aiPlan_;

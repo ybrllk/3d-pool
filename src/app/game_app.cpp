@@ -336,6 +336,7 @@ void GameApp::frame(double dt, bool deterministic) {
     routeEscapeKey();
     handleGlobalKeys();
     if (screen_ == Screen::Playing && !paused_) {
+        updatePocketCall();
         if (!scriptedInput_) handleGameplayInput(dt);
         if (mc_.replay().isPlaying()) mc_.replay().update(dt);
         else mc_.update(dt);
@@ -478,6 +479,62 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
     if (IsKeyPressed(KEY_P) && mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut())
         toast("Push-out declared", ui::ToastKind::Warning);
+    if (IsKeyPressed(KEY_Q) && humanCanShoot() && mc_.needsCalledPocket()) {
+        const bool back = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+        caller_.cycle(back ? -1 : 1);
+        mc_.setCalledPocket(caller_.pocket());
+        toast("Called: " + input::pocketNameFacing(mc_.geometry(), caller_.pocket(),
+                                                   input::screenFarDirection(cam_.pose())),
+              ui::ToastKind::Info, 1.4);
+    }
+}
+
+void GameApp::updatePocketCall() {
+    // The call follows the aim line (the pocket the object ball's predicted line heads for) until
+    // the player picks one with Q. AI turns call their own pocket inside the controller.
+    const bool needed = humanCanShoot() && mc_.needsCalledPocket();
+    int aimed = -1, fallback = -1;
+    if (needed) {
+        const auto targets = mc_.ruleset().legalTargets(mc_.rulesState(), mc_.table());
+        if (!targets.empty()) {
+            const auto& tb = mc_.table().balls[static_cast<std::size_t>(targets.front())];
+            fallback = input::nearestPocket(mc_.geometry(), {tb.pos.x, tb.pos.z});
+        }
+        const AimPreview& pv = aimPreview();
+        if (pv.hitBall && std::find(targets.begin(), targets.end(), pv.hitBallId) != targets.end()) {
+            const auto& ob = mc_.table().balls[static_cast<std::size_t>(pv.hitBallId)];
+            aimed = input::pocketAlongLine(mc_.geometry(), {ob.pos.x, ob.pos.z}, pv.objectTargetDir);
+        }
+    }
+    caller_.update(needed, aimed, fallback);
+    if (needed) mc_.setCalledPocket(caller_.pocket());
+}
+
+const AimPreview& GameApp::aimPreview() {
+    const ShotInput shot = stroke_.previewShot();
+    const TableState& table = mc_.table();
+    std::array<Vec3, kMaxBalls> ballPos{};
+    for (int i = 0; i < kMaxBalls; ++i)
+        ballPos[static_cast<std::size_t>(i)] = table.balls[static_cast<std::size_t>(i)].inTable
+                                                   ? table.balls[static_cast<std::size_t>(i)].pos
+                                                   : Vec3{-99.0, -99.0, -99.0};
+    auto samePos = [&]() {
+        for (std::size_t i = 0; i < ballPos.size(); ++i)
+            if (ballPos[i].x != aimCache_.ballPos[i].x || ballPos[i].z != aimCache_.ballPos[i].z) return false;
+        return true;
+    };
+    const bool same = aimCache_.valid && aimCache_.shot.aimYaw == shot.aimYaw &&
+                      aimCache_.shot.cueSpeed == shot.cueSpeed && aimCache_.shot.elevationDeg == shot.elevationDeg &&
+                      aimCache_.shot.tipOffsetX == shot.tipOffsetX && aimCache_.shot.tipOffsetY == shot.tipOffsetY &&
+                      aimCache_.simTime == table.simTime && samePos();
+    if (!same) {
+        aimCache_.preview = mc_.physics().computeAimPreview(table, shot);
+        aimCache_.shot = shot;
+        aimCache_.ballPos = ballPos;
+        aimCache_.simTime = table.simTime;
+        aimCache_.valid = true;
+    }
+    return aimCache_.preview;
 }
 
 void GameApp::handleGameplayInput(double dt) {
@@ -667,8 +724,8 @@ void GameApp::postShotFeedback() {
     if (r.ruleset == GameRulesetType::Heyball && prevTableOpen_ && !r.tableOpen) {
         const int p = r.activePlayer;
         const auto& names = mc_.config().playerNames;
-        toast(names[static_cast<std::size_t>(p)] + " is on " +
-                  (r.playerGroup[static_cast<std::size_t>(p)] == BallGroup::Solid ? "solids" : "stripes"),
+        toast(ui::groupAssignedText(names[static_cast<std::size_t>(p)],
+                                    r.playerGroup[static_cast<std::size_t>(p)] == BallGroup::Solid),
               ui::ToastKind::Success, 3.0);
     }
     prevTableOpen_ = r.tableOpen;
@@ -742,6 +799,11 @@ ui::HudModel GameApp::buildHud() const {
         m.pointsRemaining = reds * 8 + colours;
     }
     m.ballOn = mc_.ballOnLabel();
+    if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying()) {
+        m.calledPocket = input::pocketNameFacing(mc_.geometry(), mc_.calledPocket(),
+                                                 input::screenFarDirection(cam_.pose()));
+        m.callChangeable = humanCanShoot();
+    }
     const std::array<std::string, 2> bannerNames =
         cfg.playMode == PlayMode::FreePractice ? std::array<std::string, 2>{"", ""} : cfg.playerNames;
     m.banner = ui::presentBanner(r.statusBanner, isPlacement(mc_.phase()), r.activePlayer, bannerNames);
@@ -942,33 +1004,13 @@ void GameApp::renderScene() {
     f.cue.pullBack = 0.012 + stroke_.pullBack() * 0.8;
     f.showAim = aiming && settings_.aimAssist != AimAssistMode::Off;
     f.assist = settings_.aimAssist == AimAssistMode::Full ? renderer::AimAssist::Full : renderer::AimAssist::Short;
-    if (f.showAim) {
-        const ShotInput shot = stroke_.previewShot();
-        const TableState& table = mc_.table();
-        std::array<Vec3, kMaxBalls> ballPos{};
-        for (int i = 0; i < kMaxBalls; ++i)
-            ballPos[static_cast<std::size_t>(i)] = table.balls[static_cast<std::size_t>(i)].inTable
-                                                       ? table.balls[static_cast<std::size_t>(i)].pos
-                                                       : Vec3{-99.0, -99.0, -99.0};
-        auto samePos = [&]() {
-            for (std::size_t i = 0; i < ballPos.size(); ++i)
-                if (ballPos[i].x != aimCache_.ballPos[i].x || ballPos[i].z != aimCache_.ballPos[i].z) return false;
-            return true;
-        };
-        const bool same = aimCache_.valid && aimCache_.shot.aimYaw == shot.aimYaw &&
-                          aimCache_.shot.cueSpeed == shot.cueSpeed &&
-                          aimCache_.shot.elevationDeg == shot.elevationDeg &&
-                          aimCache_.shot.tipOffsetX == shot.tipOffsetX &&
-                          aimCache_.shot.tipOffsetY == shot.tipOffsetY && aimCache_.simTime == table.simTime &&
-                          samePos();
-        if (!same) {
-            aimCache_.preview = mc_.physics().computeAimPreview(table, shot);
-            aimCache_.shot = shot;
-            aimCache_.ballPos = ballPos;
-            aimCache_.simTime = table.simTime;
-            aimCache_.valid = true;
-        }
-        f.preview = aimCache_.preview;
+    if (f.showAim) f.preview = aimPreview();
+    if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying() &&
+        (mc_.phase() == TurnPhase::Aiming || mc_.phase() == TurnPhase::Simulating)) {
+        const auto& pk = mc_.geometry().pockets()[static_cast<std::size_t>(mc_.calledPocket())];
+        f.showCall = true;
+        f.callPos = {pk.dropCenter.x, 0.0, pk.dropCenter.z};
+        f.callRadius = static_cast<float>(pk.dropRadius * 1.35);
     }
     if (humanPlacing()) {
         f.showRing = true;

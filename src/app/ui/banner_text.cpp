@@ -28,6 +28,10 @@ void trimSeparators(std::string& s) {
 
 } // namespace
 
+std::string groupAssignedText(const std::string& name, bool solids) {
+    return name + (name == "You" ? " are on " : " is on ") + (solids ? "solids" : "stripes");
+}
+
 std::string presentBanner(const std::string& raw, bool placing, int activePlayer,
                           const std::array<std::string, 2>& names) {
     std::string s = raw;

@@ -52,6 +52,8 @@ struct HudModel {
     std::string hint;                // Bottom-left control hint
     float hintAlpha = 0.0f;
     std::vector<TrayBall> tableTray;  // 9-Ball: balls left in order
+    std::string calledPocket;        // Heyball 8-ball: the called pocket's name, "" when none
+    bool callChangeable = false;
     int snookerBreak = 0;
     int pointsRemaining = 0;
 

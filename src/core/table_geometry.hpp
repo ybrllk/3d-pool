@@ -62,6 +62,8 @@ public:
     const std::array<ThroatWall, 12>& throatWalls() const { return throatWalls_; }
     const std::array<PocketBackArc, 6>& pocketBackArcs() const { return pocketBackArcs_; }
     const std::array<PocketZone, 6>& pockets() const { return pockets_; }
+    // Player-facing name of a pocket ("Top-left corner", "Right side"); top is the rack end.
+    static const char* pocketName(int index);
 
     // Official spots on the slate
     Vec2 spotForColor(BallColor color) const;

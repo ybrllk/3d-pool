@@ -62,6 +62,8 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
     const int striker = rules.activePlayer;
     const int opponent = 1 - striker;
     const bool breakShot = rules.isBreakShot;
+    const int called = rules.calledPocket;
+    rules.calledPocket = -1; // A call covers one shot only
     rules.isBreakShot = false;
     rules.lastFoul = FoulRecord{};
 
@@ -104,8 +106,8 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
                  (fb.group == BallGroup::Eight ? "8-ball" : groupName(fb.group)) + ")");
         }
         // Only a legal pot excuses the rail requirement: own group (or any group ball on an open
-        // table). Potting an opponent ball or the 8 does not.
-        bool legalPot = false;
+        // table), or the 8 once the group is cleared. An opponent ball or an early 8 does not.
+        bool legalPot = eightPotted && groupsAssigned && myGroupBefore == 0;
         for (int id : pottedGroupBalls) {
             if (!groupsAssigned || table.balls[id].group == myGroup) legalPot = true;
         }
@@ -132,18 +134,27 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
         eightPotted = false;
     }
     if (eightPotted) {
-        const bool legalWin = foulReason.empty() && groupsAssigned && myGroupBefore == 0;
+        int eightPocket = -1;
+        for (const auto& b : table.balls)
+            if (b.group == BallGroup::Eight) eightPocket = b.pocketIndex;
+        const bool onTheEight = foulReason.empty() && groupsAssigned && myGroupBefore == 0;
+        const bool rightPocket = called >= 0 && eightPocket == called;
+        const bool legalWin = onTheEight && rightPocket;
         rules.frameWinner = legalWin ? striker : opponent;
         rules.phase = TurnPhase::FrameOver;
         if (!foulReason.empty()) {
             rules.lastFoul = {true, 0, striker, foulReason};
         }
+        std::string how;
+        if (!foulReason.empty()) how = "on a foul";
+        else if (!onTheEight) how = "early";
+        else if (called < 0) how = "without a called pocket";
+        else how = "in the wrong pocket";
         rules.statusBanner = legalWin
                                  ? "8-ball potted - Player " + std::to_string(striker + 1) +
                                        " wins the rack!"
-                                 : "8-ball potted " +
-                                       std::string(foulReason.empty() ? "early" : "on a foul") +
-                                       " - Player " + std::to_string(opponent + 1) + " wins the rack";
+                                 : "8-ball potted " + how + " - Player " +
+                                       std::to_string(opponent + 1) + " wins the rack";
         return;
     }
 
@@ -216,6 +227,13 @@ std::vector<int> HeyballRules::legalTargets(const RulesState& rules, const Table
         }
     }
     return out;
+}
+
+bool HeyballRules::needsCalledPocket(const RulesState& rules, const TableState& table) const {
+    if (rules.isBreakShot || rules.tableOpen) return false;
+    const BallGroup g = rules.playerGroup[rules.activePlayer];
+    if (g != BallGroup::Solid && g != BallGroup::Stripe) return false;
+    return pool::countOnTable(table, g) == 0;
 }
 
 std::string HeyballRules::ballOnLabel(const RulesState& rules, const TableState& table) const {

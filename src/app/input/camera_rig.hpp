@@ -25,6 +25,10 @@ struct CamPose {
     double fovyDeg = 45.0;
 };
 
+// Table direction (x/z, unit) that points "up the screen", away from the viewer: the view
+// direction for a low camera, the screen's up for one looking straight down.
+Vec2 screenFarDirection(const CamPose& pose);
+
 // The lamp canopy over the table (its lit underside, roof, and frame rim).
 struct CanopyBox {
     double underY = 1.05;

@@ -1279,3 +1279,119 @@ TEST_CASE("Ball trails record each ball's path during a shot and fade after rest
     CHECK(tr.trail(0).count == 1);
     CHECK(tr.visible());
 }
+
+TEST_CASE("Called pocket: the object ball's line picks the pocket it heads for", "[app][called]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    for (const auto& p : geom.pockets()) {
+        const Vec2 inward{-p.outwardDir.x, -p.outwardDir.z};
+        const Vec2 ball = p.mouthCenter + inward * 0.4;
+        CHECK(input::pocketAlongLine(geom, ball, p.outwardDir) == p.index);
+        CHECK(input::nearestPocket(geom, p.mouthCenter + inward * 0.1) == p.index);
+    }
+    // Rolling away from every pocket at a steep angle: nothing is called from the line.
+    const Vec2 centre{0.0, 0.0};
+    CHECK(input::pocketAlongLine(geom, centre, {0.0, 1.0}, 0.2) == -1);
+    CHECK(input::pocketAlongLine(geom, centre, {0.0, 0.0}) == -1);
+}
+
+TEST_CASE("Called pocket: Q cycles clockwise through all six and back", "[app][called]") {
+    int p = 0;
+    std::array<int, 6> seen{};
+    for (int i = 0; i < 6; ++i) {
+        ++seen[static_cast<std::size_t>(p)];
+        const int next = input::cyclePocket(p, 1);
+        CHECK(input::cyclePocket(next, -1) == p);
+        p = next;
+    }
+    CHECK(p == 0);
+    for (int n : seen) CHECK(n == 1);
+    CHECK(input::cyclePocket(0, 1) == 1); // Top-left -> top-right
+    CHECK(input::cyclePocket(1, 1) == 3); // -> right side
+}
+
+TEST_CASE("Called pocket follows the aim until picked by hand, then clears with the turn",
+          "[app][called]") {
+    input::PocketCaller c;
+    c.update(false, 2, 0);
+    CHECK(c.pocket() == -1);
+    c.update(true, -1, 4); // Not aimed at the 8 yet: the pocket nearest it
+    CHECK(c.pocket() == 4);
+    c.update(true, 1, 4);
+    CHECK(c.pocket() == 1);
+    c.update(true, -1, 4); // Aim drifted off the 8: keep the last call
+    CHECK(c.pocket() == 1);
+    c.cycle(1);
+    CHECK(c.manual());
+    CHECK(c.pocket() == 3);
+    c.update(true, 5, 4); // A hand-picked call stays put
+    CHECK(c.pocket() == 3);
+    c.update(false, 5, 4); // Shot played / turn over
+    CHECK(c.pocket() == -1);
+    CHECK_FALSE(c.manual());
+    c.update(true, 5, 4);
+    CHECK(c.pocket() == 5);
+}
+
+TEST_CASE("Called pocket HUD line", "[app][called][hud]") {
+    CHECK(ui::calledPocketLine("Right side", true) == "8-ball called: Right side  ·  Q to change");
+    CHECK(ui::calledPocketLine("Top-left corner", false) == "8-ball called: Top-left corner");
+    CHECK(std::string(TableGeometry::pocketName(3)) == "Right side");
+    CHECK(std::string(TableGeometry::pocketName(-1)) == "No pocket");
+}
+
+TEST_CASE("Called pocket names follow the pocket index order", "[app][called]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    for (const auto& p : geom.pockets()) {
+        const std::string n = TableGeometry::pocketName(p.index);
+        CHECK((n.find("Top") == 0) == (p.mouthCenter.z < -0.5));    // Top = rack end (-z)
+        CHECK((n.find("Bottom") == 0) == (p.mouthCenter.z > 0.5));
+        CHECK((n.find("left") != std::string::npos || n.find("Left") != std::string::npos) ==
+              (p.mouthCenter.x < 0.0));
+        CHECK((n.find("side") != std::string::npos) == !p.isCorner);
+    }
+}
+
+TEST_CASE("Group toast reads right for 'You'", "[app][hud]") {
+    CHECK(ui::groupAssignedText("You", true) == "You are on solids");
+    CHECK(ui::groupAssignedText("Player 2", false) == "Player 2 is on stripes");
+}
+
+TEST_CASE("Called pocket is named from where the player looks", "[app][called]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    // Facing the rack end (-z), as from the break
+    const Vec2 up{0.0, -1.0};
+    CHECK(input::pocketNameFacing(geom, 0, up) == "Far-left corner");
+    CHECK(input::pocketNameFacing(geom, 1, up) == "Far-right corner");
+    CHECK(input::pocketNameFacing(geom, 2, up) == "Left side");
+    CHECK(input::pocketNameFacing(geom, 5, up) == "Near-right corner");
+    // Turned round, left and right swap with near and far
+    const Vec2 down{0.0, 1.0};
+    CHECK(input::pocketNameFacing(geom, 0, down) == "Near-right corner");
+    CHECK(input::pocketNameFacing(geom, 3, down) == "Left side");
+    // Looking across the table at the right side pocket
+    CHECK(input::pocketNameFacing(geom, 3, {1.0, 0.0}) == "Far side");
+    CHECK(input::pocketNameFacing(geom, 2, {1.0, 0.0}) == "Near side");
+    CHECK(input::pocketNameFacing(geom, 9, up) == "No pocket");
+    // Looking diagonally: still six different names
+    const Vec2 diag{0.59, -0.81};
+    CHECK(input::pocketNameFacing(geom, 1, diag) == "Far-right corner");
+    CHECK(input::pocketNameFacing(geom, 0, diag) == "Far-left corner");
+    for (const Vec2 d : {up, down, diag, Vec2{1.0, 0.0}, Vec2{-0.7, 0.71}}) {
+        std::array<std::string, 6> names;
+        for (int i = 0; i < 6; ++i) names[static_cast<std::size_t>(i)] = input::pocketNameFacing(geom, i, d);
+        for (int i = 0; i < 6; ++i)
+            for (int j = i + 1; j < 6; ++j) CHECK(names[static_cast<std::size_t>(i)] != names[static_cast<std::size_t>(j)]);
+    }
+
+    CamPose low{};
+    low.position = {0.0, 0.3, 1.0};
+    low.target = {0.0, 0.0, -1.0};
+    const Vec2 a = screenFarDirection(low);
+    CHECK(a.z == Catch::Approx(-1.0).margin(1e-9));
+    CamPose top{};
+    top.position = {0.0, 3.0, 0.0};
+    top.target = {0.0, 0.0, 0.0};
+    top.up = {1.0, 0.0, 0.0}; // Screen up is +x: the table lies sideways on screen
+    const Vec2 b = screenFarDirection(top);
+    CHECK(b.x == Catch::Approx(1.0).margin(1e-9));
+}

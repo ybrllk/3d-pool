@@ -32,6 +32,8 @@ public:
                               Color tint = Color{255, 255, 255, 200});
     // Soft ring on the cloth (ball-in-hand placement, selection highlight).
     static void drawGroundRing(const Vec3& pos, double radius, Color color);
+    // Called pocket: a pulsing gold ring on the mouth and a marker hovering over it.
+    static void drawPocketCall(const Vec3& mouth, float radius, float timeSeconds);
 
 private:
     Mesh mesh_{};

@@ -272,6 +272,18 @@ bool canopyBlocksView(const CamPose& pose, const CanopyBox& canopy) {
            slab(a.z, d.z, -canopy.halfZ, canopy.halfZ);
 }
 
+Vec2 screenFarDirection(const CamPose& pose) {
+    Vec3 v = pose.target - pose.position;
+    const double vl = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+    if (vl < 1e-9) return {0.0, -1.0};
+    v = v * (1.0 / vl);
+    const double ud = pose.up.x * v.x + pose.up.y * v.y + pose.up.z * v.z;
+    const Vec3 screenUp = pose.up - v * ud;
+    Vec2 far{v.x + screenUp.x, v.z + screenUp.z};
+    const double fl = far.length();
+    return fl < 1e-9 ? Vec2{0.0, -1.0} : far * (1.0 / fl);
+}
+
 bool canopyBlocksTable(const CamPose& pose, const CanopyBox& canopy, double halfWidth, double halfLength) {
     if (canopyBlocksView(pose, canopy)) return true;
     CamPose ray = pose;

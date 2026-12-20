@@ -8,9 +8,10 @@ namespace snooker {
 // - Break from behind the head string. Legal break: a ball is potted or 4+ object balls reach a
 //   rail. Illegal break or break scratch: opponent gets ball in hand behind the head string.
 // - The table stays open after the break; the first legal pot afterwards decides the groups.
-// - Flukes count (no called shots). Fouls give the opponent ball in hand anywhere.
-// - Potting the 8 after clearing your group wins; potting it early or with a foul loses.
-//   An 8 potted on the break is spotted and play continues.
+// - Flukes count for group balls (no called shots). Fouls give the opponent ball in hand anywhere.
+// - The 8 is a called-pocket shot: once your group is cleared you name a pocket for the 8.
+//   Potting it there on a legal shot wins; potting it early, with a foul, or in any other pocket
+//   loses. An 8 potted on the break is spotted and play continues.
 class HeyballRules final : public IRuleset {
 public:
     explicit HeyballRules(const TableGeometry& geometry) : geom_(geometry) {}
@@ -26,6 +27,7 @@ public:
     void applyTimeFoul(RulesState& rules, TableState& table) const override;
     std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const override;
     std::string ballOnLabel(const RulesState& rules, const TableState& table) const override;
+    bool needsCalledPocket(const RulesState& rules, const TableState& table) const override;
 
     static const char* groupName(BallGroup g);
 

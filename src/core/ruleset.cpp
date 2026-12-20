@@ -86,6 +86,7 @@ void returnCueBallForPlacement(const TableGeometry& geom, TableState& table, boo
 void awardBallInHand(const TableGeometry& geom, RulesState& rules, TableState& table,
                      const std::string& reason, bool kitchenOnly) {
     const int offender = rules.activePlayer;
+    rules.calledPocket = -1; // The turn changes hands: no call carries over
     rules.lastFoul.occurred = true;
     rules.lastFoul.offender = offender;
     rules.lastFoul.penaltyPoints = 0;

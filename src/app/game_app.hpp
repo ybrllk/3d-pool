@@ -3,6 +3,7 @@
 #include "app/app_settings.hpp"
 #include "app/audio/audio_engine.hpp"
 #include "app/launch_options.hpp"
+#include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
@@ -54,6 +55,7 @@ private:
     void handleGlobalKeys();
     void routeEscapeKey();
     void handleGameplayInput(double dt);
+    void updatePocketCall();
     void updateCamera(double dt);
     void processAudio();
     void postShotFeedback();
@@ -72,6 +74,7 @@ private:
     bool humanCanShoot() const;
     bool humanPlacing() const;
     void autoPlaceCueBall();
+    const AimPreview& aimPreview(); // Shot-aware preview for the current stroke, cached
     void aimAtRack();
     double panFor(const Vec3& p) const;
     void toast(const std::string& t, ui::ToastKind k = ui::ToastKind::Info, double life = 3.0) { toasts_.push(t, k, life); }
@@ -101,6 +104,7 @@ private:
         double simTime = 0.0;
         AimPreview preview{};
     } aimCache_;
+    input::PocketCaller caller_; // Heyball 8-ball called pocket (human turns)
     ui::Menus menus_;
     ui::ToastQueue toasts_;
 

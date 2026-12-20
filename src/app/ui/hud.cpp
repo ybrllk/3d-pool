@@ -158,6 +158,20 @@ void Hud::playerCards(const HudModel& m, const ImGuiRaylibBackend& gui, float s)
         y += ls + 10.0f * s;
     }
 
+    if (!m.calledPocket.empty()) {
+        const std::string line = calledPocketLine(m.calledPocket, m.callChangeable);
+        const float ls = 14.5f * s;
+        const float tw = body->CalcTextSizeA(ls, 1e9f, 0.0f, line.c_str()).x;
+        dl->AddRectFilled(ImVec2(x0 - 6.0f * s, y - 4.0f * s), ImVec2(x0 + tw + 26.0f * s, y + ls + 4.0f * s),
+                          rgba(38, 31, 18, 230), 6.0f * s);
+        dl->AddRect(ImVec2(x0 - 6.0f * s, y - 4.0f * s), ImVec2(x0 + tw + 26.0f * s, y + ls + 4.0f * s), kGold,
+                    6.0f * s, 0, 1.2f * s);
+        dl->AddCircleFilled(ImVec2(x0 + 5.0f * s, y + ls * 0.5f), 5.0f * s, rgba(18, 18, 20), 16);
+        dl->AddCircle(ImVec2(x0 + 5.0f * s, y + ls * 0.5f), 5.0f * s, kGold, 16, 1.2f * s);
+        dl->AddText(body, ls, ImVec2(x0 + 16.0f * s, y), rgba(255, 228, 160), line.c_str());
+        y += ls + 10.0f * s;
+    }
+
     for (int i = 0; i < 2; ++i) {
         const auto& p = m.players[static_cast<std::size_t>(i)];
         if (p.name.empty()) continue; // Practice: one card

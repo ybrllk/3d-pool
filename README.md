@@ -10,8 +10,9 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
   sliding-to-rolling; cut and spin throw; squirt and swerve; cushion nose height; and rounded
   pocket jaws.
 - **Rules behind one interface:**
-  - **Heyball:** groups and an open table, kitchen ball-in-hand after break fouls, and an
-    optional 45 s shot clock with one 30 s extension.
+  - **Heyball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
+    pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
+    with one 30 s extension.
   - **9-Ball:** push-out and three-foul loss.
   - **Snooker:** free ball, foul and a miss, re-spotted black, and touching ball.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
@@ -46,6 +47,7 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 | Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
 | Replay · Undo · Retry | Esc menu · HUD (practice) | `R` · `U` · `T` |
 | Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
+| Change the called pocket (Heyball 8-ball) | — | `Q` (`Shift`+`Q` goes back) |
 | Aim assist (Full / Short / Pro) | — | `Tab` |
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |

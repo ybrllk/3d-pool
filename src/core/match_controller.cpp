@@ -241,6 +241,22 @@ void MatchController::afterRulesChange() {
 // -------------------------------------------------------------------------------------------
 // Decisions
 // -------------------------------------------------------------------------------------------
+bool MatchController::needsCalledPocket() const {
+    return rules_.phase == TurnPhase::Aiming && ruleset_->needsCalledPocket(rules_, table_);
+}
+
+int MatchController::calledPocket() const {
+    const bool live = rules_.phase == TurnPhase::Simulating || needsCalledPocket();
+    return live ? rules_.calledPocket : -1;
+}
+
+bool MatchController::setCalledPocket(int pocketIndex) {
+    if (pocketIndex < -1 || pocketIndex >= static_cast<int>(geometry_->pockets().size())) return false;
+    if (pocketIndex >= 0 && !needsCalledPocket()) return false;
+    rules_.calledPocket = pocketIndex;
+    return true;
+}
+
 bool MatchController::canDeclarePushOut() const {
     return !isPractice() && ruleset_->canDeclarePushOut(rules_);
 }
@@ -344,6 +360,7 @@ void MatchController::tickAI(double dt) {
         if (!aiPlan_.valid()) startAIPlan();
         AIPlanResult plan = aiPlan_.get();
         ai_ = plan.ai;
+        setCalledPocket(plan.calledPocket);
         executeShot(plan.shot);
     }
     aiTimer_ = 0.0;
@@ -356,7 +373,8 @@ void MatchController::startAIPlan() {
                          [ai = ai_, ruleset = ruleset_.get(), physics = physics_.get(),
                           rules = rules_, table = table_]() mutable {
                              AIPlanResult r;
-                             r.shot = ai.planShot(*ruleset, *physics, rules, table);
+                             r.shot = ai.planShot(*ruleset, *physics, rules, table,
+                                                  &r.calledPocket);
                              r.ai = ai;
                              return r;
                          });

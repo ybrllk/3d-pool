@@ -56,6 +56,9 @@ struct RulesState {
     bool pushOutAvailable = false; // 9-Ball: shot right after a legal break may be a push-out
     bool pushOutDeclared = false;
     int pushOutShooter = -1;
+    // Heyball: pocket index (0-5) the striker called for the 8 on this shot, -1 when none.
+    // Cleared once the shot is judged.
+    int calledPocket = -1;
 
     // Snooker (WPBSA engine state)
     FrameState snooker{};
@@ -89,6 +92,10 @@ public:
     virtual void applyFoulChoice(RulesState&, TableState&, FoulChoice) const {}
     virtual void applyPushOutChoice(RulesState&, TableState&, bool /*playFromHere*/) const {}
     virtual bool canDeclarePushOut(const RulesState&) const { return false; }
+
+    // True when the active player must call a pocket before shooting (Heyball: shooting at the 8).
+    // The call is stored in RulesState::calledPocket.
+    virtual bool needsCalledPocket(const RulesState&, const TableState&) const { return false; }
 
     // Ball ids the active player may legally contact first (AI targeting & aim assist).
     virtual std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const = 0;

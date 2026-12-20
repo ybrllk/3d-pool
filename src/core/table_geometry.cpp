@@ -762,4 +762,11 @@ TableState TableGeometry::createPracticeDrill(int drillIndex) const {
     return createPracticeDrill(static_cast<PracticeDrill>(clamped));
 }
 
+const char* TableGeometry::pocketName(int index) {
+    static constexpr const char* kNames[6] = {"Top-left corner",    "Top-right corner",
+                                              "Left side",          "Right side",
+                                              "Bottom-left corner", "Bottom-right corner"};
+    return index >= 0 && index < 6 ? kNames[index] : "No pocket";
+}
+
 } // namespace snooker

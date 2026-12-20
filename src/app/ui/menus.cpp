@@ -338,6 +338,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"Ctrl + LMB drag", "Practice: move any ball"},
             {"U  ·  T", "Practice: undo / retry shot"},
             {"E  ·  P", "Shot-clock extension  ·  9-Ball push-out"},
+            {"Q  ·  Shift + Q", "Heyball 8-ball: change the called pocket"},
             {"F  ·  F11  ·  Alt+Enter", "Borderless fullscreen"},
             {"F3", "Performance readout (GPU, frame times)"},
             {"Mouse  ·  arrows  ·  Shift", "Ball in hand: move the cue ball (Shift = fine)"},
