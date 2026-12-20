@@ -41,6 +41,8 @@ public:
     void shutdown();
     // Mode or table size changed: rebuild the table mesh and markings.
     void setTable(const TableGeometry& geom, GameRulesetType mode);
+    // Cabinet style; takes effect on the next setTable / init.
+    void setTableStyle(TableStyle style) { style_ = style; }
     // Window size changed (HDR targets).
     void resize(int width, int height);
     bool hdrActive() const { return post_.ready(); }
@@ -64,6 +66,7 @@ private:
     app::QualityPreset preset_{};
     double ballRadius_ = 0.028575;
     bool ready_ = false;
+    TableStyle style_ = TableStyle::JoyGold;
 
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);
 };

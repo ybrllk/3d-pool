@@ -21,6 +21,7 @@ struct LaunchOptions {
     std::string telemetryOut;
     std::string settingsPath = "3d-pool.ini";
     std::string overlay;            // Screenshot aid: pause | controls
+    std::string tableStyle;         // Cabinet prototype: joy (default) | xframe
 };
 
 // Parses argv; returns an error message for bad input (empty on success).

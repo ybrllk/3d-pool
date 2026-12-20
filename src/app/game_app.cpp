@@ -137,6 +137,7 @@ void GameApp::shutdown() {
 }
 
 void GameApp::rebuildScene() {
+    scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::JoyGold);
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
 }
 
@@ -1353,7 +1354,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
-            "               [--overlay pause|controls|perf]\n",
+            "               [--overlay pause|controls|perf] [--table-style joy|xframe]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

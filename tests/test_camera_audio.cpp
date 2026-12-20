@@ -1001,8 +1001,16 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--overlay", "perf", "--view", "side_pocket"}, o).empty());
         CHECK(o.view == "side_pocket");
         CHECK(o.overlay == "perf");
+        CHECK(o.tableStyle.empty()); // Joy table unless asked
+    }
+    {
+        LaunchOptions o;
+        CHECK(parse({"--table-style", "XFrame"}, o).empty());
+        CHECK(o.tableStyle == "xframe");
     }
     LaunchOptions bad;
+    CHECK_FALSE(parse({"--table-style", "duya"}, bad).empty());
+    CHECK_FALSE(parse({"--table-style"}, bad).empty());
     CHECK_FALSE(parse({"--overlay", "debug"}, bad).empty());
     CHECK_FALSE(parse({"--mode", "carom"}, bad).empty());
     CHECK_FALSE(parse({"--width"}, bad).empty());

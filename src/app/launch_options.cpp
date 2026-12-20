@@ -76,6 +76,11 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (!oneOf(v, {"pause", "controls", "perf"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
+        } else if (a == "--table-style") {
+            if (!value(v)) return "--table-style needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"joy", "xframe"})) return "unknown --table-style '" + v + "'";
+            o.tableStyle = v;
         } else if (a == "--width") {
             if (!number(o.width)) return "--width needs a number";
         } else if (a == "--height") {

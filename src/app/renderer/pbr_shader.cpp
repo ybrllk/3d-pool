@@ -73,6 +73,8 @@ uniform int u_ballCount;
 
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
+uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = inlay line strength
+uniform vec4 u_railCaps;      // chrome pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none)
 uniform int u_markMode;
 uniform float u_lineZ;
 uniform float u_dRadius;
@@ -413,9 +415,21 @@ void main() {
             float ox = u_table.x + u_table.w - abs(P.x);
             float oz = u_table.y + u_table.w - abs(P.z);
             float dEdge = min(ox, oz);
-            float gold = lineMask(dEdge - 0.014, 0.0016);
-            vec3 alb = mix(vec3(0.012), toLinear(vec3(0.86, 0.70, 0.40)), gold);
-            color = shadeSurface(alb, mix(0.32, 0.28, gold), gold, 1.0 - gold, 0.05, P, N, V, shadow, ao);
+            float gold = lineMask(dEdge - 0.014, 0.0016) * u_railTop.w;
+            vec3 alb = mix(u_railTop.rgb, toLinear(vec3(0.86, 0.70, 0.40)), gold);
+            float rough = mix(0.32, 0.28, gold), metal = gold;
+            // Chrome castings: an L over each corner of the rail, a plate across each waist
+            float cap = 0.0;
+            if (u_railCaps.x > 0.0) cap = 1.0 - smoothstep(u_railCaps.x - 0.0015, u_railCaps.x, max(ox, oz));
+            if (u_railCaps.y > 0.0) cap = max(cap, 1.0 - smoothstep(u_railCaps.y - 0.0015, u_railCaps.y, abs(P.z)));
+            if (cap > 0.0) {
+                // A dark seam where the casting meets the rail
+                float seam = 1.0 - 0.75 * lineMask(min(abs(max(ox, oz) - u_railCaps.x), abs(abs(P.z) - u_railCaps.y)), 0.0012);
+                alb = mix(alb, vec3(0.62, 0.63, 0.65) * seam, cap);
+                rough = mix(rough, 0.24, cap);
+                metal = mix(metal, 0.9, cap);
+            }
+            color = shadeSurface(alb, rough, metal, 1.0 - max(gold, cap), 0.05, P, N, V, shadow, ao);
         }
     } else {
         vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);
@@ -501,6 +515,8 @@ bool PbrShader::init() {
     locSpots_ = GetShaderLocation(s, "u_spots");
     locSpotCount_ = GetShaderLocation(s, "u_spotCount");
     locPockets_ = GetShaderLocation(s, "u_pockets");
+    locRailTop_ = GetShaderLocation(s, "u_railTop");
+    locRailCaps_ = GetShaderLocation(s, "u_railCaps");
     setModel(ShadingModel::Standard);
     setSurfaceOverride(false);
     setClearcoat(0.0f);
@@ -541,6 +557,8 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     const int spotCount = std::clamp(cloth.spotCount, 0, 8);
     SetShaderValue(s, locSpotCount_, &spotCount, SHADER_UNIFORM_INT);
     SetShaderValueV(s, locPockets_, cloth.pockets.data(), SHADER_UNIFORM_VEC3, 6);
+    SetShaderValue(s, locRailTop_, &cloth.railTop, SHADER_UNIFORM_VEC4);
+    SetShaderValue(s, locRailCaps_, &cloth.railCaps, SHADER_UNIFORM_VEC4);
 }
 
 void PbrShader::setBallOccluders(const Vector4* balls, int count) {

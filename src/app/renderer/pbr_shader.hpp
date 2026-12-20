@@ -43,6 +43,8 @@ struct ClothParams {
     std::array<Vector3, 8> spots{}; // x, z, radius
     int spotCount = 0;
     std::array<Vector3, 6> pockets{}; // x, z, drop radius
+    Vector4 railTop{0.012f, 0.012f, 0.012f, 1.0f}; // Rail top albedo (linear), w = gold inlay line
+    Vector4 railCaps{0.0f, 0.0f, 0.0f, 0.0f};      // Chrome castings: corner reach, waist half-length
 };
 
 class PbrShader {
@@ -73,7 +75,7 @@ private:
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
     int locBalls_ = -1, locBallCount_ = -1;
     int locTable_ = -1, locClothColor_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
-    int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1;
+    int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1, locRailTop_ = -1, locRailCaps_ = -1;
 };
 
 } // namespace snooker::renderer

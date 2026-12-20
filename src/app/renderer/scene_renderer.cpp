@@ -35,8 +35,10 @@ void SceneRenderer::shutdown() {
 
 void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     ballRadius_ = geom.spec().ballRadius;
-    table_.init(geom, pbr_, preset_.level);
+    table_.init(geom, pbr_, preset_.level, style_);
     buildCloth(geom, mode);
+    cloth_.railTop = table_.railTopShade();
+    cloth_.railCaps = table_.railCaps();
 }
 
 void SceneRenderer::resize(int width, int height) { post_.resize(width, height); }
