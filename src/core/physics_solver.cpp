@@ -158,6 +158,7 @@ bool PhysicsSolver::isAtRest(const TableState& state) const {
         if (b.vel.lengthSq() > kRestLinearSpeed * kRestLinearSpeed) return false;
         if (b.angVel.lengthSq() > kRestAngularSpeed * kRestAngularSpeed) return false;
         if (isAirborne(b, geom_.spec().ballRadius)) return false;
+        if (slidesOffPocketEdge(b)) return false; // Still rolling over the pocket edge
     }
     return true;
 }
@@ -780,6 +781,8 @@ void PhysicsSolver::integrateBallCloth(BallState& ball, double dt) const {
         }
     }
 
+    applyPocketEdgeSlope(ball, dt);
+
     // Vertical spin (side / english) decay on cloth
     if (std::abs(ball.angVel.y) > 1e-6) {
         const double spinDecel = (2.5 * s.muSpin * g / R) * dt;
@@ -789,6 +792,48 @@ void PhysicsSolver::integrateBallCloth(BallState& ball, double dt) const {
             ball.angVel.y -= std::copysign(spinDecel, ball.angVel.y);
         }
     }
+}
+
+double PhysicsSolver::pocketEdgeAccel(const BallState& ball, Vec2* towardHole) const {
+    const TableSpec& s = geom_.spec();
+    const double rho = s.pocketEdgeRadius;
+    if (rho <= 0.0 || !ball.inTable || ball.pocketed || isAirborne(ball, s.ballRadius)) return 0.0;
+    for (const auto& p : geom_.pockets()) {
+        const double dx = ball.pos.x - p.dropCenter.x;
+        const double dz = ball.pos.z - p.dropCenter.z;
+        const double rTop = p.dropRadius + rho; // Where the flat slate starts to curve down
+        const double dSq = dx * dx + dz * dz;
+        if (dSq >= rTop * rTop) continue;
+        const double d = std::sqrt(dSq);
+        if (d <= 1e-9) return 0.0; // Over the hole: the drop check takes it
+        // The ball rests on the edge's curve (radius rho); the contact normal leans toward the
+        // hole by theta, with sin(theta) = (rTop - d) / (R + rho). Rolling down a slope of
+        // theta, a solid ball's horizontal acceleration is (5/7) g sin(theta) cos(theta).
+        const double sinT = std::min(1.0, (rTop - d) / (s.ballRadius + rho));
+        const double cosT = std::sqrt(std::max(0.0, 1.0 - sinT * sinT));
+        if (towardHole) *towardHole = {-dx / d, -dz / d};
+        return (5.0 / 7.0) * s.gravity * sinT * cosT;
+    }
+    return 0.0;
+}
+
+bool PhysicsSolver::slidesOffPocketEdge(const BallState& ball) const {
+    const TableSpec& s = geom_.spec();
+    return pocketEdgeAccel(ball) > s.muRoll * s.gravity;
+}
+
+void PhysicsSolver::applyPocketEdgeSlope(BallState& ball, double dt) const {
+    if (dt <= 0.0) return;
+    Vec2 dir{};
+    const double a = pocketEdgeAccel(ball, &dir);
+    if (a <= 0.0) return;
+    const double R = geom_.spec().ballRadius;
+    const double dvx = a * dt * dir.x, dvz = a * dt * dir.z;
+    ball.vel.x += dvx;
+    ball.vel.z += dvz;
+    // Rolling contact: the spin follows the speed it gains on the curve
+    ball.angVel.x += dvz / R;
+    ball.angVel.z -= dvx / R;
 }
 
 bool PhysicsSolver::resolveBallBallImpulse(BallState& a, BallState& b, double simTime,
@@ -1281,8 +1326,10 @@ void PhysicsSolver::sanitizeAndSleep(TableState& state) const {
         b.pos.y = R;
         b.vel.y = 0.0;
 
+        // A ball the pocket edge pulls harder than rolling resistance holds is never put to
+        // sleep: it keeps gathering speed down the curve, however slowly it starts.
         if (b.vel.lengthSq() < kRestLinearSpeed * kRestLinearSpeed &&
-            b.angVel.lengthSq() < kRestAngularSpeed * kRestAngularSpeed) {
+            b.angVel.lengthSq() < kRestAngularSpeed * kRestAngularSpeed && !slidesOffPocketEdge(b)) {
             b.vel = {0.0, 0.0, 0.0};
             b.angVel = {0.0, 0.0, 0.0};
         }

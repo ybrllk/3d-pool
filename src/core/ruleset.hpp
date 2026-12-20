@@ -116,7 +116,9 @@ public:
 };
 
 std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry& geometry);
-TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size);
+TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size, PocketSize pockets = PocketSize::Pro);
+// Opens the spec's pocket mouths to the chosen size (Pro leaves them untouched).
+TableSpec withPocketSize(TableSpec spec, PocketSize pockets);
 
 // --- Shared pool helpers (used by Heyball and 9-Ball) ----------------------------------------
 namespace pool {

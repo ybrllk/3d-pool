@@ -10,6 +10,18 @@ enum class GameRulesetType : uint8_t { Heyball = 0, NineBall = 1, Snooker = 2 };
 enum class PlayMode : uint8_t { FreePractice = 0, Local2Player = 1, VsAI = 2 };
 enum class AIDifficulty : uint8_t { Easy = 0, Medium = 1, Pro = 2 };
 enum class TableSizeOption : uint8_t { JoyQ8_9ft = 0, WPBSA_12ft = 1 };
+// Pocket openings. Pro keeps the table's own tight tournament cut (85/88 mm on the JOY Q8);
+// Club and Standard (WPA pool, 114/127 mm) open them up. Sizes scale with the ball.
+enum class PocketSize : uint8_t { Pro = 0, Club = 1, Standard = 2 };
+
+constexpr const char* pocketSizeName(PocketSize p) {
+    switch (p) {
+        case PocketSize::Pro:      return "Pro";
+        case PocketSize::Club:     return "Club";
+        case PocketSize::Standard: return "Standard";
+    }
+    return "Pro";
+}
 
 enum class TurnPhase : uint8_t {
     PlaceCueInD,                // Snooker: break-off, in-off, re-spotted black

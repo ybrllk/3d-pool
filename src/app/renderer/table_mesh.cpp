@@ -379,14 +379,21 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
             }
         }
     }
-    // Cloth rolled over the slate edge into each drop hole (the flat slate is cut at the hole
-    // radius by the shader; this lip continues it down so the hole has a soft, real edge).
+    // Cloth rolled over the rounded slate edge into each drop hole. The flat slate is cut where
+    // the edge starts to curve (hole radius + edge radius, in the shader); this quarter round
+    // carries it down to the hole wall, the same curve a ball rolls over in the physics.
+    const float edgeR = static_cast<float>(geom.spec().pocketEdgeRadius);
     for (const auto& pz : geom.pockets()) {
         const Vector3 c{static_cast<float>(pz.dropCenter.x), 0.0f, static_cast<float>(pz.dropCenter.z)};
         const float r = static_cast<float>(pz.dropRadius);
-        cloth.lathe(c, {{r - kHoleLip, -0.0065f}, {r - kHoleLip * 0.95f, -0.0035f}, {r - kHoleLip * 0.7f, -0.0016f},
-                        {r - kHoleLip * 0.3f, -0.0006f}, {r + 0.0004f, -0.0005f}},
-                    latheSegs, kCloth);
+        std::vector<Vector2> prof;
+        prof.push_back({r - kHoleLip * 0.4f, -0.0005f - edgeR - 0.004f});
+        for (int k = 8; k >= 0; --k) {
+            const float a = 0.5f * PI * static_cast<float>(k) / 8.0f;
+            prof.push_back({r + edgeR - edgeR * std::sin(a), -0.0005f - edgeR * (1.0f - std::cos(a))});
+        }
+        prof.push_back({r + edgeR + 0.0004f, -0.0005f});
+        cloth.lathe(c, prof, latheSegs, kCloth);
     }
     addBatch(cloth.upload(), ShadingModel::Cloth, Texture2D{}, 0.0f, pbr.shader());
 
@@ -464,8 +471,9 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     for (const auto& pz : geom.pockets()) {
         // Below the cloth-wrapped lip (drawn with the cloth): the slate edge and leather pocket
         const Vector3 c{static_cast<float>(pz.dropCenter.x), 0.0f, static_cast<float>(pz.dropCenter.z)};
-        const float r = static_cast<float>(pz.dropRadius) - kHoleLip;
-        misc.lathe(c, {{r, -0.060f}, {r, -0.006f}}, latheSegs, kHole);
+        const float r = static_cast<float>(pz.dropRadius) - kHoleLip * 0.4f;
+        misc.lathe(c, {{r, -0.060f}, {r, -0.0005f - static_cast<float>(geom.spec().pocketEdgeRadius) - 0.004f}},
+                   latheSegs, kHole);
     }
 
     // Six diamond-faceted gold legs with flanged feet and levelling rings.

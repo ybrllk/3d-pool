@@ -166,6 +166,12 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
             const char* tables[] = {"JOY 9-ft", "WPBSA 12-ft"};
             if (segmented("table", t, tables, 2, W)) c.table = static_cast<TableSizeOption>(t);
         }
+        heading("POCKETS");
+        {
+            int pk = static_cast<int>(c.pockets);
+            const char* pks[] = {"Pro  85 mm", "Club  100 mm", "Standard  114 mm"};
+            if (segmented("pockets", pk, pks, 3, W)) c.pockets = static_cast<PocketSize>(pk);
+        }
         if (c.play != PlayMode::FreePractice) {
             heading("MATCH");
             int bo = c.bestOf == 1 ? 0 : (c.bestOf == 3 ? 1 : (c.bestOf == 5 ? 2 : 3));

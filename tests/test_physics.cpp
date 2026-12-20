@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/physics_solver.hpp"
+#include "core/ruleset.hpp"
 #include "core/table_geometry.hpp"
 
 #include <algorithm>
@@ -1274,6 +1275,236 @@ TEST_CASE("Jump shots: a ball dropping onto a cushion bounces off it, never thro
         CHECK(c.pos.y == Approx(R).margin(1e-12));
         if (!tel.ballOffTable) {
             CHECK(c.pos.x <= spec.halfWidth() - R + 1e-6); // Back in play, not inside the rail
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Pocket sizes & rounded edge
+namespace {
+// Straight centre-line pot of ball 1 into pocket `p`; returns whether it dropped there.
+bool centreLinePot(const TableGeometry& geom, int p, double offset) {
+    PhysicsSolver solver(geom);
+    const auto& pk = geom.pockets()[p];
+    const Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z};
+    const Vec2 side{-inDir.z, inDir.x};
+    const Vec2 objPos = pk.mouthCenter + inDir * 0.30 + side * offset;
+    const Vec2 cuePos = objPos + inDir * 0.35;
+    TableState state = emptyTableWithCue(geom, cuePos);
+    placeBall(state, geom, 1, objPos);
+    // Aim the object ball parallel to the centre line (full hit along the line)
+    const Vec2 aim = (objPos - cuePos).normalized();
+    ShotInput shot{};
+    shot.aimYaw = std::atan2(aim.x, -aim.z);
+    shot.cueSpeed = 1.6;
+    solver.simulateShotToRest(state, shot);
+    return state.balls[1].pocketed && state.balls[1].pocketIndex == p;
+}
+} // namespace
+
+TEST_CASE("Pocket sizes: Pro keeps the JOY cut, Standard is the WPA pool table", "[geometry][pockets]") {
+    const TableSpec pro = tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Pro);
+    CHECK(pro.cornerMouthWidth == Approx(0.085));
+    CHECK(pro.middleMouthWidth == Approx(0.088));
+    CHECK(pro.cornerJawFlareDeg > 0.0);
+
+    const TableSpec std_ = tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard);
+    CHECK(std_.cornerMouthWidth == Approx(0.1143)); // 4.5 in
+    CHECK(std_.middleMouthWidth == Approx(0.1270)); // 5 in
+    CHECK(std_.cornerJawFlareDeg == Approx(-7.0));  // 142 deg corner cut
+    CHECK(std_.middleJawFlareDeg == Approx(-14.0)); // 104 deg side cut
+
+    const TableSpec club = tableSpecFor(GameRulesetType::NineBall, TableSizeOption::JoyQ8_9ft, PocketSize::Club);
+    CHECK(club.cornerMouthWidth > pro.cornerMouthWidth);
+    CHECK(club.cornerMouthWidth < std_.cornerMouthWidth);
+
+    // Snooker balls are smaller, so the openings scale with them; never below the table's own
+    const TableSpec snk = tableSpecFor(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft, PocketSize::Standard);
+    CHECK(snk.cornerMouthWidth == Approx(0.1143 * 0.0525 / 0.05715));
+    CHECK(snk.cornerMouthWidth >= TableSpec::wpbsa12ftSnooker().cornerMouthWidth);
+
+    // Every size builds a sane pocket: knuckle gap equals the mouth, the jaws narrow into the
+    // throat, and the hole sits behind the mouth line inside the throat.
+    for (PocketSize ps : {PocketSize::Club, PocketSize::Standard}) {
+        for (GameRulesetType m : {GameRulesetType::Heyball, GameRulesetType::Snooker}) {
+            const TableSpec spec = tableSpecFor(m, TableSizeOption::JoyQ8_9ft, ps);
+            TableGeometry g(spec);
+            for (int p = 0; p < 6; ++p) {
+                const auto& pk = g.pockets()[p];
+                const auto& k0 = g.knuckles()[2 * p];
+                const auto& k1 = g.knuckles()[2 * p + 1];
+                const double gap = (k0.center - k1.center).length() - k0.radius - k1.radius;
+                CHECK(gap == Approx(pk.isCorner ? spec.cornerMouthWidth : spec.middleMouthWidth).margin(1e-9));
+                const Vec2 u{pk.outwardDir.x, pk.outwardDir.z};
+                // Shelf from the mouth line (corners) or the cushion nose line (sides) to the hole
+                const Vec2 lineAt = pk.isCorner ? pk.mouthCenter : pk.mouthCenter - u * k0.radius;
+                const double shelf = (pk.dropCenter - lineAt).dot(u) - pk.dropRadius;
+                CHECK(shelf >= 0.0);
+                CHECK(shelf <= 0.06);
+                for (int w = 0; w < 2; ++w) {
+                    const auto& tw = g.throatWalls()[2 * p + w];
+                    CHECK((tw.b - tw.a).dot(u) > 0.0); // Runs back into the pocket
+                    CHECK(tw.normal.dot(u) < 0.0);     // Faces the table: the throat narrows
+                }
+                CHECK(g.pocketBackArcs()[p].radius > spec.ballRadius);
+            }
+        }
+    }
+}
+
+TEST_CASE("Standard pockets take shots the tight Pro pockets reject", "[physics][pockets]") {
+    const TableGeometry pro(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Pro));
+    const TableGeometry wpa(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
+    // Widest miss off the centre line (both sides, 1 mm steps) that still drops
+    auto window = [](const TableGeometry& g, int p) {
+        double ok = -1.0;
+        for (int mm = 0; mm <= 60; ++mm) {
+            const double off = 0.001 * mm;
+            if (!centreLinePot(g, p, off) || !centreLinePot(g, p, -off)) break;
+            ok = off;
+        }
+        return ok;
+    };
+    const TableGeometry club(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Club));
+    // Measured at 1.6 m/s from 0.30 m (corner/side): Pro 21/26 mm, Club 25/31 mm,
+    // Standard 33/41 mm. Each step up must open the window by at least 4 mm.
+    for (int p : {1, 3}) {
+        const double proWin = window(pro, p), clubWin = window(club, p), wpaWin = window(wpa, p);
+        INFO("pocket " << p << ": Pro " << proWin * 1000 << " mm, Club " << clubWin * 1000
+                       << " mm, Standard " << wpaWin * 1000 << " mm");
+        CHECK(proWin >= 0.015);
+        CHECK(clubWin >= proWin + 0.004);
+        CHECK(wpaWin >= clubWin + 0.004);
+    }
+}
+
+TEST_CASE("A ball resting on the rounded pocket edge rolls into the hole", "[physics][pockets]") {
+    for (PocketSize ps : {PocketSize::Pro, PocketSize::Club, PocketSize::Standard}) {
+        const TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, ps));
+        PhysicsSolver solver(geom);
+        const TableSpec& spec = geom.spec();
+        const double rho = spec.pocketEdgeRadius;
+        REQUIRE(rho > 0.0);
+        // A ball can only rest where the curve is flatter than rolling resistance holds:
+        // (5/7) g sin(t) <= muRoll g, under a millimetre from where the curve starts.
+        const double holdDepth = (7.0 / 5.0) * spec.muRoll * (spec.ballRadius + rho);
+        REQUIRE(holdDepth < 0.001);
+        for (int p = 0; p < 6; ++p) {
+            const auto& pk = geom.pockets()[p];
+            const Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z};
+            // Centre anywhere over the curve past that: it rolls in by itself, however shallow
+            for (double depth : {0.001, 0.002, 0.003, 0.005, 0.008}) {
+                INFO("pockets " << pocketSizeName(ps) << ", pocket " << p << ", " << depth * 1000 << " mm onto the curve");
+                TableState s = emptyTableWithCue(geom, {0.0, 0.5});
+                placeBall(s, geom, 1, pk.dropCenter + inDir * (pk.dropRadius + rho - depth));
+                CHECK_FALSE(solver.isAtRest(s)); // The edge will not hold it
+                ShotTelemetry tel{};
+                for (int i = 0; i < 240 * 4 && !s.balls[1].pocketed; ++i) solver.stepFixed(s, tel);
+                CHECK(s.balls[1].pocketed);
+                CHECK(s.balls[1].pocketIndex == p);
+                CHECK_FALSE(s.balls[0].pocketed);
+            }
+            // Barely touching the curve, inside the holding depth: it stays perched
+            {
+                TableState s = emptyTableWithCue(geom, {0.0, 0.5});
+                placeBall(s, geom, 1, pk.dropCenter + inDir * (pk.dropRadius + rho - 0.5 * holdDepth));
+                CHECK(solver.isAtRest(s));
+            }
+            // On the flat slate just clear of the curve: it stays put
+            {
+                TableState s = emptyTableWithCue(geom, {0.0, 0.5});
+                const Vec2 at = pk.dropCenter + inDir * (pk.dropRadius + rho + 0.002);
+                placeBall(s, geom, 1, at);
+                ShotTelemetry tel{};
+                for (int i = 0; i < 240 * 2; ++i) solver.stepFixed(s, tel);
+                CHECK_FALSE(s.balls[1].pocketed);
+                CHECK(s.balls[1].pos.x == Approx(at.x).margin(1e-9));
+                CHECK(s.balls[1].pos.z == Approx(at.z).margin(1e-9));
+                CHECK(solver.isAtRest(s));
+            }
+        }
+        // Ball-in-hand placement never puts a ball on the curve
+        const auto& pk = geom.pockets()[0];
+        const Vec2 inDir{-pk.outwardDir.x, -pk.outwardDir.z};
+        CHECK_FALSE(geom.isValidTablePosition(pk.dropCenter + inDir * (pk.dropRadius + 0.5 * rho)));
+    }
+}
+
+TEST_CASE("Rounded pocket edge keeps the solver deterministic", "[physics][pockets][determinism]") {
+    const TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
+    PhysicsSolver solver(geom);
+    auto run = [&]() {
+        TableState s = geom.createHeyballRack(7);
+        ShotInput shot{};
+        shot.aimYaw = 0.01;
+        shot.cueSpeed = 9.0;
+        solver.simulateShotToRest(s, shot);
+        return s;
+    };
+    const TableState a = run(), b = run();
+    for (int i = 0; i < kMaxBalls; ++i) {
+        CHECK(a.balls[i].pos.x == b.balls[i].pos.x);
+        CHECK(a.balls[i].pos.z == b.balls[i].pos.z);
+        CHECK(a.balls[i].pocketed == b.balls[i].pocketed);
+    }
+}
+
+TEST_CASE("Club and Standard pockets hold every ball: no tunnelling through the WPA jaws", "[physics][pockets][ccd]") {
+    for (PocketSize ps : {PocketSize::Club, PocketSize::Standard}) {
+        for (GameRulesetType m : {GameRulesetType::Heyball, GameRulesetType::Snooker}) {
+            const TableGeometry geom(tableSpecFor(m, TableSizeOption::JoyQ8_9ft, ps));
+            PhysicsSolver solver(geom);
+            const TableSpec& spec = geom.spec();
+            const double R = spec.ballRadius;
+            int pots = 0, shots = 0;
+            for (int p = 0; p < 6; ++p) {
+                const auto& pk = geom.pockets()[p];
+                const Vec2 out{pk.outwardDir.x, pk.outwardDir.z};
+                const Vec2 side{-out.z, out.x};
+                for (int angDeg = -60; angDeg <= 60; angDeg += 30) {
+                    const double a = angDeg * 3.14159265358979323846 / 180.0;
+                    const Vec2 dir = out * std::cos(a) + side * std::sin(a); // Travel direction
+                    for (double off : {-0.04, -0.02, 0.0, 0.02, 0.04}) {
+                        for (double speed : {0.8, 3.0, 10.0}) {
+                            // Start 0.25 m back along the travel line, aimed off the mouth by `off`
+                            Vec2 start = pk.mouthCenter + side * off - dir * 0.25;
+                            start.x = std::clamp(start.x, -(spec.halfWidth() - R - 0.01), spec.halfWidth() - R - 0.01);
+                            start.z = std::clamp(start.z, -(spec.halfLength() - R - 0.01), spec.halfLength() - R - 0.01);
+                            if (!geom.isValidTablePosition(start)) continue;
+                            TableState s = emptyTableWithCue(geom, start);
+                            ShotInput shot{};
+                            shot.aimYaw = std::atan2(dir.x, -dir.z);
+                            shot.cueSpeed = speed;
+                            const ShotTelemetry tel = solver.simulateShotToRest(s, shot);
+                            ++shots;
+                            const BallState& b = s.balls[kCueBallId];
+                            INFO(pocketSizeName(ps) << " " << rulesetDisplayName(m) << " pocket " << p << " angle "
+                                                    << angDeg << " offset " << off << " speed " << speed);
+                            REQUIRE(std::isfinite(b.pos.x));
+                            REQUIRE(std::isfinite(b.pos.z));
+                            CHECK_FALSE(tel.ballOffTable);
+                            CHECK_FALSE(tel.timedOut);
+                            if (b.pocketed) {
+                                ++pots;
+                                continue;
+                            }
+                            // A slow ball may stop in the jaws, past the cushion line but short
+                            // of the hole; anywhere else it must be on the bed of the table.
+                            const Vec2 c{b.pos.x, b.pos.z};
+                            bool inJaws = false;
+                            for (const auto& q : geom.pockets())
+                                if ((c - q.dropCenter).length() < q.dropRadius + spec.pocketEdgeRadius + 2.0 * R) inJaws = true;
+                            if (!inJaws) {
+                                CHECK(std::abs(b.pos.x) <= spec.halfWidth() - R + 1e-6);
+                                CHECK(std::abs(b.pos.z) <= spec.halfLength() - R + 1e-6);
+                            }
+                            for (const auto& k : geom.knuckles())
+                                CHECK((Vec2{b.pos.x, b.pos.z} - k.center).length() >= k.radius + R - 0.002);
+                        }
+                    }
+                }
+            }
+            CHECK(shots > 300);
+            CHECK(pots > shots / 4); // Plenty go in; the rest stay on the table
         }
     }
 }

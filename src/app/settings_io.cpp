@@ -72,6 +72,7 @@ constexpr const char* kDisplay[] = {"Windowed", "BorderlessFullscreen"};
 constexpr const char* kFps[] = {"VSync", "60", "120", "144", "Uncapped"};
 constexpr const char* kAim[] = {"Full", "Short", "Off"};
 constexpr const char* kStroke[] = {"PullBackRelease", "VelocityPushThrough"};
+constexpr const char* kPockets[] = {"Pro", "Club", "Standard"};
 
 const char* fmtFloat(float f, char (&buf)[32]) {
     std::snprintf(buf, sizeof(buf), "%.3f", static_cast<double>(f));
@@ -123,6 +124,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "shot_clock=" << (s.shotClock ? 1 : 0) << "\n";
     o << "ai_level=" << s.aiLevel << "\n";
     o << "snooker_12ft=" << (s.snooker12ft ? 1 : 0) << "\n";
+    o << "pockets=" << kPockets[static_cast<int>(s.pockets)] << "\n";
     return o.str();
 }
 
@@ -172,6 +174,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "match.shot_clock") ok = parseBool(val, s.shotClock);
         else if (key == "match.ai_level") ok = parseInt(val, s.aiLevel);
         else if (key == "match.snooker_12ft") ok = parseBool(val, s.snooker12ft);
+        else if (key == "match.pockets") ok = parseEnum(val, kPockets, s.pockets);
         else warn("unknown key '" + key + "'");
         if (!ok) warn("bad value for '" + key + "', using default");
     }

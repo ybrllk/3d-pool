@@ -22,6 +22,7 @@ struct LaunchOptions {
     std::string settingsPath = "3d-pool.ini";
     std::string overlay;            // Screenshot aid: pause | controls
     std::string tableStyle;         // Cabinet prototype: joy (default) | xframe
+    std::string pockets;            // pro | club | standard (empty: settings file)
 };
 
 // Parses argv; returns an error message for bad input (empty on success).

@@ -622,6 +622,7 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     s.shotClock = true;
     s.aiLevel = 2;
     s.snooker12ft = true;
+    s.pockets = PocketSize::Club;
     s.defaultCamera = 3;
     const app::AppSettings r = app::parseSettings(app::serializeSettings(s));
     CHECK(r.quality == s.quality);
@@ -635,6 +636,7 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.shotClock);
     CHECK(r.aiLevel == 2);
     CHECK(r.snooker12ft);
+    CHECK(r.pockets == PocketSize::Club);
     CHECK(r.defaultCamera == 3);
 }
 
@@ -643,6 +645,7 @@ TEST_CASE("Defaults match the locked decisions", "[settings]") {
     CHECK(d.quality == app::GraphicsQuality::High);
     CHECK(d.stroke == app::StrokeStyle::PullBackRelease);
     CHECK(d.precisionFactor == Approx(0.15f));
+    CHECK(d.pockets == PocketSize::Standard); // Playable WPA pockets unless the player picks Pro
     CHECK_FALSE(app::presetFor(app::GraphicsQuality::High).hdrBloom);
     CHECK(app::presetFor(app::GraphicsQuality::Ultra).hdrBloom);
 }
@@ -1008,7 +1011,17 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--table-style", "XFrame"}, o).empty());
         CHECK(o.tableStyle == "xframe");
     }
+    {
+        LaunchOptions o;
+        CHECK(o.pockets.empty()); // Settings file decides
+        CHECK(parse({"--pockets", "PRO"}, o).empty());
+        CHECK(o.pockets == "pro");
+        CHECK(parse({"--pockets", "standard"}, o).empty());
+        CHECK(o.pockets == "standard");
+    }
     LaunchOptions bad;
+    CHECK_FALSE(parse({"--pockets", "huge"}, bad).empty());
+    CHECK_FALSE(parse({"--pockets"}, bad).empty());
     CHECK_FALSE(parse({"--table-style", "duya"}, bad).empty());
     CHECK_FALSE(parse({"--table-style"}, bad).empty());
     CHECK_FALSE(parse({"--overlay", "debug"}, bad).empty());

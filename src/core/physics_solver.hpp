@@ -80,6 +80,12 @@ private:
                       int touchingBallId, Vec2 touchingInitPos) const;
     void advanceAllActiveBalls(TableState& state, double dt) const;
     void integrateBallCloth(BallState& ball, double dt) const;
+    // A grounded ball over the rounded slate edge of a drop hole rolls down it toward the hole.
+    void applyPocketEdgeSlope(BallState& ball, double dt) const;
+    // Horizontal acceleration (m/s^2) the rounded edge gives a grounded ball there; 0 off the curve.
+    double pocketEdgeAccel(const BallState& ball, Vec2* towardHole = nullptr) const;
+    // True when the edge pulls harder than rolling resistance holds: the ball cannot rest there.
+    bool slidesOffPocketEdge(const BallState& ball) const;
     bool resolveBallBallImpulse(BallState& a, BallState& b, double simTime,
                                 ShotTelemetry* telemetry) const;
     // Stepped nose-contact impact (cushion rubber and pocket jaws). Returns the normal impulse.

@@ -20,6 +20,7 @@ struct MatchConfig {
     PlayMode playMode = PlayMode::Local2Player;
     AIDifficulty aiDifficulty = AIDifficulty::Medium;
     TableSizeOption tableSize = TableSizeOption::JoyQ8_9ft; // Snooker only
+    PocketSize pockets = PocketSize::Pro;
     int bestOfFrames = 3;
     bool shotClockEnabled = false;
     double shotClockSeconds = 45.0;

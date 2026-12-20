@@ -13,6 +13,7 @@ struct StartChoice {
     PlayMode play = PlayMode::Local2Player;
     AIDifficulty ai = AIDifficulty::Medium;
     TableSizeOption table = TableSizeOption::JoyQ8_9ft;
+    PocketSize pockets = PocketSize::Standard;
     bool shotClock = false;
     int bestOf = 3;
 };

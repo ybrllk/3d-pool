@@ -22,7 +22,7 @@ void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) 
 void MatchController::startMatch(const MatchConfig& config) {
     config_ = config;
     config_.bestOfFrames = std::max(1, config_.bestOfFrames | 1); // Odd: 1, 3, 5, 7...
-    rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize), config_.ruleset);
+    rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize, config_.pockets), config_.ruleset);
     ai_.configure(config_.aiDifficulty, config_.rngSeed ^ 0xA11CE5EEDULL);
     framesWon_ = {0, 0};
     frameNumber_ = 1;

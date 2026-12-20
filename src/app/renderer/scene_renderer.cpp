@@ -73,7 +73,7 @@ void SceneRenderer::buildCloth(const TableGeometry& geom, GameRulesetType mode) 
     for (int i = 0; i < 6; ++i) {
         const auto& p = geom.pockets()[i];
         cloth_.pockets[i] = {static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z),
-                             static_cast<float>(p.dropRadius)};
+                             static_cast<float>(p.dropRadius + geom.spec().pocketEdgeRadius)};
     }
 }
 

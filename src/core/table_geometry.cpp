@@ -101,10 +101,10 @@ void TableGeometry::buildGeometry() {
         {{+hw, +hl}, {+kInvSqrt2, +kInvSqrt2}, {-kInvSqrt2, +kInvSqrt2}, true},
     }};
 
-    constexpr double kCornerFlareRad = 6.0 * (kPi / 180.0);
-    constexpr double kMiddleFlareRad = 4.0 * (kPi / 180.0);
+    const double kCornerFlareRad = spec_.cornerJawFlareDeg * (kPi / 180.0);
+    const double kMiddleFlareRad = spec_.middleJawFlareDeg * (kPi / 180.0);
     constexpr double kJawDropClearance = 0.004; // Corners: +4.0 mm non-overlap clearance
-    constexpr double kMiddleShelf = 0.006;      // Side pockets: 6 mm shelf (WPA 0-9.5 mm)
+    const double kMiddleShelf = spec_.middleShelf; // Side pockets: 6 mm shelf (WPA 0-9.5 mm)
     constexpr double kMinThroatWall = 0.003;    // Shortest straight jaw facing behind a knuckle
 
     for (int p = 0; p < 6; ++p) {
@@ -137,7 +137,10 @@ void TableGeometry::buildGeometry() {
         // on a long ledge between the jaws.
         const double rDrop = std::max(0.5 * W - 0.008, R + 0.004);
         double sD = 0.0;
-        if (f.isCorner) {
+        if (f.isCorner && spec_.cornerShelf >= 0.0) {
+            // WPA cut: the hole starts a fixed shelf behind the mouth line
+            sD = sK + spec_.cornerShelf + rDrop;
+        } else if (f.isCorner) {
             const double dReq = (rk + R) + rDrop + kJawDropClearance;
             const double axialOffset = std::sqrt(std::max(1e-6, dReq * dReq - wK * wK));
             sD = sK + axialOffset;
@@ -245,7 +248,7 @@ Vec2 TableGeometry::clampBehindHeadString(const Vec2& pos) const {
         }
         for (const auto& pk : pockets_) {
             Vec2 d = p - pk.dropCenter;
-            const double minDist = pk.dropRadius + 0.002;
+            const double minDist = pk.dropRadius + spec_.pocketEdgeRadius + 0.002;
             const double d2 = d.lengthSq();
             if (d2 < minDist * minDist) {
                 Vec2 dir = (d2 > 1e-12) ? (d / std::sqrt(d2)) : Vec2{0.0, -1.0};
@@ -271,7 +274,7 @@ bool TableGeometry::isValidTablePosition(const Vec2& pos) const {
     }
     for (const auto& pk : pockets_) {
         Vec2 d = pos - pk.dropCenter;
-        double minDist = pk.dropRadius + 0.001;
+        double minDist = pk.dropRadius + spec_.pocketEdgeRadius + 0.001;
         if (d.lengthSq() <= minDist * minDist) return false;
     }
     return true;

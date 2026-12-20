@@ -71,6 +71,11 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.ai = opts_.ai == "easy" ? AIDifficulty::Easy : (opts_.ai == "pro" ? AIDifficulty::Pro : static_cast<AIDifficulty>(settings_.aiLevel));
     if (opts_.ai != "medium") settings_.aiLevel = static_cast<int>(choice_.ai);
     choice_.shotClock = settings_.shotClock;
+    if (!opts_.pockets.empty())
+        settings_.pockets = opts_.pockets == "pro" ? PocketSize::Pro
+                            : opts_.pockets == "club" ? PocketSize::Club
+                                                      : PocketSize::Standard;
+    choice_.pockets = settings_.pockets;
     screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : Screen::Start;
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
     showControls_ = opts_.overlay == "controls";
@@ -152,13 +157,14 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     cfg.playMode = c.play;
     cfg.aiDifficulty = c.ai;
     cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
+    cfg.pockets = c.pockets;
     cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
     cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
     if (c.play == PlayMode::VsAI) cfg.playerNames = {"You", std::string("AI  ") + aiName(c.ai)};
     else if (c.play == PlayMode::FreePractice) cfg.playerNames = {"Practice", "-"};
     else cfg.playerNames = {"Player 1", "Player 2"};
     const bool geometryChanged = !sceneReady_ || mc_.config().ruleset != cfg.ruleset ||
-                                 mc_.config().tableSize != cfg.tableSize;
+                                 mc_.config().tableSize != cfg.tableSize || mc_.config().pockets != cfg.pockets;
     mc_.startMatch(cfg);
     if (geometryChanged) rebuildScene();
     stroke_.resetForNewTurn(0.0);
@@ -173,6 +179,7 @@ void GameApp::startMatch(const ui::StartChoice& c) {
                         (c.play == PlayMode::VsAI ? "  ·  vs AI" : (c.play == PlayMode::FreePractice ? "  ·  Free Practice" : "  ·  2 Players"));
     if (cfg.ruleset == GameRulesetType::Snooker)
         label += cfg.tableSize == TableSizeOption::WPBSA_12ft ? "  ·  12-ft WPBSA" : "  ·  JOY Q8 9-ft";
+    label += std::string("  ·  ") + pocketSizeName(cfg.pockets) + " pockets";
     toast(label, ui::ToastKind::Success, 3.5);
 }
 
@@ -861,11 +868,13 @@ void GameApp::drawUi() {
         const ui::StartChoice before = choice_;
         const auto a = menus_.drawStart(choice_, gui_);
         // Preview the chosen game on the table behind the menu
-        if (before.mode != choice_.mode || before.table != choice_.table) startMatch(choice_);
+        if (before.mode != choice_.mode || before.table != choice_.table || before.pockets != choice_.pockets)
+            startMatch(choice_);
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
             settings_.snooker12ft = choice_.table == TableSizeOption::WPBSA_12ft;
+            settings_.pockets = choice_.pockets;
             settingsDirty_ = true;
             startMatch(choice_);
             screen_ = Screen::Playing;
@@ -1354,7 +1363,8 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
-            "               [--overlay pause|controls|perf] [--table-style joy|xframe]\n",
+            "               [--overlay pause|controls|perf] [--table-style joy|xframe]\n"
+            "               [--pockets pro|club|standard]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

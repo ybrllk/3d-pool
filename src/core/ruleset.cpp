@@ -4,6 +4,8 @@
 #include "core/nineball_rules.hpp"
 #include "core/snooker_ruleset.hpp"
 
+#include <algorithm>
+
 namespace snooker {
 
 std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry& geometry) {
@@ -15,15 +17,46 @@ std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry&
     return std::make_unique<HeyballRules>(geometry);
 }
 
-TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size) {
+namespace {
+// Club / Standard pocket cut for a 57.15 mm ball (scaled for others). Standard is the WPA
+// pool specification; Club sits between it and the tight JOY tournament cut.
+constexpr double kPoolBallDiameter = 0.05715;
+constexpr double kClubCorner = 0.100, kClubMiddle = 0.108;
+constexpr double kWpaCorner = 0.1143, kWpaMiddle = 0.1270;   // 4.5 in / 5 in
+constexpr double kWpaCornerNose = 0.010, kWpaMiddleNose = 0.008;
+constexpr double kWpaCornerFlareDeg = -7.0;                   // 142 deg corner cut
+constexpr double kWpaMiddleFlareDeg = -14.0;                  // 104 deg side cut
+constexpr double kWpaCornerShelf = 0.028, kWpaMiddleShelf = 0.006; // WPA 1-2.25 in / 0-0.375 in
+} // namespace
+
+TableSpec withPocketSize(TableSpec spec, PocketSize pockets) {
+    if (pockets == PocketSize::Pro) return spec;
+    const double scale = (2.0 * spec.ballRadius) / kPoolBallDiameter;
+    const bool club = pockets == PocketSize::Club;
+    spec.cornerMouthWidth = std::max(spec.cornerMouthWidth, (club ? kClubCorner : kWpaCorner) * scale);
+    spec.middleMouthWidth = std::max(spec.middleMouthWidth, (club ? kClubMiddle : kWpaMiddle) * scale);
+    // WPA pool cut: straight facings narrowing into the pocket, a small rounded nose at each
+    // jaw tip, and the hole right behind the jaws.
+    spec.cornerKnuckleRadius = kWpaCornerNose * scale;
+    spec.middleKnuckleRadius = kWpaMiddleNose * scale;
+    spec.cornerJawFlareDeg = kWpaCornerFlareDeg;
+    spec.middleJawFlareDeg = kWpaMiddleFlareDeg;
+    spec.cornerShelf = kWpaCornerShelf * scale;
+    spec.middleShelf = kWpaMiddleShelf * scale;
+    return spec;
+}
+
+TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size, PocketSize pockets) {
+    TableSpec spec = TableSpec::joyQ8Heyball();
     switch (type) {
-        case GameRulesetType::Heyball:  return TableSpec::joyQ8Heyball();
-        case GameRulesetType::NineBall: return TableSpec::joyQ8NineBall();
+        case GameRulesetType::Heyball:  spec = TableSpec::joyQ8Heyball(); break;
+        case GameRulesetType::NineBall: spec = TableSpec::joyQ8NineBall(); break;
         case GameRulesetType::Snooker:
-            return size == TableSizeOption::WPBSA_12ft ? TableSpec::wpbsa12ftSnooker()
+            spec = size == TableSizeOption::WPBSA_12ft ? TableSpec::wpbsa12ftSnooker()
                                                       : TableSpec::joyQ8Snooker();
+            break;
     }
-    return TableSpec::joyQ8Heyball();
+    return withPocketSize(spec, pockets);
 }
 
 namespace pool {

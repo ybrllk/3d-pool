@@ -7,8 +7,11 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 ## Highlights
 - **Physics:** deterministic 1/240 s fixed step in double precision with swept time-of-impact
   collisions (no tunnelling on full-power breaks). It models screw, stun, follow and side;
-  sliding-to-rolling; cut and spin throw; squirt and swerve; cushion nose height; and rounded
-  pocket jaws.
+  sliding-to-rolling; cut and spin throw; squirt and swerve; cushion nose height; pocket
+  jaws; and a rounded slate edge that lets a ball on the lip roll into the hole.
+- **Pocket sizes** (start menu, `--pockets`): Standard is the default, the WPA pool cut
+  (4.5 in corners, 5 in sides, straight facings narrowing into the pocket). Club is 100/108 mm.
+  Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws.
 - **Rules behind one interface:**
   - **Heyball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
     pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
@@ -91,6 +94,7 @@ ctest --test-dir build-win -C Release --output-on-failure
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini] [--overlay pause|controls]
+        [--pockets pro|club|standard] [--table-style joy|xframe]
 ```
 `--e2e-suite` runs the built-in GUI checks: viewport sync, mode switching, the four cameras, a
 real stroke-driven break with replay, and fullscreen/resize. It writes frame-pacing telemetry

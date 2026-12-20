@@ -273,6 +273,18 @@ struct TableSpec {
     // Chinese 8-ball tables measure the mouth as the shortest gap between the cushion noses. Makers
     // list the waist (side) pocket wider than the corner: 84/86, 85/88 mm. CBSA publishes no figure.
     double middleMouthWidth = 0.088;    // 88 mm JOY-style waist pocket opening
+    // The slate is rounded off where it meets each drop hole. A ball whose centre is within this
+    // distance of the hole edge rests on the curve and rolls in, as on a real table.
+    double pocketEdgeRadius = 0.010;
+    // Jaw facings behind each knuckle, measured from the pocket's centre line. Positive flares the
+    // throat open behind the jaws (rounded snooker-style cut); negative narrows it toward the
+    // hole like a WPA pool cut (corner 142 deg = -7, side 104 deg = -14).
+    double cornerJawFlareDeg = 6.0;
+    double middleJawFlareDeg = 4.0;
+    // Shelf from the mouth line to the front edge of the drop hole. A negative corner shelf
+    // places the hole just clear of the knuckles (the tight JOY cut).
+    double cornerShelf = -1.0;
+    double middleShelf = 0.006;
 
     // Physics parameters
     double gravity = 9.81;
