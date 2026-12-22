@@ -12,13 +12,16 @@ constexpr double kDeg = kPi / 180.0;
 constexpr double kTransBase = 0.40;  // s, shortest mode transition
 constexpr double kTransSpeed = 9.0;  // m/s of eye travel added per second of transition
 constexpr double kTransMax = 1.40;   // s
-constexpr double kTopLengthMargin = 1.28;
-constexpr double kTopWidthMargin = 1.36;
 constexpr double kOverviewRise = 1.6;   // s, gentle lift off the cue after the strike
 constexpr double kOverviewReturn = 1.1; // s, back down to aim once the balls stop
 
 Vec3 eyeDirection(double yaw, double pitch) {
     return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+}
+
+// Near-vertical views use the horizontal forward as "up" so the basis never degenerates.
+Vec3 viewUp(double yaw, double pitch) {
+    return pitch > 1.45 ? Vec3{std::sin(yaw), 0.0, -std::cos(yaw)} : Vec3{0.0, 1.0, 0.0};
 }
 } // namespace
 
@@ -53,34 +56,57 @@ CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
     g.yaw = ctx.aimYaw;
     g.pitch = kOverviewPitch;
     g.fov = baseFov_;
-    // Dolly out until every cabinet corner (at rail height) is inside the frame, leaving room
-    // for the HUD at the top and bottom of the screen.
-    constexpr double kMarginX = 0.90, kMarginY = 0.78;
+    frameTable(g, ctx);
+    return g;
+}
+
+void CameraRig::frameTable(Polar& g, const CameraContext& ctx) const {
     const Vec3 dir = eyeDirection(g.yaw, g.pitch);
     const Vec3 fwd = dir * -1.0;
-    const Vec3 right = fwd.cross(Vec3{0.0, 1.0, 0.0}).normalized();
+    const Vec3 right = fwd.cross(viewUp(g.yaw, g.pitch)).normalized();
     const Vec3 up = right.cross(fwd);
-    double tanV = std::tan(g.fov * kDeg * 0.5);
-    double tanH = tanV * std::max(ctx.aspect, 0.2);
-    auto fits = [&](double d) {
-        const Vec3 eye = g.target + dir * d;
-        for (double sx : {-1.0, 1.0})
-            for (double sz : {-1.0, 1.0}) {
-                const Vec3 rel = Vec3{sx * ctx.tableHalfWidth, 0.05, sz * ctx.tableHalfLength} - eye;
-                const double z = rel.dot(fwd);
-                if (z <= 0.05) return false;
-                if (std::abs(rel.dot(right) / z) > tanH * kMarginX) return false;
-                if (std::abs(rel.dot(up) / z) > tanV * kMarginY) return false;
+    const double aspect = std::max(ctx.aspect, 0.2);
+    // The free part of the screen, -1..1 with y up
+    const double x0 = -1.0 + 2.0 * ctx.insets.left, x1 = 1.0 - 2.0 * ctx.insets.right;
+    const double y0 = -1.0 + 2.0 * ctx.insets.bottom, y1 = 1.0 - 2.0 * ctx.insets.top;
+
+    // Slides the view until the table is inside the free part; false when it is too big to fit
+    const auto place = [&](double d, double fovDeg) {
+        const double tanV = std::tan(fovDeg * kDeg * 0.5), tanH = tanV * aspect;
+        Vec3 target{0.0, 0.0, 0.0};
+        for (int i = 0; i < 16; ++i) {
+            const Vec3 eye = target + dir * d;
+            double bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+            for (double sx : {-1.0, 1.0})
+                for (double sz : {-1.0, 1.0})
+                    for (double height : {0.0, 0.05}) { // Cloth level and the top of the rails
+                        const Vec3 rel = Vec3{sx * ctx.tableHalfWidth, height, sz * ctx.tableHalfLength} - eye;
+                        const double z = rel.dot(fwd);
+                        if (z <= 0.05) return false;
+                        const double x = rel.dot(right) / (z * tanH), y = rel.dot(up) / (z * tanV);
+                        bx0 = std::min(bx0, x), bx1 = std::max(bx1, x);
+                        by0 = std::min(by0, y), by1 = std::max(by1, y);
+                    }
+            if (bx1 - bx0 > x1 - x0 || by1 - by0 > y1 - y0) return false;
+            const double dx = bx0 < x0 ? x0 - bx0 : std::min(0.0, x1 - bx1);
+            const double dy = by0 < y0 ? y0 - by0 : std::min(0.0, y1 - by1);
+            if (std::abs(dx) < 1e-3 && std::abs(dy) < 1e-3) {
+                g.target = target;
+                return true;
             }
-        return true;
+            target = target - right * (dx * d * tanH) - up * (dy * d * tanV);
+        }
+        return false;
     };
+
     double lo = 0.5, hi = 14.0;
     for (int i = 0; i < 40; ++i) {
         const double mid = 0.5 * (lo + hi);
-        if (fits(mid)) hi = mid;
+        if (place(mid, g.fov)) hi = mid;
         else lo = mid;
     }
     g.dist = hi;
+    place(hi, g.fov);
     // A low ceiling stops the dolly: widen the lens instead so the far rail stays in frame.
     const double dRoom = clampDistanceToRoom(g.target, dir, g.dist, room_);
     if (dRoom < g.dist - 1e-6) {
@@ -88,14 +114,12 @@ CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
         double fLo = g.fov, fHi = 80.0;
         for (int i = 0; i < 32; ++i) {
             const double mid = 0.5 * (fLo + fHi);
-            tanV = std::tan(mid * kDeg * 0.5);
-            tanH = tanV * std::max(ctx.aspect, 0.2);
-            if (fits(g.dist)) fHi = mid;
+            if (place(g.dist, mid)) fHi = mid;
             else fLo = mid;
         }
         g.fov = fHi;
+        place(g.dist, g.fov);
     }
-    return g;
 }
 
 void CameraRig::cycleMode() { setMode(static_cast<CameraMode>((static_cast<int>(mode_) + 1) % 4)); }
@@ -145,17 +169,12 @@ CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
             g.dist = orbitDist_;
             break;
         case CameraMode::TopDown: {
-            // Table length across the screen; fit both extents with a small margin.
-            g.target = {0.0, 0.0, 0.0};
+            // Table length across the screen. A slightly wider lens keeps the 12-ft table under
+            // the 3.55 m ceiling.
             g.yaw = kPi * 0.5;
             g.pitch = 89.0 * kDeg;
-            // Margins keep the rails clear of the HUD (top banner, scoreboard, spin panel); a
-            // slightly wider lens keeps the 12-ft table under the 3.55 m ceiling.
             g.fov = std::max(baseFov_, 50.0);
-            const double tanH = std::tan(g.fov * kDeg * 0.5);
-            const double aspect = std::max(ctx.aspect, 0.2);
-            g.dist = std::max(ctx.tableHalfLength * kTopLengthMargin / (tanH * aspect),
-                              ctx.tableHalfWidth * kTopWidthMargin / tanH);
+            frameTable(g, ctx);
             break;
         }
         case CameraMode::ShotFollow: {
@@ -195,8 +214,7 @@ void CameraRig::buildPose(const CameraContext& ctx) {
     pose_.target = cur_.target;
     pose_.position = cur_.target + dir * d;
     pose_.fovyDeg = cur_.fov;
-    // Near-vertical views use the horizontal forward as "up" so the basis never degenerates.
-    pose_.up = cur_.pitch > 1.45 ? Vec3{std::sin(cur_.yaw), 0.0, -std::cos(cur_.yaw)} : Vec3{0.0, 1.0, 0.0};
+    pose_.up = viewUp(cur_.yaw, cur_.pitch);
 }
 
 void CameraRig::snap(const CameraContext& ctx) {

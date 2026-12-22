@@ -61,6 +61,8 @@ src/app/
   renderer/cue_renderer.hpp/.cpp     # [M3] Tapered cue mesh (dynamic ballRadius) + Full/Short/Pro aim assist
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
   ui/imgui_raylib.hpp/.cpp           # [M5] ImGui v1.91.6 backend (fixed lifecycle order, focus, DPI, dual fonts, broadcast theme)
+  ui/theme.hpp/.cpp                  # Colours, shared shapes and ImGui style ("Ball colours", chosen by the user 2026-12-22)
+  ui/home_model.hpp/.cpp             # Home screen options and layout (Raylib/ImGui-free, tested)
   ui/hud.hpp/.cpp                    # [M5] Minimal responsive Broadcast HUD (3 modes, ball trays, shot clock, replay, fullscreen/mute)
   ui/menus.hpp/.cpp                  # [M5] Mode/AI/Table selector, Push-Out/Foul modals, compact Pause/Settings drawer, Controls cheatsheet
   ui/spin_widget.hpp/.cpp            # [M5] Interactive Spin Dial w/ 0.65-0.75R warning zone, power bar & Cancel Shot button

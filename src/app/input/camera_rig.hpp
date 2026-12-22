@@ -55,6 +55,15 @@ struct RoomBounds {
     double ceilingY = 3.55;
 };
 
+// Screen edges covered by the interface, as fractions of the window. Views of the whole table
+// frame it inside what is left.
+struct ViewInsets {
+    double left = 0.095;
+    double top = 0.115;
+    double right = 0.095;
+    double bottom = 0.115;
+};
+
 // Per-frame scene facts the rig follows.
 struct CameraContext {
     Vec3 cueBall{0.0, 0.0, 0.0};
@@ -66,6 +75,7 @@ struct CameraContext {
     double tableHalfLength = 1.41;   // Outer cabinet half extents (TopDown framing)
     double tableHalfWidth = 0.77;
     double aspect = 16.0 / 9.0;
+    ViewInsets insets{};
 };
 
 // Per-frame user input aimed at the camera (already filtered for UI capture).
@@ -124,6 +134,9 @@ private:
     Polar goalFor(const CameraContext& ctx) const;
     // Raised view down the shot line, dollied out until the whole cabinet fits on screen.
     Polar overviewGoal(const CameraContext& ctx) const;
+    // Picks g's distance and target (and a wider lens under a low ceiling) so that every cabinet
+    // corner sits inside the insets, as large as possible and no further off centre than needed.
+    void frameTable(Polar& g, const CameraContext& ctx) const;
     void startTransition(double duration = 0.0);
     void applyInput(const CameraInput& in, const CameraContext& ctx);
     void buildPose(const CameraContext& ctx);

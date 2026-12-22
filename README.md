@@ -29,9 +29,11 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   - Room: a canopy light over the table and club lighting.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.
-- **Corner-card HUD:**
-  - Top left: the match line (mode, length, ball on) and one card per player with the score, frame pips, group tray and shot clock.
-  - Bottom right: one gauge. The cue ball is the spin dial; the ring around it fills with power.
+- **"Ball colours" interface:** flat blocks in the colours of the balls, with its own typefaces.
+  - Home: a column per game over a bar of options. Click an option for the next value, right-click
+    for the one before; arrow keys and `Enter` work too.
+  - Top centre: a pill per player (score, name, balls left) around the shot clock or the ball on.
+    Whole-table views frame the table inside the space the HUD leaves, so no pocket is covered.
   - Top right: the menu button, plus Undo / Retry / Push-out / +30 s only when they apply.
   - Rule banners show for 3 s and fade. The control hint fades after your first three shots.
   - Toasts, foul / push-out / frame-over decisions, and instant replay at 0.5× / 1×.
@@ -117,3 +119,6 @@ and exits non-zero on any failure.
 - `python3 scripts/run_e2e.py --capture-previews DIR`: the GL E2E and preview gallery on their own.
 
 See `PROJECT.md` for milestones and interface contracts, and `TEST_INFRA.md` for the test plan.
+
+The interface uses Bowlby One and Rubik, both under the SIL Open Font License 1.1. The fonts and
+their licences are in `assets/fonts`; `scripts/embed_fonts.sh` builds them into the executable.

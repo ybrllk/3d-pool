@@ -1,7 +1,8 @@
 #pragma once
 
-// Raylib/ImGui-free pieces of the corner-card HUD (template C), so the unit tests cover them.
+// Raylib/ImGui-free pieces of the match HUD, so the unit tests cover them.
 
+#include "app/ui/home_model.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
@@ -9,7 +10,7 @@
 
 namespace snooker::ui {
 
-// The gold line over the player cards: "CHINESE 8-BALL · BEST OF 3 · OPEN TABLE".
+// The line under the score bar: "Chinese 8-Ball · Best of 3 · Open table".
 // ballOn is the ruleset's label ("Break", "Open table", "Solids", "Lowest: 3", "Red", "-").
 std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn);
 
@@ -19,7 +20,7 @@ std::string snookerLine(int currentBreak, int pointsRemaining);
 // Heyball's called-pocket line on the 8: "8-ball called: Right side · Q to change".
 std::string calledPocketLine(const std::string& pocketName, bool canChange);
 
-// Frame pips on a player card: how many to draw (frames needed to win) and how many are filled.
+// Frame pips on a player's pill (snooker, where the big number is points): how many to draw (frames needed to win) and how many are filled.
 // None for a single frame or practice.
 struct FramePips {
     int total = 0;
@@ -27,24 +28,40 @@ struct FramePips {
 };
 FramePips framePips(PlayMode play, int bestOf, int framesWon);
 
-// Home screen: a column on the left over the live table (the table stays in view on the right).
-struct StartMenuLayout {
-    float x = 0.0f, y = 0.0f; // Top-left of the column
-    float width = 0.0f;
-    float titleH = 0.0f;      // Title block
-    float cardH = 0.0f;       // One game card
-    float gap = 0.0f;         // Between cards and rows
-    float rowH = 0.0f;        // A labelled option row (label + buttons)
-    float playH = 0.0f;       // PLAY button
-    float footerH = 0.0f;
-    bool compact = false;     // Short windows: slimmer cards
-    // Three cards, up to three option rows (opponent, AI level or table, match), PLAY, footer
-    float height() const { return titleH + 3.0f * cardH + 4.0f * gap + 3.0f * rowH + playH + gap + footerH; }
+// The score bar, top centre: a pill per player with a disc between them (shot clock or ball on).
+struct ScoreBarLayout {
+    UiRect pill[2]{};      // Practice uses only the first, centred
+    float discX = 0.0f;    // Disc centre
+    float discR = 0.0f;    // 0 when there is no disc
+    float bottom = 0.0f;   // Where the info line starts
+    static constexpr float kInfoText = 20.0f, kInfoHeight = 38.0f; // The info line, unscaled
 };
-StartMenuLayout startMenuLayout(float displayW, float displayH, float scale);
+ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool disc);
 
-// One line under each game card's name.
-const char* modeBlurb(GameRulesetType mode);
+// Bottom-right cue gauge: its diameter and its gap to the window's edges.
+inline constexpr float kGaugeSize = 240.0f, kGaugeEdge = 36.0f;
+
+// What the match HUD covers at each edge, as fractions of the window, so that whole-table views
+// can keep every pocket clear of it: the score bar and its line on top, the gauge on the
+// right, the control hint and power number at the bottom.
+struct HudInsets {
+    double left = 0.0, top = 0.0, right = 0.0, bottom = 0.0;
+};
+HudInsets hudInsets(float displayW, float displayH);
+
+// Size of a player's remaining-ball tray: seven balls must leave room for the name.
+float trayBallDiameter(int balls, float scale);
+
+// The big number on a pill: frames won, except points in snooker and balls potted in practice.
+int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon);
+
+// Snooker's ball on, from the ruleset's label.
+enum class BallOnDisc { None, One, AnyColour, FreeBall };
+struct SnookerBallOn {
+    BallOnDisc kind = BallOnDisc::None;
+    BallColor color = BallColor::Red;
+};
+SnookerBallOn snookerBallOn(const std::string& ballOn);
 
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.
@@ -82,7 +99,7 @@ private:
     double age_ = 0.0;
 };
 
-// Power ring colour band: 0 = gold, 1 = amber (over 55%), 2 = red (over 85%).
+// Power ring colour band: 0 = amber, 1 = orange (over 55%), 2 = red (over 85%).
 int powerBand(double power);
 
 } // namespace snooker::ui

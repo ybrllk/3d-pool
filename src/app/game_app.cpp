@@ -188,12 +188,6 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     prevTableOpen_ = true;
     dragBall_ = -1;
     toasts_.clear();
-    std::string label = std::string(rulesetDisplayName(cfg.ruleset)) +
-                        (c.play == PlayMode::VsAI ? "  ·  vs AI" : (c.play == PlayMode::FreePractice ? "  ·  Free Practice" : "  ·  2 Players"));
-    if (cfg.ruleset == GameRulesetType::Snooker)
-        label += cfg.tableSize == TableSizeOption::WPBSA_12ft ? "  ·  Full-size 12-ft" : "  ·  9-ft";
-    label += std::string("  ·  ") + pocketSizeName(cfg.pockets) + " pockets";
-    toast(label, ui::ToastKind::Success, 3.5);
 }
 
 void GameApp::saveSettingsIfDirty() {
@@ -258,6 +252,8 @@ input::CameraContext GameApp::cameraContext() const {
     c.tableHalfLength = s.outerLength * 0.5;
     c.tableHalfWidth = s.outerWidth * 0.5;
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
+    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
+    c.insets = {hud.left, hud.top, hud.right, hud.bottom};
     return c;
 }
 
@@ -365,7 +361,6 @@ void GameApp::frame(double dt, bool deterministic) {
         postShotFeedback();
         processAudio();
     }
-    if (screen_ == Screen::Start) camInput_.dragDx += dt * 22.0; // Slow attract-mode orbit
     updateCamera(dt);
     toasts_.update(dt);
     trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
@@ -382,7 +377,10 @@ void GameApp::frame(double dt, bool deterministic) {
     sample_.logicMs = (tLogic - tStart) * 1000.0;
 
     BeginDrawing();
-    if (!wa.skipRender) {
+    // The home screen covers the table, so drawing it there would only burn battery. The first few
+    // frames still do, to have the shaders warm before the first match.
+    const bool tableHidden = screen_ == Screen::Start && framesRun_ > 3;
+    if (!wa.skipRender && !tableHidden) {
         gpuTimer_.begin();
         renderScene();
         gpuTimer_.end();
@@ -879,11 +877,7 @@ ui::HudModel GameApp::buildHud() const {
 
 void GameApp::drawUi() {
     if (screen_ == Screen::Start) {
-        const ui::StartChoice before = choice_;
         const auto a = menus_.drawStart(choice_, gui_);
-        // Preview the chosen game on the table behind the menu
-        if (before.mode != choice_.mode || before.table != choice_.table || before.pockets != choice_.pockets)
-            startMatch(choice_);
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
@@ -1014,8 +1008,7 @@ void GameApp::renderScene() {
         box.topY = light.canopyCenter.y + 0.11; // Frame depth and its offset above the panel
         box.halfX = light.canopyHalf.x + 0.05; // Plus the frame rim
         box.halfZ = light.canopyHalf.y + 0.05;
-        f.hideCanopy = screen_ == Screen::Start || // The home screen frames the table, not the lamp
-                       (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
+        f.hideCanopy = (cam_.mode() == input::CameraMode::TopDown && cam_.pitch() > 1.2) ||
                        input::canopyBlocksTable(cam_.pose(), box, mc_.geometry().spec().halfWidth(),
                                                 mc_.geometry().spec().halfLength());
     }

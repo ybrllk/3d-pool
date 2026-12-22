@@ -34,8 +34,7 @@ WindowActions WindowPolicy::update(const WindowEvents& ev, bool fullscreen) {
 
 Activity activityOf(bool focused, bool homeScreen, bool paused, double idleSeconds) {
     if (!focused) return Activity::Background;
-    if (homeScreen) return Activity::Menu; // Its camera keeps moving, so it never rests
-    if (paused) return idleSeconds >= kRestAfterSeconds ? Activity::Resting : Activity::Menu;
+    if (homeScreen || paused) return idleSeconds >= kRestAfterSeconds ? Activity::Resting : Activity::Menu;
     return Activity::Playing;
 }
 

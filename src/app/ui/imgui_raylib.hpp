@@ -20,22 +20,29 @@ public:
     bool wantsTextInput() const;
     bool ready() const { return initialized_; }
 
-    // Regular body font and a large display font for the scoreboard.
-    ImFont* body() const { return body_; }
-    ImFont* display() const { return display_; }
-    // UI scale for the current window height (1.0 at 900 px).
+    ImFont* body() const { return body_; }   // Rubik Medium: labels and sentences
+    ImFont* bold() const { return bold_; }   // Rubik Black: names and values
+    // Bowlby One: titles, scores, PLAY. Two sizes are drawn, so ask for the one nearest to px.
+    ImFont* display(float px) const { return px > 78.0f * scale_ ? displayBig_ : display_; }
+    ImFont* ballDigits() const { return ballDigits_; } // Only "8" and "9", drawn big for the home screen
+    // UI scale for the current window (1.0 at 1600x900).
     float scale() const { return scale_; }
 
 private:
     bool mouseCaptured_ = false;
     ImFont* body_ = nullptr;
+    ImFont* bold_ = nullptr;
     ImFont* display_ = nullptr;
+    ImFont* displayBig_ = nullptr;
+    ImFont* ballDigits_ = nullptr;
     float scale_ = 1.0f;
+    float fontScale_ = 0.0f;    // Scale the glyphs were drawn for
+    double scaleSettled_ = 0.0; // s since the window size last changed the scale
 
     Texture2D fontTexture_{};
     bool initialized_ = false;
 
-    void setupBroadcastStyle();
+    void buildFonts(); // Glyphs drawn at the current scale, so text stays sharp
     void updateInput();
     void renderDrawData(ImDrawData* drawData);
 };

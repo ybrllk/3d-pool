@@ -1,22 +1,14 @@
 #pragma once
 
 #include "app/app_settings.hpp"
+#include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "core/ruleset_types.hpp"
 
+#include <array>
 #include <string>
 
 namespace snooker::ui {
-
-struct StartChoice {
-    GameRulesetType mode = GameRulesetType::Heyball;
-    PlayMode play = PlayMode::Local2Player;
-    AIDifficulty ai = AIDifficulty::Medium;
-    TableSizeOption table = TableSizeOption::JoyQ8_9ft;
-    PocketSize pockets = PocketSize::Standard;
-    bool shotClock = false;
-    int bestOf = 3;
-};
 
 // What a decision modal needs to show. Only shown when a human must decide.
 struct DecisionModel {
@@ -64,7 +56,10 @@ public:
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 
 private:
-    void settingsBody(app::AppSettings& s, bool fullscreen, MenuActions& a);
+    void settingsBody(app::AppSettings& s, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+
+    std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet
+    int focus_ = -1;              // Keyboard focus on the home screen: 0 games, 1.. tiles, -1 mouse
 };
 
 } // namespace snooker::ui

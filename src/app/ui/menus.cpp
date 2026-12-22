@@ -1,46 +1,48 @@
 #include "app/ui/menus.hpp"
 
 #include "app/branding.hpp"
-#include "app/ui/hud_layout.hpp"
+#include "app/ui/theme.hpp"
 
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 namespace snooker::ui {
 
 namespace {
 
+using namespace theme;
+
 bool segmented(const char* id, int& value, const char* const* labels, int count, float width) {
     bool changed = false;
     ImGui::PushID(id);
-    const float w = (width - ImGui::GetStyle().ItemSpacing.x * static_cast<float>(count - 1)) / static_cast<float>(count);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, ImGui::GetStyle().FramePadding.y));
+    const float gap = ImGui::GetStyle().ItemSpacing.x * 0.6f;
+    const float w = (width - gap * static_cast<float>(count - 1)) / static_cast<float>(count);
     for (int i = 0; i < count; ++i) {
-        if (i > 0) ImGui::SameLine();
+        if (i > 0) ImGui::SameLine(0.0f, gap);
         const bool sel = value == i;
-        if (sel) {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.70f, 0.40f, 0.85f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.92f, 0.77f, 0.47f, 0.95f));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.08f, 0.07f, 0.05f, 1.0f));
-        } else {
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.17f, 0.19f, 0.95f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.25f, 0.28f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_Text));
-        }
-        if (ImGui::Button(labels[i], ImVec2(w, 0.0f)) && !sel) {
+        if (theme::button(labels[i], ImVec2(w, 0.0f), sel ? kBlue : kPaper, sel ? kBlueHover : kPaperHover,
+                          sel ? kWhite : kInk) &&
+            !sel) {
             value = i;
             changed = true;
         }
-        ImGui::PopStyleColor(3);
     }
+    ImGui::PopStyleVar();
     ImGui::PopID();
     return changed;
 }
 
-void heading(const char* text) {
-    ImGui::Spacing();
-    ImGui::TextColored(ImVec4(0.87f, 0.72f, 0.43f, 1.0f), "%s", text);
+void heading(const char* label, const ImGuiRaylibBackend& gui) {
+    ImGui::Dummy(ImVec2(0.0f, 4.0f * gui.scale()));
+    ImGui::PushFont(gui.bold());
+    ImGui::SetWindowFontScale(0.82f);
+    ImGui::TextUnformatted(label);
+    ImGui::SetWindowFontScale(1.0f);
+    ImGui::PopFont();
 }
 
 void centreNext(ImVec2 size) {
@@ -52,169 +54,190 @@ void centreNext(ImVec2 size) {
 constexpr ImGuiWindowFlags kPanelFlags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                          ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
 
-} // namespace
-
-namespace {
-
-ImU32 col(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
-
-void centredText(ImDrawList* dl, ImFont* font, float size, ImVec2 c, ImU32 colour, const char* text) {
-    const ImVec2 ts = font->CalcTextSizeA(size, 1e9f, 0.0f, text);
-    dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), colour, text);
+// Colour block across the top of a panel with its title in it. The window must have been begun.
+void titleBlock(const char* title, ImU32 bg, ImU32 fg, float height, ImDrawFlags corners, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetWindowPos();
+    const float w = ImGui::GetWindowWidth();
+    dl->AddRectFilled(p, ImVec2(p.x + w, p.y + height), bg, ImGui::GetStyle().WindowRounding, corners);
+    const float pad = ImGui::GetStyle().WindowPadding.x;
+    const float size = fitSize(gui.display(62.0f * s), 62.0f * s, w - pad * 2.0f, title);
+    theme::text(dl, gui.display(size), size, ImVec2(p.x + pad, p.y + height * 0.5f), 0.0f, fg, title);
+    ImGui::SetCursorPosY(height + ImGui::GetStyle().WindowPadding.y);
 }
 
-// The game's ball on each card: the 8, the 9 (yellow stripe) and a snooker red.
-void drawModeBall(ImDrawList* dl, ImFont* font, ImVec2 c, float r, GameRulesetType mode) {
-    dl->AddCircleFilled(ImVec2(c.x + r * 0.10f, c.y + r * 0.16f), r * 1.02f, col(0, 0, 0, 90), 40); // Shadow
-    if (mode == GameRulesetType::Heyball) {
-        dl->AddCircleFilled(c, r, col(20, 20, 23), 40);
-    } else if (mode == GameRulesetType::NineBall) {
-        dl->AddCircleFilled(c, r, col(242, 238, 228), 40);
-        dl->PushClipRect(ImVec2(c.x - r, c.y - r * 0.56f), ImVec2(c.x + r, c.y + r * 0.56f), true);
-        dl->AddCircleFilled(c, r, col(240, 190, 40), 40);
-        dl->PopClipRect();
-    } else {
-        dl->AddCircleFilled(c, r, col(178, 26, 30), 40);
+struct ColumnLook {
+    ImU32 bg;
+    ImU32 fg;
+};
+ColumnLook columnLook(GameRulesetType mode) {
+    switch (mode) {
+        case GameRulesetType::Heyball: return {kBlue, kWhite};
+        case GameRulesetType::NineBall: return {kAmber, kInk};
+        case GameRulesetType::Snooker: return {kGreen, kWhite};
     }
-    if (mode != GameRulesetType::Snooker) {
-        dl->AddCircleFilled(c, r * 0.46f, col(246, 243, 236), 32);
-        centredText(dl, font, r * 0.62f, c, col(24, 22, 20), mode == GameRulesetType::Heyball ? "8" : "9");
-    }
-    dl->AddCircleFilled(ImVec2(c.x - r * 0.38f, c.y - r * 0.42f), r * 0.20f, col(255, 255, 255, 70), 20);
+    return {kBlue, kWhite};
 }
 
 } // namespace
 
 MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
+    const ImGuiIO& io = ImGui::GetIO();
     const float s = gui.scale();
-    const ImVec2 disp = ImGui::GetIO().DisplaySize;
-    const StartMenuLayout L = startMenuLayout(disp.x, disp.y, s);
-    ImFont* body = gui.body() ? gui.body() : ImGui::GetFont();
-    ImFont* display = gui.display() ? gui.display() : body;
 
-    // A dark wash behind the column that fades out toward the table on the right
-    ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    const float solid = L.x + L.width + 40.0f * s;
-    const float fade = 260.0f * s;
-    bg->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(solid, disp.y), col(7, 8, 10, 228));
-    bg->AddRectFilledMultiColor(ImVec2(solid, 0.0f), ImVec2(solid + fade, disp.y), col(7, 8, 10, 228),
-                                col(7, 8, 10, 0), col(7, 8, 10, 0), col(7, 8, 10, 228));
-
-    ImGui::SetNextWindowPos(ImVec2(L.x, L.y), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(L.width, 0.0f), ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f * s, L.gap));
-    if (ImGui::Begin("##start", nullptr,
-                     kPanelFlags | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoScrollbar)) {
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float W = L.width;
-
-        // Title
-        {
-            const ImVec2 p = ImGui::GetCursorScreenPos();
-            const float ts = (L.compact ? 50.0f : 64.0f) * s;
-            dl->AddText(display, ts, p, col(244, 236, 218), app::brand::kTitle);
-            dl->AddText(body, 13.0f * s, ImVec2(p.x + 3.0f * s, p.y + ts + 4.0f * s), col(222, 184, 110),
-                        app::brand::kTagline);
-            ImGui::Dummy(ImVec2(W, L.titleH - L.gap));
+    // Keyboard: left/right change the focused row, up/down move between the games and the tiles
+    if (!io.WantTextInput) {
+        const int row = focus_;
+        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, kHomeOptions);
+        if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) focus_ = std::max(row - 1, 0);
+        const int dir = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
+        if (dir != 0) {
+            if (focus_ < 0) focus_ = 0;
+            if (focus_ == 0) stepHomeMode(c, dir);
+            else stepHomeOption(c, focus_ - 1, dir);
         }
-
-        // Game cards
-        const GameRulesetType modes[3] = {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker};
-        const char* names[3] = {rulesetDisplayName(modes[0]), rulesetDisplayName(modes[1]), rulesetDisplayName(modes[2])};
-        for (int i = 0; i < 3; ++i) {
-            ImGui::PushID(i);
-            const ImVec2 p0 = ImGui::GetCursorScreenPos();
-            const ImVec2 p1(p0.x + W, p0.y + L.cardH);
-            if (ImGui::InvisibleButton("card", ImVec2(W, L.cardH))) c.mode = modes[i];
-            const bool hov = ImGui::IsItemHovered();
-            const bool sel = c.mode == modes[i];
-            const float rr = 12.0f * s;
-            dl->AddRectFilled(p0, p1, sel ? col(40, 32, 18, 240) : (hov ? col(30, 32, 36, 236) : col(17, 19, 22, 226)), rr);
-            dl->AddRect(p0, p1, sel ? col(222, 184, 110) : col(255, 255, 255, hov ? 50 : 24), rr, 0,
-                        sel ? 1.6f * s : 1.0f);
-            const float r = std::min(26.0f * s, L.cardH * 0.32f);
-            const ImVec2 bc(p0.x + 22.0f * s + r, p0.y + L.cardH * 0.5f);
-            drawModeBall(dl, body, bc, r, modes[i]);
-            const float tx = bc.x + r + 20.0f * s;
-            const float nameSize = (L.compact ? 22.0f : 26.0f) * s;
-            const float blurbSize = 13.0f * s;
-            const float blockH = nameSize + 4.0f * s + blurbSize;
-            const float ty = p0.y + (L.cardH - blockH) * 0.5f;
-            dl->AddText(display, nameSize, ImVec2(tx, ty), sel ? col(244, 214, 150) : col(232, 228, 218), names[i]);
-            dl->AddText(body, blurbSize, ImVec2(tx, ty + nameSize + 4.0f * s), col(160, 154, 140), modeBlurb(modes[i]));
-            if (sel) centredText(dl, body, 18.0f * s, ImVec2(p1.x - 26.0f * s, bc.y), col(222, 184, 110), ">");
-            ImGui::PopID();
-        }
-        ImGui::Dummy(ImVec2(W, 0.0f));
-
-        // Options
-        heading("OPPONENT");
-        int play = c.play == PlayMode::Local2Player ? 0 : (c.play == PlayMode::VsAI ? 1 : 2);
-        const char* plays[] = {"2 Players", "vs AI", "Practice"};
-        if (segmented("play", play, plays, 3, W))
-            c.play = play == 0 ? PlayMode::Local2Player : (play == 1 ? PlayMode::VsAI : PlayMode::FreePractice);
-        if (c.play == PlayMode::VsAI) {
-            heading("AI LEVEL");
-            int ai = static_cast<int>(c.ai);
-            const char* ais[] = {"Easy", "Medium", "Pro"};
-            if (segmented("ai", ai, ais, 3, W)) c.ai = static_cast<AIDifficulty>(ai);
-        } else if (c.mode == GameRulesetType::Snooker) {
-            heading("TABLE");
-            int t = static_cast<int>(c.table);
-            const char* tables[] = {"9-ft", "Full-size 12-ft"};
-            if (segmented("table", t, tables, 2, W)) c.table = static_cast<TableSizeOption>(t);
-        }
-        heading("POCKETS");
-        {
-            int pk = static_cast<int>(c.pockets);
-            const char* pks[] = {"Pro  85 mm", "Club  100 mm", "Standard  114 mm"};
-            if (segmented("pockets", pk, pks, 3, W)) c.pockets = static_cast<PocketSize>(pk);
-        }
-        if (c.play != PlayMode::FreePractice) {
-            heading("MATCH");
-            int bo = c.bestOf == 1 ? 0 : (c.bestOf == 3 ? 1 : (c.bestOf == 5 ? 2 : 3));
-            const char* bos[] = {"1 frame", "Best of 3", "Best of 5", "Best of 9"};
-            if (segmented("bestof", bo, bos, 4, W)) c.bestOf = bo == 0 ? 1 : (bo == 1 ? 3 : (bo == 2 ? 5 : 9));
-            if (c.mode != GameRulesetType::Snooker) ImGui::Checkbox("45 s shot clock  (one 30 s extension a rack)", &c.shotClock);
-        }
-
-        // PLAY
-        ImGui::Dummy(ImVec2(W, 2.0f * s));
-        {
-            const ImVec2 p0 = ImGui::GetCursorScreenPos();
-            const ImVec2 p1(p0.x + W, p0.y + L.playH);
-            if (ImGui::InvisibleButton("play", ImVec2(W, L.playH))) a.startMatch = true;
-            const bool hov = ImGui::IsItemHovered();
-            dl->AddRectFilled(p0, p1, hov ? col(236, 200, 128) : col(222, 184, 110), 12.0f * s);
-            centredText(dl, display, (L.compact ? 26.0f : 30.0f) * s, ImVec2((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f),
-                        col(26, 20, 10), "PLAY");
-            const char* enter = "Enter";
-            const ImVec2 es = body->CalcTextSizeA(12.0f * s, 1e9f, 0.0f, enter);
-            dl->AddText(body, 12.0f * s, ImVec2(p1.x - es.x - 18.0f * s, (p0.y + p1.y) * 0.5f - es.y * 0.5f),
-                        col(26, 20, 10, 150), enter);
-        }
-
-        // Footer
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1, 1, 1, 0.08f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.72f, 0.69f, 0.62f, 1.0f));
-        if (ImGui::Button("Controls")) a.showControls = true;
-        ImGui::SameLine();
-        if (ImGui::Button("Quit")) a.quit = true;
-        ImGui::PopStyleColor(3);
         if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.startMatch = true;
+    }
+    if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) focus_ = -1;
+
+    // The chosen game's column eases open
+    for (std::size_t i = 0; i < 3; ++i) {
+        const float target = c.mode == kHomeModes[i] ? kColumnWide : 1.0f;
+        if (grow_[i] <= 0.0f) grow_[i] = target;
+        grow_[i] += (target - grow_[i]) * (1.0f - std::exp(-io.DeltaTime * 14.0f));
+        if (std::abs(target - grow_[i]) < 0.002f) grow_[i] = target;
+    }
+    const HomeLayout L = homeLayout(io.DisplaySize.x, io.DisplaySize.y, s, grow_);
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    if (ImGui::Begin("##start", nullptr,
+                     kPanelFlags | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                         ImGuiWindowFlags_NoScrollWithMouse)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const auto hit = [](const char* id, const UiRect& r) {
+            ImGui::SetCursorScreenPos(ImVec2(r.x, r.y));
+            return ImGui::InvisibleButton(id, ImVec2(r.w, r.h));
+        };
+        const auto fill = [dl](const UiRect& r, ImU32 col, float rounding) {
+            dl->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), col, rounding);
+        };
+
+        // Top right, over the last column: kept above it so clicks reach these first
+        const float chipSize = 22.0f * s, chipH = chipSize * 1.9f;
+        const float quitW = chipWidth(gui.body(), chipSize, "Quit"), helpW = chipWidth(gui.body(), chipSize, "Controls");
+        const UiRect quit{io.DisplaySize.x - 44.0f * s - quitW, 36.0f * s, quitW, chipH};
+        const UiRect help{quit.x - 10.0f * s - helpW, quit.y, helpW, chipH};
+        if (hit("quit", quit)) a.quit = true;
+        const bool quitHot = ImGui::IsItemHovered();
+        if (hit("controls", help)) a.showControls = true;
+        const bool helpHot = ImGui::IsItemHovered();
+
+        // Three games
+        for (std::size_t i = 0; i < 3; ++i) {
+            const UiRect& r = L.columns[i];
+            const GameRulesetType mode = kHomeModes[i];
+            const ColumnLook look = columnLook(mode);
+            const bool chosen = c.mode == mode;
+            ImGui::PushID(static_cast<int>(i));
+            if (hit("game", r)) {
+                c.mode = mode;
+                focus_ = -1;
+            }
+            const bool hot = ImGui::IsItemHovered() && !chosen;
+            ImGui::PopID();
+            fill(r, look.bg, 0.0f);
+            dl->PushClipRect(ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), true);
+            const float R = L.ball * 0.5f;
+            const ImVec2 bc(r.right() + 70.0f * s - R, -60.0f * s + R + (hot ? 10.0f * s : 0.0f));
+            if (mode == GameRulesetType::Heyball) dl->AddCircle(bc, R + 4.0f * s, withAlpha(kWhite, 0.28f), 0, 9.0f * s);
+            theme::ball(dl, gui.ballDigits(), bc, R,
+                        mode == GameRulesetType::Heyball ? 8 : (mode == GameRulesetType::NineBall ? 9 : 0),
+                        snookerBallColor(BallColor::Red));
+
+            // Name (two lines when it has two words) and, for the chosen game, one line about it
+            const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
+            const float x = r.x + 44.0f * s, room = r.w - 88.0f * s;
+            std::string first = rulesetDisplayName(mode), second;
+            if (const auto sp = first.find(' '); sp != std::string::npos) {
+                second = first.substr(sp + 1);
+                first.resize(sp);
+            }
+            const float want = (74.0f + 50.0f * t) * s;
+            ImFont* tf = gui.display(want);
+            const float size = std::min(fitSize(tf, want, room, first.c_str()),
+                                        second.empty() ? want : fitSize(tf, want, room, second.c_str()));
+            float y = r.bottom() - 68.0f * s - size * 0.42f; // The font leaves a wide margin around its letters
+            if (!second.empty()) {
+                theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, second.c_str());
+                y -= size * 0.68f;
+            }
+            theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, first.c_str());
+            const float bs = fitSize(gui.body(), 30.0f * s, room, modeBlurb(mode));
+            if (t > 0.02f)
+                theme::text(dl, gui.body(), bs, ImVec2(x, r.bottom() - 52.0f * s), 0.0f, withAlpha(look.fg, t * t),
+                            modeBlurb(mode));
+            if (chosen && focus_ == 0)
+                dl->AddRect(ImVec2(r.x + 8.0f * s, r.y + 8.0f * s), ImVec2(r.right() - 8.0f * s, r.bottom() - 8.0f * s),
+                            look.fg, 18.0f * s, 0, 5.0f * s);
+            dl->PopClipRect();
+        }
+        // The name sits on the first column's ball once that column narrows, so it gets a dark plate there
+        const float ns = 66.0f * s;
+        ImFont* nf = gui.display(ns);
+        const float narrow = 1.0f - std::clamp((grow_[0] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
+        dl->AddRectFilled(ImVec2(20.0f * s, 26.0f * s), ImVec2(68.0f * s + textWidth(nf, ns, app::brand::kName), 90.0f * s),
+                          withAlpha(kInk, narrow), 32.0f * s);
+        theme::text(dl, nf, ns, ImVec2(44.0f * s, 58.0f * s), 0.0f, kWhite, app::brand::kName);
+        chip(dl, gui.body(), chipSize, ImVec2(quit.x, quit.y + chipH * 0.5f), 0.0f, quitHot ? kInk : kWhite,
+             quitHot ? kWhite : kInk, "Quit");
+        chip(dl, gui.body(), chipSize, ImVec2(help.x, help.y + chipH * 0.5f), 0.0f, helpHot ? kInk : kWhite,
+             helpHot ? kWhite : kInk, "Controls");
+
+        // Options: click for the next value, right-click for the one before
+        fill(L.bar, kWhite, 0.0f);
+        for (int i = 0; i < kHomeOptions; ++i) {
+            const UiRect& r = L.tiles[static_cast<std::size_t>(i)];
+            ImGui::PushID(100 + i);
+            if (hit("option", r)) stepHomeOption(c, i, 1);
+            const bool hot = ImGui::IsItemHovered();
+            if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) stepHomeOption(c, i, -1);
+            ImGui::PopID();
+            const HomeOption o = homeOption(c, i);
+            const float fade = o.enabled ? 1.0f : 0.45f;
+            fill(r, hot && o.enabled ? kPaperHover : withAlpha(kPaper, o.enabled ? 1.0f : 0.6f), 22.0f * s);
+            if (focus_ == i + 1)
+                dl->AddRect(ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), kBlue, 22.0f * s, 0, 4.0f * s);
+            const float x = r.x + 24.0f * s, room = r.w - 48.0f * s;
+            theme::text(dl, gui.body(), fitSize(gui.body(), 23.0f * s, room, o.label.c_str()),
+                        ImVec2(x, r.y + r.h * 0.30f), 0.0f, withAlpha(kMuted, fade), o.label.c_str());
+            theme::text(dl, gui.bold(), fitSize(gui.bold(), 36.0f * s, room, o.value.c_str()),
+                        ImVec2(x, r.y + r.h * 0.58f), 0.0f, withAlpha(kInk, fade), o.value.c_str());
+            // How many choices there are, and which one this is
+            if (o.enabled)
+                for (int k = 0; k < o.count; ++k)
+                    dl->AddCircleFilled(ImVec2(x + 3.0f * s + static_cast<float>(k) * 12.0f * s, r.y + r.h * 0.84f),
+                                        3.2f * s, k == o.index ? kBlue : rgb(187, 193, 210));
+        }
+
+        if (hit("play", L.play)) a.startMatch = true;
+        fill(L.play, ImGui::IsItemHovered() ? kOrange : kInk, L.play.h * 0.5f);
+        const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 80.0f * s, "Play");
+        theme::text(dl, gui.display(80.0f * s), ps, ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f,
+                    kWhite, "Play");
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
     return a;
 }
 
-void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) {
+void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
     const float inner = ImGui::GetContentRegionAvail().x;
-    heading("GRAPHICS");
+    heading("Graphics", gui);
     int q = static_cast<int>(st.quality);
     const char* qs[] = {"Low", "Medium", "High", "Ultra"};
     if (segmented("quality", q, qs, 4, inner)) {
@@ -233,7 +256,7 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) 
     }
     if (ImGui::Checkbox("Show FPS", &st.showFps)) a.settingsChanged = true;
 
-    heading("AIM & STROKE");
+    heading("Aim and stroke", gui);
     int aim = static_cast<int>(st.aimAssist);
     const char* aims[] = {"Full", "Short", "Pro (Off)"};
     if (segmented("aim", aim, aims, 3, inner)) {
@@ -246,23 +269,23 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a) 
         st.stroke = static_cast<app::StrokeStyle>(stroke);
         a.settingsChanged = true;
     }
-    ImGui::SetNextItemWidth(inner * 0.6f);
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat("Stroke sensitivity", &st.strokeSensitivity, 0.4f, 2.5f, "%.2f")) a.settingsChanged = true;
-    ImGui::SetNextItemWidth(inner * 0.6f);
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat("Aim sensitivity", &st.aimSensitivity, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
-    ImGui::SetNextItemWidth(inner * 0.6f);
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat("Micro-aim step", &st.microAimStepDeg, 0.01f, 0.30f, "%.2f°")) a.settingsChanged = true;
 
-    heading("CAMERA");
-    ImGui::SetNextItemWidth(inner * 0.6f);
+    heading("Camera", gui);
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat("Smoothing", &st.cameraDamping, 2.0f, 30.0f, "%.0f")) a.settingsChanged = true;
-    ImGui::SetNextItemWidth(inner * 0.6f);
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat("Field of view", &st.fieldOfView, 30.0f, 75.0f, "%.0f°")) a.settingsChanged = true;
     if (ImGui::Checkbox("Pull back after the shot", &st.shotOverview)) a.settingsChanged = true;
     ImGui::SameLine();
     if (ImGui::Checkbox("Ball trails", &st.ballTrails)) a.settingsChanged = true;
 
-    heading("AUDIO");
+    heading("Sound", gui);
     if (ImGui::Checkbox("Mute (M)", &st.muted)) a.settingsChanged = true;
     ImGui::SameLine();
     ImGui::SetNextItemWidth(inner * 0.5f);
@@ -274,60 +297,62 @@ MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool c
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
-    const float W = std::min(440.0f * s, d.x * 0.9f);
+    const float W = std::min(520.0f * s, d.x * 0.9f);
     // Drawer docked to the right edge, full height
     ImGui::SetNextWindowPos(ImVec2(d.x, 0.0f), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
     ImGui::SetNextWindowSize(ImVec2(W, d.y), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.94f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     if (ImGui::Begin("##pause", nullptr, kPanelFlags)) {
-        if (gui.display()) ImGui::PushFont(gui.display());
-        ImGui::TextUnformatted("PAUSED");
-        if (gui.display()) ImGui::PopFont();
-        ImGui::Separator();
+        titleBlock("Paused", kBlue, kWhite, 104.0f * s, ImDrawFlags_RoundCornersNone, gui);
         const float inner = ImGui::GetContentRegionAvail().x;
-        if (ImGui::Button("Resume  (Esc)", ImVec2(inner, 40.0f * s))) a.resume = true;
-        if (ImGui::Button("Restart Rack", ImVec2(inner * 0.5f - 4.0f, 0))) a.restartFrame = true;
+        const float gap = 8.0f * s;
+        const float half = (inner - gap) * 0.5f, third = (inner - gap * 2.0f) / 3.0f;
+        ImGui::PushFont(gui.bold());
+        ImGui::SetWindowFontScale(0.86f);
+        if (theme::button("Resume", ImVec2(inner, 56.0f * s), kInk, kInkHover, kWhite)) a.resume = true;
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::PopFont();
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+        if (ImGui::Button("Restart rack", ImVec2(half, 0))) a.restartFrame = true;
         ImGui::SameLine();
         ImGui::BeginDisabled(!canConcede);
-        if (ImGui::Button("Concede Frame", ImVec2(-1.0f, 0))) a.concede = true;
+        if (ImGui::Button("Concede frame", ImVec2(half, 0))) a.concede = true;
         ImGui::EndDisabled();
-        if (ImGui::Button("Controls  (H)", ImVec2(inner * 0.5f - 4.0f, 0))) a.showControls = true;
+        if (ImGui::Button("Controls  (H)", ImVec2(half, 0))) a.showControls = true;
         ImGui::SameLine();
-        if (ImGui::Button("Main Menu", ImVec2(-1.0f, 0))) a.mainMenu = true;
+        if (ImGui::Button("Main menu", ImVec2(half, 0))) a.mainMenu = true;
         // Quick actions that used to sit on the HUD
-        const float third = (inner - 8.0f) / 3.0f;
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f * s, ImGui::GetStyle().FramePadding.y));
         ImGui::BeginDisabled(!replayAvailable);
         if (ImGui::Button("Replay  (R)", ImVec2(third, 0))) a.replay = true;
         ImGui::EndDisabled();
-        ImGui::SameLine(0.0f, 4.0f);
+        ImGui::SameLine();
         char cam[48];
-        std::snprintf(cam, sizeof(cam), "%s  (C)", cameraName);
+        std::snprintf(cam, sizeof(cam), "%s  (C)###camera", cameraName);
         if (ImGui::Button(cam, ImVec2(third, 0))) a.cycleCamera = true;
-        ImGui::SameLine(0.0f, 4.0f);
-        if (ImGui::Button(settings.muted ? "Sound Off  (M)" : "Sound On  (M)", ImVec2(-1.0f, 0))) a.mute = true;
-        ImGui::Separator();
-        if (ImGui::BeginChild("##settings", ImVec2(0, -50.0f * s))) settingsBody(settings, fullscreen, a);
+        ImGui::SameLine();
+        if (ImGui::Button(settings.muted ? "Unmute  (M)###mute" : "Mute  (M)###mute", ImVec2(third, 0))) a.mute = true;
+        ImGui::PopStyleVar(2);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)))) settingsBody(settings, fullscreen, a, gui);
         ImGui::EndChild();
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.30f, 0.12f, 0.10f, 0.9f));
-        if (ImGui::Button("Quit Game", ImVec2(-1.0f, 36.0f * s))) a.quit = true;
-        ImGui::PopStyleColor();
+        if (theme::button("Quit game", ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }
     ImGui::End();
+    ImGui::PopStyleVar();
     return a;
 }
 
 void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale();
-    centreNext(ImVec2(640.0f * s, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.95f);
-    if (ImGui::Begin("Controls", open, ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
-                                           ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove)) {
+    centreNext(ImVec2(820.0f * s, 0.0f));
+    if (ImGui::Begin("##controls", open, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
+        titleBlock("Controls", kAmber, kInk, 84.0f * s, ImDrawFlags_RoundCornersTop, gui);
         struct Row {
             const char* key;
             const char* what;
         };
         const Row rows[] = {
-            {"Mouse move", "Aim, a full 360 (Cue view, cursor hidden) / point to aim (Top-Down, Orbit)"},
+            {"Mouse move", "Aim (Cue view) / point to aim (Top-Down, Orbit)"},
             {"Hold Alt", "Show the cursor to use the spin dial and buttons"},
             {"Scroll  ·  Left / Right", "Micro-aim, live even while pulled back"},
             {"Shift", "0.15x precision aiming"},
@@ -352,18 +377,19 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"M", "Mute"},
             {"Esc", "Pause & settings"},
         };
-        if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH)) {
-            ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 230.0f * s);
+        if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg)) {
+            ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 250.0f * s);
             ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
             for (const auto& r : rows) {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.48f, 1.0f), "%s", r.key);
+                ImGui::TextColored(vec(kBlue), "%s", r.key);
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(r.what);
             }
             ImGui::EndTable();
         }
+        if (theme::button("Close", ImVec2(-1.0f, 44.0f * s), kInk, kInkHover, kWhite)) *open = false;
     }
     ImGui::End();
 }
@@ -371,68 +397,78 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
-    centreNext(ImVec2(500.0f * s, 0.0f));
-    ImGui::SetNextWindowBgAlpha(0.94f);
+    const float W = 560.0f * s, bh = 56.0f * s;
+    centreNext(ImVec2(W, 0.0f));
     if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
-        const float inner = 500.0f * s - ImGui::GetStyle().WindowPadding.x * 2.0f;
-        auto title = [&](const char* t) {
-            if (gui.display()) ImGui::PushFont(gui.display());
-            ImGui::TextUnformatted(t);
-            if (gui.display()) ImGui::PopFont();
-            ImGui::Separator();
+        const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+        const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+        const auto title = [&](const char* t, ImU32 bg, ImU32 fg) {
+            titleBlock(t, bg, fg, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
         };
+        const auto primary = [&](const char* label, float w) {
+            return theme::button(label, ImVec2(w, bh), kInk, kInkHover, kWhite);
+        };
+        const auto other = [&](const char* label, float w) { return ImGui::Button(label, ImVec2(w, bh)); };
         switch (d.phase) {
             case TurnPhase::FoulDecision: {
-                title("FOUL");
+                title("Foul", kRed, kWhite);
                 ImGui::TextWrapped("%s", d.foulReason.c_str());
                 if (d.penalty > 0) ImGui::Text("%d points to the opponent.", d.penalty);
-                if (d.freeBall) ImGui::TextColored(ImVec4(0.6f, 0.9f, 0.7f, 1.0f), "Free ball available.");
+                if (d.freeBall) ImGui::TextColored(vec(kGreen), "Free ball available.");
                 ImGui::Spacing();
                 ImGui::Text("%s, your choice:", d.deciderName.c_str());
-                if (ImGui::Button("Play from here", ImVec2(inner, 0))) {
+                if (primary("Play from here", inner)) {
                     a.foulChoiceMade = true;
                     a.foulChoice = FoulChoice::PlayFromHere;
                 }
-                if (ImGui::Button("Make opponent play again", ImVec2(inner, 0))) {
+                if (other("Make opponent play again", inner)) {
                     a.foulChoiceMade = true;
                     a.foulChoice = FoulChoice::MakeOpponentPlay;
                 }
-                if (d.replayAvailable && ImGui::Button("Foul & a miss: restore and replay", ImVec2(inner, 0))) {
+                if (d.replayAvailable && other("Foul and a miss: put the balls back", inner)) {
                     a.foulChoiceMade = true;
                     a.foulChoice = FoulChoice::RestoreAndReplay;
                 }
                 break;
             }
             case TurnPhase::PushOutDecision: {
-                title("PUSH-OUT");
+                title("Push-out", kAmber, kInk);
                 ImGui::TextWrapped("%s, your opponent pushed out. Take the table from here, or pass the shot back?",
                                    d.deciderName.c_str());
-                if (ImGui::Button("Play from here", ImVec2(inner * 0.5f - 5.0f, 0))) {
+                ImGui::Spacing();
+                if (primary("Play from here", half)) {
                     a.pushOutChoiceMade = true;
                     a.pushOutPlayFromHere = true;
                 }
                 ImGui::SameLine();
-                if (ImGui::Button("Pass it back", ImVec2(-1.0f, 0))) {
+                if (other("Pass it back", half)) {
                     a.pushOutChoiceMade = true;
                     a.pushOutPlayFromHere = false;
                 }
                 break;
             }
-            case TurnPhase::FrameOver: {
-                title("FRAME OVER");
-                ImGui::Text("%s wins the frame.", d.frameWinner.c_str());
-                ImGui::Text("Frames  %d - %d", d.frames[0], d.frames[1]);
-                if (ImGui::Button("Next Frame", ImVec2(inner, 40.0f * s))) a.nextFrame = true;
-                if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.nextFrame = true;
-                break;
-            }
+            case TurnPhase::FrameOver:
             case TurnPhase::MatchOver: {
-                title("MATCH OVER");
-                ImGui::Text("%s wins the match %d - %d.", d.matchWinner.c_str(), std::max(d.frames[0], d.frames[1]),
-                            std::min(d.frames[0], d.frames[1]));
-                if (ImGui::Button("Rematch", ImVec2(inner * 0.5f - 5.0f, 40.0f * s))) a.newMatch = true;
-                ImGui::SameLine();
-                if (ImGui::Button("Main Menu", ImVec2(-1.0f, 40.0f * s))) a.mainMenu = true;
+                const bool match = d.phase == TurnPhase::MatchOver;
+                title(match ? "Match over" : "Frame over", match ? kGreen : kBlue, kWhite);
+                const std::string& who = match ? d.matchWinner : d.frameWinner;
+                const std::string line = who + (who == "You" ? " win the " : " wins the ") + (match ? "match" : "frame");
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                ImVec2 p = ImGui::GetCursorScreenPos();
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 34.0f * s, inner, line.c_str()),
+                            ImVec2(p.x + inner * 0.5f, p.y + 16.0f * s), 0.5f, kInk, line.c_str());
+                char score[24];
+                std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
+                theme::text(dl, gui.display(124.0f * s), 124.0f * s, ImVec2(p.x + inner * 0.5f, p.y + 88.0f * s), 0.5f, kInk,
+                            score);
+                ImGui::Dummy(ImVec2(inner, 142.0f * s));
+                if (match) {
+                    if (primary("Rematch", half)) a.newMatch = true;
+                    ImGui::SameLine();
+                    if (other("Main menu", half)) a.mainMenu = true;
+                } else if (primary("Next frame", inner) || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
+                    a.nextFrame = true;
+                }
                 break;
             }
             default: break;

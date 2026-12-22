@@ -8,17 +8,14 @@ namespace snooker::ui {
 
 namespace {
 
-std::string upper(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return s;
-}
-
 std::string ballOnPart(const std::string& ballOn) {
     if (ballOn.empty() || ballOn == "-") return {};
-    if (ballOn == "Break" || ballOn == "Open table") return ballOn;
+    if (ballOn == "Break" || ballOn == "Open table" || ballOn == "Free ball") return ballOn;
     const std::string lowest = "Lowest: ";
     if (ballOn.rfind(lowest, 0) == 0) return "On the " + ballOn.substr(lowest.size());
-    return "On " + ballOn;
+    std::string on = ballOn; // "Solids" reads as "On solids"
+    on[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(on[0])));
+    return "On " + on;
 }
 
 } // namespace
@@ -30,7 +27,7 @@ std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const s
     else s += "  ·  Best of " + std::to_string(bestOf);
     const std::string on = ballOnPart(ballOn);
     if (!on.empty()) s += "  ·  " + on;
-    return upper(s);
+    return s;
 }
 
 std::string snookerLine(int currentBreak, int pointsRemaining) {
@@ -88,36 +85,49 @@ int powerBand(double power) {
     return 0;
 }
 
-StartMenuLayout startMenuLayout(float displayW, float displayH, float scale) {
-    StartMenuLayout l{};
+ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool disc) {
+    ScoreBarLayout l{};
     const float s = scale;
-    l.width = std::min(460.0f * s, displayW * 0.42f);
-    l.x = std::max(40.0f * s, displayW * 0.05f);
-    l.titleH = 104.0f * s;
-    l.cardH = 84.0f * s;
-    l.gap = 12.0f * s;
-    l.rowH = 62.0f * s;
-    l.playH = 62.0f * s;
-    l.footerH = 36.0f * s;
-    if (l.height() > displayH * 0.92f) { // Short window: slimmer cards and title
-        l.compact = true;
-        l.cardH = 62.0f * s;
-        l.titleH = 80.0f * s;
-        l.rowH = 56.0f * s;
-        l.playH = 52.0f * s;
-        l.gap = 8.0f * s;
+    const float h = 100.0f * s, y = 30.0f * s;
+    l.discR = disc ? 62.0f * s : 0.0f;
+    const float gap = disc ? 2.0f * (l.discR + 18.0f * s) : 28.0f * s;
+    // Leave the top right corner to the menu button, and the same on the left so the bar is centred
+    const float room = (displayW - 2.0f * 124.0f * s - gap) * 0.5f;
+    const float w = std::clamp(room, 240.0f * s, 520.0f * s);
+    l.discX = displayW * 0.5f;
+    if (players < 2) {
+        l.pill[0] = {displayW * 0.5f - w * 0.5f, y, w, h};
+        l.discR = 0.0f;
+    } else {
+        l.pill[0] = {displayW * 0.5f - gap * 0.5f - w, y, w, h};
+        l.pill[1] = {displayW * 0.5f + gap * 0.5f, y, w, h};
     }
-    l.y = std::max(24.0f * s, (displayH - l.height()) * 0.5f);
+    l.bottom = y + h + 24.0f * s;
     return l;
 }
 
-const char* modeBlurb(GameRulesetType mode) {
-    switch (mode) {
-        case GameRulesetType::Heyball: return "Solids or stripes  ·  call the 8  ·  flukes count";
-        case GameRulesetType::NineBall: return "Lowest ball first  ·  push-out  ·  three-foul rule";
-        case GameRulesetType::Snooker: return "22 balls  ·  free ball  ·  9-ft or 12-ft table";
-    }
-    return "";
+HudInsets hudInsets(float displayW, float displayH) {
+    const float s = uiScale(displayW, displayH);
+    const float top = scoreBarLayout(displayW, s, 2, true).bottom + (ScoreBarLayout::kInfoHeight + 10.0f) * s;
+    const float right = (kGaugeSize + kGaugeEdge + 14.0f) * s;
+    const float side = 24.0f * s;
+    const float bottom = 80.0f * s; // The control hint and the power number
+    return {side / displayW, top / displayH, right / displayW, bottom / displayH};
+}
+
+float trayBallDiameter(int balls, float scale) { return (balls <= 4 ? 36.0f : 29.0f) * scale; }
+
+int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon) {
+    return mode == GameRulesetType::Snooker || play == PlayMode::FreePractice ? points : framesWon;
+}
+
+SnookerBallOn snookerBallOn(const std::string& ballOn) {
+    if (ballOn == "Free ball") return {BallOnDisc::FreeBall, BallColor::Red};
+    if (ballOn == "Colour") return {BallOnDisc::AnyColour, BallColor::Red};
+    for (const BallColor c : {BallColor::Red, BallColor::Yellow, BallColor::Green, BallColor::Brown, BallColor::Blue,
+                              BallColor::Pink, BallColor::Black})
+        if (ballOn == ballColorName(c)) return {BallOnDisc::One, c};
+    return {};
 }
 
 } // namespace snooker::ui

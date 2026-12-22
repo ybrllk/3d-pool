@@ -1,13 +1,14 @@
 #include "app/ui/imgui_raylib.hpp"
 
+#include "app/ui/fonts_data.hpp"
+#include "app/ui/home_model.hpp"
+#include "app/ui/theme.hpp"
+
 #include <rlgl.h>
 
-#include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
-#include <filesystem>
-#include <initializer_list>
 
 namespace snooker::ui {
 
@@ -45,20 +46,11 @@ ImGuiKey mapRaylibKey(int key) {
     }
 }
 
-ImFont* loadFont(ImGuiIO& io, std::initializer_list<const char*> paths, float size) {
+ImFont* loadFont(ImGuiIO& io, const unsigned char* data, unsigned int bytes, float size, const ImWchar* ranges = nullptr) {
     ImFontConfig cfg{};
-    cfg.OversampleH = 3;
-    cfg.OversampleV = 2;
-    cfg.PixelSnapH = false;
-    for (const char* path : paths) {
-        std::error_code ec;
-        if (std::filesystem::exists(path, ec)) {
-            if (ImFont* f = io.Fonts->AddFontFromFileTTF(path, size, &cfg)) return f;
-        }
-    }
-    ImFontConfig def{};
-    def.SizePixels = size;
-    return io.Fonts->AddFontDefault(&def);
+    cfg.OversampleH = 2;
+    cfg.OversampleV = 1;
+    return io.Fonts->AddFontFromMemoryCompressedTTF(data, static_cast<int>(bytes), std::round(size), &cfg, ranges);
 }
 } // namespace
 
@@ -70,33 +62,8 @@ void ImGuiRaylibBackend::init() {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;
 
-    setupBroadcastStyle();
-#ifdef _WIN32
-    body_ = loadFont(io, {"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"}, 19.0f);
-    display_ = loadFont(io, {"C:\\Windows\\Fonts\\segoeuib.ttf", "C:\\Windows\\Fonts\\arialbd.ttf"}, 34.0f);
-#else
-    body_ = loadFont(io, {"/usr/share/fonts/opentype/inter/Inter-Regular.otf",
-                          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                          "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"}, 19.0f);
-    display_ = loadFont(io, {"/usr/share/fonts/opentype/inter/Inter-Bold.otf",
-                             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                             "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"}, 34.0f);
-#endif
-
-    unsigned char* pixels = nullptr;
-    int width = 0, height = 0;
-    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
-
-    Image img{};
-    img.data = pixels;
-    img.width = width;
-    img.height = height;
-    img.mipmaps = 1;
-    img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-    fontTexture_ = LoadTextureFromImage(img);
-    SetTextureFilter(fontTexture_, TEXTURE_FILTER_BILINEAR);
-
-    io.Fonts->SetTexID(static_cast<ImTextureID>(static_cast<uintptr_t>(fontTexture_.id)));
+    scale_ = uiScale(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
+    buildFonts();
     initialized_ = true;
 }
 
@@ -110,49 +77,33 @@ void ImGuiRaylibBackend::shutdown() {
     initialized_ = false;
 }
 
-void ImGuiRaylibBackend::setupBroadcastStyle() {
-    ImGuiStyle& style = ImGui::GetStyle();
-    style.WindowRounding = 10.0f;
-    style.ChildRounding = 8.0f;
-    style.FrameRounding = 6.0f;
-    style.GrabRounding = 6.0f;
-    style.PopupRounding = 8.0f;
-    style.TabRounding = 6.0f;
-    style.WindowBorderSize = 1.0f;
-    style.FrameBorderSize = 0.0f;
-    style.WindowPadding = ImVec2(16.0f, 14.0f);
-    style.FramePadding = ImVec2(10.0f, 6.0f);
-    style.ItemSpacing = ImVec2(10.0f, 8.0f);
-    style.GrabMinSize = 14.0f;
-    style.ScrollbarSize = 12.0f;
+void ImGuiRaylibBackend::buildFonts() {
+    ImGuiIO& io = ImGui::GetIO();
+    theme::applyStyle(scale_);
+    io.Fonts->Clear();
+    // Titles and scores only need plain letters and digits, which keeps the big size cheap
+    static const ImWchar kPlain[] = {0x20, 0x7E, 0};
+    static const ImWchar kBallDigits[] = {'8', '9', 0};
+    body_ = loadFont(io, fonts::kRubikMedium_compressed_data, fonts::kRubikMedium_compressed_size, 21.0f * scale_);
+    bold_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 34.0f * scale_);
+    display_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 64.0f * scale_, kPlain);
+    displayBig_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 124.0f * scale_, kPlain);
+    ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
+    fontScale_ = scale_;
 
-    // Broadcast graphics: smoked charcoal glass, champagne-gold accents, baize-green actions
-    ImVec4* c = style.Colors;
-    c[ImGuiCol_Text]                 = ImVec4(0.95f, 0.95f, 0.93f, 1.00f);
-    c[ImGuiCol_TextDisabled]         = ImVec4(0.58f, 0.58f, 0.56f, 1.00f);
-    c[ImGuiCol_WindowBg]             = ImVec4(0.055f, 0.06f, 0.07f, 0.90f);
-    c[ImGuiCol_ChildBg]              = ImVec4(0.09f, 0.10f, 0.11f, 0.70f);
-    c[ImGuiCol_PopupBg]              = ImVec4(0.07f, 0.075f, 0.085f, 0.97f);
-    c[ImGuiCol_Border]               = ImVec4(0.85f, 0.70f, 0.40f, 0.35f);
-    c[ImGuiCol_FrameBg]              = ImVec4(0.16f, 0.17f, 0.19f, 0.95f);
-    c[ImGuiCol_FrameBgHovered]       = ImVec4(0.22f, 0.23f, 0.26f, 1.00f);
-    c[ImGuiCol_FrameBgActive]        = ImVec4(0.27f, 0.28f, 0.31f, 1.00f);
-    c[ImGuiCol_TitleBg]              = ImVec4(0.06f, 0.07f, 0.08f, 1.00f);
-    c[ImGuiCol_TitleBgActive]        = ImVec4(0.09f, 0.10f, 0.11f, 1.00f);
-    c[ImGuiCol_Button]               = ImVec4(0.11f, 0.42f, 0.27f, 0.95f);
-    c[ImGuiCol_ButtonHovered]        = ImVec4(0.15f, 0.54f, 0.35f, 1.00f);
-    c[ImGuiCol_ButtonActive]         = ImVec4(0.19f, 0.64f, 0.42f, 1.00f);
-    c[ImGuiCol_Header]               = ImVec4(0.85f, 0.70f, 0.40f, 0.30f);
-    c[ImGuiCol_HeaderHovered]        = ImVec4(0.85f, 0.70f, 0.40f, 0.45f);
-    c[ImGuiCol_HeaderActive]         = ImVec4(0.85f, 0.70f, 0.40f, 0.60f);
-    c[ImGuiCol_CheckMark]            = ImVec4(0.95f, 0.80f, 0.45f, 1.00f);
-    c[ImGuiCol_SliderGrab]           = ImVec4(0.90f, 0.75f, 0.42f, 1.00f);
-    c[ImGuiCol_SliderGrabActive]     = ImVec4(1.00f, 0.85f, 0.52f, 1.00f);
-    c[ImGuiCol_Separator]            = ImVec4(0.85f, 0.70f, 0.40f, 0.30f);
-    c[ImGuiCol_Tab]                  = ImVec4(0.12f, 0.13f, 0.15f, 1.00f);
-    c[ImGuiCol_TabHovered]           = ImVec4(0.85f, 0.70f, 0.40f, 0.45f);
-    c[ImGuiCol_TabSelected]          = ImVec4(0.85f, 0.70f, 0.40f, 0.32f);
-    c[ImGuiCol_ModalWindowDimBg]     = ImVec4(0.0f, 0.0f, 0.0f, 0.45f);
+    unsigned char* pixels = nullptr;
+    int width = 0, height = 0;
+    io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    Image img{};
+    img.data = pixels;
+    img.width = width;
+    img.height = height;
+    img.mipmaps = 1;
+    img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+    if (fontTexture_.id != 0) UnloadTexture(fontTexture_);
+    fontTexture_ = LoadTextureFromImage(img);
+    SetTextureFilter(fontTexture_, TEXTURE_FILTER_BILINEAR);
+    io.Fonts->SetTexID(static_cast<ImTextureID>(static_cast<uintptr_t>(fontTexture_.id)));
 }
 
 void ImGuiRaylibBackend::updateInput() {
@@ -163,10 +114,14 @@ void ImGuiRaylibBackend::updateInput() {
     io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
     // Raylib 2D coordinates are already in logical screen units (same space as GetScreenWidth/Height)
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
-    scale_ = std::clamp(static_cast<float>(h) / 900.0f, 0.72f, 1.8f);
-    io.FontGlobalScale = scale_;
-
     float dt = GetFrameTime();
+    const float scale = uiScale(static_cast<float>(w), static_cast<float>(h));
+    scaleSettled_ = scale == scale_ ? scaleSettled_ + static_cast<double>(dt) : 0.0;
+    scale_ = scale;
+    // Dragging the window edge stretches the old glyphs; new ones are drawn once it stops
+    if (scale_ != fontScale_ && scaleSettled_ > 0.2) buildFonts();
+    io.FontGlobalScale = scale_ / fontScale_;
+
     io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);
 
     if (mouseCaptured_) {

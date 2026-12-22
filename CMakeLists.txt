@@ -66,6 +66,7 @@ add_library(pool_app_logic STATIC
     src/app/ui/toast_queue.cpp
     src/app/ui/banner_text.cpp
     src/app/ui/hud_layout.cpp
+    src/app/ui/home_model.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_core)
 if(MSVC)
@@ -112,6 +113,8 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/imgui_raylib.cpp
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
+        src/app/ui/theme.cpp
+        src/app/ui/fonts_data.cpp
         src/app/renderer/pbr_shader.cpp
         src/app/renderer/mesh_builder.cpp
         src/app/renderer/procedural_textures.cpp

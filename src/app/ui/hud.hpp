@@ -115,15 +115,13 @@ public:
     static bool spinDial(const char* id, double& tipX, double& tipY, float radius, bool interactive);
 
 private:
-    // Top left: match line and the two player cards (template C, "corner cards").
-    void playerCards(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
+    // Top centre: a pill per player, the clock or ball on between them, the match line below.
+    // Returns where the space below it starts.
+    float scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
     // Bottom right: the cue ball (spin) inside a ring that fills with power.
     void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
-    void toastsPanel(const ToastQueue& toasts, float s);
+    void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s);
     void perfPanel(const PerfReadout& p, float s);
 };
-
-// Linear 0..255 sRGB colour for a tray ball.
-ImU32 trayBallColor(const TrayBall& b, float alpha = 1.0f);
 
 } // namespace snooker::ui

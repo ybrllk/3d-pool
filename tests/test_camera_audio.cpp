@@ -17,6 +17,7 @@
 #include "app/user_files.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/banner_text.hpp"
+#include "app/ui/home_model.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/window_policy.hpp"
 #include "core/table_geometry.hpp"
@@ -328,6 +329,66 @@ TEST_CASE("Top-down view frames the whole cabinet for the window aspect", "[came
                 // Rails stay clear of the HUD bands (top banner, scoreboard, side panel)
                 CHECK(std::abs(v.dot(r) / depth) < 0.82 * tanH);
                 CHECK(std::abs(v.dot(u) / depth) < 0.78 * tanV);
+            }
+        }
+    }
+}
+
+TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera][ui]") {
+    struct Size {
+        float w, h;
+    };
+    struct Table {
+        double halfLength, halfWidth;
+    };
+    for (const Size sz : {Size{1024, 768}, Size{1280, 720}, Size{1600, 900}, Size{1920, 1200}, Size{2560, 1080}, Size{3840, 2160}}) {
+        const ui::HudInsets hud = ui::hudInsets(sz.w, sz.h);
+        // The insets really cover the HUD: the bar and its line on top, the gauge on the right
+        const float s = ui::uiScale(sz.w, sz.h);
+        CHECK(hud.top * sz.h >= ui::scoreBarLayout(sz.w, s, 2, true).bottom + ui::ScoreBarLayout::kInfoHeight * s);
+        CHECK(hud.right * sz.w >= (ui::kGaugeSize + ui::kGaugeEdge) * s);
+        CHECK(hud.bottom * sz.h >= 73.0f * s); // The control hint
+        for (const Table t : {Table{1.41, 0.77}, Table{3.909 * 0.5, 2.118 * 0.5}}) { // 9-ft, 12-ft
+            CameraContext c = ctxAt();
+            c.aspect = static_cast<double>(sz.w) / sz.h;
+            c.tableHalfLength = t.halfLength;
+            c.tableHalfWidth = t.halfWidth;
+            c.insets = {hud.left, hud.top, hud.right, hud.bottom};
+            const auto check = [&](const CamPose& p) {
+                const Vec3 f = (p.target - p.position).normalized();
+                const Vec3 r = f.cross(p.up).normalized();
+                const Vec3 u = r.cross(f);
+                const double tanV = std::tan(p.fovyDeg * kPi / 360.0), tanH = tanV * c.aspect;
+                double widest = 0.0;
+                for (double sx : {-1.0, 1.0})
+                    for (double sz2 : {-1.0, 1.0}) {
+                        const Vec3 v = Vec3{sx * c.tableHalfWidth, 0.0, sz2 * c.tableHalfLength} - p.position;
+                        const double depth = v.dot(f);
+                        REQUIRE(depth > 0.0);
+                        const double x = 0.5 + 0.5 * v.dot(r) / (depth * tanH), y = 0.5 - 0.5 * v.dot(u) / (depth * tanV);
+                        CHECK(x >= hud.left - 0.004);
+                        CHECK(x <= 1.0 - hud.right + 0.004);
+                        CHECK(y >= hud.top - 0.004);
+                        CHECK(y <= 1.0 - hud.bottom + 0.004);
+                        widest = std::max({widest, std::abs(x - 0.5), std::abs(y - 0.5)});
+                    }
+                CHECK(widest > 0.2); // And the table still fills what is left
+            };
+            CAPTURE(sz.w, sz.h, t.halfLength);
+            CameraRig top;
+            top.setMode(CameraMode::TopDown);
+            top.snap(c);
+            check(top.pose());
+            // The pull-back after a shot, whichever way it was played
+            for (const double yaw : {0.0, 0.7, 1.57, 2.6, -2.0}) {
+                CAPTURE(yaw);
+                CameraRig rig;
+                c.aimYaw = yaw;
+                c.simulating = false;
+                rig.snap(c);
+                c.simulating = true;
+                for (int i = 0; i < 240; ++i) rig.update(c, {}, 1.0 / 60.0);
+                check(rig.pose());
             }
         }
     }
@@ -888,7 +949,8 @@ TEST_CASE("Frame rate drops only while nobody is playing", "[window][pace]") {
     CHECK(app::activityOf(true, false, false, 60.0) == Activity::Playing); // Thinking about a shot is playing
     CHECK(app::activityOf(true, false, true, 0.5) == Activity::Menu);
     CHECK(app::activityOf(true, false, true, 5.0) == Activity::Resting);
-    CHECK(app::activityOf(true, true, false, 60.0) == Activity::Menu);
+    CHECK(app::activityOf(true, true, false, 0.5) == Activity::Menu);
+    CHECK(app::activityOf(true, true, false, 60.0) == Activity::Resting); // The home screen holds still too
     CHECK(app::activityOf(false, false, false, 0.0) == Activity::Background);
 
     // In play: exactly what the player chose
@@ -965,37 +1027,151 @@ TEST_CASE("HUD banner drops stale placement hints and uses player names", "[ui]"
           "Player 2 to shoot - lowest ball is the 3");
 }
 
-TEST_CASE("Home screen: the menu column fits beside the table at common sizes", "[ui]") {
+TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") {
     struct Size {
-        float w, h, scale;
+        float w, h;
     };
-    for (const Size sz : {Size{1280, 720, 1.0f}, Size{1366, 768, 1.0f}, Size{1600, 900, 1.0f},
-                          Size{1920, 1080, 1.25f}, Size{2560, 1440, 1.5f}, Size{3840, 2160, 2.0f}}) {
-        CAPTURE(sz.w, sz.h, sz.scale);
-        const ui::StartMenuLayout l = ui::startMenuLayout(sz.w, sz.h, sz.scale);
-        CHECK(l.x + l.width <= sz.w * 0.5f); // The right half of the screen shows the table
-        CHECK(l.y >= 0.0f);
-        CHECK(l.y + l.height() <= sz.h);    // PLAY and the footer stay on screen
-        CHECK(l.cardH >= 56.0f * sz.scale); // Cards stay comfortably clickable
+    for (const Size sz : {Size{1024, 768}, Size{1280, 720}, Size{1366, 768}, Size{1600, 900}, Size{1920, 1080},
+                          Size{2560, 1080}, Size{2560, 1440}, Size{3840, 2160}}) {
+        CAPTURE(sz.w, sz.h);
+        const float s = ui::uiScale(sz.w, sz.h);
+        for (std::size_t chosen = 0; chosen < 3; ++chosen) {
+            std::array<float, 3> grow{1.0f, 1.0f, 1.0f};
+            grow[chosen] = ui::kColumnWide;
+            const ui::HomeLayout l = ui::homeLayout(sz.w, sz.h, s, grow);
+            float x = 0.0f;
+            for (std::size_t i = 0; i < 3; ++i) { // Edge to edge, no gaps
+                CHECK(l.columns[i].x == Approx(x).margin(0.01));
+                CHECK(l.columns[i].bottom() == Approx(l.bar.y));
+                CHECK(l.columns[i].w >= 200.0f * s);
+                if (i != chosen) CHECK(l.columns[i].w < l.columns[chosen].w);
+                x += l.columns[i].w;
+            }
+            CHECK(x == Approx(sz.w).margin(0.1));
+            CHECK(l.bar.bottom() == Approx(sz.h));
+            // The name and blurb sit under the big ball
+            CHECK(l.ball - 60.0f * s <= l.bar.y - 212.0f * s);
+            for (std::size_t i = 0; i < l.tiles.size(); ++i) {
+                CHECK(l.tiles[i].w >= 150.0f * s);
+                CHECK(l.tiles[i].h >= 56.0f * s); // Comfortably clickable
+                CHECK(l.tiles[i].y >= l.bar.y);
+                CHECK(l.tiles[i].bottom() <= sz.h);
+                CHECK(l.tiles[i].right() < (i + 1 < l.tiles.size() ? l.tiles[i + 1].x : l.play.x));
+            }
+            CHECK(l.play.right() < sz.w);
+            CHECK(l.play.bottom() <= sz.h);
+        }
     }
-    CHECK(ui::startMenuLayout(1280, 720, 1.0f).compact);
-    CHECK_FALSE(ui::startMenuLayout(1920, 1080, 1.0f).compact);
-    CHECK(std::string(rulesetDisplayName(GameRulesetType::Heyball)) == "Chinese 8-Ball"); // The card's title
+    CHECK(ui::uiScale(1600, 900) == Approx(1.0f));
+    CHECK(ui::uiScale(900, 1600) < 1.0f); // A tall window is limited by its width
+    CHECK(std::string(rulesetDisplayName(GameRulesetType::Heyball)) == "Chinese 8-Ball"); // The column's title
     CHECK(std::string(ui::modeBlurb(GameRulesetType::Heyball)).find("call the 8") != std::string::npos);
     CHECK(std::string(ui::modeBlurb(GameRulesetType::NineBall)) != ui::modeBlurb(GameRulesetType::Snooker));
 }
 
-TEST_CASE("Corner-card HUD: match line, frame pips and the stroke hint", "[ui]") {
+TEST_CASE("Home screen: every option can be reached by clicking through its tile", "[ui]") {
+    ui::StartChoice c{};
+    const auto walk = [&](int tile) {
+        std::vector<std::string> seen;
+        const int n = ui::homeOption(c, tile).count;
+        for (int i = 0; i < n; ++i) {
+            CHECK(ui::homeOption(c, tile).index == i);
+            seen.push_back(ui::homeOption(c, tile).value);
+            ui::stepHomeOption(c, tile, 1);
+        }
+        return seen;
+    };
+    using V = std::vector<std::string>;
+    CHECK(walk(0) == V{"2 players", "Easy AI", "Medium AI", "Pro AI", "Practice"});
+    CHECK(c.play == PlayMode::Local2Player); // Wrapped round
+    c.bestOf = 1;
+    CHECK(walk(1) == V{"1 frame", "Best of 3", "Best of 5", "Best of 9"});
+    c.pockets = PocketSize::Pro;
+    CHECK(walk(2) == V{"Pro", "Club", "Standard"});
+    CHECK(walk(3) == V{"Off", "45 s"});
+
+    // Backwards wraps too, and the choice behind the words is right
+    ui::stepHomeOption(c, 0, -1);
+    CHECK(c.play == PlayMode::FreePractice);
+    ui::stepHomeOption(c, 0, -1);
+    CHECK(c.play == PlayMode::VsAI);
+    CHECK(c.ai == AIDifficulty::Pro);
+    c.pockets = PocketSize::Standard;
+    CHECK(ui::homeOption(c, 2).label == "Pockets, 114 mm");
+
+    // Practice has no match length or clock: the tiles say so and do nothing
+    c.play = PlayMode::FreePractice;
+    c.bestOf = 5;
+    CHECK_FALSE(ui::homeOption(c, 1).enabled);
+    CHECK_FALSE(ui::homeOption(c, 3).enabled);
+    ui::stepHomeOption(c, 1, 1);
+    ui::stepHomeOption(c, 3, 1);
+    CHECK(c.bestOf == 5);
+    CHECK_FALSE(c.shotClock);
+
+    // Snooker swaps the clock for its table, against anyone
+    ui::stepHomeMode(c, -1);
+    CHECK(c.mode == GameRulesetType::Snooker);
+    CHECK(ui::homeOption(c, 3).label == "Table");
+    ui::stepHomeOption(c, 3, 1);
+    CHECK(c.table == TableSizeOption::WPBSA_12ft);
+    CHECK(ui::homeOption(c, 2).label == "Pockets"); // The pool sizes do not apply
+    ui::stepHomeMode(c, 1);
+    CHECK(c.mode == GameRulesetType::Heyball);
+
+    c.play = PlayMode::Local2Player;
+    c.bestOf = 7; // From the command line: shown as it is, and a click still moves on
+    CHECK(ui::homeOption(c, 1).value == "Best of 7");
+    ui::stepHomeOption(c, 1, 1);
+    CHECK(c.bestOf == 1);
+}
+
+TEST_CASE("Match HUD: the score bar is centred and clear of the menu button", "[ui]") {
+    for (const auto& [w, h] : {std::pair{1024.0f, 768.0f}, {1280.0f, 720.0f}, {1600.0f, 900.0f}, {2560.0f, 1080.0f},
+                               {3840.0f, 2160.0f}}) {
+        CAPTURE(w, h);
+        const float s = ui::uiScale(w, h);
+        for (const bool disc : {false, true}) {
+            const auto l = ui::scoreBarLayout(w, s, 2, disc);
+            CHECK(l.pill[0].x + l.pill[1].right() == Approx(w).margin(0.01)); // Mirrored about the middle
+            CHECK(l.pill[1].right() <= w - 110.0f * s);
+            CHECK(l.pill[0].right() < l.discX - l.discR);
+            CHECK(l.pill[1].x > l.discX + l.discR);
+            CHECK(l.bottom > l.pill[0].bottom());
+            // A full tray, the score and a readable name fit in one pill
+            const float tray = 7.0f * ui::trayBallDiameter(7, s) + 6.0f * 4.0f * s;
+            CHECK(l.pill[0].w - tray - 120.0f * s >= 90.0f * s);
+        }
+        const auto one = ui::scoreBarLayout(w, s, 1, true);
+        CHECK(one.pill[0].x + one.pill[0].w * 0.5f == Approx(w * 0.5f));
+        CHECK(one.discR == 0.0f);
+    }
+
+    // Pool shows frames won, snooker its points, practice the balls potted
+    CHECK(ui::pillScore(GameRulesetType::Heyball, PlayMode::VsAI, 4, 1) == 1);
+    CHECK(ui::pillScore(GameRulesetType::Snooker, PlayMode::VsAI, 47, 1) == 47);
+    CHECK(ui::pillScore(GameRulesetType::NineBall, PlayMode::FreePractice, 4, 0) == 4);
+
+    using ui::BallOnDisc;
+    CHECK(ui::snookerBallOn("Red").kind == BallOnDisc::One);
+    CHECK(ui::snookerBallOn("Pink").color == BallColor::Pink);
+    CHECK(ui::snookerBallOn("Colour").kind == BallOnDisc::AnyColour);
+    CHECK(ui::snookerBallOn("Free ball").kind == BallOnDisc::FreeBall);
+    CHECK(ui::snookerBallOn("-").kind == BallOnDisc::None);
+}
+
+TEST_CASE("Match HUD: match line, frame pips and the stroke hint", "[ui]") {
     using namespace snooker::ui;
     CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, "Open table") ==
-          "CHINESE 8-BALL  ·  BEST OF 3  ·  OPEN TABLE");
-    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "CHINESE 8-BALL  ·  BEST OF 3  ·  BREAK");
+          "Chinese 8-Ball  ·  Best of 3  ·  Open table");
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "Chinese 8-Ball  ·  Best of 3  ·  Break");
     CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 1, "Solids") ==
-          "CHINESE 8-BALL  ·  SINGLE FRAME  ·  ON SOLIDS");
+          "Chinese 8-Ball  ·  Single frame  ·  On solids");
     CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 5, "Lowest: 3") ==
-          "9-BALL  ·  BEST OF 5  ·  ON THE 3");
-    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, "Red") == "SNOOKER  ·  PRACTICE  ·  ON RED");
-    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 3, "-") == "9-BALL  ·  BEST OF 3");
+          "9-Ball  ·  Best of 5  ·  On the 3");
+    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, "Red") == "Snooker  ·  Practice  ·  On red");
+    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::VsAI, 3, "Free ball") == "Snooker  ·  Best of 3  ·  Free ball");
+    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 3, "-") == "9-Ball  ·  Best of 3");
     CHECK(snookerLine(12, 135) == "Break 12  ·  135 remaining");
 
     // Pips: frames needed to win, filled by frames won
@@ -1013,7 +1189,7 @@ TEST_CASE("Corner-card HUD: match line, frame pips and the stroke hint", "[ui]")
     CHECK(powerBand(0.90) == 2);
 }
 
-TEST_CASE("Corner-card HUD: the hint fades after the first shots, banners after a few seconds", "[ui]") {
+TEST_CASE("Match HUD: the hint fades after the first shots, banners after a few seconds", "[ui]") {
     using namespace snooker::ui;
     HintFader hint;
     for (int shots = 0; shots < HintFader::kShots; ++shots) {
