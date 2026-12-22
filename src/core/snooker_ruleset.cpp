@@ -10,12 +10,12 @@ void SnookerRuleset::sync(RulesState& rules) {
     rules.activePlayer = f.activePlayer;
     rules.scores = f.scores;
     rules.frameWinner = f.frameWinner;
-    rules.statusBanner = f.statusBanner;
+    rules.notice = f.notice;
     rules.isBreakShot = f.isBreakOffShot;
     rules.lastFoul.occurred = f.lastFoul.occurred;
     rules.lastFoul.penaltyPoints = f.lastFoul.penaltyPoints;
     rules.lastFoul.offender = f.lastFoul.occurred ? f.lastFoul.offenderPlayer : -1;
-    rules.lastFoul.reason = f.lastFoul.reason;
+    rules.lastFoul.cause = f.lastFoul.cause;
     rules.lastFoul.replayAvailable = f.lastFoul.occurred && f.lastFoul.isMissEligible;
     rules.lastFoul.freeBallAvailable = f.lastFoul.occurred && f.lastFoul.freeBallAvailable;
 }
@@ -33,7 +33,7 @@ void SnookerRuleset::startFrame(RulesState& rules, TableState& table, int breake
     rules.tableOpen = false;
     engine_.startNewFrame(rules.snooker, table, breaker);
     rules.snooker.threeMissRuleEnabled = !practice;
-    if (practice) rules.snooker.statusBanner = "Free Practice - place the cue ball in the D";
+    if (practice) rules.snooker.notice = {.id = NoticeId::FreePractice, .player = breaker};
     sync(rules);
 }
 
@@ -84,15 +84,9 @@ int SnookerRuleset::touchingBallId(const RulesState& rules) const {
     return t.isTouching ? t.ballId : -1;
 }
 
-std::string SnookerRuleset::ballOnLabel(const RulesState& rules, const TableState&) const {
+BallOn SnookerRuleset::ballOn(const RulesState& rules, const TableState&) const {
     const FrameState& f = rules.snooker;
-    if (f.freeBallActive) return "Free ball";
-    switch (f.ballOn) {
-        case BallOnType::Red:           return "Red";
-        case BallOnType::AnyColor:      return "Colour";
-        case BallOnType::SpecificColor: return ballColorName(f.specificColorOn);
-    }
-    return "-";
+    return f.freeBallActive ? BallOn{BallOnKind::FreeBall} : ballOnOf(f);
 }
 
 } // namespace snooker

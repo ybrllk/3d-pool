@@ -4,6 +4,7 @@
 // the next one. Looks only: they never change how anything plays. Raylib-free and unit-tested.
 
 #include "app/career/progress.hpp"
+#include "app/text/strings.hpp"
 
 #include <array>
 
@@ -14,13 +15,13 @@ struct Rgb {
 };
 
 struct ClothLook {
-    const char* name;
+    text::Key name;
     std::array<float, 3> linear; // What the renderer lights
     Rgb swatch;                  // How it looks on the table, for the menus
 };
 
 struct CueLook {
-    const char* name;
+    text::Key name;
     Rgb shaft, forearm, rings, wrap;
     bool metalForearm = false;
 };

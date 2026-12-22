@@ -186,20 +186,6 @@ constexpr int ballPointValue(BallColor c) {
     return 0;
 }
 
-constexpr const char* ballColorName(BallColor c) {
-    switch (c) {
-        case BallColor::Cue:    return "Cue";
-        case BallColor::Red:    return "Red";
-        case BallColor::Yellow: return "Yellow";
-        case BallColor::Green:  return "Green";
-        case BallColor::Brown:  return "Brown";
-        case BallColor::Blue:   return "Blue";
-        case BallColor::Pink:   return "Pink";
-        case BallColor::Black:  return "Black";
-    }
-    return "Unknown";
-}
-
 constexpr bool isColorBall(BallColor c) {
     return c == BallColor::Yellow || c == BallColor::Green ||
            c == BallColor::Brown  || c == BallColor::Blue  ||

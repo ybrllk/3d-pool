@@ -3,6 +3,7 @@
 #include "core/physics_solver.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/table_geometry.hpp"
+#include "core/messages.hpp"
 #include "core/types.hpp"
 
 #include <array>
@@ -21,7 +22,7 @@ enum class BallOnType : uint8_t {
 struct FoulInfo {
     bool occurred = false;
     int penaltyPoints = 0;
-    std::string reason;
+    FoulCause cause{};
     bool isMissEligible = false;
     bool cueInOff = false;
     bool freeBallAvailable = false;
@@ -63,13 +64,16 @@ struct FrameState {
     bool wasSnookeredBeforeShot = false;
 
     int frameWinner = -1;                  // 0 or 1 when FrameOver
-    std::string statusBanner;
+    Notice notice{};
 
     // Exact pre-shot snapshot for Foul & a Miss restore
     TableState preShotTable{};
     BallOnType preShotBallOn = BallOnType::Red;
     BallColor preShotSpecificColor = BallColor::Yellow;
 };
+
+// The ball on, leaving a free ball aside.
+BallOn ballOnOf(const FrameState& frame);
 
 class SnookerRules {
 public:

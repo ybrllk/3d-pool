@@ -2,6 +2,8 @@
 #include "app/ui/menus.hpp"
 
 #include "app/career/looks.hpp"
+#include "app/text/names.hpp"
+#include "app/text/strings.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -12,6 +14,8 @@
 namespace snooker::ui {
 
 using namespace theme;
+using text::tr;
+using text::trf;
 
 namespace {
 
@@ -69,7 +73,7 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
 
         // Top right, kept above the columns so clicks reach it first
         const float cs = 22.0f * s, ch = cs * 1.9f;
-        const float homeW = chipWidth(gui.body(), cs, "Home");
+        const float homeW = chipWidth(gui.body(), cs, tr("Home"));
         const UiRect home{io.DisplaySize.x - 44.0f * s - homeW, 36.0f * s, homeW, ch};
         if (hit("home", home)) a.mainMenu = true;
         const bool homeHot = ImGui::IsItemHovered();
@@ -115,9 +119,9 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
                 const float starR = 13.0f * s, starsW = 3.0f * 32.0f * s;
                 const float x = bc.x + r.h * 0.5f + 12.0f * s, w = r.right() - r.h * 0.4f - starsW - 12.0f * s - x;
                 if (w < 60.0f * s) continue; // Still opening
-                theme::text(dl, gui.bold(), fitSize(gui.bold(), 34.0f * s, w, who.name), ImVec2(x, r.y + r.h * 0.36f), 0.0f, fg, who.name);
-                const std::string note = std::string(unlocked ? career::styleName(who.style) : "Locked") +
-                                         (career::isBoss(id) ? "  ·  Boss" : "");
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 34.0f * s, w, tr(who.name)), ImVec2(x, r.y + r.h * 0.36f), 0.0f, fg, tr(who.name));
+                const std::string note = std::string(unlocked ? career::styleName(who.style) : tr("Locked")) +
+                                         (career::isBoss(id) ? std::string("  ·  ") + tr("Boss") : "");
                 const char* sub = note.c_str();
                 theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, w, sub), ImVec2(x, r.y + r.h * 0.70f), 0.0f, fg, sub);
                 if (unlocked)
@@ -135,11 +139,11 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
             ImGui::PopID();
         }
 
-        theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, stageLook(0).fg, "Career");
-        chip(dl, gui.body(), cs, ImVec2(home.x, home.y + ch * 0.5f), 0.0f, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, "Home");
+        theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, stageLook(0).fg, tr("Career"));
+        chip(dl, gui.body(), cs, ImVec2(home.x, home.y + ch * 0.5f), 0.0f, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, tr("Home"));
         const CareerFigures f = careerFigures(progress);
         float x = home.x - 10.0f * s;
-        for (const std::string& t : {"Pots " + f.pots, "Best run " + f.bestRun, "Won " + f.won, "Stars " + f.stars})
+        for (const std::string& t : {trf("Pots {0}", {f.pots}), trf("Best run {0}", {f.bestRun}), trf("Won {0}", {f.won}), trf("Stars {0}", {f.stars})})
             x -= chip(dl, gui.body(), cs, ImVec2(x, home.y + ch * 0.5f), 1.0f, withAlpha(kInk, 0.88f), kWhite, t.c_str()) + 8.0f * s;
 
         // The chosen rival
@@ -147,11 +151,11 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
         const auto& rec = progress.rivals[static_cast<std::size_t>(rival)];
         const bool canPlay = progress.unlocked(rival);
         fill(L.bar, kWhite, 0.0f);
-        const float nameSize = fitSize(gui.display(58.0f * s), 58.0f * s, L.about.w, who.name);
-        theme::text(dl, gui.display(58.0f * s), nameSize, ImVec2(L.about.x, L.about.y + L.about.h * 0.25f), 0.0f, kInk, who.name);
-        theme::text(dl, gui.body(), fitSize(gui.body(), 26.0f * s, L.about.w, who.intro),
-                    ImVec2(L.about.x, L.about.y + L.about.h * 0.54f), 0.0f, kMuted, who.intro);
-        const std::array<std::string, 3> goals{"Win", "No fouls", std::to_string(career::kStarRun) + " in a row"};
+        const float nameSize = fitSize(gui.display(58.0f * s), 58.0f * s, L.about.w, tr(who.name));
+        theme::text(dl, gui.display(58.0f * s), nameSize, ImVec2(L.about.x, L.about.y + L.about.h * 0.25f), 0.0f, kInk, tr(who.name));
+        theme::text(dl, gui.body(), fitSize(gui.body(), 26.0f * s, L.about.w, tr(who.intro)),
+                    ImVec2(L.about.x, L.about.y + L.about.h * 0.54f), 0.0f, kMuted, tr(who.intro));
+        const std::array<std::string, 3> goals{tr("goal|Win"), tr("No fouls"), trf("{0} in a row", {std::to_string(career::kStarRun)})};
         const std::array<bool, 3> got{rec.won > 0, rec.clean, rec.run};
         float gx = L.about.x;
         for (std::size_t i = 0; i < goals.size(); ++i) {
@@ -166,12 +170,12 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
             const float y = L.about.y + L.about.h * 0.80f;
             dl->AddCircleFilled(ImVec2(gx + 10.0f * s, y), 11.0f * s, rgb(cl.r, cl.g, cl.b));
             dl->AddCircleFilled(ImVec2(gx + 28.0f * s, y), 11.0f * s, rgb(cu.r, cu.g, cu.b));
-            const char* prize = "New cloth and cue";
+            const char* prize = tr("New cloth and cue");
             theme::text(dl, gui.body(), fitSize(gui.body(), 23.0f * s, L.about.right() - gx - 46.0f * s, prize), ImVec2(gx + 46.0f * s, y), 0.0f, kInk, prize);
         }
-        const std::array<std::array<std::string, 2>, 3> facts{{{"Game", rulesetDisplayName(who.game)},
-                                                               {"Match", matchLengthText(who.bestOf)},
-                                                               {"Pockets", pocketSizeName(who.pockets)}}};
+        const std::array<std::array<std::string, 2>, 3> facts{{{tr("Game"), text::modeName(who.game)},
+                                                               {tr("Match"), matchLengthText(who.bestOf)},
+                                                               {tr("Pockets"), text::pocketsName(who.pockets)}}};
         for (std::size_t i = 0; i < facts.size(); ++i) {
             const UiRect& r = L.facts[i];
             fill(r, kPaper, 22.0f * s);
@@ -182,7 +186,7 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
         }
         if (hit("play", L.play) && canPlay) a.startMatch = true;
         fill(L.play, !canPlay ? kPaper : (ImGui::IsItemHovered() ? kOrange : kInk), L.play.h * 0.5f);
-        const char* go = canPlay ? "Play" : "Locked";
+        const char* go = canPlay ? tr("Play") : tr("Locked");
         theme::text(dl, gui.display(80.0f * s), fitSize(gui.display(80.0f * s), canPlay ? 80.0f * s : 50.0f * s, L.play.w - 70.0f * s, go),
                     ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f, canPlay ? kWhite : kMuted, go);
     }

@@ -71,6 +71,7 @@ bool parseEnum(std::string_view v, const char* const (&names)[N], E& out) {
     return false;
 }
 
+constexpr const char* kLanguage[] = {"auto", "en", "zh"};
 constexpr const char* kQuality[] = {"Low", "Medium", "High", "Ultra"};
 constexpr const char* kDisplay[] = {"Windowed", "BorderlessFullscreen"};
 constexpr const char* kFps[] = {"VSync", "60", "120", "144", "Uncapped"};
@@ -107,7 +108,7 @@ std::string serializeSettings(const AppSettings& in) {
     char b[32];
     std::ostringstream o;
     o << "; " << brand::kName << " settings (edit freely; invalid values fall back to defaults)\n";
-    o << "[graphics]\n";
+    o << "[ui]\nlanguage=" << kLanguage[static_cast<int>(s.language)] << "\n\n[graphics]\n";
     o << "quality=" << kQuality[static_cast<int>(s.quality)] << "\n";
     o << "display=" << kDisplay[static_cast<int>(s.display)] << "\n";
     o << "fps_cap=" << kFps[static_cast<int>(s.fpsCap)] << "\n";
@@ -165,7 +166,8 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         const std::string key = section + "." + lower(trim(line.substr(0, eq)));
         const std::string_view val = trim(line.substr(eq + 1));
         bool ok = true;
-        if (key == "graphics.quality") ok = parseEnum(val, kQuality, s.quality);
+        if (key == "ui.language") ok = parseEnum(val, kLanguage, s.language);
+        else if (key == "graphics.quality") ok = parseEnum(val, kQuality, s.quality);
         else if (key == "graphics.display") ok = parseEnum(val, kDisplay, s.display);
         else if (key == "graphics.fps_cap") ok = parseEnum(val, kFps, s.fpsCap);
         else if (key == "graphics.show_fps") ok = parseBool(val, s.showFps);

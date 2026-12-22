@@ -63,6 +63,11 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (!oneOf(v, {"easy", "medium", "pro"})) return "unknown --ai '" + v + "'";
             o.ai = v;
+        } else if (a == "--lang") {
+            if (!value(v)) return "--lang needs a value";
+            v = lower(v);
+            if (!oneOf(v, {"en", "zh"})) return "unknown --lang '" + v + "'";
+            o.lang = v;
         } else if (a == "--quality") {
             if (!value(v)) return "--quality needs a value";
             v = lower(v);

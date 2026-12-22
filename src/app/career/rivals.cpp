@@ -44,18 +44,18 @@ const std::array<Rival, kRivals>& rivals() {
 }
 
 const char* stageName(int stage) {
-    static constexpr const char* kNames[kStages] = {"Back Room", "City League", "National Tour", "The Masters"};
-    return kNames[std::clamp(stage, 0, kStages - 1)];
+    static constexpr text::Key kNames[kStages] = {"Back Room", "City League", "National Tour", "The Masters"};
+    return text::tr(kNames[std::clamp(stage, 0, kStages - 1)]);
 }
 
 const char* styleName(AIStyle style) {
     switch (style) {
-        case AIStyle::Balanced:       return "All-rounder";
-        case AIStyle::Attacker:       return "Attacker";
-        case AIStyle::SafetyPlayer:   return "Safety player";
-        case AIStyle::BigBreaker:     return "Big breaker";
-        case AIStyle::PositionPlayer: return "Position player";
-        case AIStyle::Gambler:        return "Gambler";
+        case AIStyle::Balanced:       return text::tr("All-rounder");
+        case AIStyle::Attacker:       return text::tr("Attacker");
+        case AIStyle::SafetyPlayer:   return text::tr("Safety player");
+        case AIStyle::BigBreaker:     return text::tr("Big breaker");
+        case AIStyle::PositionPlayer: return text::tr("Position player");
+        case AIStyle::Gambler:        return text::tr("Gambler");
     }
     return "";
 }
@@ -69,7 +69,6 @@ MatchConfig matchFor(int rival, uint64_t seed) {
     c.pockets = r.pockets;
     c.bestOfFrames = r.bestOf;
     c.rngSeed = seed;
-    c.playerNames = {"You", r.name};
     return c;
 }
 

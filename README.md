@@ -109,6 +109,7 @@ ctest --test-dir build-win -C Release --output-on-failure
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--overlay pause|controls]
         [--pockets pro|club|standard] [--table-style classic|xframe] [--seed N]
+        [--lang en|zh]
 ```
 Every match gets its own racks; `--seed N` repeats one.
 
@@ -125,5 +126,15 @@ and exits non-zero on any failure.
 
 See `PROJECT.md` for milestones and interface contracts, and `TEST_INFRA.md` for the test plan.
 
-The interface uses Bowlby One, Rubik and a few characters of Noto Sans SC, all under the SIL Open Font License 1.1. The fonts and
+The interface uses Bowlby One, Rubik, Douyin Sans and Noto Sans SC, all under the SIL Open Font License 1.1. The fonts and
 their licences are in `assets/fonts`; `scripts/embed_fonts.sh` builds them into the executable.
+
+## Languages
+
+English and Simplified Chinese, switched on the home screen or in the pause menu. The first start follows the system;
+`--lang en|zh` overrides it for one run. All the text is one table, `src/app/text/strings.hpp`:
+
+- A screen names its text by the English (`tr("Resume")`); a label missing from the table does not compile.
+- After changing any Chinese, run `scripts/subset_fonts.py` (it cuts the fonts down to the characters used; its first
+  lines say where to get the full fonts), `scripts/embed_fonts.sh` and `scripts/check_chinese_text.py --write`.
+- `docs/chinese_text.md` lists the two languages side by side for a Chinese reader to check.

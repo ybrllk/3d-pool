@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/snooker_rules.hpp"
 #include "core/table_geometry.hpp"
@@ -7,7 +8,6 @@
 
 #include <array>
 #include <memory>
-#include <string>
 #include <vector>
 
 namespace snooker {
@@ -16,7 +16,7 @@ struct FoulRecord {
     bool occurred = false;
     int penaltyPoints = 0; // Snooker only; pool fouls award ball in hand
     int offender = -1;
-    std::string reason;
+    FoulCause cause{};
     bool replayAvailable = false;   // Snooker foul & a miss: the non-offender may restore and replay
     bool freeBallAvailable = false; // Snooker: the incoming player is snookered after the foul
 };
@@ -45,7 +45,7 @@ struct RulesState {
     std::array<int, 2> scores = {0, 0}; // Snooker points; pool: balls legally potted
     FoulRecord lastFoul{};
     int frameWinner = -1;
-    std::string statusBanner;
+    Notice notice{};
 
     // Pool (Heyball + 9-Ball)
     bool isBreakShot = true;
@@ -135,8 +135,8 @@ public:
     // Ball touching the cue ball that must not be disturbed (snooker push-shot rule), or -1.
     virtual int touchingBallId(const RulesState&) const { return -1; }
 
-    // Short "ball on" label for the HUD, e.g. "Solids", "Lowest: 3", "Red".
-    virtual std::string ballOnLabel(const RulesState& rules, const TableState& table) const = 0;
+    // What the player at the table has to hit, for the HUD.
+    virtual BallOn ballOn(const RulesState& rules, const TableState& table) const = 0;
 
     // Pool modes open with a power break at the rack; snooker opens with a soft break-off.
     virtual bool usesPowerBreak() const { return true; }
@@ -172,7 +172,7 @@ void returnCueBallForPlacement(const TableGeometry& geom, TableState& table, boo
 
 // Hands ball in hand to the opponent of the offender and records the foul.
 void awardBallInHand(const TableGeometry& geom, RulesState& rules, TableState& table,
-                     const std::string& reason, bool kitchenOnly);
+                     FoulCause cause, bool kitchenOnly);
 
 } // namespace pool
 

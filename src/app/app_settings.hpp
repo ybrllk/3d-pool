@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/text/language.hpp"
 #include "core/ruleset_types.hpp"
 
 #include <cstdint>
@@ -55,6 +56,7 @@ constexpr const char* qualityName(GraphicsQuality q) {
 }
 
 struct AppSettings {
+    text::LanguageChoice language = text::LanguageChoice::System; // Until the player picks one
     // Graphics
     GraphicsQuality quality = GraphicsQuality::High;
     DisplayMode display = DisplayMode::Windowed;

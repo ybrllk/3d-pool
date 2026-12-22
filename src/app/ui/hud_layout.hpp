@@ -3,6 +3,7 @@
 // Raylib/ImGui-free pieces of the match HUD, so the unit tests cover them.
 
 #include "app/ui/home_model.hpp"
+#include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
@@ -11,9 +12,8 @@
 namespace snooker::ui {
 
 // The line under the score bar: "Chinese 8-Ball · Best of 3 · Open table".
-// ballOn is the ruleset's label ("Break", "Open table", "Solids", "Lowest: 3", "Red", "-").
 // A match played to points says "First to 30" instead.
-std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn, int target = 0);
+std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const BallOn& ballOn, int target = 0);
 
 // Snooker's second line: "Break 12 · 135 remaining".
 std::string snookerLine(int currentBreak, int pointsRemaining);
@@ -79,13 +79,11 @@ std::string weakBreakReason(int crossings);
 // What a foul cost: "1 point to Player 2".
 std::string foulPointsText(int points, const std::string& to);
 
-// Snooker's ball on, from the ruleset's label.
-enum class BallOnDisc { None, One, AnyColour, FreeBall };
-struct SnookerBallOn {
-    BallOnDisc kind = BallOnDisc::None;
-    BallColor color = BallColor::Red;
-};
-SnookerBallOn snookerBallOn(const std::string& ballOn);
+// "Player 1 wins the rack", at the end of one.
+enum class WonWhat { Rack, Frame, Match };
+std::string winnerText(const std::string& who, WonWhat what, bool onFoulPoint = false);
+// Once the table is decided in Chinese 8-ball: "You are on solids".
+std::string groupAssignedText(const std::string& name, bool solids);
 
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.

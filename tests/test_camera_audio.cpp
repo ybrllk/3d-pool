@@ -16,7 +16,6 @@
 #include "app/settings_io.hpp"
 #include "app/user_files.hpp"
 #include "app/ui/toast_queue.hpp"
-#include "app/ui/banner_text.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/window_policy.hpp"
@@ -1019,28 +1018,6 @@ TEST_CASE("Toasts fade in, expire and never stack duplicates", "[ui]") {
     CHECK(q.toasts().size() == ui::ToastQueue::kMaxVisible);
 }
 
-TEST_CASE("HUD banner drops stale placement hints and uses player names", "[ui]") {
-    using snooker::ui::presentBanner;
-    const std::array<std::string, 2> generic{"Player 1", "Player 2"};
-    const std::array<std::string, 2> vsAi{"You", "AI Pro"};
-    const std::string brk = "Player 1 to break - place the cue ball behind the head string";
-    CHECK(presentBanner(brk, true, 0, generic) == brk);        // Still placing: keep the instruction
-    CHECK(presentBanner(brk, false, 0, generic) == "Player 1 to break");
-    CHECK(presentBanner(brk, false, 0, vsAi) == "You to break");
-    CHECK(presentBanner("Scratch - Player 2 has ball in hand", false, 1, vsAi) == "Scratch - AI Pro to shoot");
-    CHECK(presentBanner("Foul - Player 2 has ball in hand behind the head string", false, 1, generic) ==
-          "Foul - Player 2 to shoot");
-    CHECK(presentBanner("Place cue ball in the D to break off", false, 1, generic) == "Player 2 to break off");
-    CHECK(presentBanner("Colors Clearance Drill - Place cue ball in D (Yellow on)", false, 0, generic) ==
-          "Colors Clearance Drill - Yellow on");
-    CHECK(presentBanner("Solo Practice - Place cue ball in the D", false, 0, generic) == "Solo Practice");
-    CHECK(presentBanner("SCORES TIED - Re-Spotted Black! Place cue ball in D", false, 0, generic) ==
-          "SCORES TIED - Re-Spotted Black!");
-    CHECK(presentBanner("Player 1's turn - Red on", false, 0, vsAi) == "Your turn - Red on");
-    CHECK(presentBanner("Player 2 to shoot - lowest ball is the 3", false, 1, {"", ""}) ==
-          "Player 2 to shoot - lowest ball is the 3");
-}
-
 TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") {
     struct Size {
         float w, h;
@@ -1188,9 +1165,9 @@ TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a sc
 }
 
 TEST_CASE("Match HUD: Chinese 9-ball words", "[ui][chinese9]") {
-    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::VsAI, 3, "Lowest: 3", 30) ==
+    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::VsAI, 3, BallOn{BallOnKind::Lowest, 3}, 30) ==
           "Chinese 9-Ball  ·  First to 30  ·  On the 3");
-    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::FreePractice, 1, "Break") ==
+    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::FreePractice, 1, BallOn{BallOnKind::Break}) ==
           "Chinese 9-Ball  ·  Practice  ·  Break");
     CHECK(ui::pillScore(GameRulesetType::ChineseNineBall, PlayMode::VsAI, 17, 2) == 17);
     CHECK(ui::foulCountTag(0).empty());
@@ -1236,26 +1213,20 @@ TEST_CASE("Match HUD: the score bar is centred and clear of the menu button", "[
     CHECK(ui::pillScore(GameRulesetType::Snooker, PlayMode::VsAI, 47, 1) == 47);
     CHECK(ui::pillScore(GameRulesetType::NineBall, PlayMode::FreePractice, 4, 0) == 4);
 
-    using ui::BallOnDisc;
-    CHECK(ui::snookerBallOn("Red").kind == BallOnDisc::One);
-    CHECK(ui::snookerBallOn("Pink").color == BallColor::Pink);
-    CHECK(ui::snookerBallOn("Colour").kind == BallOnDisc::AnyColour);
-    CHECK(ui::snookerBallOn("Free ball").kind == BallOnDisc::FreeBall);
-    CHECK(ui::snookerBallOn("-").kind == BallOnDisc::None);
 }
 
 TEST_CASE("Match HUD: match line, frame pips and the stroke hint", "[ui]") {
     using namespace snooker::ui;
-    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, "Open table") ==
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, BallOn{BallOnKind::OpenTable}) ==
           "Chinese 8-Ball  ·  Best of 3  ·  Open table");
-    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "Chinese 8-Ball  ·  Best of 3  ·  Break");
-    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 1, "Solids") ==
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, BallOn{BallOnKind::Break}) == "Chinese 8-Ball  ·  Best of 3  ·  Break");
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 1, BallOn{BallOnKind::Solids}) ==
           "Chinese 8-Ball  ·  Single frame  ·  On solids");
-    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 5, "Lowest: 3") ==
+    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 5, BallOn{BallOnKind::Lowest, 3}) ==
           "9-Ball  ·  Best of 5  ·  On the 3");
-    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, "Red") == "Snooker  ·  Practice  ·  On red");
-    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::VsAI, 3, "Free ball") == "Snooker  ·  Best of 3  ·  Free ball");
-    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 3, "-") == "9-Ball  ·  Best of 3");
+    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, BallOn{BallOnKind::Colour, static_cast<int>(BallColor::Red)}) == "Snooker  ·  Practice  ·  On red");
+    CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::VsAI, 3, BallOn{BallOnKind::FreeBall}) == "Snooker  ·  Best of 3  ·  Free ball");
+    CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 3, BallOn{}) == "9-Ball  ·  Best of 3");
     CHECK(snookerLine(12, 135) == "Break 12  ·  135 remaining");
 
     // Pips: frames needed to win, filled by frames won
@@ -1397,6 +1368,11 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         LaunchOptions o;
         CHECK(parse({"--mode", "9ball-cn"}, o).empty());
         CHECK(o.mode == "9ball-cn");
+        CHECK(o.lang.empty()); // Settings file, then the system
+        CHECK(parse({"--lang", "ZH"}, o).empty());
+        CHECK(o.lang == "zh");
+        CHECK_FALSE(parse({"--lang", "fr"}, o).empty());
+        CHECK_FALSE(parse({"--lang"}, o).empty());
     }
     {
         LaunchOptions o;

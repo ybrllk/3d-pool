@@ -1,45 +1,35 @@
 #include "app/ui/hud_layout.hpp"
 
+#include "app/text/match_text.hpp"
+#include "app/text/names.hpp"
+#include "app/text/strings.hpp"
+
 #include <algorithm>
-#include <cctype>
-#include <cstdio>
 
 namespace snooker::ui {
 
-namespace {
+using text::tr;
+using text::trf;
 
-std::string ballOnPart(const std::string& ballOn) {
-    if (ballOn.empty() || ballOn == "-") return {};
-    if (ballOn == "Break" || ballOn == "Open table" || ballOn == "Free ball") return ballOn;
-    const std::string lowest = "Lowest: ";
-    if (ballOn.rfind(lowest, 0) == 0) return "On the " + ballOn.substr(lowest.size());
-    std::string on = ballOn; // "Solids" reads as "On solids"
-    on[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(on[0])));
-    return "On " + on;
-}
-
-} // namespace
-
-std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn, int target) {
-    std::string s = rulesetDisplayName(mode);
-    if (play == PlayMode::FreePractice) s += "  ·  Practice";
-    else if (target > 0) s += "  ·  First to " + std::to_string(target);
-    else if (bestOf <= 1) s += "  ·  Single frame";
-    else s += "  ·  Best of " + std::to_string(bestOf);
-    const std::string on = ballOnPart(ballOn);
+std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const BallOn& ballOn, int target) {
+    std::string s = text::modeName(mode);
+    s += "  ·  ";
+    if (play == PlayMode::FreePractice) s += tr("Practice");
+    else if (target > 0) s += trf("First to {0}", {std::to_string(target)});
+    else if (bestOf <= 1) s += tr("Single frame");
+    else s += matchLengthText(bestOf);
+    const std::string on = text::ballOnText(ballOn);
     if (!on.empty()) s += "  ·  " + on;
     return s;
 }
 
 std::string snookerLine(int currentBreak, int pointsRemaining) {
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "Break %d  ·  %d remaining", currentBreak, pointsRemaining);
-    return buf;
+    return trf("Break {0}  ·  {1} remaining", {std::to_string(currentBreak), std::to_string(pointsRemaining)});
 }
 
 std::string calledPocketLine(const std::string& pocketName, bool canChange) {
-    std::string s = "8-ball called: " + pocketName;
-    if (canChange) s += "  ·  Q to change";
+    std::string s = trf("8-ball called: {0}", {pocketName});
+    if (canChange) s += std::string("  ·  ") + tr("Q to change");
     return s;
 }
 
@@ -52,9 +42,9 @@ FramePips framePips(PlayMode play, int bestOf, int framesWon) {
 }
 
 std::string strokeHint(bool pushThrough, bool cursorLocked) {
-    std::string s = pushThrough ? "Hold the left button, pull back, push through" : "Hold the left button, pull back, release";
-    if (cursorLocked) s += "  ·  Alt: cursor";
-    s += "  ·  H: controls";
+    std::string s = pushThrough ? tr("Hold the left button, pull back, push through") : tr("Hold the left button, pull back, release");
+    if (cursorLocked) s += std::string("  ·  ") + tr("Alt: cursor");
+    s += std::string("  ·  ") + tr("H: controls");
     return s;
 }
 
@@ -126,48 +116,48 @@ int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon) {
     return mode == GameRulesetType::Snooker || mode == GameRulesetType::ChineseNineBall || play == PlayMode::FreePractice ? points : framesWon;
 }
 
-std::string foulCountTag(int fouls) { return fouls > 0 ? std::to_string(fouls) + " OF 3 FOULS" : ""; }
+std::string foulCountTag(int fouls) { return fouls > 0 ? trf("{0} OF 3 FOULS", {std::to_string(fouls)}) : ""; }
 
 RackResultText rackResultText(RackResult r) {
     switch (r) {
-        case RackResult::BigGold: return {"大金", "Big Gold"};
-        case RackResult::SmallGold: return {"小金", "Small Gold"};
-        case RackResult::Win: return {"普胜", "Win"};
-        case RackResult::ThreeFouls: return {nullptr, "Three fouls"};
-        case RackResult::Conceded: return {nullptr, "Conceded"};
+        case RackResult::BigGold: return {text::kRackHanzi[0], tr("rack|Big Gold")};
+        case RackResult::SmallGold: return {text::kRackHanzi[1], tr("rack|Small Gold")};
+        case RackResult::Win: return {text::kRackHanzi[2], tr("rack|Win")};
+        case RackResult::ThreeFouls: return {nullptr, tr("rack|Three fouls")};
+        case RackResult::Conceded: return {nullptr, tr("rack|Conceded")};
         case RackResult::None: break;
     }
     return {};
 }
 
 std::string breakChoiceLabel(BreakChoice c, const std::string& breaker) {
-    const std::string s = breaker == "You" ? "" : "s"; // "You play on", "Player 1 plays on"
     switch (c) {
-        case BreakChoice::Play: return "I play on";
-        case BreakChoice::MakeBreakerPlay: return breaker + " play" + s + " on";
-        case BreakChoice::Rebreak: return "I break again";
-        case BreakChoice::MakeBreakerRebreak: return breaker + " break" + s + " again";
+        case BreakChoice::Play: return tr("I play on");
+        case BreakChoice::MakeBreakerPlay: return trf("{0} plays on", {breaker});
+        case BreakChoice::Rebreak: return tr("I break again");
+        case BreakChoice::MakeBreakerRebreak: return trf("{0} breaks again", {breaker});
     }
     return {};
 }
 
 std::string weakBreakReason(int crossings) {
-    return (crossings > 0 ? "Only " + std::to_string(crossings) : std::string("None")) + " of the 3 needed.";
+    return crossings > 0 ? trf("Only {0} of the 3 needed.", {std::to_string(crossings)}) : tr("None of the 3 needed.");
 }
 
 std::string foulPointsText(int points, const std::string& to) {
     std::string name = to;
     if (name == "You") name = "you";
-    return std::to_string(points) + (points == 1 ? " point to " : " points to ") + name;
+    return points == 1 ? trf("1 point to {0}", {name}) : trf("{0} points to {1}", {std::to_string(points), name});
 }
 
-SnookerBallOn snookerBallOn(const std::string& ballOn) {
-    if (ballOn == "Free ball") return {BallOnDisc::FreeBall, BallColor::Red};
-    if (ballOn == "Colour") return {BallOnDisc::AnyColour, BallColor::Red};
-    for (const BallColor c : {BallColor::Red, BallColor::Yellow, BallColor::Green, BallColor::Brown, BallColor::Blue,
-                              BallColor::Pink, BallColor::Black})
-        if (ballOn == ballColorName(c)) return {BallOnDisc::One, c};
-    return {};
+std::string winnerText(const std::string& who, WonWhat what, bool onFoulPoint) {
+    if (what == WonWhat::Frame) return trf("{0} wins the frame", {who});
+    if (what == WonWhat::Rack) return onFoulPoint ? trf("{0} wins the rack on a foul point", {who}) : trf("{0} wins the rack", {who});
+    return onFoulPoint ? trf("{0} wins the match on a foul point", {who}) : trf("{0} wins the match", {who});
+}
+
+std::string groupAssignedText(const std::string& name, bool solids) {
+    return solids ? trf("{0} is on solids", {name}) : trf("{0} is on stripes", {name});
 }
 
 } // namespace snooker::ui

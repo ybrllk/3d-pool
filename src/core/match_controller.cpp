@@ -82,7 +82,7 @@ void MatchController::concedeFrame() {
     // Only a human can concede, whoever is at the table
     const int loser = config_.playMode == PlayMode::VsAI ? 1 - kAIPlayer : rules_.activePlayer;
     ruleset_->applyConcede(rules_, table_, loser);
-    rules_.statusBanner = config_.playerNames[static_cast<std::size_t>(loser)] + " conceded the frame";
+    rules_.notice = {.id = NoticeId::Conceded, .player = loser};
     afterRulesChange();
 }
 
@@ -254,8 +254,7 @@ void MatchController::afterRulesChange() {
     if (matchWinner_ >= 0) {
         rules_.phase = TurnPhase::MatchOver;
         const auto score = matchScore();
-        rules_.statusBanner = config_.playerNames[static_cast<std::size_t>(matchWinner_)] + " wins the match " +
-                              std::to_string(score[0]) + "-" + std::to_string(score[1]);
+        rules_.notice = {.id = NoticeId::MatchWon, .player = matchWinner_, .a = score[0], .b = score[1]};
     }
     aiTimer_ = 0.0;
     resetShotClock();
@@ -297,7 +296,7 @@ bool MatchController::canDeclarePushOut() const {
 bool MatchController::declarePushOut() {
     if (!canDeclarePushOut()) return false;
     rules_.pushOutDeclared = true;
-    rules_.statusBanner = "Push-out declared - " + config_.playerNames[rules_.activePlayer] + " to shoot";
+    rules_.notice = {.id = NoticeId::PushOutDeclared, .player = rules_.activePlayer};
     return true;
 }
 

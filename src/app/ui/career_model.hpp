@@ -30,7 +30,6 @@ int careerStart(const career::Progress& p);
 int stepRival(int rival, int dir);
 int stepStage(int rival, int dir);
 
-std::string matchLengthText(int bestOf);
 // "3 of 60", "57%" and so on for the figures along the top.
 struct CareerFigures {
     std::string stars, won, bestRun, pots;

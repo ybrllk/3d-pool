@@ -23,16 +23,16 @@ int groupCountBeforeShot(const TableState& table, const ShotTelemetry& tel, Ball
     return n;
 }
 
-} // namespace
-
-const char* HeyballRules::groupName(BallGroup g) {
+BallOn groupOn(BallGroup g) {
     switch (g) {
-        case BallGroup::Solid:  return "Solids";
-        case BallGroup::Stripe: return "Stripes";
-        case BallGroup::Eight:  return "8-Ball";
-        default:                return "Open";
+        case BallGroup::Solid:  return {BallOnKind::Solids};
+        case BallGroup::Stripe: return {BallOnKind::Stripes};
+        case BallGroup::Eight:  return {BallOnKind::Eight};
+        default:                return {BallOnKind::OpenTable};
     }
 }
+
+} // namespace
 
 void HeyballRules::startFrame(RulesState& rules, TableState& table, int breaker, uint64_t seed,
                               bool practice) const {
@@ -49,8 +49,7 @@ void HeyballRules::startFrame(RulesState& rules, TableState& table, int breaker,
     rules.tableOpen = true;
     table = geom_.createHeyballRack(seed);
     rules.phase = TurnPhase::BallInHandBehindHeadString;
-    rules.statusBanner = "Player " + std::to_string(breaker + 1) +
-                         " to break - place the cue ball behind the head string";
+    rules.notice = {.id = NoticeId::ToBreak, .player = breaker};
 }
 
 void HeyballRules::prepareShot(RulesState& rules, const TableState&) const {
@@ -67,9 +66,9 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
     rules.isBreakShot = false;
     rules.lastFoul = FoulRecord{};
 
-    std::string foulReason;
-    auto foul = [&](const std::string& reason) {
-        if (foulReason.empty()) foulReason = reason;
+    FoulCause cause;
+    auto foul = [&](FoulCode code, int arg = 0) {
+        if (!cause.any()) cause = {code, arg};
     };
 
     bool eightPotted = false;
@@ -85,12 +84,12 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
     const bool groupsAssigned = !rules.tableOpen && myGroup != BallGroup::Cue;
     const int myGroupBefore = groupsAssigned ? groupCountBeforeShot(table, tel, myGroup) : -1;
 
-    if (tel.cueBallPocketed) foul("Scratch - cue ball potted");
-    if (tel.ballOffTable) foul("Ball jumped off the table");
+    if (tel.cueBallPocketed) foul(FoulCode::CueBallPotted);
+    if (tel.ballOffTable) foul(FoulCode::BallOffTable);
 
     const int first = tel.firstHitBallId;
     if (first < 0) {
-        foul("No ball contacted");
+        foul(FoulCode::NoBallHit);
     } else if (!breakShot) {
         const BallState& fb = table.balls[first];
         bool legalFirst = false;
@@ -102,8 +101,7 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
             legalFirst = (fb.group == BallGroup::Eight);
         }
         if (!legalFirst) {
-            foul(std::string("Wrong ball first (") +
-                 (fb.group == BallGroup::Eight ? "8-ball" : groupName(fb.group)) + ")");
+            foul(FoulCode::WrongGroupFirst, static_cast<int>(fb.group));
         }
         // Only a legal pot excuses the rail requirement: own group (or any group ball on an open
         // table), or the 8 once the group is cleared. An opponent ball or an early 8 does not.
@@ -112,7 +110,7 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
             if (!groupsAssigned || table.balls[id].group == myGroup) legalPot = true;
         }
         if (!legalPot && !tel.cushionHitAfterFirstContact) {
-            foul("No rail after contact");
+            foul(FoulCode::NoRail);
         }
     }
 
@@ -120,7 +118,7 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
         const int rails = pool::countBits(tel.objectBallsHitRailMask);
         const bool anyPot = eightPotted || !pottedGroupBalls.empty();
         if (!anyPot && rails < 4) {
-            foul("Illegal break - fewer than 4 balls reached a rail");
+            foul(FoulCode::BreakTooFewRails);
         }
     }
 
@@ -137,32 +135,31 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
         int eightPocket = -1;
         for (const auto& b : table.balls)
             if (b.group == BallGroup::Eight) eightPocket = b.pocketIndex;
-        const bool onTheEight = foulReason.empty() && groupsAssigned && myGroupBefore == 0;
+        const bool onTheEight = !cause.any() && groupsAssigned && myGroupBefore == 0;
         const bool rightPocket = called >= 0 && eightPocket == called;
         const bool legalWin = onTheEight && rightPocket;
         rules.frameWinner = legalWin ? striker : opponent;
         rules.phase = TurnPhase::FrameOver;
-        if (!foulReason.empty()) {
-            rules.lastFoul = {true, 0, striker, foulReason};
+        if (cause.any()) {
+            rules.lastFoul = {true, 0, striker, cause};
         }
-        std::string how;
-        if (!foulReason.empty()) how = "on a foul";
-        else if (!onTheEight) how = "early";
-        else if (called < 0) how = "without a called pocket";
-        else how = "in the wrong pocket";
-        rules.statusBanner = legalWin
-                                 ? "8-ball potted - Player " + std::to_string(striker + 1) +
-                                       " wins the rack!"
-                                 : "8-ball potted " + how + " - Player " +
-                                       std::to_string(opponent + 1) + " wins the rack";
+        if (legalWin) {
+            rules.notice = {.id = NoticeId::EightWins, .player = striker};
+            return;
+        }
+        const EightLoss how = cause.any()   ? EightLoss::OnFoul
+                              : !onTheEight ? EightLoss::Early
+                              : called < 0  ? EightLoss::NotCalled
+                                            : EightLoss::WrongPocket;
+        rules.notice = {.id = NoticeId::EightLoses, .player = opponent, .a = static_cast<int>(how)};
         return;
     }
 
     // --- Fouls -------------------------------------------------------------------------
-    if (!foulReason.empty()) {
+    if (cause.any()) {
         // Kitchen ball in hand after any break foul; anywhere otherwise.
         const bool kitchen = breakShot; // Every break foul: ball in hand behind the head string
-        pool::awardBallInHand(geom_, rules, table, foulReason, kitchen);
+        pool::awardBallInHand(geom_, rules, table, cause, kitchen);
         return;
     }
 
@@ -193,20 +190,18 @@ void HeyballRules::evaluateShot(RulesState& rules, TableState& table,
 
     if (ownPots > 0) {
         rules.phase = TurnPhase::Aiming;
-        rules.statusBanner = "Player " + std::to_string(striker + 1) + " continues" +
-                             (rules.tableOpen ? " - table open"
-                                              : std::string(" on ") + groupName(ownNow));
+        rules.notice = {.id = NoticeId::Continues, .player = striker, .on = rules.tableOpen ? BallOn{BallOnKind::OpenTable} : groupOn(ownNow)};
     } else {
         rules.activePlayer = opponent;
         rules.phase = TurnPhase::Aiming;
-        rules.statusBanner = "Player " + std::to_string(opponent + 1) + " to shoot";
+        rules.notice = {.id = NoticeId::ToShoot, .player = opponent};
     }
 }
 
 void HeyballRules::applyTimeFoul(RulesState& rules, TableState& table) const {
     // No shot was played: an unbroken rack stays unbroken, so the incoming player breaks from
     // the kitchen; otherwise ball in hand anywhere.
-    pool::awardBallInHand(geom_, rules, table, "Shot clock expired", rules.isBreakShot);
+    pool::awardBallInHand(geom_, rules, table, {FoulCode::ClockExpired}, rules.isBreakShot);
 }
 
 std::vector<int> HeyballRules::legalTargets(const RulesState& rules, const TableState& table) const {
@@ -236,12 +231,12 @@ bool HeyballRules::needsCalledPocket(const RulesState& rules, const TableState& 
     return pool::countOnTable(table, g) == 0;
 }
 
-std::string HeyballRules::ballOnLabel(const RulesState& rules, const TableState& table) const {
-    if (rules.isBreakShot) return "Break";
+BallOn HeyballRules::ballOn(const RulesState& rules, const TableState& table) const {
+    if (rules.isBreakShot) return {BallOnKind::Break};
     const BallGroup g = rules.playerGroup[rules.activePlayer];
-    if (rules.tableOpen || g == BallGroup::Cue) return "Open table";
-    if (pool::countOnTable(table, g) == 0) return "8-ball";
-    return groupName(g);
+    if (rules.tableOpen || g == BallGroup::Cue) return {BallOnKind::OpenTable};
+    if (pool::countOnTable(table, g) == 0) return {BallOnKind::Eight};
+    return groupOn(g);
 }
 
 } // namespace snooker

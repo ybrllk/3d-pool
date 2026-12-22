@@ -28,7 +28,7 @@ public:
     void applyPushOutChoice(RulesState& rules, TableState& table, bool playFromHere) const override;
     bool canDeclarePushOut(const RulesState& rules) const override;
     std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const override;
-    std::string ballOnLabel(const RulesState& rules, const TableState& table) const override;
+    BallOn ballOn(const RulesState& rules, const TableState& table) const override;
 
     static int lowestBallId(const TableState& table);
 
@@ -36,7 +36,7 @@ private:
     const TableGeometry& geom_;
 
     int nineBallId(const TableState& table) const;
-    void registerFoul(RulesState& rules, TableState& table, const std::string& reason,
+    void registerFoul(RulesState& rules, TableState& table, FoulCause cause,
                       bool kitchenOnly = false) const;
 };
 

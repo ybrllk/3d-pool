@@ -64,8 +64,11 @@ add_library(pool_app_logic STATIC
     src/app/window_policy.cpp
     src/app/perf_stats.cpp
     src/app/ball_trails.cpp
+    src/app/text/language.cpp
+    src/app/text/strings.cpp
+    src/app/text/match_text.cpp
+    src/app/text/names.cpp
     src/app/ui/toast_queue.cpp
-    src/app/ui/banner_text.cpp
     src/app/ui/hud_layout.cpp
     src/app/ui/home_model.cpp
     src/app/career/rivals.cpp
@@ -180,6 +183,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_camera_audio.cpp
+        tests/test_text.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)
@@ -190,6 +194,7 @@ if(SNOOKER_BUILD_TESTS)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND)
         add_test(NAME branding_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_branding.py)
+        add_test(NAME chinese_text_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_chinese_text.py)
     endif()
 endif()
 

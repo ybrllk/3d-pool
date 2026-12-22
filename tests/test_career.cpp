@@ -314,9 +314,9 @@ TEST_CASE("Career ladder: twenty rivals, each stronger than the last", "[career]
     std::set<AIStyle> stylesByStage[career::kStages];
     for (int i = 0; i < career::kRivals; ++i) {
         const auto& r = list[static_cast<std::size_t>(i)];
-        CAPTURE(i, r.name);
-        CHECK(names.insert(r.name).second);
-        CHECK(std::string(r.intro).size() <= 60);
+        CAPTURE(i, text::tr(r.name));
+        CHECK(names.insert(text::tr(r.name)).second);
+        CHECK(std::string(text::tr(r.intro)).size() <= 60);
         CHECK(r.bestOf % 2 == 1);
         if (i > 0) {
             CHECK(r.skill > list[static_cast<std::size_t>(i - 1)].skill);
@@ -341,7 +341,7 @@ TEST_CASE("Career match: the rival plays with their own skill and style", "[care
     mc.startMatch(career::matchFor(17, 5)); // The Locksmith
     CHECK(mc.config().playMode == PlayMode::VsAI);
     CHECK(mc.config().ruleset == GameRulesetType::NineBall);
-    CHECK(mc.config().playerNames[1] == "The Locksmith");
+    CHECK(std::string(text::tr(career::rivals()[17].name)) == "The Locksmith");
     CHECK(mc.framesToWin() == 3);
     CHECK(mc.ai().profile().minPotChance > 0.0);
     mc.startMatch(MatchConfig{}); // An ordinary match is not affected afterwards

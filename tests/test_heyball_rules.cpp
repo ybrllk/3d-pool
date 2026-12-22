@@ -191,7 +191,8 @@ TEST_CASE("Heyball 8 in a pocket other than the called one loses the rack",
     REQUIRE(f.state.phase == TurnPhase::FrameOver);
     REQUIRE(f.state.frameWinner == 1);
     REQUIRE_FALSE(f.state.lastFoul.occurred); // Not a foul: the rack is simply lost
-    REQUIRE(f.state.statusBanner.find("wrong pocket") != std::string::npos);
+    REQUIRE(f.state.notice.id == NoticeId::EightLoses);
+    REQUIRE(f.state.notice.a == static_cast<int>(EightLoss::WrongPocket));
 }
 
 TEST_CASE("Heyball scratch with the 8 in the called pocket still loses",

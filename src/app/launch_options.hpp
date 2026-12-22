@@ -11,6 +11,7 @@ struct LaunchOptions {
     std::string table = "9ft";      // 9ft | 12ft (snooker)
     std::string play = "2p";        // 2p | ai | practice
     std::string ai = "medium";      // easy | medium | pro
+    std::string lang;               // en | zh (empty: settings file, then the system)
     std::string quality;            // low | medium | high | ultra (empty: settings file)
     std::string view;               // 0..3 | hero | cue | orbit | overhead | pocket | legs | side_elevated
     int width = 1280;

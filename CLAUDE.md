@@ -19,6 +19,7 @@ Tournament-grade 3D billiards, public name "Black Eight" (working title). Chines
 - Physics: swept TOI CCD; never add per-frame allocations in the solver (`ShotTelemetry::reset()` is zero-realloc).
 - Rules go behind `IRuleset` (`ruleset.hpp`); `match_controller` must not special-case a mode.
 - Player-visible text never names a real maker, federation or competitor. The name is in `src/app/branding.hpp`; ctest `branding_check` enforces it. `JoyQ8` / `Heyball` are internal identifiers only.
+- `src/core/` never writes sentences: rules report data (`messages.hpp`) and `src/app/text/` words it. Every label goes through `tr`/`trf` with English and Chinese in `strings.hpp`; ctest `chinese_text_check` enforces it (README, "Languages", says what to re-run).
 - Every behavior change needs a Catch2 test in the same change. Never skip or weaken a test to get green.
 - Keep MSVC `/W4` and GCC `-Wall -Wextra -Wpedantic` clean. MSVC uses a static CRT across all targets.
 

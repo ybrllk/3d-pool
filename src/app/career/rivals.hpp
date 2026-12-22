@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/text/strings.hpp"
 #include "core/match_controller.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -13,8 +14,8 @@ inline constexpr int kRivals = kStages * kRivalsPerStage;
 
 // One rung of the career ladder. All names are made up.
 struct Rival {
-    const char* name;
-    const char* intro; // One line for the match screen
+    text::Key name;
+    text::Key intro; // One line for the match screen
     AIStyle style;
     double skill; // Strength: 0 Easy, 0.5 Medium, 1 Pro
     GameRulesetType game;

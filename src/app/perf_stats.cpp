@@ -1,5 +1,7 @@
 #include "app/perf_stats.hpp"
 
+#include "app/text/strings.hpp"
+
 #include <algorithm>
 
 namespace snooker::app {
@@ -60,9 +62,9 @@ Bottleneck classify(const PerfSummary& s, bool frameLimited) {
 
 const char* bottleneckLabel(Bottleneck b) {
     switch (b) {
-        case Bottleneck::Gpu: return "GPU-bound";
-        case Bottleneck::Cpu: return "CPU-bound";
-        case Bottleneck::VSync: return "Waiting for VSync / FPS cap";
+        case Bottleneck::Gpu: return text::tr("GPU-bound");
+        case Bottleneck::Cpu: return text::tr("CPU-bound");
+        case Bottleneck::VSync: return text::tr("Waiting for VSync / FPS cap");
         case Bottleneck::None: break;
     }
     return "-";

@@ -1,5 +1,7 @@
 #include "app/input/aim_helper.hpp"
 
+#include "app/text/strings.hpp"
+
 #include <cmath>
 #include <limits>
 
@@ -92,7 +94,7 @@ int nearestPocket(const TableGeometry& geom, Vec2 pos) {
 }
 
 std::string pocketNameFacing(const TableGeometry& geom, int pocket, Vec2 far) {
-    if (pocket < 0 || pocket >= static_cast<int>(geom.pockets().size())) return "No pocket";
+    if (pocket < 0 || pocket >= static_cast<int>(geom.pockets().size())) return text::tr("No pocket");
     const auto& p = geom.pockets()[static_cast<std::size_t>(pocket)];
     // Snap to the nearest table axis so every pocket gets its own name from any view angle.
     Vec2 f{0.0, -1.0};
@@ -102,10 +104,11 @@ std::string pocketNameFacing(const TableGeometry& geom, int pocket, Vec2 far) {
     const double along = p.mouthCenter.x * f.x + p.mouthCenter.z * f.z;
     const double across = p.mouthCenter.x * right.x + p.mouthCenter.z * right.z;
     if (!p.isCorner) {
-        if (std::abs(across) >= std::abs(along)) return across < 0.0 ? "Left side" : "Right side";
-        return along > 0.0 ? "Far side" : "Near side";
+        if (std::abs(across) >= std::abs(along)) return across < 0.0 ? text::tr("Left side") : text::tr("Right side");
+        return along > 0.0 ? text::tr("Far side") : text::tr("Near side");
     }
-    return std::string(along > 0.0 ? "Far-" : "Near-") + (across < 0.0 ? "left" : "right") + " corner";
+    if (along > 0.0) return across < 0.0 ? text::tr("Far-left corner") : text::tr("Far-right corner");
+    return across < 0.0 ? text::tr("Near-left corner") : text::tr("Near-right corner");
 }
 
 double drawnTipHeight(double ballRadius, double tipOffsetY, double elevationDeg) {

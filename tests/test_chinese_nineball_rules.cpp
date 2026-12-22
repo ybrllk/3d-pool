@@ -82,7 +82,7 @@ TEST_CASE("Chinese 9-ball: the rack and the break box", "[rules][chinese9]") {
     CHECK(r.geom.isBehindHeadString({0.21, 0.8}));
     CHECK_FALSE(r.geom.isBehindHeadString({0.22, 0.8}));
     CHECK(r.rules.legalTargets(r.s, r.t) == std::vector<int>{1});
-    CHECK(r.rules.ballOnLabel(r.s, r.t) == "Break");
+    CHECK(r.rules.ballOn(r.s, r.t) == BallOn{BallOnKind::Break});
     CHECK_FALSE(r.rules.canDeclarePushOut(r.s));
 }
 

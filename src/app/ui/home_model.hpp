@@ -53,6 +53,8 @@ struct HomeLayout {
 };
 HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles = kHomeOptions);
 
+// "1 frame", "Best of 3".
+std::string matchLengthText(int bestOf);
 // One line under the chosen game's name.
 const char* modeBlurb(GameRulesetType mode);
 

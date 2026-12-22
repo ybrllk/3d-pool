@@ -54,7 +54,12 @@ std::string probeOpenGL33() {
 void showFatalError(const std::string& message) {
     std::fprintf(stderr, "%s: %s\n", brand::kName, message.c_str());
 #ifdef _WIN32
-    MessageBoxA(nullptr, message.c_str(), brand::kName, MB_OK | MB_ICONERROR);
+    const auto wide = [](const char* utf8) {
+        std::wstring w(static_cast<std::size_t>(MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0)), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w.data(), static_cast<int>(w.size()));
+        return w;
+    };
+    MessageBoxW(nullptr, wide(message.c_str()).c_str(), wide(brand::kName).c_str(), MB_OK | MB_ICONERROR);
 #endif
 }
 

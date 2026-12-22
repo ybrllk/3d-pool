@@ -67,6 +67,10 @@ src/app/
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
   ui/imgui_raylib.hpp/.cpp           # [M5] ImGui v1.91.6 backend (fixed lifecycle order, focus, DPI, dual fonts, broadcast theme)
   ui/theme.hpp/.cpp                  # Colours, shared shapes and ImGui style ("Ball colours", chosen by the user 2026-12-22)
+  text/strings.hpp/.cpp              # Every label in English and Chinese; a missing one does not compile
+  text/language.hpp/.cpp             # The language in use, the player's choice and the system's
+  text/match_text.hpp/.cpp           # Words for what the rules report (`core/messages.hpp`: Notice, FoulCause, BallOn)
+  text/names.hpp/.cpp                # Names of modes, pocket sizes, graphics levels and players
   ui/home_model.hpp/.cpp             # Home screen options and layout (Raylib/ImGui-free, tested)
   ui/hud.hpp/.cpp                    # [M5] Minimal responsive Broadcast HUD (3 modes, ball trays, shot clock, replay, fullscreen/mute)
   ui/menus.hpp/.cpp                  # [M5] Mode/AI/Table selector, Push-Out/Foul modals, compact Pause/Settings drawer, Controls cheatsheet
@@ -79,6 +83,7 @@ tests/
   test_heyball_rules.cpp             # [M2] WPA Heyball rules Catch2 tests
   test_nineball_rules.cpp            # [M2] 9-Ball rules Catch2 tests
   test_chinese_nineball_rules.cpp    # Chinese 9-ball rules and points matches
+  test_text.cpp                      # English and Chinese wording: complete, drawable, right in every message
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests
   e2e/                               # [E2E Track] Exclusive E2E test suite (Tiers 1-4 + AI soak + e2e_tests.cmake)
 scripts/
@@ -215,6 +220,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--view <0|1|2|3|hero|cue|orbit|overhead|pocket|legs|side_elevated>`: Camera view/framing preset.
 - `--width <int> --height <int>`: Initial window dimensions (default `1280×760`; E2E tests `1440×900` and `1280×720`).
 - `--screenshot <path.png>`: Render deterministic frames and save PNG screenshot, then exit 0.
+- `--lang <en|zh>`: Language for this run. Automated runs are in English unless told otherwise.
 - `--no-audio`: Do not initialize audio device (for headless CI).
 - `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

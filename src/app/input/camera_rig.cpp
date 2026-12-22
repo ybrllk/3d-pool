@@ -1,5 +1,7 @@
 #include "app/input/camera_rig.hpp"
 
+#include "app/text/strings.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -27,12 +29,12 @@ Vec3 viewUp(double yaw, double pitch) {
 
 const char* cameraModeName(CameraMode m) {
     switch (m) {
-        case CameraMode::CueAim: return "Cue Aim";
-        case CameraMode::FreeOrbit: return "Free Orbit";
-        case CameraMode::TopDown: return "Top-Down";
-        case CameraMode::ShotFollow: return "Shot Follow";
+        case CameraMode::CueAim: return text::tr("Cue Aim");
+        case CameraMode::FreeOrbit: return text::tr("Free Orbit");
+        case CameraMode::TopDown: return text::tr("Top-Down");
+        case CameraMode::ShotFollow: return text::tr("Shot Follow");
     }
-    return "Cue Aim";
+    return text::tr("Cue Aim");
 }
 
 CameraRig::CameraRig() = default;

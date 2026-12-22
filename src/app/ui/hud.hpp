@@ -4,6 +4,7 @@
 #include "app/perf_stats.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/toast_queue.hpp"
+#include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
@@ -47,7 +48,7 @@ struct HudModel {
     int frameNumber = 1;
     int bestOf = 3;
     int target = 0;                  // Points that win the match, 0 when it is best of N
-    std::string ballOn;
+    BallOn ballOn{};
     std::string banner;              // Current rule banner (already faded in/out by the app)
     float bannerAlpha = 1.0f;
     std::string hint;                // Bottom-left control hint

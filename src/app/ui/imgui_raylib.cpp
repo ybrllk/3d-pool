@@ -1,5 +1,8 @@
 #include "app/ui/imgui_raylib.hpp"
 
+#include "app/career/rivals.hpp"
+#include "app/text/strings.hpp"
+#include "app/ui/fonts_charset.hpp"
 #include "app/ui/fonts_data.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/theme.hpp"
@@ -9,6 +12,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace snooker::ui {
 
@@ -52,6 +56,30 @@ ImFont* loadFont(ImGuiIO& io, const unsigned char* data, unsigned int bytes, flo
     cfg.OversampleV = 1;
     return io.Fonts->AddFontFromMemoryCompressedTTF(data, static_cast<int>(bytes), std::round(size), &cfg, ranges);
 }
+
+// The Chinese characters of a few labels, for the fonts drawn too big to hold all of them.
+ImVector<ImWchar> rangesOf(const std::vector<const char*>& labels) {
+    ImFontGlyphRangesBuilder b;
+    for (const char* l : labels) b.AddText(l);
+    for (int c = 0; c < 0x80; ++c) b.UsedChars[c >> 5] &= ~(1u << (c & 31)); // Latin comes from the main font
+    ImVector<ImWchar> out;
+    b.BuildRanges(&out);
+    return out;
+}
+
+// Adds Chinese to the font added last. Chinese fonts leave much more air above and below, so for the same `size`
+// their characters need a larger one (`grow`) to stand as tall as the Latin capitals.
+void addHan(ImGuiIO& io, bool title, float size, float grow, float down, const ImWchar* ranges) {
+    if (ranges[0] == 0) return;
+    ImFontConfig cfg{};
+    cfg.MergeMode = true;
+    cfg.OversampleH = 1; // Hundreds of characters
+    cfg.GlyphOffset.y = std::round(size * down);
+    io.Fonts->AddFontFromMemoryCompressedTTF(title ? fonts::kTitleSC_compressed_data : fonts::kTextSC_compressed_data,
+                                             static_cast<int>(title ? fonts::kTitleSC_compressed_size : fonts::kTextSC_compressed_size),
+                                             std::round(size * grow), &cfg, ranges);
+}
+constexpr float kBodyGrow = 1.22f, kBoldGrow = 1.12f, kTitleGrow = 1.04f, kTitleDown = 0.04f;
 } // namespace
 
 void ImGuiRaylibBackend::init() {
@@ -82,16 +110,32 @@ void ImGuiRaylibBackend::buildFonts() {
     theme::applyStyle(scale_);
     io.Fonts->Clear();
     // Titles and scores only need plain letters and digits, which keeps the big size cheap
-    static const ImWchar kPlain[] = {0x20, 0x7E, 0};
+    static const ImWchar kPlain[] = {0x20, 0x7E, 0xB7, 0xB7, 0}; // The dot joins the two halves of a foreign name in Chinese
     static const ImWchar kBallDigits[] = {'8', '9', 0};
-    static const ImWchar kHanzi[] = {0x5927, 0x5927, 0x5C0F, 0x5C0F, 0x666E, 0x666E, 0x80DC, 0x80DC, 0x91D1, 0x91D1, 0};
+    const bool zh = text::chinese();
+    const auto name = [](text::Key k) { return text::textOf(k.index(), text::Language::Chinese); };
+    std::vector<const char*> big, titles;
+    if (zh) {
+        for (const text::Key k : text::kBigTitles) big.push_back(name(k));
+        titles = big;
+        for (const text::Key k : text::kTitles) titles.push_back(name(k));
+        for (const auto& r : career::rivals()) titles.push_back(name(r.name));
+    }
+    // The ranges have to live until the texture is drawn, below
+    const ImVector<ImWchar> bigRanges = rangesOf(big), titleRanges = rangesOf(titles), button = rangesOf({text::kChineseName}),
+                            results = rangesOf({text::kRackHanzi.begin(), text::kRackHanzi.end()});
     body_ = loadFont(io, fonts::kRubikMedium_compressed_data, fonts::kRubikMedium_compressed_size, 21.0f * scale_);
+    addHan(io, false, 21.0f * scale_, kBodyGrow, 0.0f, zh ? fonts::kHanRanges : button.Data); // The button for it is always there
     bold_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 34.0f * scale_);
+    if (zh) addHan(io, true, 34.0f * scale_, kBoldGrow, 0.0f, fonts::kHanRanges);
     display_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 64.0f * scale_, kPlain);
+    addHan(io, true, 64.0f * scale_, kTitleGrow, kTitleDown, titleRanges.Data);
     displayBig_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 124.0f * scale_, kPlain);
+    addHan(io, true, 124.0f * scale_, kTitleGrow, kTitleDown, bigRanges.Data);
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
-    hanzi_ = loadFont(io, fonts::kHanzi_compressed_data, fonts::kHanzi_compressed_size, 128.0f * scale_, kHanzi);
+    hanzi_ = loadFont(io, fonts::kTitleSC_compressed_data, fonts::kTitleSC_compressed_size, 128.0f * scale_, results.Data);
     fontScale_ = scale_;
+    fontChinese_ = zh;
 
     unsigned char* pixels = nullptr;
     int width = 0, height = 0;
@@ -121,7 +165,7 @@ void ImGuiRaylibBackend::updateInput() {
     scaleSettled_ = scale == scale_ ? scaleSettled_ + static_cast<double>(dt) : 0.0;
     scale_ = scale;
     // Dragging the window edge stretches the old glyphs; new ones are drawn once it stops
-    if (scale_ != fontScale_ && scaleSettled_ > 0.2) buildFonts();
+    if ((scale_ != fontScale_ && scaleSettled_ > 0.2) || text::chinese() != fontChinese_) buildFonts();
     io.FontGlobalScale = scale_ / fontScale_;
 
     io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);

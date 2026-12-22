@@ -190,7 +190,7 @@ TEST_CASE("Career: a ball that gives the rack away counts as a foul, losing a sn
     RulesState r{};
     r.phase = TurnPhase::Aiming;
     CHECK_FALSE(playerSpoiled(GameRulesetType::Heyball, r));
-    r.lastFoul = {true, 0, 1, "Scratch"}; // The rival's
+    r.lastFoul = {true, 0, 1, {FoulCode::CueBallPotted}}; // The rival's
     CHECK_FALSE(playerSpoiled(GameRulesetType::Heyball, r));
     r.lastFoul.offender = 0;
     CHECK(playerSpoiled(GameRulesetType::Heyball, r));
@@ -414,7 +414,7 @@ TEST_CASE("Career screen: moving around the ladder and the result's words", "[ca
     CHECK(ui::resultNews(r) == "City League is open.");
     r = play(5, true);
     CHECK(ui::resultHeadline(r) == "You win");
-    CHECK(ui::resultNews(r) == std::string("Next: ") + rivals()[6].name + ".");
+    CHECK(ui::resultNews(r) == std::string("Next: ") + text::tr(rivals()[6].name) + ".");
     CHECK(ui::resultNews(play(5, true)) == "Beaten again.");
     for (int i = 6; i < kRivals; ++i) r = play(i, true);
     CHECK(ui::resultNews(r) == "You are the champion.");

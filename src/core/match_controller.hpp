@@ -34,7 +34,6 @@ struct MatchConfig {
     bool shotClockEnabled = false;
     double shotClockSeconds = 45.0;
     uint64_t rngSeed = 42;
-    std::array<std::string, 2> playerNames = {"Player 1", "Player 2"};
 };
 
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
@@ -101,7 +100,7 @@ public:
     const ReplayRecorder& replay() const { return replay_; }
     ReplayRecorder& replay() { return replay_; }
     const AIPlayer& ai() const { return ai_; }
-    std::string ballOnLabel() const { return ruleset_->ballOnLabel(rules_, table_); }
+    BallOn ballOn() const { return ruleset_->ballOn(rules_, table_); }
 
     bool isPractice() const { return config_.playMode == PlayMode::FreePractice; }
     bool isAITurn() const;

@@ -8,7 +8,9 @@
 #include "app/input/aim_helper.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/settings_io.hpp"
-#include "app/ui/banner_text.hpp"
+#include "app/text/match_text.hpp"
+#include "app/text/names.hpp"
+#include "app/text/strings.hpp"
 #include "app/user_files.hpp"
 #include "core/ruleset.hpp"
 
@@ -27,6 +29,8 @@ namespace snooker::app {
 namespace {
 
 using pool::isOnTable;
+using text::tr;
+using text::trf;
 
 bool isPlacement(TurnPhase p) {
     return p == TurnPhase::PlaceCueInD || p == TurnPhase::BallInHandBehindHeadString ||
@@ -37,19 +41,10 @@ bool isDecision(TurnPhase p) {
     return p == TurnPhase::FoulDecision || p == TurnPhase::PushOutDecision || p == TurnPhase::BreakDecision;
 }
 
-const char* aiName(AIDifficulty d) {
-    switch (d) {
-        case AIDifficulty::Easy: return "Easy";
-        case AIDifficulty::Medium: return "Medium";
-        case AIDifficulty::Pro: return "Pro";
-    }
-    return "Medium";
-}
-
 const char* groupName(BallGroup g) {
     switch (g) {
-        case BallGroup::Solid: return "SOLIDS";
-        case BallGroup::Stripe: return "STRIPES";
+        case BallGroup::Solid: return tr("SOLIDS");
+        case BallGroup::Stripe: return tr("STRIPES");
         default: return "";
     }
 }
@@ -64,12 +59,17 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     settingsPath_ = settingsFile(opts_.settingsPath, userDataDir());
     if (!automated) settings_ = loadSettingsOrLegacy(settingsPath_, "3d-pool.ini");
     else if (!opts_.settingsPath.empty()) settings_ = loadSettings(settingsPath_); // Asked for by name
+    // Screenshots and tests are in English unless told otherwise, whatever the computer is set to
+    const bool fixed = automated && settings_.language == text::LanguageChoice::System;
+    text::setLanguage(!opts_.lang.empty() ? text::languageOfLocale(opts_.lang)
+                      : fixed             ? text::Language::English
+                                          : text::resolve(settings_.language));
     if (!opts_.careerPath.empty()) careerPath_ = opts_.careerPath;
     else if (!automated) careerPath_ = career::progressFile(userDataDir());
     if (!careerPath_.empty()) {
         bool unreadable = false;
         progress_ = career::loadProgress(careerPath_, &unreadable);
-        if (unreadable) toast("Your career file could not be read. It was kept, and a new career started.", ui::ToastKind::Warning, 8.0);
+        if (unreadable) toast(tr("Your career file could not be read. It was kept, and a new career started."), ui::ToastKind::Warning, 8.0);
     }
     careerChoice_ = ui::careerStart(progress_);
     if (!opts_.quality.empty()) {
@@ -114,8 +114,8 @@ bool GameApp::initWindowAndRenderer() {
     SetConfigFlags(flags);
     SetTraceLogLevel(LOG_WARNING);
     if (const std::string reason = probeOpenGL33(); !reason.empty()) {
-        showFatalError("This PC could not start the game's graphics (OpenGL 3.3).\n\n"
-                       "Updating the graphics driver often fixes this.\n\nDetails: " + reason);
+        showFatalError(std::string(tr("This PC could not start the game's graphics (OpenGL 3.3).")) + "\n\n" +
+                       tr("Updating the graphics driver often fixes this.") + "\n\n" + trf("Details: {0}", {reason}));
         return false;
     }
     InitWindow(opts_.width, opts_.height, brand::kName);
@@ -136,8 +136,8 @@ bool GameApp::initWindowAndRenderer() {
     cam_.setFieldOfView(settings_.fieldOfView);
     startMatch(choice_);
     if (!sceneReady_) {
-        showFatalError("The graphics driver rejected the game's shaders.\n\n"
-                       "Updating the graphics driver often fixes this.");
+        showFatalError(std::string(tr("The graphics driver rejected the game's shaders.")) + "\n\n" +
+                       tr("Updating the graphics driver often fixes this."));
         return false;
     }
 
@@ -179,7 +179,7 @@ void GameApp::applyLooks() {
 
 void GameApp::applyQuality() {
     rebuildScene();
-    toast(std::string("Graphics: ") + qualityName(settings_.quality));
+    toast(trf("Graphics: {0}", {text::graphicsName(settings_.quality)}));
 }
 
 void GameApp::startMatch(const ui::StartChoice& c) {
@@ -193,11 +193,24 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     cfg.rngSeed = matchSeed();
     cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
     cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
-    if (c.play == PlayMode::VsAI) cfg.playerNames = {"You", std::string("AI  ") + aiName(c.ai)};
-    else if (c.play == PlayMode::FreePractice) cfg.playerNames = {"Practice", "-"};
-    else cfg.playerNames = {"Player 1", "Player 2"};
     careerRival_ = -1;
     beginMatch(cfg);
+}
+
+std::array<std::string, 2> GameApp::playerNames() const {
+    const auto& cfg = mc_.config();
+    return text::playerNames(cfg.playMode, cfg.aiDifficulty,
+                             careerRival_ >= 0 ? tr(career::rivals()[static_cast<std::size_t>(careerRival_)].name) : nullptr);
+}
+
+void GameApp::applyLanguage() {
+    if (!newLanguage_) return;
+    text::setLanguage(*newLanguage_);
+    settings_.language = *newLanguage_ == text::Language::Chinese ? text::LanguageChoice::Chinese : text::LanguageChoice::English;
+    newLanguage_.reset();
+    toasts_.clear(); // Worded in the old one
+    settingsDirty_ = true;
+    saveSettingsIfDirty();
 }
 
 uint64_t GameApp::matchSeed() const {
@@ -246,14 +259,14 @@ void GameApp::trackCareer() {
     careerResult_ = ui::CareerResult{outcome, progress_.rivals[static_cast<std::size_t>(careerRival_)], careerRival_};
     if (outcome.unlockedRival >= 0) careerChoice_ = outcome.unlockedRival;
     if (!careerPath_.empty() && !career::saveProgress(progress_, careerPath_))
-        toast("Your career could not be saved", ui::ToastKind::Warning, 6.0);
+        toast(tr("Your career could not be saved"), ui::ToastKind::Warning, 6.0);
 }
 
 void GameApp::saveSettingsIfDirty() {
     if (!settingsDirty_ || opts_.e2eSuite || !opts_.screenshot.empty()) return;
     settings_.display = window_.display();
     if (!saveSettings(settings_, settingsPath_))
-        toast("Your settings could not be saved", ui::ToastKind::Warning, 5.0);
+        toast(tr("Your settings could not be saved"), ui::ToastKind::Warning, 5.0);
     settingsDirty_ = false;
 }
 
@@ -411,9 +424,10 @@ void GameApp::frame(double dt, bool deterministic) {
     updateCursorLock(deterministic);
     if (wa.toggleDisplay) {
         settingsDirty_ = true;
-        toast(window_.display() == DisplayMode::BorderlessFullscreen ? "Borderless fullscreen" : "Windowed");
+        toast(window_.display() == DisplayMode::BorderlessFullscreen ? tr("Borderless fullscreen") : tr("Windowed"));
     }
     syncViewport();
+    applyLanguage();
     gui_.beginFrame();
 
     routeEscapeKey();
@@ -539,18 +553,18 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_C)) {
         cam_.cycleMode();
         showcase_.clear();
-        toast(std::string("Camera: ") + input::cameraModeName(cam_.mode()), ui::ToastKind::Info, 1.5);
+        toast(trf("Camera: {0}", {input::cameraModeName(cam_.mode())}), ui::ToastKind::Info, 1.5);
     }
     if (IsKeyPressed(KEY_TAB)) {
         settings_.aimAssist = static_cast<AimAssistMode>((static_cast<int>(settings_.aimAssist) + 1) % 3);
         settingsDirty_ = true;
-        const char* n[] = {"Aim assist: Full", "Aim assist: Short", "Aim assist: Pro (off)"};
+        const char* n[] = {tr("Aim assist: Full"), tr("Aim assist: Short"), tr("Aim assist: Pro (off)")};
         toast(n[static_cast<int>(settings_.aimAssist)], ui::ToastKind::Info, 1.6);
     }
     if (IsKeyPressed(KEY_M)) {
         settings_.muted = !settings_.muted;
         settingsDirty_ = true;
-        toast(settings_.muted ? "Sound off" : "Sound on", ui::ToastKind::Info, 1.4);
+        toast(settings_.muted ? tr("Sound off") : tr("Sound on"), ui::ToastKind::Info, 1.4);
     }
     if (paused_) return;
     if (IsKeyPressed(KEY_R) && mc_.replay().hasRecording() && mc_.phase() != TurnPhase::Simulating) {
@@ -561,18 +575,17 @@ void GameApp::handleGlobalKeys() {
         }
     }
     if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating) {
-        if (IsKeyPressed(KEY_U) && mc_.undoPracticeShot()) toast("Shot undone", ui::ToastKind::Info, 1.5);
-        if (IsKeyPressed(KEY_T) && mc_.retryPracticeShot()) toast("Retrying the shot", ui::ToastKind::Info, 1.5);
+        if (IsKeyPressed(KEY_U) && mc_.undoPracticeShot()) toast(tr("Shot undone"), ui::ToastKind::Info, 1.5);
+        if (IsKeyPressed(KEY_T) && mc_.retryPracticeShot()) toast(tr("Retrying the shot"), ui::ToastKind::Info, 1.5);
     }
     if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
     if (IsKeyPressed(KEY_P) && mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut())
-        toast("Push-out declared", ui::ToastKind::Warning);
+        toast(tr("Push-out declared"), ui::ToastKind::Warning);
     if (IsKeyPressed(KEY_Q) && humanCanShoot() && mc_.needsCalledPocket()) {
         const bool back = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
         caller_.cycle(back ? -1 : 1);
         mc_.setCalledPocket(caller_.pocket());
-        toast("Called: " + input::pocketNameFacing(mc_.geometry(), caller_.pocket(),
-                                                   input::screenFarDirection(cam_.pose())),
+        toast(trf("Called: {0}", {input::pocketNameFacing(mc_.geometry(), caller_.pocket(), input::screenFarDirection(cam_.pose()))}),
               ui::ToastKind::Info, 1.4);
     }
 }
@@ -787,7 +800,7 @@ void GameApp::processAudio() {
     if (clock.enabled && mc_.phase() != TurnPhase::Simulating) {
         const double rem = clock.remainingSeconds;
         if (prevClock_ > ShotClockState::kWarnSeconds && rem <= ShotClockState::kWarnSeconds)
-            toast("10 seconds", ui::ToastKind::Warning, 2.0);
+            toast(tr("10 seconds"), ui::ToastKind::Warning, 2.0);
         if (rem <= ShotClockState::kCountdownSeconds && std::floor(rem) < std::floor(prevClock_) && rem > 0.0)
             audio_.play(audio::Sfx::Countdown, 0.8, 0.0);
         prevClock_ = rem;
@@ -799,23 +812,23 @@ void GameApp::processAudio() {
 void GameApp::postShotFeedback() {
     const TurnPhase ph = mc_.phase();
     const auto& r = mc_.rulesState();
+    const auto names = playerNames();
     if (prevPhase_ == TurnPhase::Simulating && ph != TurnPhase::Simulating) {
         if (r.lastFoul.occurred) {
-            std::string what = "Foul: " + r.lastFoul.reason;
+            std::string what = trf("Foul: {0}", {text::foulText(r.lastFoul.cause)});
             if (r.targetPoints > 0 && r.lastFoul.penaltyPoints > 0)
-                what += ", " + ui::foulPointsText(r.lastFoul.penaltyPoints,
-                                                  mc_.config().playerNames[static_cast<std::size_t>(1 - r.lastFoul.offender)]);
+                what += (text::chinese() ? "，" : ", ") +
+                        ui::foulPointsText(r.lastFoul.penaltyPoints, names[static_cast<std::size_t>(1 - r.lastFoul.offender)]);
             toast(what, ui::ToastKind::Foul, 4.0);
             audio_.play(audio::Sfx::Foul, 0.7, 0.0);
         }
-        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast("Push-out available (P)", ui::ToastKind::Info, 3.5);
-        if (mc_.isAITurn()) toast((careerRival_ >= 0 ? mc_.config().playerNames[1] : std::string("AI")) + " to play", ui::ToastKind::Info, 1.8);
+        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast(tr("Push-out available (P)"), ui::ToastKind::Info, 3.5);
+        if (mc_.isAITurn()) toast(trf("{0} to play", {careerRival_ >= 0 ? names[1] : tr("AI")}), ui::ToastKind::Info, 1.8);
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
     }
     if (r.ruleset == GameRulesetType::Heyball && prevTableOpen_ && !r.tableOpen) {
         const int p = r.activePlayer;
-        const auto& names = mc_.config().playerNames;
         toast(ui::groupAssignedText(names[static_cast<std::size_t>(p)],
                                     r.playerGroup[static_cast<std::size_t>(p)] == BallGroup::Solid),
               ui::ToastKind::Success, 3.0);
@@ -832,6 +845,7 @@ ui::HudModel GameApp::buildHud() const {
     const auto& cfg = mc_.config();
     const auto& r = mc_.rulesState();
     const TableState& t = mc_.table();
+    const auto names = playerNames();
     m.mode = cfg.ruleset;
     m.play = cfg.playMode;
     m.frameNumber = mc_.frameNumber();
@@ -839,7 +853,7 @@ ui::HudModel GameApp::buildHud() const {
     m.target = r.targetPoints;
     for (int i = 0; i < 2; ++i) {
         auto& p = m.players[static_cast<std::size_t>(i)];
-        p.name = cfg.playerNames[static_cast<std::size_t>(i)];
+        p.name = names[static_cast<std::size_t>(i)];
         p.score = cfg.ruleset == GameRulesetType::Snooker ? r.snooker.scores[static_cast<std::size_t>(i)]
                                                           : r.scores[static_cast<std::size_t>(i)];
         if (r.targetPoints > 0) p.score = mc_.playerPoints(i);
@@ -862,12 +876,11 @@ ui::HudModel GameApp::buildHud() const {
                 }
             }
         }
-        // Mark the AI's card unless its name already says so ("AI Medium")
-        if (cfg.playMode == PlayMode::VsAI && i == MatchController::kAIPlayer && p.name.find("AI") == std::string::npos)
-            p.tag = p.tag.empty() ? "AI" : p.tag + "  ·  AI";
+        // A rival's name does not say that it is the computer
+        if (careerRival_ >= 0 && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? tr("AI") : p.tag + "  ·  " + tr("AI");
         if (cfg.ruleset == GameRulesetType::NineBall && r.consecutiveFouls[static_cast<std::size_t>(i)] > 0) {
-            p.tag = std::to_string(r.consecutiveFouls[static_cast<std::size_t>(i)]) + " FOUL" +
-                    (r.consecutiveFouls[static_cast<std::size_t>(i)] > 1 ? "S" : "");
+            const int fouls = r.consecutiveFouls[static_cast<std::size_t>(i)];
+            p.tag = fouls == 1 ? tr("1 FOUL") : trf("{0} FOULS", {std::to_string(fouls)});
         }
         if (r.rackFouls[static_cast<std::size_t>(i)] > 0) p.tag = ui::foulCountTag(r.rackFouls[static_cast<std::size_t>(i)]);
     }
@@ -893,15 +906,15 @@ ui::HudModel GameApp::buildHud() const {
         }
         m.pointsRemaining = reds * 8 + colours;
     }
-    m.ballOn = mc_.ballOnLabel();
+    m.ballOn = mc_.ballOn();
     if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying()) {
         m.calledPocket = input::pocketNameFacing(mc_.geometry(), mc_.calledPocket(),
                                                  input::screenFarDirection(cam_.pose()));
         m.callChangeable = humanCanShoot();
     }
     const std::array<std::string, 2> bannerNames =
-        cfg.playMode == PlayMode::FreePractice ? std::array<std::string, 2>{"", ""} : cfg.playerNames;
-    m.banner = ui::presentBanner(r.statusBanner, isPlacement(mc_.phase()), r.activePlayer, bannerNames);
+        cfg.playMode == PlayMode::FreePractice ? std::array<std::string, 2>{"", ""} : names;
+    m.banner = text::noticeText(r.notice, isPlacement(mc_.phase()), r.activePlayer, bannerNames);
     const auto& clock = mc_.shotClock();
     m.shotClockOn = clock.enabled;
     m.clockRemaining = clock.remainingSeconds;
@@ -915,12 +928,12 @@ ui::HudModel GameApp::buildHud() const {
     m.tipY = stroke_.tipOffsetY();
     m.elevationDeg = stroke_.effectiveElevationDeg();
     m.minElevationDeg = stroke_.minAutoElevationDeg();
-    m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : "Showcase";
+    m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : tr("Showcase");
     m.overhead = showcase_.empty() && cam_.mode() == input::CameraMode::TopDown;
     m.assist = settings_.aimAssist;
     m.aiThinking = mc_.isAITurn() && mc_.phase() != TurnPhase::Simulating;
     m.aiProgress = mc_.aiThinkProgress();
-    if (careerRival_ >= 0) m.thinker = cfg.playerNames[1];
+    m.thinker = careerRival_ >= 0 ? names[1] : tr("AI");
     m.placingCueBall = humanPlacing();
     m.placementValid = placeValid_;
     m.simulating = mc_.phase() == TurnPhase::Simulating;
@@ -944,8 +957,8 @@ ui::HudModel GameApp::buildHud() const {
         m.perf.summary = ps;
         m.perf.gpuName = gpuTimer_.rendererName();
         m.perf.bottleneck = bottleneckLabel(classify(ps, window_.frameLimited()));
-        m.perf.vsync = !window_.vsyncOn() ? "off" : (window_.adaptiveVsync() ? "adaptive" : "on");
-        m.perf.quality = qualityName(settings_.quality);
+        m.perf.vsync = !window_.vsyncOn() ? tr("vsync|off") : (window_.adaptiveVsync() ? tr("vsync|adaptive") : tr("vsync|on"));
+        m.perf.quality = text::graphicsName(settings_.quality);
         m.perf.width = GetRenderWidth();
         m.perf.height = GetRenderHeight();
     }
@@ -966,6 +979,7 @@ void GameApp::drawUi() {
             startMatch(choice_);
             enterTable();
         }
+        if (a.language) newLanguage_ = a.language;
         if (a.career) openCareer();
         if (a.showControls) showControls_ = true;
         if (a.quit) quit_ = true;
@@ -992,9 +1006,9 @@ void GameApp::drawUi() {
         if (h.replayStop) mc_.replay().stopPlayback();
         if (h.replayHalf) mc_.replay().setSpeed(0.5);
         if (h.replayFull) mc_.replay().setSpeed(1.0);
-        if (h.undo && mc_.undoPracticeShot()) toast("Shot undone", ui::ToastKind::Info, 1.5);
-        if (h.retry && mc_.retryPracticeShot()) toast("Retrying the shot", ui::ToastKind::Info, 1.5);
-        if (h.pushOut && mc_.declarePushOut()) toast("Push-out declared", ui::ToastKind::Warning);
+        if (h.undo && mc_.undoPracticeShot()) toast(tr("Shot undone"), ui::ToastKind::Info, 1.5);
+        if (h.retry && mc_.retryPracticeShot()) toast(tr("Retrying the shot"), ui::ToastKind::Info, 1.5);
+        if (h.pushOut && mc_.declarePushOut()) toast(tr("Push-out declared"), ui::ToastKind::Warning);
         if (h.extension) mc_.requestShotClockExtension();
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
 
@@ -1003,10 +1017,10 @@ void GameApp::drawUi() {
         const bool humanDecision = isDecision(ph) && mc_.isHumanTurn();
         if (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) {
             const auto& r = mc_.rulesState();
-            const auto& names = mc_.config().playerNames;
+            const auto names = playerNames();
             ui::DecisionModel d{};
             d.phase = ph;
-            d.foulReason = r.lastFoul.reason;
+            d.foulReason = r.lastFoul.occurred ? text::foulText(r.lastFoul.cause) : "";
             d.penalty = r.lastFoul.penaltyPoints;
             d.replayAvailable = r.lastFoul.replayAvailable;
             d.freeBall = r.lastFoul.freeBallAvailable;
@@ -1061,7 +1075,7 @@ void GameApp::drawUi() {
             if (a.cycleCamera) {
                 cam_.cycleMode();
                 showcase_.clear();
-                toast(std::string("Camera: ") + input::cameraModeName(cam_.mode()), ui::ToastKind::Info, 1.5);
+                toast(trf("Camera: {0}", {input::cameraModeName(cam_.mode())}), ui::ToastKind::Info, 1.5);
             }
             if (a.mute) {
                 settings_.muted = !settings_.muted;
@@ -1084,6 +1098,7 @@ void GameApp::drawUi() {
                 cam_.setMode(input::CameraMode::FreeOrbit);
             }
             if (a.quit) quit_ = true;
+            if (a.language) newLanguage_ = a.language;
             if (a.settingsChanged) {
                 settingsDirty_ = true;
                 audio_.setVolume(settings_.masterVolume);
@@ -1100,8 +1115,8 @@ void GameApp::drawUi() {
         d.phase = opts_.overlay == "rack_end" ? TurnPhase::FrameOver : TurnPhase::BreakDecision;
         d.breakChoices = 0b1111;
         d.breakCrossings = 2;
-        d.breakerName = d.frameWinner = "Player 1";
-        d.deciderName = "Player 2";
+        d.breakerName = d.frameWinner = tr("Player 1");
+        d.deciderName = tr("Player 2");
         d.result = RackResult::BigGold;
         d.resultPoints = 10;
         d.target = 30;
@@ -1182,6 +1197,8 @@ public:
         modes();
         stage("weak break");
         weakBreak();
+        stage("languages");
+        languages();
         stage("qualities");
         qualities();
         stage("cameras");
@@ -1296,6 +1313,45 @@ private:
         app_.mc_.concedeFrame();
         frames(3);
         check(mode_, app_.mc_.phase() == TurnPhase::FrameOver && app_.mc_.playerPoints(1) >= 7, "Chinese 9-Ball: rack scored in points");
+    }
+
+    // The language changes in the middle of a match, and the fonts can draw all of it
+    void languages() {
+        app_.startMatch(ui::StartChoice{});
+        app_.autoPlaceCueBall();
+        frames(3);
+        const text::Language before = text::language();
+        const std::string english = app_.buildHud().banner;
+        for (const text::Language l : {text::Language::Chinese, text::Language::English, text::Language::Chinese}) {
+            app_.toast(tr("Locked")); // Any message
+            app_.newLanguage_ = l;
+            frames(2);
+            const bool zh = l == text::Language::Chinese;
+            const std::string name = zh ? "Chinese" : "English";
+            const ui::HudModel m = app_.buildHud();
+            check(mode_, text::language() == l && (m.banner == english) == !zh && !m.banner.empty(), name + ": the match is reworded");
+            check(mode_, m.players[0].name == tr("Player 1"), name + ": players are renamed");
+            check(mode_, app_.toasts_.toasts().empty(), name + ": no message left in the other language");
+            const auto draws = [](ImFont* font, const char* str) {
+                for (int i = 0, bytes = 0; str[i] != '\0'; i += bytes) {
+                    const int c = GetCodepointNext(str + i, &bytes);
+                    if (font->FindGlyphNoFallback(static_cast<ImWchar>(c)) == nullptr) return false;
+                }
+                return true;
+            };
+            bool labels = true, titles = true;
+            for (std::size_t i = 0; i < text::kStringCount; ++i)
+                labels = labels && draws(app_.gui_.body(), text::textOf(i, l)) && draws(app_.gui_.bold(), text::textOf(i, l));
+            const float big = 124.0f * app_.gui_.scale(), title = 64.0f * app_.gui_.scale();
+            for (const text::Key k : text::kBigTitles) titles = titles && draws(app_.gui_.display(big), tr(k)) && draws(app_.gui_.display(title), tr(k));
+            for (const text::Key k : text::kTitles) titles = titles && draws(app_.gui_.display(title), tr(k));
+            for (const auto& r : career::rivals()) titles = titles && draws(app_.gui_.display(title), tr(r.name));
+            check(mode_, labels, name + ": every label can be drawn");
+            check(mode_, titles, name + ": every title can be drawn");
+            check(mode_, draws(app_.gui_.body(), text::kChineseName), name + ": the language button can be drawn");
+        }
+        app_.newLanguage_ = before;
+        frames(2);
     }
 
     // Every quality step takes effect at once, without a restart
@@ -1557,7 +1613,7 @@ int runApp(int argc, char** argv) {
     if (!err.empty()) {
         std::printf(
             "%s%s"
-            "Usage: 3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]\n"
+            "Usage: 3d-pool [--lang en|zh] [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"

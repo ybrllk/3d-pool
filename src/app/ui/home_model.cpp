@@ -1,8 +1,14 @@
 #include "app/ui/home_model.hpp"
 
+#include "app/text/names.hpp"
+#include "app/text/strings.hpp"
+
 #include <algorithm>
 
 namespace snooker::ui {
+
+using text::tr;
+using text::trf;
 
 namespace {
 
@@ -65,12 +71,17 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
     return l;
 }
 
+std::string matchLengthText(int bestOf) {
+    if (bestOf <= 1) return tr("1 frame");
+    return trf("Best of {0}", {std::to_string(bestOf), std::to_string(bestOf / 2 + 1)});
+}
+
 const char* modeBlurb(GameRulesetType mode) {
     switch (mode) {
-        case GameRulesetType::Heyball: return "Solids or stripes, then call the 8";
-        case GameRulesetType::NineBall: return "Lowest ball first, 9 to win";
-        case GameRulesetType::Snooker: return "Reds, then colours";
-        case GameRulesetType::ChineseNineBall: return "Break and clear for 10 points";
+        case GameRulesetType::Heyball: return tr("Solids or stripes, then call the 8");
+        case GameRulesetType::NineBall: return tr("Lowest ball first, 9 to win");
+        case GameRulesetType::Snooker: return tr("Reds, then colours");
+        case GameRulesetType::ChineseNineBall: return tr("Break and clear for 10 points");
     }
     return "";
 }
@@ -79,35 +90,34 @@ HomeOption homeOption(const StartChoice& c, int tile) {
     const bool practice = c.play == PlayMode::FreePractice;
     switch (tile) {
         case 0: {
-            const std::array<const char*, 5> v{"2 players", "Easy AI", "Medium AI", "Pro AI", "Practice"};
+            const std::array<const char*, 5> v{tr("2 players"), tr("Easy AI"), tr("Medium AI"), tr("Pro AI"), tr("Practice")};
             const int i = opponentIndex(c);
-            return {"Opponent", v[static_cast<std::size_t>(i)], i, static_cast<int>(v.size()), true};
+            return {tr("Opponent"), v[static_cast<std::size_t>(i)], i, static_cast<int>(v.size()), true};
         }
         case 1: {
-            if (practice) return {"Match", "Free play", 0, 1, false};
+            if (practice) return {tr("Match"), tr("Free play"), 0, 1, false};
             if (toPoints(c))
-                return {"Match", "First to " + std::to_string(c.target), stepIndex(kTargets, c.target),
+                return {tr("Match"), trf("First to {0}", {std::to_string(c.target)}), stepIndex(kTargets, c.target),
                         static_cast<int>(kTargets.size()), true};
-            return {"Match", c.bestOf <= 1 ? "1 frame" : "Best of " + std::to_string(c.bestOf), stepIndex(kLengths, c.bestOf),
+            return {tr("Match"), matchLengthText(c.bestOf), stepIndex(kLengths, c.bestOf),
                     static_cast<int>(kLengths.size()), true};
         }
         case 2: {
             // Corner opening for pool balls; snooker's pockets scale down with its smaller balls
-            const std::array<const char*, 3> mm{"85 mm", "100 mm", "114 mm"};
+            const std::array<const char*, 3> mm{"85", "100", "114"};
             const int i = static_cast<int>(c.pockets);
-            std::string label = "Pockets";
-            if (c.mode != GameRulesetType::Snooker) label += std::string(", ") + mm[static_cast<std::size_t>(i)];
-            return {label, pocketSizeName(c.pockets), i, static_cast<int>(mm.size()), true};
+            const std::string label = c.mode == GameRulesetType::Snooker ? tr("Pockets") : trf("Pockets, {0} mm", {mm[static_cast<std::size_t>(i)]});
+            return {label, text::pocketsName(c.pockets), i, static_cast<int>(mm.size()), true};
         }
         case 3: {
             if (c.mode == GameRulesetType::Snooker) {
                 const bool full = c.table == TableSizeOption::WPBSA_12ft;
-                return {"Table", full ? "12-ft" : "9-ft", full ? 1 : 0, 2, true};
+                return {tr("Table"), full ? tr("12-ft") : tr("9-ft"), full ? 1 : 0, 2, true};
             }
-            if (practice) return {"Shot clock", "Off", 0, 1, false};
-            return {"Shot clock", c.shotClock ? "45 s" : "Off", c.shotClock ? 1 : 0, 2, true};
+            if (practice) return {tr("Shot clock"), tr("Off"), 0, 1, false};
+            return {tr("Shot clock"), c.shotClock ? trf("{0} s", {"45"}) : tr("Off"), c.shotClock ? 1 : 0, 2, true};
         }
-        case kRulesTile: return {"Rules", c.chineseNine ? "Chinese" : "American", c.chineseNine ? 1 : 0, 2, true};
+        case kRulesTile: return {tr("Rules"), c.chineseNine ? tr("Chinese") : tr("American"), c.chineseNine ? 1 : 0, 2, true};
         default: return {};
     }
 }

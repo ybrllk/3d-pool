@@ -1,5 +1,6 @@
 #include "app/ui/hud.hpp"
 
+#include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/theme.hpp"
 
@@ -13,7 +14,16 @@ namespace snooker::ui {
 
 using namespace theme;
 
+using text::tr;
+using text::trf;
+
 namespace {
+
+std::string fixed(double v, int decimals) {
+    char b[32];
+    std::snprintf(b, sizeof(b), "%.*f", decimals, v);
+    return b;
+}
 
 // Remaining balls on a white capsule, so every ball colour shows on every pill. Returns its width.
 float trayWidth(std::size_t n, float d, float s) { return static_cast<float>(n) * (d + 4.0f * s) - 4.0f * s + 20.0f * s; }
@@ -147,15 +157,15 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
         } else {
             dl->AddCircleFilled(c, R, kWhite);
             dl->AddCircleFilled(c, in + 4.0f * s, kSlate); // Between racks nothing is on
-            const SnookerBallOn on = snooker ? snookerBallOn(m.ballOn) : SnookerBallOn{};
+            const BallOn on = snooker ? m.ballOn : BallOn{};
             const float br = in + 4.0f * s;
             int lowest = 0;
             for (const auto& b : m.tableTray)
                 if (b.highlight) lowest = b.number;
             if (lowest > 0) theme::ball(dl, gui.bold(), c, br, lowest, kInk);
-            else if (on.kind == BallOnDisc::One) theme::ball(dl, gui.bold(), c, br, 0, snookerBallColor(on.color));
-            else if (on.kind == BallOnDisc::AnyColour) colourWheel(dl, c, br);
-            else if (on.kind == BallOnDisc::FreeBall) theme::text(dl, gui.bold(), 34.0f * s, c, 0.5f, kWhite, "Free");
+            else if (on.kind == BallOnKind::Colour) theme::ball(dl, gui.bold(), c, br, 0, snookerBallColor(static_cast<BallColor>(on.value)));
+            else if (on.kind == BallOnKind::AnyColour) colourWheel(dl, c, br);
+            else if (on.kind == BallOnKind::FreeBall) theme::text(dl, gui.bold(), 34.0f * s, c, 0.5f, kWhite, tr("hud|Free"));
         }
     }
 
@@ -213,7 +223,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
         if (ImGui::IsItemHovered()) {
             ImGui::PushStyleColor(ImGuiCol_Text, kWhite);
-            ImGui::SetTooltip("Spin: drag the tip; double-click to centre (W A S D)");
+            ImGui::SetTooltip("%s", tr("Spin: drag the tip; double-click to centre (W A S D)"));
             ImGui::PopStyleColor();
         }
 
@@ -225,12 +235,11 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         const float pw = 116.0f * s, ph = 60.0f * s;
         dl->AddRectFilled(ImVec2(pr.x - pw, pr.y - ph * 0.5f), ImVec2(pr.x, pr.y + ph * 0.5f), kInk, ph * 0.5f);
         theme::text(dl, gui.display(44.0f * s), 44.0f * s, ImVec2(pr.x - pw * 0.5f, pr.y), 0.5f, kWhite, line);
-        if (m.minElevationDeg > 0.5)
-            std::snprintf(line, sizeof(line), "Cue raised %.1f° (min %.1f°)", m.elevationDeg, m.minElevationDeg);
-        else
-            std::snprintf(line, sizeof(line), "Cue raised %.1f°", m.elevationDeg);
+        const std::string raised = m.minElevationDeg > 0.5
+                                       ? trf("Cue raised {0}° (min {1}°)", {fixed(m.elevationDeg, 1), fixed(m.minElevationDeg, 1)})
+                                       : trf("Cue raised {0}°", {fixed(m.elevationDeg, 1)});
         if (m.elevationDeg >= 0.5 || m.minElevationDeg > 0.5)
-            chip(dl, gui.body(), 19.0f * s, ImVec2(wp.x - pw + 44.0f * s, pr.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, line);
+            chip(dl, gui.body(), 19.0f * s, ImVec2(wp.x - pw + 44.0f * s, pr.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, raised.c_str());
         dl->PopClipRect();
     }
     ImGui::End();
@@ -258,25 +267,22 @@ void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, f
 
 void Hud::perfPanel(const PerfReadout& p, float s) {
     const app::PerfSummary& ps = p.summary;
-    char lines[8][160];
-    int n = 0;
-    std::snprintf(lines[n++], sizeof(lines[0]), "GPU  %s", p.gpuName.empty() ? "(unknown)" : p.gpuName.c_str());
-    std::snprintf(lines[n++], sizeof(lines[0]), "%.0f FPS  ·  %.1f ms avg  ·  worst %.1f ms", ps.fps, ps.avg.frameMs, ps.worstFrameMs);
-    std::snprintf(lines[n++], sizeof(lines[0]), "%dx%d  ·  %s  ·  VSync %s", p.width, p.height, p.quality, p.vsync);
-    if (ps.hasGpu)
-        std::snprintf(lines[n++], sizeof(lines[0]), "GPU scene  %.2f ms", ps.avg.gpuSceneMs);
-    else
-        std::snprintf(lines[n++], sizeof(lines[0]), "GPU scene  (no timer)");
-    std::snprintf(lines[n++], sizeof(lines[0]), "CPU  logic %.2f  ·  scene %.2f  ·  UI %.2f ms", ps.avg.logicMs, ps.avg.sceneCpuMs, ps.avg.uiMs);
-    std::snprintf(lines[n++], sizeof(lines[0]), "Present / wait  %.2f ms", ps.avg.presentMs);
-    std::snprintf(lines[n++], sizeof(lines[0]), "%s", p.bottleneck);
+    const std::string lines[] = {
+        trf("GPU  {0}", {p.gpuName.empty() ? tr("(unknown)") : p.gpuName}),
+        trf("{0} FPS  ·  {1} ms avg  ·  worst {2} ms", {fixed(ps.fps, 0), fixed(ps.avg.frameMs, 1), fixed(ps.worstFrameMs, 1)}),
+        std::to_string(p.width) + "x" + std::to_string(p.height) + "  ·  " + p.quality + "  ·  " + trf("VSync {0}", {p.vsync}),
+        ps.hasGpu ? trf("GPU scene  {0} ms", {fixed(ps.avg.gpuSceneMs, 2)}) : tr("GPU scene  (no timer)"),
+        trf("CPU  logic {0}  ·  scene {1}  ·  UI {2} ms", {fixed(ps.avg.logicMs, 2), fixed(ps.avg.sceneCpuMs, 2), fixed(ps.avg.uiMs, 2)}),
+        trf("Present / wait  {0} ms", {fixed(ps.avg.presentMs, 2)}),
+        p.bottleneck};
+    const int n = static_cast<int>(std::size(lines));
 
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     ImFont* f = ImGui::GetFont();
     const float size = 14.0f * s;
     const float lineH = size * 1.35f;
     float w = 0.0f;
-    for (int i = 0; i < n; ++i) w = std::max(w, f->CalcTextSizeA(size, 1e9f, 0.0f, lines[i]).x);
+    for (int i = 0; i < n; ++i) w = std::max(w, f->CalcTextSizeA(size, 1e9f, 0.0f, lines[i].c_str()).x);
     const float top = 128.0f * s; // Under the menu button
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     const ImVec2 p0(disp.x - 36.0f * s - w - 24.0f * s, top);
@@ -284,7 +290,7 @@ void Hud::perfPanel(const PerfReadout& p, float s) {
     dl->AddRectFilled(p0, p1, withAlpha(kInk, 0.92f), 18.0f * s);
     for (int i = 0; i < n; ++i) {
         const ImU32 col = i == n - 1 ? kAmber : (i == 0 ? kWhite : rgb(208, 211, 222));
-        dl->AddText(f, size, ImVec2(p0.x + 12.0f * s, p0.y + 7.0f * s + lineH * static_cast<float>(i)), col, lines[i]);
+        dl->AddText(f, size, ImVec2(p0.x + 12.0f * s, p0.y + 7.0f * s + lineH * static_cast<float>(i)), col, lines[i].c_str());
     }
 }
 
@@ -314,7 +320,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         const ImVec2 lo = ImGui::GetItemRectMin(), hi = ImGui::GetItemRectMax();
         if (ImGui::IsItemHovered()) {
             ImGui::PushStyleColor(ImGuiCol_Text, kWhite);
-            ImGui::SetTooltip("Menu (Esc)");
+            ImGui::SetTooltip("%s", tr("Menu (Esc)"));
             ImGui::PopStyleColor();
         }
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -330,19 +336,18 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
             return r;
         };
         if (m.practice) {
-            if (extraButton("Undo  (U)", m.canUndo && !m.simulating, kWhite, kPaperHover)) act.undo = true;
-            if (extraButton("Retry  (T)", m.canRetry && !m.simulating, kWhite, kPaperHover)) act.retry = true;
+            if (extraButton(tr("Undo  (U)"), m.canUndo && !m.simulating, kWhite, kPaperHover)) act.undo = true;
+            if (extraButton(tr("Retry  (T)"), m.canRetry && !m.simulating, kWhite, kPaperHover)) act.retry = true;
         }
-        if (m.canPushOut && extraButton("Push-out  (P)", true, kAmber, rgb(255, 188, 74))) act.pushOut = true;
-        if (m.shotClockOn && m.canExtend && extraButton("+30 s  (E)", true, kAmber, rgb(255, 188, 74))) act.extension = true;
+        if (m.canPushOut && extraButton(tr("Push-out  (P)"), true, kAmber, rgb(255, 188, 74))) act.pushOut = true;
+        if (m.shotClockOn && m.canExtend && extraButton(tr("+30 s  (E)"), true, kAmber, rgb(255, 188, 74))) act.extension = true;
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
     if (m.showFps && !m.perf.show) {
-        char t[24];
-        std::snprintf(t, sizeof(t), "%d FPS", m.fps);
+        const std::string t = trf("{0} FPS", {std::to_string(m.fps)});
         chip(ImGui::GetBackgroundDrawList(), gui.body(), 19.0f * s, ImVec2(36.0f * s, 80.0f * s), 0.0f, withAlpha(kInk, 0.88f),
-             kWhite, t);
+             kWhite, t.c_str());
     }
 
     // ---- Bottom right: spin and power in one gauge ----
@@ -365,7 +370,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20.0f * s, 10.0f * s));
         if (ImGui::Begin("##replay", nullptr, overlay)) {
             ImGui::AlignTextToFramePadding();
-            ImGui::TextColored(vec(kRed), "Replay");
+            ImGui::TextColored(vec(kRed), "%s", tr("hud|Replay"));
             ImGui::SameLine();
             const float frac = m.replayDuration > 0.0 ? static_cast<float>(m.replayT / m.replayDuration) : 0.0f;
             const float line = ImGui::GetFrameHeight(), bar = 10.0f * s, y = ImGui::GetCursorPosY();
@@ -381,14 +386,14 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
             ImGui::SameLine();
             if (speed("1x", !half)) act.replayFull = true;
             ImGui::SameLine();
-            if (theme::button("Stop", ImVec2(0, 0), kInk, kInkHover, kWhite)) act.replayStop = true;
+            if (theme::button(tr("Stop"), ImVec2(0, 0), kInk, kInkHover, kWhite)) act.replayStop = true;
             top += ImGui::GetWindowHeight() + 8.0f * s;
         }
         ImGui::End();
         ImGui::PopStyleVar();
     } else if (m.aiThinking) {
         // The label's own pill fills up as the search runs
-        const std::string label = m.thinker + " is studying the table";
+        const std::string label = trf("{0} is studying the table", {m.thinker});
         const char* str = label.c_str();
         const float w = chipWidth(gui.body(), ps, str), x = (disp.x - w) * 0.5f;
         bg->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + ph), kInk, ph * 0.5f);
@@ -399,9 +404,9 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         top += ph + 8.0f * s;
     } else if (m.placingCueBall) {
         if (m.placementValid)
-            prompt("Ball in hand: move the mouse or arrows (Shift: fine), click to place", kGreen, kWhite, 1.0f);
+            prompt(tr("Ball in hand: move the mouse or arrows (Shift: fine), click to place"), kGreen, kWhite, 1.0f);
         else
-            prompt("Ball in hand: that spot is not allowed", kRed, kWhite, 1.0f);
+            prompt(tr("Ball in hand: that spot is not allowed"), kRed, kWhite, 1.0f);
     } else if (banner) {
         prompt(m.banner.c_str(), kInk, kWhite, m.bannerAlpha);
     }
@@ -410,7 +415,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 24.0f * s);
         if (ImGui::Begin("##cancel", nullptr, overlay | ImGuiWindowFlags_NoBackground))
-            if (theme::button("Cancel shot  (RMB / Esc)", ImVec2(0, 48.0f * s), kRed, rgb(222, 48, 60), kWhite)) act.cancelShot = true;
+            if (theme::button(tr("Cancel shot  (RMB / Esc)"), ImVec2(0, 48.0f * s), kRed, rgb(222, 48, 60), kWhite)) act.cancelShot = true;
         ImGui::End();
         ImGui::PopStyleVar(2);
     }

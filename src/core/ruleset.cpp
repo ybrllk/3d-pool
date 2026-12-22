@@ -123,19 +123,17 @@ void returnCueBallForPlacement(const TableGeometry& geom, TableState& table, boo
 }
 
 void awardBallInHand(const TableGeometry& geom, RulesState& rules, TableState& table,
-                     const std::string& reason, bool kitchenOnly) {
+                     FoulCause cause, bool kitchenOnly) {
     const int offender = rules.activePlayer;
     rules.calledPocket = -1; // The turn changes hands: no call carries over
     rules.lastFoul.occurred = true;
     rules.lastFoul.offender = offender;
     rules.lastFoul.penaltyPoints = 0;
-    rules.lastFoul.reason = reason;
+    rules.lastFoul.cause = cause;
     rules.activePlayer = 1 - offender;
     returnCueBallForPlacement(geom, table, kitchenOnly);
     rules.phase = kitchenOnly ? TurnPhase::BallInHandBehindHeadString : TurnPhase::BallInHandAnywhere;
-    rules.statusBanner = reason + " - Player " + std::to_string(rules.activePlayer + 1) +
-                         (kitchenOnly ? " has ball in hand behind the head string"
-                                      : " has ball in hand");
+    rules.notice = {.id = NoticeId::BallInHand, .player = rules.activePlayer, .foul = cause, .kitchen = kitchenOnly};
 }
 
 } // namespace pool

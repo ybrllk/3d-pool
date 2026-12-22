@@ -38,6 +38,15 @@ bool segmentIntersectsCircle(const Vec2& a, const Vec2& b, const Vec2& c, double
 }
 } // namespace
 
+BallOn ballOnOf(const FrameState& frame) {
+    switch (frame.ballOn) {
+        case BallOnType::Red:           return {BallOnKind::Colour, static_cast<int>(BallColor::Red)};
+        case BallOnType::AnyColor:      return {BallOnKind::AnyColour};
+        case BallOnType::SpecificColor: return {BallOnKind::Colour, static_cast<int>(frame.specificColorOn)};
+    }
+    return {};
+}
+
 SnookerRules::SnookerRules(const TableGeometry& geometry) : geom_(geometry) {}
 
 void SnookerRules::startNewFrame(FrameState& frame, TableState& table, int breakerPlayer) const {
@@ -49,7 +58,7 @@ void SnookerRules::startNewFrame(FrameState& frame, TableState& table, int break
     frame.nominatedColor = BallColor::Black;
     frame.phase = TurnPhase::PlaceCueInD;
     frame.isBreakOffShot = true;
-    frame.statusBanner = "Place cue ball in the D to break off";
+    frame.notice = {.id = NoticeId::PlaceToBreakOff, .player = breakerPlayer};
     updatePreShotState(frame, table);
 }
 
@@ -63,17 +72,17 @@ void SnookerRules::startPracticeDrill(FrameState& frame, TableState& table, Prac
         frame.specificColorOn = BallColor::Yellow;
         frame.phase = TurnPhase::PlaceCueInD;
         frame.isBreakOffShot = false;
-        frame.statusBanner = "Colors Clearance Drill - Place cue ball in D (Yellow on)";
+        frame.notice = {.id = NoticeId::ColoursDrill};
     } else if (drill == PracticeDrill::LineUpDrill) {
         frame.ballOn = BallOnType::Red;
         frame.phase = TurnPhase::Aiming;
         frame.isBreakOffShot = false;
-        frame.statusBanner = "Line-Up Drill - Pot Red, then nominate a Color";
+        frame.notice = {.id = NoticeId::LineUpDrill};
     } else {
         frame.ballOn = BallOnType::Red;
         frame.phase = TurnPhase::PlaceCueInD;
         frame.isBreakOffShot = true;
-        frame.statusBanner = "Solo Practice - Place cue ball in the D";
+        frame.notice = {.id = NoticeId::SoloPractice};
     }
     updatePreShotState(frame, table);
 }
@@ -333,7 +342,7 @@ void SnookerRules::triggerRespottedBlack(FrameState& frame, TableState& table,
     cue.dropAnim = 0.0;
 
     frame.phase = TurnPhase::PlaceCueInD;
-    frame.statusBanner = "SCORES TIED - Re-Spotted Black! Place cue ball in D";
+    frame.notice = {.id = NoticeId::RespottedBlack, .player = frame.activePlayer};
 }
 
 void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
@@ -349,9 +358,9 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
     FoulInfo foul{};
     foul.offenderPlayer = striker;
 
-    auto registerFoul = [&](int involvedVal, const std::string& reason, bool missEligible = false) {
+    auto registerFoul = [&](int involvedVal, FoulCause cause, bool missEligible = false) {
         if (!foul.occurred) {
-            foul.reason = reason;
+            foul.cause = cause;
         }
         foul.occurred = true;
         int ballOnVal = currentBallOnValue(frame);
@@ -364,7 +373,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
     if (frame.touching.isTouching && frame.touching.isBallOn) {
         if (telemetry.touchingBallMoved) {
             registerFoul(ballPointValue(frame.touching.color),
-                         "Foul: Push shot (moved touching ball)", false);
+                         {FoulCode::TouchingBallMoved}, false);
         } else if (effectiveFirstHit == -1) {
             // Playing cleanly away from a touching ball "on" counts as legally hitting it!
             effectiveFirstHit = frame.touching.ballId;
@@ -374,12 +383,12 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
     // 1. Check In-Off (Cue ball pocketed)
     if (telemetry.cueBallPocketed) {
         foul.cueInOff = true;
-        registerFoul(currentBallOnValue(frame), "Foul: Cue ball potted (In-Off)", false);
+        registerFoul(currentBallOnValue(frame), {FoulCode::InOff}, false);
     }
 
     // 2. Check First Contact
     if (effectiveFirstHit == -1) {
-        registerFoul(currentBallOnValue(frame), "Foul: Failed to hit a ball on", true);
+        registerFoul(currentBallOnValue(frame), {FoulCode::MissedBallOn}, true);
     } else {
         const BallState& hitBall = table.balls[effectiveFirstHit];
         bool legalHit = false;
@@ -401,7 +410,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
 
         if (!legalHit) {
             registerFoul(ballPointValue(hitBall.color),
-                         std::string("Foul: Hit ") + ballColorName(hitBall.color) + " first",
+                         {FoulCode::WrongColourFirst, static_cast<int>(hitBall.color)},
                          true);
         }
     }
@@ -441,7 +450,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
             }
         } else {
             registerFoul(ballPointValue(b.color),
-                         std::string("Foul: Potted ") + ballColorName(b.color) + " out of turn",
+                         {FoulCode::WrongColourPotted, static_cast<int>(b.color)},
                          false);
             if (isColorBall(b.color)) {
                 colorsToRespot.push_back(id);
@@ -505,8 +514,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
                 frame.phase = TurnPhase::FrameOver;
                 frame.frameWinner = (frame.scores[0] > frame.scores[1]) ? 0 : 1;
                 frame.lastFoul = foul;
-                frame.statusBanner = foul.reason + " - Frame won by Player " +
-                                     std::to_string(frame.frameWinner + 1);
+                frame.notice = {.id = NoticeId::FoulEndsFrame, .player = frame.frameWinner, .foul = foul.cause};
                 return;
             }
         }
@@ -532,8 +540,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
                 frame.lastFoul = foul;
                 frame.phase = TurnPhase::FrameOver;
                 frame.frameWinner = opponent;
-                frame.statusBanner = "3 Consecutive Misses (un-snookered) - Frame forfeited to Player " +
-                                     std::to_string(opponent + 1);
+                frame.notice = {.id = NoticeId::ThirdMiss, .player = opponent, .foul = foul.cause};
                 return;
             }
         } else {
@@ -549,11 +556,8 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         frame.activePlayer = opponent;
         frame.phase = TurnPhase::FoulDecision;
 
-        std::ostringstream oss;
-        oss << foul.reason << " (+" << foul.penaltyPoints << " pts to P" << (opponent + 1) << ")";
-        if (foul.twoMissWarning) oss << " | WARNING: 2nd Miss!";
-        if (foul.freeBallAvailable) oss << " | FREE BALL available";
-        frame.statusBanner = oss.str();
+        frame.notice = {.id = NoticeId::FoulPoints, .player = opponent, .foul = foul.cause, .a = foul.penaltyPoints,
+                        .secondMiss = foul.twoMissWarning, .freeBall = foul.freeBallAvailable};
         return;
     }
 
@@ -580,8 +584,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
             }
             frame.phase = TurnPhase::FrameOver;
             frame.frameWinner = (frame.scores[0] > frame.scores[1]) ? 0 : 1;
-            frame.statusBanner = "Final Black potted - Player " +
-                                 std::to_string(frame.frameWinner + 1) + " wins the frame!";
+            frame.notice = {.id = NoticeId::BlackWins, .player = frame.frameWinner};
             return;
         }
 
@@ -589,19 +592,13 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         if (frame.ballOn == BallOnType::Red) {
             frame.ballOn = BallOnType::AnyColor;
             frame.nominatedColor = BallColor::Black;
-            frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) + " - Color on";
         } else if (frame.ballOn == BallOnType::AnyColor) {
             advanceNextBallOnAfterClearance(frame, table);
-            frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) +
-                                 (frame.ballOn == BallOnType::Red
-                                      ? " - Red on"
-                                      : std::string(" - ") + ballColorName(frame.specificColorOn) + " on");
         } else {
             // Clearance color potted
             advanceNextBallOnAfterClearance(frame, table);
-            frame.statusBanner = "Break: " + std::to_string(frame.currentBreak) +
-                                 " - " + ballColorName(frame.specificColorOn) + " on";
         }
+        frame.notice = {.id = NoticeId::BreakContinues, .player = striker, .on = ballOnOf(frame), .a = frame.currentBreak};
 
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
@@ -613,10 +610,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
 
-        frame.statusBanner = "Player " + std::to_string(opponent + 1) + "'s turn - " +
-                             (frame.ballOn == BallOnType::Red
-                                  ? std::string("Red on")
-                                  : std::string(ballColorName(frame.specificColorOn)) + " on");
+        frame.notice = {.id = NoticeId::TurnWithOn, .player = opponent, .on = ballOnOf(frame)};
     }
 }
 
@@ -627,7 +621,7 @@ void SnookerRules::applyTimeFoul(FrameState& frame, TableState& table) const {
     FoulInfo foul{};
     foul.occurred = true;
     foul.penaltyPoints = std::max(4, currentBallOnValue(frame));
-    foul.reason = "Foul: Shot clock expired";
+    foul.cause = {FoulCode::SnookerClockExpired};
     foul.offenderPlayer = offender;
     foul.isMissEligible = false;                       // No shot was played: nothing to restore
     foul.cueInOff = (frame.phase == TurnPhase::PlaceCueInD); // Cue ball still in hand
@@ -642,8 +636,7 @@ void SnookerRules::applyTimeFoul(FrameState& frame, TableState& table) const {
         frame.lastFoul = foul;
         frame.phase = TurnPhase::FrameOver;
         frame.frameWinner = opponent;
-        frame.statusBanner = foul.reason + " on the re-spotted black - Player " +
-                             std::to_string(opponent + 1) + " wins the frame";
+        frame.notice = {.id = NoticeId::ClockEndsFrame, .player = opponent, .foul = foul.cause};
         return;
     }
 
@@ -654,9 +647,8 @@ void SnookerRules::applyTimeFoul(FrameState& frame, TableState& table) const {
     frame.lastFoul = foul;
     frame.activePlayer = opponent;
     frame.phase = TurnPhase::FoulDecision;
-    frame.statusBanner = foul.reason + " (+" + std::to_string(foul.penaltyPoints) + " pts to P" +
-                         std::to_string(opponent + 1) + ")" +
-                         (foul.freeBallAvailable ? " | FREE BALL available" : "");
+    frame.notice = {.id = NoticeId::FoulPoints, .player = opponent, .foul = foul.cause, .a = foul.penaltyPoints,
+                    .freeBall = foul.freeBallAvailable};
 }
 
 void SnookerRules::applyFoulChoice(FrameState& frame, TableState& table, FoulChoice choice) const {
@@ -675,8 +667,7 @@ void SnookerRules::applyFoulChoice(FrameState& frame, TableState& table, FoulCho
         frame.freeBallNominatedId = -1;
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
-        frame.statusBanner = "Foul & a Miss — Positions restored; Player " +
-                             std::to_string(offender + 1) + " to replay";
+        frame.notice = {.id = NoticeId::MissReplay, .player = offender};
         return;
     }
 
@@ -705,14 +696,11 @@ void SnookerRules::applyFoulChoice(FrameState& frame, TableState& table, FoulCho
         cue.inTable = true;
         cue.dropAnim = 0.0;
         frame.phase = TurnPhase::PlaceCueInD;
-        frame.statusBanner = "Player " + std::to_string(frame.activePlayer + 1) +
-                             " — Place cue ball in the D";
+        frame.notice = {.id = NoticeId::PlaceInD, .player = frame.activePlayer};
     } else {
         frame.phase = TurnPhase::Aiming;
         updatePreShotState(frame, table);
-        frame.statusBanner = "Player " + std::to_string(frame.activePlayer + 1) +
-                             (frame.freeBallActive ? " — FREE BALL (select any ball or play ball on)"
-                                                   : " to play");
+        frame.notice = {.id = frame.freeBallActive ? NoticeId::PlayFreeBall : NoticeId::ToPlay, .player = frame.activePlayer};
     }
 }
 

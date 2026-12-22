@@ -13,6 +13,7 @@
 #include "app/perf_stats.hpp"
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
+#include "app/text/language.hpp"
 #include "app/ui/hud.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
@@ -52,6 +53,8 @@ private:
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
     uint64_t matchSeed() const;
+    std::array<std::string, 2> playerNames() const;
+    void applyLanguage(); // A change waits for the next frame, so none is half and half
     void enterTable();   // From a menu to the match
     void openCareer();
     void trackCareer();  // Stars and figures, shot by shot; books the match when it ends
@@ -96,6 +99,7 @@ private:
     std::filesystem::path settingsPath_;
     AppSettings settings_{};
     bool settingsDirty_ = false;
+    std::optional<text::Language> newLanguage_;
 
     MatchController mc_;
     ui::StartChoice choice_{};

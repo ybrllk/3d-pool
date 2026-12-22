@@ -38,8 +38,7 @@ void NineBallRules::startFrame(RulesState& rules, TableState& table, int breaker
     table = geom_.createNineBallRack(seed);
     rules.ballOnId = lowestBallId(table);
     rules.phase = TurnPhase::BallInHandBehindHeadString;
-    rules.statusBanner = "Player " + std::to_string(breaker + 1) +
-                         " to break - place the cue ball behind the head string";
+    rules.notice = {.id = NoticeId::ToBreak, .player = breaker};
 }
 
 void NineBallRules::prepareShot(RulesState& rules, const TableState& table) const {
@@ -52,24 +51,20 @@ bool NineBallRules::canDeclarePushOut(const RulesState& rules) const {
     return rules.pushOutAvailable && !rules.pushOutDeclared && rules.phase == TurnPhase::Aiming;
 }
 
-void NineBallRules::registerFoul(RulesState& rules, TableState& table, const std::string& reason,
+void NineBallRules::registerFoul(RulesState& rules, TableState& table, FoulCause cause,
                                  bool kitchenOnly) const {
     const int striker = rules.activePlayer;
     // Free Practice has one player and no opponent: a practice foul never loses the rack.
     if (!rules.practice) ++rules.consecutiveFouls[striker];
     if (rules.consecutiveFouls[striker] >= 3) {
-        rules.lastFoul = {true, 0, striker, reason};
+        rules.lastFoul = {true, 0, striker, cause};
         rules.frameWinner = 1 - striker;
         rules.phase = TurnPhase::FrameOver;
-        rules.statusBanner = reason + " - third consecutive foul: Player " +
-                             std::to_string(2 - striker) + " wins the rack";
+        rules.notice = {.id = NoticeId::ThirdFoul, .player = 1 - striker, .foul = cause};
         return;
     }
-    pool::awardBallInHand(geom_, rules, table, reason, kitchenOnly);
-    if (rules.consecutiveFouls[striker] == 2) {
-        rules.statusBanner += " | WARNING: Player " + std::to_string(striker + 1) +
-                              " is on two fouls";
-    }
+    pool::awardBallInHand(geom_, rules, table, cause, kitchenOnly);
+    if (rules.consecutiveFouls[striker] == 2) rules.notice.warned = striker;
 }
 
 void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
@@ -78,7 +73,7 @@ void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
     const int opponent = 1 - striker;
     const bool breakShot = rules.isBreakShot;
     const bool pushOut = rules.pushOutDeclared;
-    const int ballOn = rules.ballOnId;
+    const int onId = rules.ballOnId;
     const int nineId = nineBallId(table);
 
     rules.isBreakShot = false;
@@ -94,32 +89,31 @@ void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
         if (id == nineId) ninePotted = true;
     }
 
-    std::string foulReason;
-    auto foul = [&](const std::string& reason) {
-        if (foulReason.empty()) foulReason = reason;
+    FoulCause cause;
+    auto foul = [&](FoulCode code, int arg = 0) {
+        if (!cause.any()) cause = {code, arg};
     };
-    if (tel.cueBallPocketed) foul("Scratch - cue ball potted");
-    if (tel.ballOffTable) foul("Ball jumped off the table");
+    if (tel.cueBallPocketed) foul(FoulCode::CueBallPotted);
+    if (tel.ballOffTable) foul(FoulCode::BallOffTable);
 
     if (!pushOut) {
         const int first = tel.firstHitBallId;
         if (first < 0) {
-            foul("No ball contacted");
-        } else if (first != ballOn) {
-            foul("Wrong ball first - the " + std::to_string(table.balls[ballOn].number) +
-                 " was on");
+            foul(FoulCode::NoBallHit);
+        } else if (first != onId) {
+            foul(FoulCode::WrongBallFirst, table.balls[onId].number);
         } else if (!breakShot && objectPots == 0 && !tel.cushionHitAfterFirstContact) {
-            foul("No rail after contact");
+            foul(FoulCode::NoRail);
         }
-        if (breakShot && foulReason.empty() && objectPots == 0 &&
+        if (breakShot && !cause.any() && objectPots == 0 &&
             pool::countBits(tel.objectBallsHitRailMask) < 4) {
-            foul("Illegal break - fewer than 4 balls reached a rail");
+            foul(FoulCode::BreakTooFewRails);
         }
     }
 
-    if (!foulReason.empty()) {
+    if (cause.any()) {
         if (ninePotted) pool::spotBall(geom_, table, nineId);
-        registerFoul(rules, table, foulReason);
+        registerFoul(rules, table, cause);
         return;
     }
     rules.consecutiveFouls[striker] = 0;
@@ -129,16 +123,14 @@ void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
         rules.pushOutShooter = striker;
         rules.activePlayer = opponent;
         rules.phase = TurnPhase::PushOutDecision;
-        rules.statusBanner = "Push-out played - Player " + std::to_string(opponent + 1) +
-                             ": play from here or pass it back?";
+        rules.notice = {.id = NoticeId::PushOutPlayed, .player = opponent};
         return;
     }
 
     if (ninePotted) {
         rules.frameWinner = striker;
         rules.phase = TurnPhase::FrameOver;
-        rules.statusBanner = "9-ball potted - Player " + std::to_string(striker + 1) +
-                             " wins the rack!";
+        rules.notice = {.id = NoticeId::NineWins, .player = striker};
         return;
     }
 
@@ -147,13 +139,11 @@ void NineBallRules::evaluateShot(RulesState& rules, TableState& table,
 
     if (objectPots > 0) {
         rules.phase = TurnPhase::Aiming;
-        rules.statusBanner = "Player " + std::to_string(striker + 1) + " continues - " +
-                             ballOnLabel(rules, table);
+        rules.notice = {.id = NoticeId::Continues, .player = striker, .on = ballOn(rules, table)};
     } else {
         rules.activePlayer = opponent;
         rules.phase = TurnPhase::Aiming;
-        rules.statusBanner = "Player " + std::to_string(opponent + 1) + " to shoot - " +
-                             ballOnLabel(rules, table);
+        rules.notice = {.id = NoticeId::ToShoot, .player = opponent, .on = ballOn(rules, table)};
     }
 }
 
@@ -161,7 +151,7 @@ void NineBallRules::applyTimeFoul(RulesState& rules, TableState& table) const {
     // No shot was played: an unbroken rack stays unbroken and is broken from the kitchen.
     rules.pushOutDeclared = false;
     rules.pushOutAvailable = false;
-    registerFoul(rules, table, "Shot clock expired", rules.isBreakShot);
+    registerFoul(rules, table, {FoulCode::ClockExpired}, rules.isBreakShot);
 }
 
 void NineBallRules::applyPushOutChoice(RulesState& rules, TableState&, bool playFromHere) const {
@@ -170,7 +160,7 @@ void NineBallRules::applyPushOutChoice(RulesState& rules, TableState&, bool play
         rules.activePlayer = rules.pushOutShooter;
     }
     rules.phase = TurnPhase::Aiming;
-    rules.statusBanner = "Player " + std::to_string(rules.activePlayer + 1) + " to shoot";
+    rules.notice = {.id = NoticeId::ToShoot, .player = rules.activePlayer};
 }
 
 std::vector<int> NineBallRules::legalTargets(const RulesState&, const TableState& table) const {
@@ -179,11 +169,11 @@ std::vector<int> NineBallRules::legalTargets(const RulesState&, const TableState
     return {id};
 }
 
-std::string NineBallRules::ballOnLabel(const RulesState& rules, const TableState& table) const {
-    if (rules.isBreakShot) return "Break";
+BallOn NineBallRules::ballOn(const RulesState& rules, const TableState& table) const {
+    if (rules.isBreakShot) return {BallOnKind::Break};
     const int id = lowestBallId(table);
-    if (id < 0) return "-";
-    return "Lowest: " + std::to_string(table.balls[id].number);
+    if (id < 0) return {};
+    return {BallOnKind::Lowest, table.balls[id].number};
 }
 
 } // namespace snooker

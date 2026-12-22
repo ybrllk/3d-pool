@@ -32,7 +32,7 @@ public:
     void applyTimeFoul(RulesState& rules, TableState& table) const override;
     void applyBreakChoice(RulesState& rules, TableState& table, BreakChoice choice) const override;
     std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const override;
-    std::string ballOnLabel(const RulesState& rules, const TableState& table) const override;
+    BallOn ballOn(const RulesState& rules, const TableState& table) const override;
 
     bool scoresPoints() const override { return true; }
     int nextBreaker(int, int rackWinner) const override { return rackWinner; }
@@ -48,8 +48,8 @@ private:
     void beginVisit(RulesState& rules, const TableState& table, int player) const;
     void winRack(RulesState& rules, int winner, RackResult result) const;
     // Records a foul by the active player and its points. True when it was the one that ends the rack.
-    bool countFoul(RulesState& rules, const std::string& reason) const;
-    void foulBallInHand(RulesState& rules, TableState& table, const std::string& reason) const;
+    bool countFoul(RulesState& rules, FoulCause cause) const;
+    void foulBallInHand(RulesState& rules, TableState& table, FoulCause cause) const;
     void offerBreakChoices(RulesState& rules, uint32_t choices) const;
 };
 

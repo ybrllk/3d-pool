@@ -26,10 +26,8 @@ public:
                       const ShotTelemetry& telemetry) const override;
     void applyTimeFoul(RulesState& rules, TableState& table) const override;
     std::vector<int> legalTargets(const RulesState& rules, const TableState& table) const override;
-    std::string ballOnLabel(const RulesState& rules, const TableState& table) const override;
+    BallOn ballOn(const RulesState& rules, const TableState& table) const override;
     bool needsCalledPocket(const RulesState& rules, const TableState& table) const override;
-
-    static const char* groupName(BallGroup g);
 
 private:
     const TableGeometry& geom_;
