@@ -577,6 +577,9 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
                     bb.pos.x += nx * corr;
                     bb.pos.z += nz * corr;
                 }
+                resolveClusterImpact(state, best.idxA, best.idxB, eventTime, telemetry);
+                // Two balls alone; or a brush past a group, which the group leaves still closing by a
+                // hair (its balls curve apart, but stand here where they were). Nothing if they part.
                 resolveBallBallImpulse(ba, bb, eventTime, telemetry);
                 break;
             }

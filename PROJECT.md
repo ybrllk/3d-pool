@@ -12,7 +12,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
 - **Core Library (`pool_core`, static library — zero Raylib/UI dependency, 100% headless-testable):**
   - `types.hpp`: Double-precision SI meters (`1.0 unit = 1.0 m`, `y = 0` slate top), `Vec2/Vec3/Quat`, `BallState`, `TableSpec` presets, `ShotInput`, `ImpactEvent`, `ShotTelemetry`, `TableState`.
   - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop holes at WPA shelf depths (corners behind the knuckle tangents, 25-57 mm; side pockets 6 mm behind the nose line, so a ball whose centre is over the hole drops even while touching a jaw), spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
-  - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
+  - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, groups of touching balls hit all at once (`cluster_impact.cpp`), rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
   - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (JOY Q8 9-ft default + optional 12-ft WPBSA).
   - `ai_player.*`: Seeded deterministic AI (`Easy / Medium / Pro` with lookahead simulation & safety/BIH planner).
   - `replay_recorder.*`: Pure-core 60 Hz keyframe + `ImpactEvent` shot replay recorder & playback controller.
@@ -35,6 +35,7 @@ src/core/
   types.hpp                          # [M1] Core math, BallState, TableSpec presets, ImpactEvent, ShotTelemetry
   table_geometry.hpp/.cpp            # [M1] JOY Q8 & 12ft parametric geometry, rounded pocket jaws/throats, racks, BIH validation
   physics_solver.hpp/.cpp            # [M1] 1/240s fixed step + TOI CCD + spin + pockets + aim preview + interpolation; cushions/jaws use a stepped nose-contact impact (Mathavan et al. 2010)
+  cluster_impact.cpp                 # Hits on 3+ (nearly) touching balls: Hertz contact, all pairs at once
   ruleset.hpp                        # [M2] IRuleset, GameRulesetType, PlayMode, AIDifficulty, RulesState, ShotClockState
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
@@ -87,6 +88,7 @@ tests/
   test_heyball_rules.cpp             # [M2] WPA Heyball rules Catch2 tests
   test_nineball_rules.cpp            # [M2] 9-Ball rules Catch2 tests
   test_chinese_nineball_rules.cpp    # Chinese 9-ball rules and points matches
+  test_break_physics.cpp             # Racks and clusters: symmetric, conserving, spread like elastic contact
   test_gamepad.cpp                   # Controllers: sticks, triggers, strokes, layout, menus, symbols
   test_text.cpp                      # English and Chinese wording: complete, drawable, right in every message
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests

@@ -11,7 +11,9 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 
 ## Highlights
 - **Physics:** deterministic 1/240 s fixed step in double precision with swept time-of-impact
-  collisions (no tunnelling on full-power breaks). It models screw, stun, follow and side;
+  collisions (no tunnelling on full-power breaks). In a rack or a tight cluster every ball
+  pushes on its neighbours at once (elastic Hertz contact), so breaks spread the way real
+  ones do. It models screw, stun, follow and side;
   sliding-to-rolling; cut and spin throw; squirt and swerve; cushion nose height; pocket
   jaws; and a rounded slate edge that lets a ball on the lip roll into the hole.
 - **Pocket sizes** (start menu, `--pockets`): Standard is the default, the WPA pool cut

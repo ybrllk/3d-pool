@@ -88,6 +88,10 @@ private:
     bool slidesOffPocketEdge(const BallState& ball) const;
     bool resolveBallBallImpulse(BallState& a, BallState& b, double simTime,
                                 ShotTelemetry* telemetry) const;
+    // A hit on balls that touch others: the whole group at once. Changes nothing when only these two
+    // are involved.
+    void resolveClusterImpact(TableState& state, int idxA, int idxB, double simTime,
+                              ShotTelemetry* telemetry) const;
     // Stepped nose-contact impact (cushion rubber and pocket jaws). Returns the normal impulse.
     double resolveNoseImpact(BallState& ball, const Vec3& n, double h, double rh, double e) const;
     void applyCushionImpulse(BallState& ball, const Vec2& normal,
