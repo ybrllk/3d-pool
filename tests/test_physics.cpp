@@ -1508,3 +1508,56 @@ TEST_CASE("Club and Standard pockets hold every ball: no tunnelling through the 
         }
     }
 }
+
+TEST_CASE("Raising the cue adds no spin of its own: a centre hit stays a centre hit", "[physics][spin][elevation]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius;
+    for (double elev : {0.0, 5.0, 10.0, 18.0, 24.0}) {
+        CAPTURE(elev);
+        TableState s = emptyTableWithCue(geom, {0.0, 0.5});
+        ShotInput shot{};
+        shot.cueSpeed = 3.0;
+        shot.elevationDeg = elev;
+        solver.applyCueStrike(s, shot);
+        CHECK(s.cueBall().angVel.length() * R < 1e-9 * s.cueBall().vel.length() + 1e-12);
+    }
+}
+
+TEST_CASE("A level and a raised cue give the same follow, draw and side for the same tip offset", "[physics][spin][elevation]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const PhysicsSolver solver(geom);
+    auto strike = [&](double elev, double x, double y) {
+        TableState s = emptyTableWithCue(geom, {0.0, 0.5});
+        ShotInput shot{};
+        shot.cueSpeed = 3.0;
+        shot.elevationDeg = elev;
+        shot.tipOffsetX = x;
+        shot.tipOffsetY = y;
+        solver.applyCueStrike(s, shot);
+        return s.cueBall();
+    };
+    for (double y : {-0.5, -0.2, 0.2, 0.5}) {
+        CAPTURE(y);
+        const double level = strike(0.0, 0.0, y).angVel.x;
+        CHECK(strike(15.0, 0.0, y).angVel.x == Approx(level).epsilon(1e-9)); // -z shot: spin about x
+        CHECK(level * y < 0.0);                                             // Topspin and draw keep their sign
+    }
+    // Side: the spin axis tilts back with the cue, which is what makes the ball swerve.
+    const BallState right = strike(20.0, 0.5, 0.0);
+    CHECK(right.angVel.z < -1.0); // Right side curls a -z shot to the right
+    CHECK(right.angVel.y * strike(0.0, 0.5, 0.0).angVel.y > 0.0);
+    CHECK(right.angVel.x == Approx(0.0).margin(1.0)); // Squirt turns the axis a touch, nothing more
+}
+
+TEST_CASE("Played near a rail, a soft centre-ball stop shot does not draw back", "[physics][spin][elevation]") {
+    // Cue ball frozen near the head rail: the cue must rise over it by itself.
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const PhysicsSolver solver(geom);
+    TableState s = emptyTableWithCue(geom, {0.0, geom.spec().halfLength() - geom.spec().ballRadius - 0.002});
+    REQUIRE(geom.computeMinCueElevationDeg(s, 0.0) > 5.0);
+    ShotInput shot{};
+    shot.cueSpeed = 2.0;
+    solver.applyCueStrike(s, shot);
+    CHECK(s.cueBall().angVel.length() < 1e-9);
+}

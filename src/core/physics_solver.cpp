@@ -114,15 +114,15 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const double vUp = s.eSlateStrike * impulse * std::sin(theta) / m;
     cue.vel.y = (shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed) ? vUp : 0.0;
 
-    // Exact 3D angular velocity from tip contact point c x (J * d_cue) / I
-    // Contact point lies on the back hemisphere of the cue ball facing the cue tip
-    const double cz = std::sqrt(std::max(0.0, R * R - a * a - b * b));
-    const Vec3 contact = aimDir * (-cz) + right * a + up * b;
-    // Scale elevated vertical component gently by swerveFactor for controllable swerve/masse
+    // Spin from the impulse's lever arm about the ball's centre. The tip offset lies in the plane
+    // square to the cue, so it tilts with the cue: a centre hit passes through the centre at any
+    // elevation and spins nothing, and the height offset b gives the same follow or draw.
+    // The side offset a keeps a spin axis square to the cue; elevated, that axis leans along the
+    // shot line, which is swerve (scaled by swerveFactor for a controllable masse).
     const double effSinTheta = std::sin(theta) * (1.0 + s.swerveFactor);
     const Vec3 strikeDir = aimDir * std::cos(theta) - up * effSinTheta;
 
-    cue.angVel = contact.cross(strikeDir * impulse) / I;
+    cue.angVel = (right.cross(strikeDir) * a + up.cross(aimDir) * b) * (impulse / I);
 
     // Jump: the slate's push-back during the strike, with Coulomb friction on the contact slip
     // (the same impulse the slate gives a landing ball), so the ball leaves steeper and slower.
