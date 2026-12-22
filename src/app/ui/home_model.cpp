@@ -44,6 +44,8 @@ std::vector<int> homeTiles(const StartChoice& c) {
 
 float uiScale(float width, float height) { return std::clamp(std::min(height / 900.0f, width / 1400.0f), 0.72f, 1.8f); }
 
+float menuFrameTime(float frameSeconds) { return frameSeconds > 0.0f ? std::min(frameSeconds, 0.095f) : 1.0f / 60.0f; }
+
 HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles) {
     HomeLayout l{};
     const float s = scale;

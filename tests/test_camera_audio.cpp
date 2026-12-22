@@ -1018,6 +1018,15 @@ TEST_CASE("Toasts fade in, expire and never stack duplicates", "[ui]") {
     CHECK(q.toasts().size() == ui::ToastQueue::kMaxVisible);
 }
 
+TEST_CASE("On a very slow computer one press still moves a menu once", "[ui]") {
+    CHECK(ui::menuFrameTime(1.0f / 144.0f) == Approx(1.0f / 144.0f));
+    CHECK(ui::menuFrameTime(1.0f / 20.0f) == Approx(1.0f / 20.0f));
+    // Two frames of a press together stay under the 0.198 s after which a held button repeats
+    for (const float slow : {0.12f, 0.22f, 0.249f, 0.3f, 5.0f}) CHECK(2.0f * ui::menuFrameTime(slow) < 0.198f);
+    // The menu library needs a time above zero
+    for (const float none : {0.0f, -1.0f}) CHECK(ui::menuFrameTime(none) == Approx(1.0f / 60.0f));
+}
+
 TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") {
     struct Size {
         float w, h;

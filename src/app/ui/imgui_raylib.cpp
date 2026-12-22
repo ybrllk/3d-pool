@@ -241,7 +241,7 @@ void ImGuiRaylibBackend::updateInput() {
     if ((scale_ != fontScale_ && scaleSettled_ > 0.2) || text::chinese() != fontChinese_) buildFonts();
     io.FontGlobalScale = scale_ / fontScale_;
 
-    io.DeltaTime = (dt > 0.0f && dt < 0.25f) ? dt : (1.0f / 60.0f);
+    io.DeltaTime = menuFrameTime(dt);
 
     if (mouseCaptured_) {
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);

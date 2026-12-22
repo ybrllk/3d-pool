@@ -28,6 +28,10 @@ GameRulesetType playedMode(const StartChoice& c);
 // UI scale for a window: 1.0 at 1600x900, limited by whichever side is tighter.
 float uiScale(float width, float height);
 
+// The time a frame counts for in the menus. A held button starts repeating after about 0.2 s, so a
+// longer frame would make one press move twice.
+float menuFrameTime(float frameSeconds);
+
 struct UiRect {
     float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
     float right() const { return x + w; }
