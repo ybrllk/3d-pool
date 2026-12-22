@@ -12,7 +12,7 @@ namespace snooker {
 // Seeded, deterministic AI opponent shared by all modes.
 //
 // Planning: build candidate shots (ghost-ball pots into every pocket with clear lines, plus
-// safeties at the legal balls), simulate each one headlessly with the real PhysicsSolver, judge the
+// safeties at the legal balls, plus kicks off the cushions when snookered), simulate each one headlessly with the real PhysicsSolver, judge the
 // result with the real IRuleset on copies of the state, and keep the best. Difficulty sets how many
 // candidates are simulated, how much the AI cares about position and safety, and how much aim and
 // pace error is added when the chosen shot is played.
@@ -26,6 +26,8 @@ public:
         int potVariants;        // Pace/spin variants per pot
         int safetyTargets;      // Legal balls tried for safeties
         int safetyOffsets;      // Thin/full contact variants per safety target
+        int kickProbes;         // Directions searched off the cushions when every direct shot fouls
+        int kickCandidates;     // Kick shots simulated in full
         int placementSamples;   // Ball-in-hand spots scored
         double aimSigmaRad;     // Execution error (1 sigma)
         double speedSigmaFrac;

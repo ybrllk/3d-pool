@@ -8,6 +8,8 @@ namespace snooker {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+constexpr double kFoulScore = -2000.0;            // Before the points a foul gives away
+constexpr double kFouled = 0.5 * kFoulScore;      // Any outcome below this is a foul or a lost frame
 
 double yawFromTo(const Vec2& from, const Vec2& to) {
     const Vec2 d = to - from;
@@ -91,6 +93,20 @@ std::vector<PotLine> enumeratePots(const TableGeometry& geom, const TableState& 
     return out;
 }
 
+// The first ball the cue ball touches, or -1 (none, or it dropped first). Stops there: far
+// cheaper than playing the shot out.
+int firstContact(const PhysicsSolver& physics, TableState table, const ShotInput& shot, int touching,
+                 const Vec2& touchPos, ShotTelemetry& tel) {
+    constexpr double kMaxSeconds = 6.0;
+    tel.reset();
+    physics.applyCueStrike(table, shot, &tel.events);
+    const int maxSteps = static_cast<int>(kMaxSeconds / PhysicsSolver::kFixedDt);
+    for (int i = 0; i < maxSteps && tel.firstHitBallId < 0 && !tel.cueBallPocketed; ++i) {
+        if (!physics.stepFixed(table, &tel, touching, touchPos)) break;
+    }
+    return tel.firstHitBallId;
+}
+
 double potPace(const PotLine& line, double maxSpeed) {
     // Enough pace for the object ball to reach the pocket with margin, more for thin cuts.
     const double needed = 0.9 + 0.55 * line.cueDist + 0.9 * line.objDist / std::sqrt(line.cutCos);
@@ -104,13 +120,13 @@ void AIPlayer::configure(AIDifficulty difficulty, uint64_t seed) {
     rng_ = seed ? seed : 0x9E3779B97F4A7C15ULL;
     switch (difficulty) {
         case AIDifficulty::Easy:
-            profile_ = {3, 1, 2, 3, 12, 0.0110, 0.08, 0.15, 1.2};
+            profile_ = {3, 1, 2, 3, 48, 2, 12, 0.0110, 0.08, 0.15, 1.2};
             break;
         case AIDifficulty::Medium:
-            profile_ = {6, 2, 3, 3, 30, 0.0045, 0.045, 0.45, 1.0};
+            profile_ = {6, 2, 3, 3, 144, 5, 30, 0.0045, 0.045, 0.45, 1.0};
             break;
         case AIDifficulty::Pro:
-            profile_ = {9, 4, 4, 5, 60, 0.0012, 0.015, 1.0, 0.8};
+            profile_ = {9, 4, 4, 5, 288, 10, 60, 0.0012, 0.015, 1.0, 0.8};
             break;
     }
 }
@@ -148,7 +164,7 @@ double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
     }
     double s = 0.0;
     const bool fouled = after.lastFoul.occurred && after.lastFoul.offender == me;
-    if (fouled) s -= 2000.0 + 60.0 * after.lastFoul.penaltyPoints;
+    if (fouled) s += kFoulScore - 60.0 * after.lastFoul.penaltyPoints;
 
     const bool keepTurn = !fouled && after.activePlayer == me && after.phase == TurnPhase::Aiming;
     const double opportunity = bestPotOpportunity(ruleset, after, tableAfter);
@@ -267,6 +283,48 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
                 s.cueSpeed = std::clamp(0.9 + 0.6 * d, 1.0, 3.2);
                 evaluate(s, -1);
             }
+        }
+    }
+
+    // 3) Snookered: every direct shot fouls. Send the cue ball round the cushions in a fan of
+    // directions, stopping each probe at its first ball, and play the widest gaps that reach a
+    // ball on first.
+    if (best.score < kFouled && !targets.empty()) {
+        struct Kick {
+            double yaw;
+            double speed;
+            int width; // Neighbouring directions that also work: room for error
+        };
+        std::vector<Kick> kicks;
+        static constexpr double kKickSpeeds[2] = {2.6, 4.2};
+        const int n = std::max(8, profile_.kickProbes / 2);
+        const double stepYaw = 2.0 * kPi / n;
+        std::vector<char> good(static_cast<std::size_t>(n));
+        ShotTelemetry probe{};
+        for (double speed : kKickSpeeds) {
+            for (int i = 0; i < n; ++i) {
+                ShotInput s{};
+                s.aimYaw = i * stepYaw;
+                s.cueSpeed = speed;
+                const int hit = firstContact(physics, table, s, touching, touchPos, probe);
+                good[static_cast<std::size_t>(i)] = std::find(targets.begin(), targets.end(), hit) != targets.end();
+            }
+            auto at = [&](int i) { return good[static_cast<std::size_t>((i % n + n) % n)] != 0; };
+            if (std::find(good.begin(), good.end(), char{0}) == good.end()) kicks.push_back({0.0, speed, n});
+            for (int i = 0; i < n; ++i) {
+                if (!at(i) || at(i - 1)) continue; // Start of a run
+                int width = 1;
+                while (width < n && at(i + width)) ++width;
+                kicks.push_back({(i + 0.5 * (width - 1)) * stepYaw, speed, width});
+            }
+        }
+        std::stable_sort(kicks.begin(), kicks.end(), [](const Kick& a, const Kick& b) { return a.width > b.width; });
+        const int nKicks = std::min<int>(profile_.kickCandidates, static_cast<int>(kicks.size()));
+        for (int i = 0; i < nKicks; ++i) {
+            ShotInput s{};
+            s.aimYaw = kicks[static_cast<std::size_t>(i)].yaw;
+            s.cueSpeed = kicks[static_cast<std::size_t>(i)].speed;
+            evaluate(s, -1);
         }
     }
 

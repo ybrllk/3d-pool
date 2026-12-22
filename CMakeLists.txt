@@ -163,6 +163,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_rules.cpp
         tests/test_heyball_rules.cpp
         tests/test_nineball_rules.cpp
+        tests/test_ai.cpp
         tests/test_camera_audio.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
