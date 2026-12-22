@@ -9,6 +9,15 @@ namespace snooker {
 enum class GameRulesetType : uint8_t { Heyball = 0, NineBall = 1, Snooker = 2 };
 enum class PlayMode : uint8_t { FreePractice = 0, Local2Player = 1, VsAI = 2 };
 enum class AIDifficulty : uint8_t { Easy = 0, Medium = 1, Pro = 2 };
+// How a career rival likes to play. Balanced is the plain Easy / Medium / Pro opponent.
+enum class AIStyle : uint8_t {
+    Balanced = 0,
+    Attacker,       // Hits hard and never thinks of defence
+    SafetyPlayer,   // Turns down risky pots to leave the opponent nothing
+    BigBreaker,     // The hardest break in the room, looser afterwards
+    PositionPlayer, // Tidy and patient: every shot sets up the next ball
+    Gambler         // Brilliant one shot, wild the next
+};
 enum class TableSizeOption : uint8_t { JoyQ8_9ft = 0, WPBSA_12ft = 1 };
 // Pocket openings. Pro keeps the table's own tight tournament cut (85/88 mm on the JOY Q8);
 // Club and Standard (WPA pool, 114/127 mm) open them up. Sizes scale with the ball.

@@ -42,24 +42,25 @@ void dashedRibbon(Vector3 a, Vector3 b, float halfW, float dash, Color c) {
 
 } // namespace
 
-void CueRenderer::init(PbrShader& shader, int quality) {
+void CueRenderer::init(PbrShader& shader, int quality, const career::CueLook& look) {
     shutdown();
+    const auto solid = [](const career::Rgb& c) { return Color{c.r, c.g, c.b, 255}; };
     const int seg = quality >= 2 ? 32 : 16;
     const Surface chalk{{58, 96, 158, 255}, 0.95f, 0.0f};
     const Surface ivory{{238, 232, 216, 255}, 0.28f, 0.0f};
-    const Surface maple{{226, 194, 146, 255}, 0.32f, 0.0f};
+    const Surface shaft{solid(look.shaft), 0.32f, 0.0f};
     const Surface steel{{205, 205, 212, 255}, 0.18f, 1.0f};
-    const Surface ebony{{24, 15, 11, 255}, 0.22f, 0.0f};
-    const Surface gold{{214, 176, 98, 255}, 0.24f, 1.0f};
-    const Surface linen{{18, 18, 20, 255}, 0.88f, 0.0f};
+    const Surface forearm{solid(look.forearm), look.metalForearm ? 0.30f : 0.22f, look.metalForearm ? 1.0f : 0.0f};
+    const Surface rings{solid(look.rings), 0.24f, 1.0f};
+    const Surface wrap{solid(look.wrap), 0.88f, 0.0f};
     const Surface rubber{{12, 12, 12, 255}, 0.9f, 0.0f};
     const Section sections[] = {
         {0.000f, 0.011f, 0.0063f, 0.0064f, chalk}, {0.011f, 0.036f, 0.0065f, 0.0065f, ivory},
-        {0.036f, 0.740f, 0.0065f, 0.0104f, maple}, {0.740f, 0.757f, 0.0110f, 0.0110f, steel},
-        {0.757f, 1.020f, 0.0110f, 0.0124f, ebony}, {1.020f, 1.027f, 0.0126f, 0.0126f, gold},
-        {1.027f, 1.268f, 0.0127f, 0.0127f, linen}, {1.268f, 1.275f, 0.0128f, 0.0128f, gold},
-        {1.275f, 1.380f, 0.0128f, 0.0138f, ebony}, {1.380f, 1.388f, 0.0139f, 0.0139f, gold},
-        {1.388f, 1.455f, 0.0139f, 0.0145f, ebony}, {1.455f, 1.470f, 0.0142f, 0.0138f, rubber},
+        {0.036f, 0.740f, 0.0065f, 0.0104f, shaft}, {0.740f, 0.757f, 0.0110f, 0.0110f, steel},
+        {0.757f, 1.020f, 0.0110f, 0.0124f, forearm}, {1.020f, 1.027f, 0.0126f, 0.0126f, rings},
+        {1.027f, 1.268f, 0.0127f, 0.0127f, wrap}, {1.268f, 1.275f, 0.0128f, 0.0128f, rings},
+        {1.275f, 1.380f, 0.0128f, 0.0138f, forearm}, {1.380f, 1.388f, 0.0139f, 0.0139f, rings},
+        {1.388f, 1.455f, 0.0139f, 0.0145f, forearm}, {1.455f, 1.470f, 0.0142f, 0.0138f, rubber},
     };
     MeshBuilder mb;
     const Vector3 o{0, 0, 0};

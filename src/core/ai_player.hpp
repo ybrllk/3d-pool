@@ -33,12 +33,27 @@ public:
         double speedSigmaFrac;
         double positionWeight;  // How much the next shot matters
         double thinkSeconds;    // Visible "thinking" pause before acting
+
+        double breakPace;       // Power break, as a fraction of the table's top cue speed
+        int tactics;            // 0 none, 1 asks for replays after a foul & a miss, 2 also passes shots back
+        // Style (see AIStyle); the defaults are a balanced player
+        double safetyWeight = 0.0;  // How much a safety's leave matters
+        double paceScale = 1.0;     // Harder or softer pots
+        double minPotChance = 0.0;  // Below this chance of making it, a good safety is preferred
+        bool plansForError = false; // Judges a pot by how it leaves the table when hit slightly off, too
+        double breakAimScale = 1.0; // Break accuracy relative to other shots
+        double wildChance = 0.0;    // Share of shots played with wildScale times the error;
+        double wildScale = 1.0;     // the rest use steadyScale
+        double steadyScale = 1.0;
     };
 
     AIPlayer() { configure(AIDifficulty::Medium, 1); }
 
     void configure(AIDifficulty difficulty, uint64_t seed);
-    AIDifficulty difficulty() const { return difficulty_; }
+    // Career rivals. Skill is playing strength: 0 is about Easy, 0.5 Medium, 1 Pro, whatever the
+    // style. A style that wins more than its aim deserves gets a shakier aim to make up for it,
+    // so only such styles reach beyond 1 (to about 1.2).
+    void configure(double skill, AIStyle style, uint64_t seed);
     const Profile& profile() const { return profile_; }
     double thinkSeconds() const { return profile_.thinkSeconds; }
 
@@ -52,12 +67,24 @@ public:
     bool choosePlayAfterPushOut(const IRuleset& ruleset, const RulesState& rules,
                                 const TableState& table) const;
 
+    // Chance (0..1) that a pot drops when it is aimed with this error: how far the object ball may
+    // stray and still fit the pocket, against how far the error sends it.
+    static double potChance(double aimSigmaRad, double cueDist, double objDist, double cutCos,
+                            double mouthWidth, double ballRadius);
+
+    // What to do about the pots found: play the best one, a less promising but surer one, or look
+    // for a safety first. Scores are scoreOutcome()'s; sureScore belongs to the best pot whose
+    // chance reaches minChance.
+    enum class PotPlan { PlayBest, PlaySure, TrySafety };
+    static PotPlan weighPots(double bestScore, double bestChance, double sureScore, double minChance);
+    // After TrySafety: a risky pot beats a safety that fouls or leaves the opponent a good chance.
+    static bool potBeatsSafety(double safetyScore) { return safetyScore < 0.0; }
+
     // Heuristic 0..~2: how good the best pot is for the active player from the cue ball position.
     static double bestPotOpportunity(const IRuleset& ruleset, const RulesState& rules,
                                      const TableState& table);
 
 private:
-    AIDifficulty difficulty_ = AIDifficulty::Medium;
     Profile profile_{};
     uint64_t rng_ = 1;
 

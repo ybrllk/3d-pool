@@ -33,11 +33,12 @@ inline constexpr std::array<GameRulesetType, 3> kHomeModes{GameRulesetType::Heyb
 inline constexpr int kHomeOptions = 4;       // Opponent, match, pockets, shot clock (snooker: table)
 inline constexpr float kColumnWide = 2.2f;   // The chosen game's column against the others' 1.0
 
-// Three game columns over a bar of options and PLAY.
+// Three game columns over a bar of options, CAREER and PLAY.
 struct HomeLayout {
     std::array<UiRect, 3> columns{};
     UiRect bar;
     std::array<UiRect, kHomeOptions> tiles{};
+    UiRect career;
     UiRect play;
     float ball = 0.0f; // Diameter of the big ball in each column
 };

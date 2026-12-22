@@ -44,6 +44,8 @@ public:
     void setTable(const TableGeometry& geom, GameRulesetType mode);
     // Cabinet style; takes effect on the next setTable / init.
     void setTableStyle(TableStyle style) { style_ = style; }
+    // Cloth and cue finish; at once when the scene is up.
+    void setLooks(const career::ClothLook& cloth, const career::CueLook& cue);
     // Window size changed (HDR targets).
     void resize(int width, int height);
     bool hdrActive() const { return post_.ready(); }
@@ -72,6 +74,8 @@ private:
     bool ready_ = false;
     int shaderCompiles_ = 0;
     TableStyle style_ = TableStyle::ClassicGold;
+    career::ClothLook clothLook_ = career::cloths()[0];
+    career::CueLook cueLook_ = career::cues()[0];
 
     void unloadScene(); // Everything but the shader
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);

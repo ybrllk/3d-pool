@@ -75,6 +75,7 @@ struct HudModel {
     app::AimAssistMode assist = app::AimAssistMode::Full;
 
     bool aiThinking = false;
+    std::string thinker = "AI"; // Who is
     double aiProgress = 0.0;
     bool placingCueBall = false;
     bool placementValid = true;

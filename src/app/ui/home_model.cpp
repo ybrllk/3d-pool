@@ -42,10 +42,12 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
     l.ball = std::min(470.0f * s, l.bar.y * 0.67f);
 
     const float pad = 44.0f * s, gap = 16.0f * s;
-    const float playW = std::min(340.0f * s, width * 0.24f), playH = std::min(124.0f * s, barH * 0.7f);
+    const float playW = std::min(260.0f * s, width * 0.19f), careerW = std::min(250.0f * s, width * 0.18f);
+    const float playH = std::min(124.0f * s, barH * 0.7f);
     l.play = {width - pad - playW, l.bar.y + (barH - playH) * 0.5f, playW, playH};
+    l.career = {l.play.x - gap - careerW, l.play.y, careerW, playH};
     const float tileH = std::min(112.0f * s, barH * 0.62f);
-    const float tileW = (l.play.x - pad - gap * static_cast<float>(kHomeOptions)) / static_cast<float>(kHomeOptions);
+    const float tileW = (l.career.x - pad - gap * static_cast<float>(kHomeOptions)) / static_cast<float>(kHomeOptions);
     for (std::size_t i = 0; i < l.tiles.size(); ++i)
         l.tiles[i] = {pad + (tileW + gap) * static_cast<float>(i), l.bar.y + (barH - tileH) * 0.5f, tileW, tileH};
     return l;

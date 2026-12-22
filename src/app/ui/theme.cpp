@@ -73,6 +73,16 @@ void ball(ImDrawList* dl, ImFont* font, ImVec2 c, float r, int number, ImU32 pla
     }
 }
 
+void star(ImDrawList* dl, ImVec2 c, float r, ImU32 col) {
+    constexpr float kStep = 3.14159265f / 5.0f;
+    ImVec2 p[10];
+    for (int i = 0; i < 10; ++i) {
+        const float a = -1.5707963f + kStep * static_cast<float>(i), d = i % 2 == 0 ? r : r * 0.48f;
+        p[i] = ImVec2(c.x + d * std::cos(a), c.y + d * std::sin(a));
+    }
+    dl->AddConcavePolyFilled(p, 10, col);
+}
+
 void colourWheel(ImDrawList* dl, ImVec2 c, float r) {
     const BallColor colours[] = {BallColor::Yellow, BallColor::Green, BallColor::Brown,
                                  BallColor::Blue,   BallColor::Pink,  BallColor::Black};
@@ -108,6 +118,7 @@ bool button(const char* label, ImVec2 size, ImU32 bg, ImU32 hover, ImU32 fg) {
 
 void applyStyle(float scale) {
     ImGuiStyle style{};
+    style.CircleTessellationMaxError = 0.06f; // The home screen's balls are big enough to show corners
     style.WindowRounding = 26.0f;
     style.ChildRounding = 18.0f;
     style.FrameRounding = 14.0f;

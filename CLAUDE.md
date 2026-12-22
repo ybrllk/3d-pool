@@ -12,7 +12,7 @@ Tournament-grade 3D billiards, public name "Black Eight" (working title). Chines
 ## Current state
 - M1 to M5 done (see `PROJECT.md` checkpoint status). M6 (final verification, Windows `.exe`, previews) is next.
 - CMake targets: `pool_core` (pure core), `pool_app_logic` (Raylib-free app logic: camera, stroke, settings, audio synth, window policy, UI helpers), `3d-pool` (the app), `pool_tests` (Catch2). The C++ namespace stays `snooker`; the `SNOOKER_BUILD_APP` / `SNOOKER_BUILD_TESTS` option names are kept.
-- App E2E: `build-linux/3d-pool --nomenu --no-audio --e2e-suite --telemetry-out t.json` (under `xvfb-run`), or `python3 scripts/run_e2e.py --capture-previews DIR` for both viewports + the 11-PNG gallery.
+- App E2E: `build-linux/3d-pool --nomenu --no-audio --e2e-suite --telemetry-out t.json` (under `xvfb-run`), or `python3 scripts/run_e2e.py --capture-previews DIR` for both viewports + the 12-PNG gallery.
 
 ## Rules of the codebase
 - `src/core/` is pure C++20: no Raylib/ImGui includes, headless-testable, deterministic (fixed 1/240 s step, double precision, SI meters, y=0 is slate top). Seeded RNG only.

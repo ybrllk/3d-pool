@@ -5,7 +5,7 @@ Pure Python 3 standard library implementation (zero external pip dependencies).
 Supports:
   - Dual-viewport xvfb-run Mesa GL --e2e-suite verification (default: 1440x900, 1280x720)
   - Strict 11-key telemetry JSON schema, monotonicity, stall budget, and check validation
-  - 11-shot deterministic 1280x720 visual preview gallery capture & pure-stdlib PNG validation
+  - 12-shot deterministic 1280x720 visual preview gallery capture & pure-stdlib PNG validation
   - --self-test mode to deterministically verify the PNG decoder and telemetry validator
 """
 
@@ -123,6 +123,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         "11_ultra_hdr_bloom.png",
         ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "ultra", "--view", "cue"),
         "Ultra preset RGBA16F HDR bloom + HUD check",
+    ),
+    PreviewSpec(
+        "12_career_ladder.png",
+        ("--overlay", "career"),
+        "Career ladder of a new player",
     ),
 )
 
@@ -701,7 +706,7 @@ def capture_previews(
             out_path.unlink()
 
         args = [
-            "--nomenu",
+            *(() if "career" in spec.args else ("--nomenu",)),
             "--no-audio",
             "--width",
             str(viewport[0]),

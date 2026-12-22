@@ -46,7 +46,11 @@ src/app/
   app_settings.hpp                   # [M3/M4/M5] Settings struct (Low/Med/High/Ultra, StrokeStyle, DisplayMode, Audio, Camera)
   window_manager.hpp/.cpp            # [M4] Borderless Fullscreen, resize/FBO sync, minimize/focus-loss guards
   settings_io.hpp/.cpp               # [M4] Zero-dependency INI persistence
-  user_files.hpp/.cpp                # Per-user folder, safe writes with a backup (settings; career saves should use it too)
+  user_files.hpp/.cpp                # Per-user folder, safe writes with a backup (settings and the career)
+  career/rivals.hpp/.cpp             # The 20 rivals: strength, style, game, length, pockets; matchFor() makes the match
+  career/progress.hpp/.cpp           # MatchTracker (stars, runs, pots), unlocking, career.ini
+  career/looks.hpp/.cpp              # Cloths and cues opened by beating the bosses (looks only)
+  ui/career_model.* / career_screen.cpp # The ladder screen
   match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
   gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
   audio/audio_engine.hpp/.cpp        # [M4] Procedural raudio/miniaudio velocity-scaled SFX + Mute
@@ -114,7 +118,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | M3 | JOY Q8 3D Table, PBR Shaders, Balls & Arena | `pbr_shader.*`, `mesh_builder.*`, `procedural_textures.*`, `post_process.*`, `table_mesh.*`, `ball_renderer.*`, `cue_renderer.*`, `club_scene.*`, `app_settings.hpp` 
 | M4 | Smooth 4-Mode Camera, Stroke, Fullscreen & Audio | `camera_rig.*`, `stroke_controller.*`, `window_manager.*`, `audio_engine.*`, `settings_io.*`, `test_camera_audio.cpp` | M2, M3 | **DONE** |
 | M5 | Broadcast HUD, Menus, Full App Integration (`3d-pool.exe`) & CI | `imgui_raylib.*`, `hud.*`, `menus.*`, `spin_widget.*`, `toast_system.*`, `main.cpp`, `CMakeLists.txt`, `windows-build.yml`, `README.md` | M4 | **DONE** (`spin_widget` folded into `Hud::spinDial`, `toast_system` is `ui/toast_queue`; targets renamed `pool_core` / `pool_app_logic` / `3d-pool` / `pool_tests`; built-in `--e2e-suite`) |
-| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 11-PNG gallery) |
+| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 12-PNG gallery) |
 | M6 | Final Milestone — E2E Pass (Tiers 1–4) + Tier 5 Hardening + Windows `.exe` & Previews | Phase 1: 100% pass Tiers 1–4 + MinGW `3d-pool.exe` + DLL check + preview screenshots; Phase 2: Tier 5 adversarial coverage hardening | M5, E2E | **IN PROGRESS** |
 
 ## Checkpoint Status (Paused Cleanly for Quota Reset)

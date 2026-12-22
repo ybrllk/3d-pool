@@ -1,11 +1,13 @@
 #pragma once
 
 #include "app/app_settings.hpp"
+#include "app/ui/career_model.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "core/ruleset_types.hpp"
 
 #include <array>
+#include <optional>
 #include <string>
 
 namespace snooker::ui {
@@ -22,10 +24,12 @@ struct DecisionModel {
     std::string matchWinner;
     int frameScore[2] = {0, 0};
     int frames[2] = {0, 0};
+    std::optional<CareerResult> career; // Match over: against a career rival
 };
 
 struct MenuActions {
     bool startMatch = false;
+    bool career = false;
     bool resume = false;
     bool restartFrame = false;
     bool concede = false;
@@ -33,6 +37,7 @@ struct MenuActions {
     bool quit = false;
     bool settingsChanged = false;
     bool qualityChanged = false;
+    bool lookChanged = false; // Cloth or cue
     bool displayToggle = false;
     bool fpsChanged = false;
     bool showControls = false;
@@ -50,16 +55,20 @@ struct MenuActions {
 class Menus {
 public:
     MenuActions drawStart(StartChoice& choice, const ImGuiRaylibBackend& gui);
-    MenuActions drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, bool replayAvailable,
+    // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
+    MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
+    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
                           const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 
 private:
-    void settingsBody(app::AppSettings& s, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+    void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
+    void settingsBody(app::AppSettings& s, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 
     std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet
-    int focus_ = -1;              // Keyboard focus on the home screen: 0 games, 1.. tiles, -1 mouse
+    int focus_ = -1;              // Keyboard focus on the home screen: 0 games, 1.. tiles, then Career, -1 mouse
+    std::array<float, career::kStages> stageGrow_{};
 };
 
 } // namespace snooker::ui

@@ -224,6 +224,35 @@ TEST_CASE("Re-spotted Black triggers when frame is tied after final black", "[ru
     REQUIRE(frame.scores[1] == 47);
 }
 
+TEST_CASE("A foul on the final black that ties the frame is still a foul", "[rules]") {
+    TableGeometry geom;
+    SnookerRules rules(geom);
+    TableState table = clearTable(geom);
+    setBall(table, geom, kCueBallId, {0.0, 0.0});
+    setBall(table, geom, kBlackId, {0.0, -1.4605});
+    FrameState frame{};
+    frame.activePlayer = 0;
+    frame.scores = {47, 40};
+    frame.ballOn = BallOnType::SpecificColor;
+    frame.specificColorOn = BallColor::Black;
+    frame.phase = TurnPhase::Aiming;
+    rules.recordPreShotSnapshot(frame, table);
+
+    // In-off while potting the black: 7 away, 47-47
+    table.balls[kBlackId].pocketed = true;
+    table.cueBall().pocketed = true;
+    ShotTelemetry tel{};
+    tel.firstHitBallId = kBlackId;
+    tel.pocketedBallIds = {kBlackId, kCueBallId};
+    tel.cueBallPocketed = true;
+    rules.evaluateShot(frame, table, tel);
+
+    REQUIRE(frame.isRespottedBlack);
+    CHECK(frame.scores == std::array<int, 2>{47, 47});
+    CHECK(frame.lastFoul.occurred);
+    CHECK(frame.lastFoul.offenderPlayer == 0);
+}
+
 TEST_CASE("Free Practice undo restores the exact pre-shot table", "[match]") {
     MatchController mc;
     MatchConfig cfg{};

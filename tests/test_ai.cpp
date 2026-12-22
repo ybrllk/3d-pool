@@ -156,3 +156,38 @@ TEST_CASE("AI kick shots are the same for the same seed", "[ai][kick]") {
     CHECK(sa.aimYaw == sb.aimYaw);
     CHECK(sa.cueSpeed == sb.cueSpeed);
 }
+
+TEST_CASE("AI with ball in hand pots a ball hanging in a pocket's mouth", "[ai][pot]") {
+    // Once made both players trade fouls forever: with the 8 this deep in the jaws no pot was seen.
+    for (const PocketSize size : {PocketSize::Standard, PocketSize::Club, PocketSize::Pro}) {
+        const TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, size));
+        const auto rules = makeRuleset(GameRulesetType::Heyball, geom);
+        const PhysicsSolver physics(geom);
+        const double R = geom.spec().ballRadius;
+        for (const auto& pocket : geom.pockets()) {
+            for (const double depth : {-0.6, 0.0, 0.3, 0.5, 0.7}) { // Ball centre past the mouth line, in radii
+                const Vec2 at = pocket.mouthCenter + pocket.outwardDir * (depth * R);
+                if ((at - pocket.dropCenter).length() < pocket.dropRadius + 0.1 * R) continue; // Would have dropped
+                CAPTURE(pocketSizeName(size), pocket.index, depth);
+                RulesState state{};
+                TableState table{};
+                rules->startFrame(state, table, 0, 7, false);
+                state.isBreakShot = state.tableOpen = false;
+                state.playerGroup = {BallGroup::Solid, BallGroup::Stripe};
+                state.phase = TurnPhase::BallInHandAnywhere;
+                for (auto& b : table.balls)
+                    if (b.id != kCueBallId && b.group != BallGroup::Eight) b.pocketed = true;
+                for (auto& b : table.balls)
+                    if (b.group == BallGroup::Eight) pool::restoreToSlate(b, at, R);
+                AIPlayer ai;
+                ai.configure(AIDifficulty::Medium, 3);
+                pool::restoreToSlate(table.cueBall(), ai.planCuePlacement(*rules, state, table), R);
+                state.phase = TurnPhase::Aiming;
+                rules->onControllerEdit(state, table);
+                int called = -1;
+                ai.planShot(*rules, physics, state, table, &called);
+                CHECK(called == pocket.index);
+            }
+        }
+    }
+}

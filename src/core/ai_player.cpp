@@ -10,6 +10,8 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kFoulScore = -2000.0;            // Before the points a foul gives away
 constexpr double kFouled = 0.5 * kFoulScore;      // Any outcome below this is a foul or a lost frame
+constexpr double kKeepsTurn = 900.0;              // Above this the player shoots again...
+constexpr double kWinsFrame = 5e4;                // ...or has won
 
 double yawFromTo(const Vec2& from, const Vec2& to) {
     const Vec2 d = to - from;
@@ -58,7 +60,9 @@ std::vector<PotLine> enumeratePots(const TableGeometry& geom, const TableState& 
         const Vec2 obj = xz(table.balls[id].pos);
         for (const auto& p : geom.pockets()) {
             // Aim the object ball slightly inside the mouth, along the pocket axis.
-            const Vec2 aimPoint = p.mouthCenter + p.outwardDir * (0.5 * R);
+            // A ball already hanging there has no useful line to that point: play it at the hole.
+            const Vec2 mouth = p.mouthCenter + p.outwardDir * (0.5 * R);
+            const Vec2 aimPoint = (mouth - obj).length() < 1.5 * R ? p.dropCenter : mouth;
             const Vec2 toPocket = aimPoint - obj;
             const double objDist = toPocket.length();
             if (objDist < 1e-4) continue;
@@ -115,20 +119,134 @@ double potPace(const PotLine& line, double maxSpeed) {
 
 } // namespace
 
-void AIPlayer::configure(AIDifficulty difficulty, uint64_t seed) {
-    difficulty_ = difficulty;
-    rng_ = seed ? seed : 0x9E3779B97F4A7C15ULL;
+namespace {
+
+AIPlayer::Profile levelProfile(AIDifficulty difficulty) {
+    AIPlayer::Profile p{};
     switch (difficulty) {
         case AIDifficulty::Easy:
-            profile_ = {3, 1, 2, 3, 48, 2, 12, 0.0110, 0.08, 0.15, 1.2};
+            p = {3, 1, 2, 3, 48, 2, 12, 0.0110, 0.08, 0.15, 1.2, 0.72, 0};
             break;
         case AIDifficulty::Medium:
-            profile_ = {6, 2, 3, 3, 144, 5, 30, 0.0045, 0.045, 0.45, 1.0};
+            p = {6, 2, 3, 3, 144, 5, 30, 0.0045, 0.045, 0.45, 1.0, 0.85, 1};
             break;
         case AIDifficulty::Pro:
-            profile_ = {9, 4, 4, 5, 288, 10, 60, 0.0012, 0.015, 1.0, 0.8};
+            p = {9, 4, 4, 5, 288, 10, 60, 0.0012, 0.015, 1.0, 0.8, 0.85, 2};
             break;
     }
+    p.safetyWeight = p.positionWeight;
+    return p;
+}
+
+// Between two levels. Errors shrink by ratio, so each step up the ladder feels alike.
+AIPlayer::Profile blend(const AIPlayer::Profile& a, const AIPlayer::Profile& b, double t) {
+    const auto whole = [t](int x, int y) { return static_cast<int>(std::lround(x + (y - x) * t)); };
+    const auto mix = [t](double x, double y) { return x + (y - x) * t; };
+    const auto ratio = [t](double x, double y) { return x * std::pow(y / x, t); };
+    AIPlayer::Profile p{};
+    p.potCandidates = whole(a.potCandidates, b.potCandidates);
+    p.potVariants = whole(a.potVariants, b.potVariants);
+    p.safetyTargets = whole(a.safetyTargets, b.safetyTargets);
+    p.safetyOffsets = whole(a.safetyOffsets, b.safetyOffsets);
+    p.kickProbes = whole(a.kickProbes, b.kickProbes);
+    p.kickCandidates = whole(a.kickCandidates, b.kickCandidates);
+    p.placementSamples = whole(a.placementSamples, b.placementSamples);
+    p.aimSigmaRad = ratio(a.aimSigmaRad, b.aimSigmaRad);
+    p.speedSigmaFrac = ratio(a.speedSigmaFrac, b.speedSigmaFrac);
+    p.positionWeight = mix(a.positionWeight, b.positionWeight);
+    p.thinkSeconds = mix(a.thinkSeconds, b.thinkSeconds);
+    p.breakPace = mix(a.breakPace, b.breakPace);
+    p.tactics = t < 1.0 ? a.tactics : b.tactics;
+    p.safetyWeight = p.positionWeight;
+    return p;
+}
+
+// How much stronger a style plays than a balanced player with the same aim, in skill. Measured over
+// 90 racks of 8-ball for each of 20 rivals against Medium.
+double styleEdge(AIStyle style) {
+    switch (style) {
+        case AIStyle::Balanced:       return 0.0;
+        case AIStyle::Attacker:       return -0.07;
+        case AIStyle::SafetyPlayer:   return 0.12;
+        case AIStyle::BigBreaker:     return -0.12;
+        case AIStyle::PositionPlayer: return 0.18;
+        case AIStyle::Gambler:        return 0.05;
+    }
+    return 0.0;
+}
+
+void applyStyle(AIPlayer::Profile& p, AIStyle style) {
+    switch (style) {
+        case AIStyle::Balanced:
+            break;
+        case AIStyle::Attacker:
+            p.potCandidates += 3;
+            p.paceScale = 1.25;
+            p.positionWeight = 0.0; // Any pot will do: the first and easiest one
+            p.safetyWeight = 0.0;
+            p.breakPace += 0.05;
+            p.thinkSeconds *= 0.7;
+            break;
+        case AIStyle::SafetyPlayer:
+            p.minPotChance = 0.7;
+            p.safetyWeight = std::max(0.6, 2.0 * p.safetyWeight);
+            p.safetyTargets += 2;
+            p.safetyOffsets = 5;
+            p.breakPace -= 0.08;
+            p.thinkSeconds *= 1.2;
+            break;
+        case AIStyle::BigBreaker:
+            p.breakPace = 1.0;
+            p.breakAimScale = 0.4;
+            p.aimSigmaRad *= 1.2;
+            p.positionWeight *= 0.7;
+            break;
+        case AIStyle::PositionPlayer:
+            p.potVariants += 2;
+            p.plansForError = true;
+            p.positionWeight = std::max(0.6, 1.5 * p.positionWeight);
+            p.speedSigmaFrac *= 0.7;
+            p.thinkSeconds *= 1.3;
+            break;
+        case AIStyle::Gambler:
+            p.wildChance = 0.3;
+            p.wildScale = 2.6;
+            p.steadyScale = 0.55;
+            p.paceScale = 1.15;
+            break;
+    }
+}
+
+} // namespace
+
+void AIPlayer::configure(AIDifficulty difficulty, uint64_t seed) {
+    profile_ = levelProfile(difficulty);
+    rng_ = seed ? seed : 0x9E3779B97F4A7C15ULL;
+}
+
+void AIPlayer::configure(double skill, AIStyle style, uint64_t seed) {
+    const double s = std::clamp(skill - styleEdge(style), 0.0, 1.0);
+    configure(AIDifficulty::Medium, seed);
+    profile_ = s < 0.5 ? blend(levelProfile(AIDifficulty::Easy), levelProfile(AIDifficulty::Medium), 2.0 * s)
+                       : blend(levelProfile(AIDifficulty::Medium), levelProfile(AIDifficulty::Pro), 2.0 * s - 1.0);
+    applyStyle(profile_, style);
+}
+
+AIPlayer::PotPlan AIPlayer::weighPots(double bestScore, double bestChance, double sureScore, double minChance) {
+    if (bestScore < kKeepsTurn) return PotPlan::TrySafety;
+    if (bestScore >= kWinsFrame || bestChance >= minChance) return PotPlan::PlayBest;
+    return sureScore >= kKeepsTurn ? PotPlan::PlaySure : PotPlan::TrySafety;
+}
+
+double AIPlayer::potChance(double aimSigmaRad, double cueDist, double objDist, double cutCos,
+                           double mouthWidth, double ballRadius) {
+    // A cue ball off line by e lands e * cueDist to the side at contact, which turns the object
+    // ball by that over the contact distance, more on a thin cut.
+    const double contact = 2.0 * ballRadius * std::max(cutCos, 0.1);
+    const double stray = aimSigmaRad * cueDist / contact * objDist;
+    const double room = 0.5 * mouthWidth - 0.6 * ballRadius; // A touch of the jaw still drops
+    if (stray < 1e-9) return 1.0;
+    return std::erf(std::max(0.0, room) / (std::sqrt(2.0) * stray));
 }
 
 double AIPlayer::uniform01() {
@@ -172,7 +290,7 @@ double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
         s += 1000.0 + 300.0 * profile_.positionWeight * opportunity;
     } else if (!fouled) {
         // Safety value: the less the opponent can pot, the better.
-        s += 150.0 - 250.0 * profile_.positionWeight * opportunity;
+        s += 150.0 - 250.0 * profile_.safetyWeight * opportunity;
     }
     s += 25.0 * ((after.scores[me] - before.scores[me]) - (after.scores[opp] - before.scores[opp]));
     return s;
@@ -189,9 +307,12 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
     const Vec2 cue = xz(table.cueBall().pos);
     const auto targets = ruleset.legalTargets(rules, table);
 
-    auto applyNoise = [&](ShotInput s) {
-        s.aimYaw += gaussian() * profile_.aimSigmaRad;
-        s.cueSpeed = std::clamp(s.cueSpeed * (1.0 + gaussian() * profile_.speedSigmaFrac), 0.3,
+    auto applyNoise = [&](ShotInput s, double aimScale = 1.0) {
+        double scale = 1.0;
+        if (profile_.wildChance > 0.0)
+            scale = uniform01() < profile_.wildChance ? profile_.wildScale : profile_.steadyScale;
+        s.aimYaw += gaussian() * profile_.aimSigmaRad * scale * aimScale;
+        s.cueSpeed = std::clamp(s.cueSpeed * (1.0 + gaussian() * profile_.speedSigmaFrac * scale), 0.3,
                                 spec.maxCueSpeed);
         return s;
     };
@@ -209,21 +330,23 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         }
         ShotInput brk{};
         brk.aimYaw = yawFromTo(cue, head);
-        brk.cueSpeed = spec.maxCueSpeed * (difficulty_ == AIDifficulty::Easy ? 0.72 : 0.85);
+        brk.cueSpeed = spec.maxCueSpeed * profile_.breakPace;
         brk.tipOffsetY = -0.12;
-        return applyNoise(brk);
+        return applyNoise(brk, profile_.breakAimScale);
     }
 
     struct Candidate {
         ShotInput shot;
         int pocket = -1;
         double score = -1e18;
+        double chance = 1.0; // Of making the pot
     };
     Candidate best;
+    Candidate surePot; // Best one that keeps the turn and is safe enough for this player
     const int touching = ruleset.touchingBallId(rules);
     const Vec2 touchPos = touching >= 0 ? xz(table.balls[touching].pos) : Vec2{};
 
-    auto evaluate = [&](const ShotInput& shot, int pocket) {
+    auto outcome = [&](const ShotInput& shot, int pocket) {
         TableState sim = table;
         RulesState r = rules;
         r.calledPocket = mustCall ? pocket : -1;
@@ -240,32 +363,54 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             b.angVel = {};
         }
         ruleset.evaluateShot(r, sim, tel);
-        const double sc = scoreOutcome(ruleset, rules, r, sim, me);
+        return scoreOutcome(ruleset, rules, r, sim, me);
+    };
+    auto evaluate = [&](const ShotInput& shot, int pocket, double chance = 1.0) {
+        double sc = outcome(shot, pocket);
+        if (profile_.plansForError && pocket >= 0 && sc >= kKeepsTurn && sc < kWinsFrame) {
+            for (const double e : {-1.0, 1.0}) {
+                ShotInput off = shot;
+                off.aimYaw += e * profile_.aimSigmaRad;
+                off.cueSpeed = std::clamp(shot.cueSpeed * (1.0 + e * profile_.speedSigmaFrac), 0.3, spec.maxCueSpeed);
+                sc += outcome(off, pocket);
+            }
+            sc /= 3.0;
+        }
+        if (pocket >= 0 && chance >= profile_.minPotChance && sc > surePot.score) surePot = {shot, pocket, sc, chance};
         if (sc > best.score) {
-            best.score = sc;
-            best.shot = shot;
-            best.pocket = pocket;
+            best = {shot, pocket, sc, chance};
         }
     };
 
     // 1) Pots
     const auto pots = enumeratePots(geom, table, targets);
     const int nPots = std::min<int>(profile_.potCandidates, static_cast<int>(pots.size()));
-    static constexpr double kSpins[4] = {0.0, 0.35, -0.35, 0.15};
-    static constexpr double kPaceScale[4] = {1.0, 1.0, 0.85, 1.25};
+    static constexpr int kVariants = 8; // Later ones are for players who study the next ball
+    static constexpr double kSpins[kVariants] = {0.0, 0.35, -0.35, 0.15, 0.0, -0.45, 0.45, -0.2};
+    static constexpr double kPaceScale[kVariants] = {1.0, 1.0, 0.85, 1.25, 1.5, 1.2, 0.85, 1.0};
     for (int i = 0; i < nPots; ++i) {
-        const double pace = potPace(pots[i], spec.maxCueSpeed);
-        for (int v = 0; v < profile_.potVariants; ++v) {
+        const double pace = potPace(pots[i], spec.maxCueSpeed) * profile_.paceScale;
+        const bool corner = geom.pockets()[static_cast<std::size_t>(pots[i].pocket)].isCorner;
+        const double mouth = corner ? spec.cornerMouthWidth : spec.middleMouthWidth;
+        const double chance = potChance(profile_.aimSigmaRad, pots[i].cueDist, pots[i].objDist, pots[i].cutCos,
+                                        mouth, spec.ballRadius);
+        for (int v = 0; v < std::min(profile_.potVariants, kVariants); ++v) {
             ShotInput s{};
             s.aimYaw = pots[i].yaw;
             s.cueSpeed = pace * kPaceScale[v];
             s.tipOffsetY = kSpins[v];
-            evaluate(s, pots[i].pocket);
+            evaluate(s, pots[i].pocket, chance);
         }
     }
 
-    // 2) Safeties / plain contacts (always when no pot kept the turn)
-    if (best.score < 900.0) {
+    // 2) Safeties / plain contacts: when no pot kept the turn, or only pots too risky for this
+    // player did. A risky pot is still played if every safety would leave a good chance.
+    const PotPlan plan = weighPots(best.score, best.chance, surePot.score, profile_.minPotChance);
+    const Candidate riskyPot = best;
+    const bool tooRisky = plan == PotPlan::TrySafety && best.score >= kKeepsTurn;
+    if (plan == PotPlan::PlaySure) best = surePot;
+    if (tooRisky) best = Candidate{};
+    if (plan == PotPlan::TrySafety) {
         std::vector<int> byDist = targets;
         std::stable_sort(byDist.begin(), byDist.end(), [&](int a, int b) {
             return (xz(table.balls[a].pos) - cue).lengthSq() < (xz(table.balls[b].pos) - cue).lengthSq();
@@ -285,6 +430,8 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             }
         }
     }
+
+    if (tooRisky && potBeatsSafety(best.score)) best = riskyPot;
 
     // 3) Snookered: every direct shot fouls. Send the cue ball round the cushions in a fan of
     // directions, stopping each probe at its first ball, and play the widest gaps that reach a
@@ -375,14 +522,24 @@ Vec2 AIPlayer::planCuePlacement(const IRuleset& ruleset, const RulesState& rules
     }
 
     Vec2 bestPos = geom.findValidCueBallSpot(kitchen, inD, table);
-    double bestScore = -1.0;
+    double bestScore = -1e9;
+    const auto targets = ruleset.legalTargets(rules, table);
     TableState probe = table;
     for (const Vec2& p : samples) {
         if (inD && !geom.isInsideD(p)) continue;
         if (kitchen && !geom.isBehindHeadString(p)) continue;
         if (!geom.isValidTablePosition(p) || !geom.isPositionFree(table, p, kCueBallId)) continue;
         pool::restoreToSlate(probe.cueBall(), p, R);
-        const double sc = bestPotOpportunity(ruleset, rules, probe);
+        double sc = bestPotOpportunity(ruleset, rules, probe);
+        if (sc <= 0.0) {
+            // No pot from here: at least stand close to a ball that can be hit
+            double nearest = 1e3;
+            for (int id : targets) {
+                const Vec2 obj = xz(table.balls[id].pos);
+                if (pathClear(table, p, obj, R, kCueBallId, id)) nearest = std::min(nearest, (obj - p).length());
+            }
+            sc = -nearest;
+        }
         if (sc > bestScore) {
             bestScore = sc;
             bestPos = p;
@@ -393,11 +550,11 @@ Vec2 AIPlayer::planCuePlacement(const IRuleset& ruleset, const RulesState& rules
 
 FoulChoice AIPlayer::chooseFoulChoice(const IRuleset& ruleset, const RulesState& rules,
                                       const TableState& table) const {
-    if (difficulty_ != AIDifficulty::Easy && rules.lastFoul.replayAvailable &&
+    if (profile_.tactics >= 1 && rules.lastFoul.replayAvailable &&
         bestPotOpportunity(ruleset, rules, table) < 0.4) {
         return FoulChoice::RestoreAndReplay;
     }
-    if (bestPotOpportunity(ruleset, rules, table) < 0.15 && difficulty_ == AIDifficulty::Pro) {
+    if (bestPotOpportunity(ruleset, rules, table) < 0.15 && profile_.tactics >= 2) {
         return FoulChoice::MakeOpponentPlay;
     }
     return FoulChoice::PlayFromHere;
@@ -407,7 +564,7 @@ bool AIPlayer::choosePlayAfterPushOut(const IRuleset& ruleset, const RulesState&
                                       const TableState& table) const {
     RulesState asMe = rules;
     asMe.phase = TurnPhase::Aiming;
-    return bestPotOpportunity(ruleset, asMe, table) >= 0.5 || difficulty_ == AIDifficulty::Easy;
+    return bestPotOpportunity(ruleset, asMe, table) >= 0.5 || profile_.tactics == 0;
 }
 
 } // namespace snooker

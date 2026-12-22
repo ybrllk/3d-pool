@@ -498,6 +498,7 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
             }
             if (onlyBlackLeft) {
                 if (frame.scores[0] == frame.scores[1]) {
+                    frame.lastFoul = foul;
                     triggerRespottedBlack(frame, table, opponent);
                     return;
                 }

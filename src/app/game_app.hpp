@@ -17,6 +17,8 @@
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/menus.hpp"
+#include "app/career/progress.hpp"
+#include "app/ui/career_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/window_manager.hpp"
 #include "core/match_controller.hpp"
@@ -41,14 +43,21 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Playing };
+    enum class Screen { Start, Career, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
     void shutdown();
     void startMatch(const ui::StartChoice& c);
+    void startCareerMatch(int rival);
+    void beginMatch(const MatchConfig& cfg);
+    uint64_t matchSeed() const;
+    void enterTable();   // From a menu to the match
+    void openCareer();
+    void trackCareer();  // Stars and figures, shot by shot; books the match when it ends
     void rebuildScene();
     void applyQuality();
+    void applyLooks();
     void saveSettingsIfDirty();
 
     // ---- per frame ----
@@ -89,6 +98,13 @@ private:
 
     MatchController mc_;
     ui::StartChoice choice_{};
+
+    career::Progress progress_{};
+    std::filesystem::path careerPath_; // Empty: nothing is kept
+    int careerChoice_ = 0;             // Rival shown on the career screen
+    int careerRival_ = -1;             // Rival being played, -1 in any other match
+    career::MatchTracker careerMatch_;
+    std::optional<ui::CareerResult> careerResult_;
     renderer::SceneRenderer scene_;
     input::CameraRig cam_;
     input::StrokeController stroke_;

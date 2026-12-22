@@ -21,7 +21,8 @@ struct LaunchOptions {
     std::string telemetryOut;
     std::string settingsPath;       // Empty: the per-user folder (user_files.hpp)
     int seed = 0;                   // Racks and AI errors; 0: a new one every match
-    std::string overlay;            // Screenshot aid: pause | controls
+    std::string overlay;            // Screenshot aid: pause | controls | perf | career
+    std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
     std::string pockets;            // pro | club | standard (empty: settings file)
 };

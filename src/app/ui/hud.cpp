@@ -388,7 +388,8 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PopStyleVar();
     } else if (m.aiThinking) {
         // The label's own pill fills up as the search runs
-        const char* str = "AI is studying the table";
+        const std::string label = m.thinker + " is studying the table";
+        const char* str = label.c_str();
         const float w = chipWidth(gui.body(), ps, str), x = (disp.x - w) * 0.5f;
         bg->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + ph), kInk, ph * 0.5f);
         bg->PushClipRect(ImVec2(x, top), ImVec2(x + w * std::clamp(static_cast<float>(m.aiProgress), 0.0f, 1.0f), top + ph), true);

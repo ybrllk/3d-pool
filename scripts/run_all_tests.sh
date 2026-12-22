@@ -18,7 +18,7 @@ Unified verification runner for 3d-pool:
   1. Linux CMake Release configure & build (-DPOOL_BUILD_E2E_TESTS=ON)
   2. Catch2 Unit + E2E Tiers 1-4 + AI Soak via CTest
   3. Dual-viewport headless Mesa GL E2E (1440x900 & 1280x720) via scripts/run_e2e.py
-  4. Optional 11-shot visual preview PNG gallery capture & validation
+  4. Optional 12-shot visual preview PNG gallery capture & validation
   5. Optional MinGW-w64 Windows x64 standalone .exe cross-compile & DLL audit
 
 Options:
@@ -26,7 +26,7 @@ Options:
   --win-build-dir <dir>  Windows MinGW build directory (default: build-win)
   --skip-build           Skip Linux CMake configure/build step
   --skip-gl-e2e          Skip headless Mesa OpenGL --e2e-suite verification
-  --previews <dir>       Capture & validate 11 visual preview PNGs into <dir>
+  --previews <dir>       Capture & validate 12 visual preview PNGs into <dir>
   --windows              Cross-compile Windows x64 .exe and audit DLL imports
   -h, --help             Show this help message and exit
 EOF
@@ -232,7 +232,7 @@ fi
 # -----------------------------------------------------------------------------
 if [[ -n "$PREVIEWS_DIR" ]]; then
     echo ""
-    echo "[Stage 4] Capturing & validating 11 visual preview PNGs into ${PREVIEWS_DIR}..."
+    echo "[Stage 4] Capturing & validating 12 visual preview PNGs into ${PREVIEWS_DIR}..."
     if [[ -z "$APP_BIN" ]]; then
         APP_BIN="$(detect_linux_app_bin)"
     fi

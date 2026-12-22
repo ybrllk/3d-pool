@@ -67,6 +67,10 @@ add_library(pool_app_logic STATIC
     src/app/ui/banner_text.cpp
     src/app/ui/hud_layout.cpp
     src/app/ui/home_model.cpp
+    src/app/career/rivals.cpp
+    src/app/career/progress.cpp
+    src/app/career/looks.cpp
+    src/app/ui/career_model.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_core)
 if(MSVC)
@@ -113,6 +117,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/imgui_raylib.cpp
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
+        src/app/ui/career_screen.cpp
         src/app/ui/theme.cpp
         src/app/ui/fonts_data.cpp
         src/app/renderer/pbr_shader.cpp
@@ -170,6 +175,8 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_heyball_rules.cpp
         tests/test_nineball_rules.cpp
         tests/test_ai.cpp
+        tests/test_career.cpp
+        tests/test_career_progress.cpp
         tests/test_camera_audio.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)

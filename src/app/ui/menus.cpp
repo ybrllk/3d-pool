@@ -1,6 +1,7 @@
 #include "app/ui/menus.hpp"
 
 #include "app/branding.hpp"
+#include "app/career/looks.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -33,6 +34,48 @@ bool segmented(const char* id, int& value, const char* const* labels, int count,
     }
     ImGui::PopStyleVar();
     ImGui::PopID();
+    return changed;
+}
+
+// Five round swatches and the name of the chosen (or pointed at) one. True when the choice changed.
+bool lookRow(const char* id, int& value, const career::Progress& progress, bool cloth, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale(), d = 40.0f * s, step = 50.0f * s;
+    const int current = career::usableLook(progress, value);
+    int shown = current;
+    bool changed = false;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImGui::PushID(id);
+    for (int i = 0; i < career::kLooks; ++i) {
+        const auto n = static_cast<std::size_t>(i);
+        const bool open = career::lookUnlocked(progress, i);
+        const ImVec2 c(p.x + d * 0.5f + step * static_cast<float>(i) + 6.0f * s, p.y + d * 0.5f + 4.0f * s);
+        ImGui::SetCursorScreenPos(ImVec2(c.x - d * 0.5f, c.y - d * 0.5f));
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("look", ImVec2(d, d)) && open && i != current) {
+            value = i;
+            changed = true;
+        }
+        if (ImGui::IsItemHovered()) shown = i;
+        ImGui::PopID();
+        const career::Rgb col = cloth ? career::cloths()[n].swatch : career::cues()[n].forearm;
+        const career::Rgb in = cloth ? col : career::cues()[n].rings;
+        dl->AddCircleFilled(c, d * 0.5f, rgb(col.r, col.g, col.b, open ? 255 : 70));
+        if (!cloth) dl->AddCircleFilled(c, d * 0.2f, rgb(in.r, in.g, in.b, open ? 255 : 70));
+        if (i == (changed ? value : current)) dl->AddCircle(c, d * 0.5f + 3.0f * s, kInk, 0, 3.0f * s);
+        if (!open) dl->AddLine(ImVec2(c.x - d * 0.2f, c.y + d * 0.2f), ImVec2(c.x + d * 0.2f, c.y - d * 0.2f), kMuted, 3.0f * s);
+    }
+    ImGui::PopID();
+    const auto n = static_cast<std::size_t>(shown);
+    const char* name = cloth ? career::cloths()[n].name : career::cues()[n].name;
+    const std::string line = career::lookUnlocked(progress, shown)
+                                 ? std::string(name)
+                                 : std::string("Beat ") + career::rivals()[static_cast<std::size_t>(career::lookBoss(shown))].name;
+    const float x = p.x + step * static_cast<float>(career::kLooks) + 12.0f * s;
+    const float room = p.x + ImGui::GetContentRegionAvail().x - x;
+    theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room, line.c_str()), ImVec2(x, p.y + d * 0.5f + 4.0f * s), 0.0f, kInk, line.c_str());
+    ImGui::SetCursorScreenPos(p);
+    ImGui::Dummy(ImVec2(step * static_cast<float>(career::kLooks), d + 8.0f * s));
     return changed;
 }
 
@@ -90,15 +133,15 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     // Keyboard: left/right change the focused row, up/down move between the games and the tiles
     if (!io.WantTextInput) {
         const int row = focus_;
-        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, kHomeOptions);
+        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, kHomeOptions + 1);
         if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) focus_ = std::max(row - 1, 0);
         const int dir = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
         if (dir != 0) {
             if (focus_ < 0) focus_ = 0;
             if (focus_ == 0) stepHomeMode(c, dir);
-            else stepHomeOption(c, focus_ - 1, dir);
+            else if (focus_ <= kHomeOptions) stepHomeOption(c, focus_ - 1, dir);
         }
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) a.startMatch = true;
+        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) (focus_ == kHomeOptions + 1 ? a.career : a.startMatch) = true;
     }
     if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) focus_ = -1;
 
@@ -224,9 +267,17 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
                                         3.2f * s, k == o.index ? kBlue : rgb(187, 193, 210));
         }
 
+        if (hit("career", L.career)) a.career = true;
+        fill(L.career, ImGui::IsItemHovered() ? kBlueHover : kBlue, L.career.h * 0.5f);
+        if (focus_ == kHomeOptions + 1)
+            dl->AddRect(ImVec2(L.career.x - 7.0f * s, L.career.y - 7.0f * s),
+                        ImVec2(L.career.right() + 7.0f * s, L.career.bottom() + 7.0f * s), kBlue, L.career.h * 0.5f + 7.0f * s, 0, 4.0f * s);
+        theme::text(dl, gui.display(58.0f * s), fitSize(gui.display(58.0f * s), 58.0f * s, L.career.w - 60.0f * s, "Career"),
+                    ImVec2(L.career.x + L.career.w * 0.5f, L.career.y + L.career.h * 0.5f), 0.5f, kWhite, "Career");
+
         if (hit("play", L.play)) a.startMatch = true;
         fill(L.play, ImGui::IsItemHovered() ? kOrange : kInk, L.play.h * 0.5f);
-        const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 80.0f * s, "Play");
+        const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 60.0f * s, "Play");
         theme::text(dl, gui.display(80.0f * s), ps, ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f,
                     kWhite, "Play");
     }
@@ -235,7 +286,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     return a;
 }
 
-void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
+void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
     const float inner = ImGui::GetContentRegionAvail().x;
     heading("Graphics", gui);
     int q = static_cast<int>(st.quality);
@@ -255,6 +306,10 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a, 
         a.fpsChanged = a.settingsChanged = true;
     }
     if (ImGui::Checkbox("Show FPS", &st.showFps)) a.settingsChanged = true;
+
+    heading("Cloth and cue", gui);
+    if (lookRow("cloth", st.cloth, progress, true, gui)) a.lookChanged = a.settingsChanged = true;
+    if (lookRow("cue", st.cue, progress, false, gui)) a.lookChanged = a.settingsChanged = true;
 
     heading("Aim and stroke", gui);
     int aim = static_cast<int>(st.aimAssist);
@@ -292,7 +347,7 @@ void Menus::settingsBody(app::AppSettings& st, bool fullscreen, MenuActions& a, 
     if (ImGui::SliderFloat("Volume", &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
 }
 
-MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool canConcede, bool replayAvailable,
+MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
                              const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -313,7 +368,9 @@ MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool c
         ImGui::SetWindowFontScale(1.0f);
         ImGui::PopFont();
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
+        ImGui::BeginDisabled(!canRestart);
         if (ImGui::Button("Restart rack", ImVec2(half, 0))) a.restartFrame = true;
+        ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::BeginDisabled(!canConcede);
         if (ImGui::Button("Concede frame", ImVec2(half, 0))) a.concede = true;
@@ -333,7 +390,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, bool fullscreen, bool c
         ImGui::SameLine();
         if (ImGui::Button(settings.muted ? "Unmute  (M)###mute" : "Mute  (M)###mute", ImVec2(third, 0))) a.mute = true;
         ImGui::PopStyleVar(2);
-        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)))) settingsBody(settings, fullscreen, a, gui);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)))) settingsBody(settings, progress, fullscreen, a, gui);
         ImGui::EndChild();
         if (theme::button("Quit game", ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }
@@ -394,6 +451,52 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
     ImGui::End();
 }
 
+void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const ImGuiRaylibBackend& gui) {
+    const CareerResult& r = *d.career;
+    const float s = gui.scale(), inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+    const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f, bh = 56.0f * s;
+    titleBlock(resultHeadline(r).c_str(), r.outcome.won ? kGreen : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float cx = p.x + inner * 0.5f;
+    const std::string against = "You - " + std::string(career::rivals()[static_cast<std::size_t>(r.rival)].name);
+    theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, against.c_str());
+    char score[24];
+    std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
+    theme::text(dl, gui.display(110.0f * s), 110.0f * s, ImVec2(cx, p.y + 78.0f * s), 0.5f, kInk, score);
+    // The three stars, filled once earned in any match against this rival
+    const std::array<std::string, 3> goals{"Win", "No fouls", std::to_string(career::kStarRun) + " in a row"};
+    const std::array<bool, 3> got{r.record.won > 0, r.record.clean, r.record.run};
+    for (std::size_t i = 0; i < goals.size(); ++i) {
+        const float x = cx + (static_cast<float>(i) - 1.0f) * inner * 0.32f;
+        theme::star(dl, ImVec2(x, p.y + 168.0f * s), 32.0f * s, got[i] ? kAmber : kPaperHover);
+        theme::text(dl, gui.body(), 23.0f * s, ImVec2(x, p.y + 216.0f * s), 0.5f, got[i] ? kInk : kMuted, goals[i].c_str());
+    }
+    const std::string news = resultNews(r);
+    theme::text(dl, gui.bold(), fitSize(gui.bold(), 28.0f * s, inner, news.c_str()), ImVec2(cx, p.y + 258.0f * s), 0.5f, kInk, news.c_str());
+    float used = 286.0f * s;
+    if (r.outcome.stageCleared) { // The prize
+        const auto look = static_cast<std::size_t>(career::stageOf(r.rival) + 1);
+        const std::string prize = std::string("New: ") + career::cloths()[look].name + " cloth, " + career::cues()[look].name + " cue";
+        const float size = fitSize(gui.body(), 24.0f * s, inner, prize.c_str());
+        theme::text(dl, gui.body(), size, ImVec2(cx, p.y + 292.0f * s), 0.5f, kInk, prize.c_str());
+        theme::text(dl, gui.body(), 21.0f * s, ImVec2(cx, p.y + 320.0f * s), 0.5f, kMuted, "Choose them in the pause menu");
+        used = 346.0f * s;
+    }
+    ImGui::Dummy(ImVec2(inner, used));
+    const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter);
+    const auto primary = [&](const char* label) { return theme::button(label, ImVec2(half, bh), kInk, kInkHover, kWhite) || enter; };
+    if (r.outcome.won) {
+        if (primary("Continue")) a.career = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Play again", ImVec2(half, bh))) a.newMatch = true;
+    } else {
+        if (primary("Try again")) a.newMatch = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Career", ImVec2(half, bh))) a.career = true;
+    }
+}
+
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -450,6 +553,10 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
             case TurnPhase::FrameOver:
             case TurnPhase::MatchOver: {
                 const bool match = d.phase == TurnPhase::MatchOver;
+                if (match && d.career) {
+                    careerResult(d, a, W, gui);
+                    break;
+                }
                 title(match ? "Match over" : "Frame over", match ? kGreen : kBlue, kWhite);
                 const std::string& who = match ? d.matchWinner : d.frameWinner;
                 const std::string line = who + (who == "You" ? " win the " : " wins the ") + (match ? "match" : "frame");

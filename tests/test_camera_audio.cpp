@@ -1062,6 +1062,9 @@ TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") 
                 CHECK(l.tiles[i].bottom() <= sz.h);
                 CHECK(l.tiles[i].right() < (i + 1 < l.tiles.size() ? l.tiles[i + 1].x : l.play.x));
             }
+            CHECK(l.tiles.back().right() < l.career.x);
+            CHECK(l.career.right() < l.play.x);
+            CHECK(l.career.w >= 150.0f * s);
             CHECK(l.play.right() < sz.w);
             CHECK(l.play.bottom() <= sz.h);
         }
@@ -1495,6 +1498,11 @@ TEST_CASE("Esc has exactly one owner each press", "[esc]") {
     // Start screen: nothing.
     c = EscContext{};
     CHECK(routeEscape(c) == EscAction::None);
+    // Career: back to the start screen, once the controls sheet is closed.
+    c.career = true;
+    CHECK(routeEscape(c) == EscAction::GoHome);
+    c.controlsOpen = true;
+    CHECK(routeEscape(c) == EscAction::CloseControls);
 
     // Press, press, press from aiming: pause, resume, pause.
     c = EscContext{};

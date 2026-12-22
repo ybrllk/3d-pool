@@ -23,7 +23,9 @@ void MatchController::startMatch(const MatchConfig& config) {
     config_ = config;
     config_.bestOfFrames = std::max(1, config_.bestOfFrames | 1); // Odd: 1, 3, 5, 7...
     rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize, config_.pockets), config_.ruleset);
-    ai_.configure(config_.aiDifficulty, config_.rngSeed ^ 0xA11CE5EEDULL);
+    const uint64_t aiSeed = config_.rngSeed ^ 0xA11CE5EEDULL;
+    if (config_.aiPersona) ai_.configure(config_.aiPersona->skill, config_.aiPersona->style, aiSeed);
+    else ai_.configure(config_.aiDifficulty, aiSeed);
     framesWon_ = {0, 0};
     frameNumber_ = 1;
     matchWinner_ = -1;
@@ -66,9 +68,11 @@ void MatchController::restartFrame() { beginFrame(); }
 void MatchController::concedeFrame() {
     if (isPractice() || isFrameEndPhase(rules_.phase) || rules_.phase == TurnPhase::Simulating) return;
     cancelAIPlan();
-    rules_.frameWinner = 1 - rules_.activePlayer;
+    // Only a human can concede, whoever is at the table
+    const int loser = config_.playMode == PlayMode::VsAI ? 1 - kAIPlayer : rules_.activePlayer;
+    rules_.frameWinner = 1 - loser;
     rules_.phase = TurnPhase::FrameOver;
-    rules_.statusBanner = config_.playerNames[rules_.activePlayer] + " conceded the frame";
+    rules_.statusBanner = config_.playerNames[static_cast<std::size_t>(loser)] + " conceded the frame";
     afterRulesChange();
 }
 

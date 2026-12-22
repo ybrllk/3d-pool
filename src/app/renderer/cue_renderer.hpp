@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/career/looks.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "core/physics_solver.hpp"
 #include "core/types.hpp"
@@ -22,7 +23,7 @@ struct CuePose {
 // aim-assist overlays (ghost ball, aim line, object-ball path, cue-ball tangent).
 class CueRenderer {
 public:
-    void init(PbrShader& shader, int quality);
+    void init(PbrShader& shader, int quality, const career::CueLook& look);
     void shutdown();
 
     void drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const;

@@ -40,6 +40,8 @@ ImU32 snookerBallColor(BallColor c);
 // A flat ball: number 1-15 for pool, 0 for a plain ball of the given colour. No number is drawn
 // when it would be too small to read.
 void ball(ImDrawList* dl, ImFont* font, ImVec2 c, float r, int number, ImU32 plain);
+// A five-pointed star.
+void star(ImDrawList* dl, ImVec2 c, float r, ImU32 col);
 // Six wedges, for snooker's "any colour".
 void colourWheel(ImDrawList* dl, ImVec2 c, float r);
 

@@ -21,7 +21,7 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
     light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
     balls_.init(pbr_, preset_.level);
-    cue_.init(pbr_, preset_.level);
+    cue_.init(pbr_, preset_.level, cueLook_);
     club_.init(pbr_, light_, table_.floorY(), preset_.level);
     if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
     if (!post_.ready()) target_.init(width, height, preset_);
@@ -52,6 +52,14 @@ void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     cloth_.railCaps = table_.railCaps();
 }
 
+void SceneRenderer::setLooks(const career::ClothLook& cloth, const career::CueLook& cue) {
+    clothLook_ = cloth;
+    cueLook_ = cue;
+    if (!ready_) return;
+    cloth_.clothColor = {cloth.linear[0], cloth.linear[1], cloth.linear[2]};
+    cue_.init(pbr_, preset_.level, cue);
+}
+
 void SceneRenderer::resize(int width, int height) {
     post_.resize(width, height);
     target_.resize(width, height);
@@ -64,7 +72,7 @@ void SceneRenderer::buildCloth(const TableGeometry& geom, GameRulesetType mode) 
     cloth_.halfLength = static_cast<float>(s.halfLength());
     cloth_.cushionDepth = 0.05f;
     cloth_.railOuter = static_cast<float>(s.outerWidth * 0.5 - s.halfWidth());
-    cloth_.clothColor = {0.0050f, 0.1300f, 0.0460f}; // Tournament green (linear)
+    cloth_.clothColor = {clothLook_.linear[0], clothLook_.linear[1], clothLook_.linear[2]};
     if (mode == GameRulesetType::Snooker) {
         cloth_.markMode = 1;
         cloth_.lineZ = static_cast<float>(s.baulkLineZ());

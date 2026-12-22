@@ -59,6 +59,15 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
     settingsPath_ = settingsFile(opts_.settingsPath, userDataDir());
     if (!automated) settings_ = loadSettingsOrLegacy(settingsPath_, "3d-pool.ini");
+    else if (!opts_.settingsPath.empty()) settings_ = loadSettings(settingsPath_); // Asked for by name
+    if (!opts_.careerPath.empty()) careerPath_ = opts_.careerPath;
+    else if (!automated) careerPath_ = career::progressFile(userDataDir());
+    if (!careerPath_.empty()) {
+        bool unreadable = false;
+        progress_ = career::loadProgress(careerPath_, &unreadable);
+        if (unreadable) toast("Your career file could not be read. It was kept, and a new career started.", ui::ToastKind::Warning, 8.0);
+    }
+    careerChoice_ = ui::careerStart(progress_);
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
         settings_.quality = q == "low" ? GraphicsQuality::Low
@@ -81,7 +90,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
                             : opts_.pockets == "club" ? PocketSize::Club
                                                       : PocketSize::Standard;
     choice_.pockets = settings_.pockets;
-    screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : Screen::Start;
+    screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : (opts_.overlay == "career" ? Screen::Career : Screen::Start);
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
     showControls_ = opts_.overlay == "controls";
     perfOverlay_ = opts_.overlay == "perf";
@@ -127,7 +136,7 @@ bool GameApp::initWindowAndRenderer() {
     }
 
     const std::string& v = opts_.view;
-    if (screen_ == Screen::Start) cam_.setMode(input::CameraMode::FreeOrbit);
+    if (screen_ != Screen::Playing) cam_.setMode(input::CameraMode::FreeOrbit);
     else if (v == "1" || v == "orbit") cam_.setMode(input::CameraMode::FreeOrbit);
     else if (v == "2" || v == "overhead") cam_.setMode(input::CameraMode::TopDown);
     else if (v == "3") cam_.setMode(input::CameraMode::ShotFollow);
@@ -153,7 +162,13 @@ void GameApp::shutdown() {
 
 void GameApp::rebuildScene() {
     scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::ClassicGold);
+    applyLooks();
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
+}
+
+void GameApp::applyLooks() {
+    scene_.setLooks(career::cloths()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cloth))],
+                    career::cues()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cue))]);
 }
 
 void GameApp::applyQuality() {
@@ -168,14 +183,40 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     cfg.aiDifficulty = c.ai;
     cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
     cfg.pockets = c.pockets;
-    // Automated runs (screenshots, E2E) keep one fixed match so their results compare
-    const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
-    cfg.rngSeed = chooseMatchSeed(opts_.seed > 0 ? static_cast<uint64_t>(opts_.seed) : (automated ? 42u : 0u));
+    cfg.rngSeed = matchSeed();
     cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
     cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
     if (c.play == PlayMode::VsAI) cfg.playerNames = {"You", std::string("AI  ") + aiName(c.ai)};
     else if (c.play == PlayMode::FreePractice) cfg.playerNames = {"Practice", "-"};
     else cfg.playerNames = {"Player 1", "Player 2"};
+    careerRival_ = -1;
+    beginMatch(cfg);
+}
+
+uint64_t GameApp::matchSeed() const {
+    // Automated runs (screenshots, E2E) keep one fixed match so their results compare
+    const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
+    return chooseMatchSeed(opts_.seed > 0 ? static_cast<uint64_t>(opts_.seed) : (automated ? 42u : 0u));
+}
+
+void GameApp::startCareerMatch(int rival) {
+    careerRival_ = careerChoice_ = rival;
+    beginMatch(career::matchFor(rival, matchSeed()));
+}
+
+void GameApp::enterTable() {
+    screen_ = Screen::Playing;
+    cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
+    showcase_.clear();
+    audio_.play(audio::Sfx::UiConfirm, 0.7, 0.0);
+}
+
+void GameApp::openCareer() {
+    screen_ = Screen::Career;
+    cam_.setMode(input::CameraMode::FreeOrbit);
+}
+
+void GameApp::beginMatch(const MatchConfig& cfg) {
     const bool geometryChanged = !sceneReady_ || mc_.config().ruleset != cfg.ruleset ||
                                  mc_.config().tableSize != cfg.tableSize || mc_.config().pockets != cfg.pockets;
     mc_.startMatch(cfg);
@@ -188,6 +229,17 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     prevTableOpen_ = true;
     dragBall_ = -1;
     toasts_.clear();
+    careerMatch_.reset();
+    careerResult_.reset();
+}
+
+void GameApp::trackCareer() {
+    if (careerRival_ < 0 || !careerMatch_.observe(mc_)) return;
+    const auto outcome = career::recordMatch(progress_, careerRival_, mc_.matchWinner() == 0, careerMatch_);
+    careerResult_ = ui::CareerResult{outcome, progress_.rivals[static_cast<std::size_t>(careerRival_)], careerRival_};
+    if (outcome.unlockedRival >= 0) careerChoice_ = outcome.unlockedRival;
+    if (!careerPath_.empty() && !career::saveProgress(progress_, careerPath_))
+        toast("Your career could not be saved", ui::ToastKind::Warning, 6.0);
 }
 
 void GameApp::saveSettingsIfDirty() {
@@ -359,6 +411,7 @@ void GameApp::frame(double dt, bool deterministic) {
         if (mc_.replay().isPlaying()) mc_.replay().update(dt);
         else mc_.update(dt);
         postShotFeedback();
+        trackCareer();
         processAudio();
     }
     updateCamera(dt);
@@ -379,7 +432,7 @@ void GameApp::frame(double dt, bool deterministic) {
     BeginDrawing();
     // The home screen covers the table, so drawing it there would only burn battery. The first few
     // frames still do, to have the shaders warm before the first match.
-    const bool tableHidden = screen_ == Screen::Start && framesRun_ > 3;
+    const bool tableHidden = screen_ != Screen::Playing && framesRun_ > 3;
     if (!wa.skipRender && !tableHidden) {
         gpuTimer_.begin();
         renderScene();
@@ -446,11 +499,13 @@ void GameApp::routeEscapeKey() {
     c.paused = paused_;
     c.controlsOpen = showControls_;
     c.strokeArmed = stroke_.strokeArmed();
+    c.career = screen_ == Screen::Career;
     escAction_ = input::routeEscape(c);
     switch (escAction_) {
         case input::EscAction::CloseControls: showControls_ = false; break;
         case input::EscAction::Resume: paused_ = false; saveSettingsIfDirty(); break;
         case input::EscAction::Pause: paused_ = true; break;
+        case input::EscAction::GoHome: screen_ = Screen::Start; break;
         case input::EscAction::CancelStroke: // The stroke controller cancels it this frame
         case input::EscAction::None: break;
     }
@@ -737,7 +792,7 @@ void GameApp::postShotFeedback() {
             audio_.play(audio::Sfx::Foul, 0.7, 0.0);
         }
         if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast("Push-out available (P)", ui::ToastKind::Info, 3.5);
-        if (mc_.isAITurn()) toast("AI to play", ui::ToastKind::Info, 1.8);
+        if (mc_.isAITurn()) toast((careerRival_ >= 0 ? mc_.config().playerNames[1] : std::string("AI")) + " to play", ui::ToastKind::Info, 1.8);
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
     }
@@ -845,6 +900,7 @@ ui::HudModel GameApp::buildHud() const {
     m.assist = settings_.aimAssist;
     m.aiThinking = mc_.isAITurn() && mc_.phase() != TurnPhase::Simulating;
     m.aiProgress = mc_.aiThinkProgress();
+    if (careerRival_ >= 0) m.thinker = cfg.playerNames[1];
     m.placingCueBall = humanPlacing();
     m.placementValid = placeValid_;
     m.simulating = mc_.phase() == TurnPhase::Simulating;
@@ -886,13 +942,18 @@ void GameApp::drawUi() {
             settings_.pockets = choice_.pockets;
             settingsDirty_ = true;
             startMatch(choice_);
-            screen_ = Screen::Playing;
-            cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
-            showcase_.clear();
-            audio_.play(audio::Sfx::UiConfirm, 0.7, 0.0);
+            enterTable();
         }
+        if (a.career) openCareer();
         if (a.showControls) showControls_ = true;
         if (a.quit) quit_ = true;
+    } else if (screen_ == Screen::Career) {
+        const auto a = menus_.drawCareer(progress_, careerChoice_, gui_);
+        if (a.startMatch) {
+            startCareerMatch(careerChoice_);
+            enterTable();
+        }
+        if (a.mainMenu) screen_ = Screen::Start;
     } else {
         ui::HudModel m = buildHud();
         const double uiDt = GetFrameTime();
@@ -932,6 +993,7 @@ void GameApp::drawUi() {
             d.matchWinner = mc_.matchWinner() >= 0 ? names[static_cast<std::size_t>(mc_.matchWinner())] : "";
             d.frames[0] = mc_.framesWon()[0];
             d.frames[1] = mc_.framesWon()[1];
+            if (ph == TurnPhase::MatchOver) d.career = careerResult_;
             const auto a = menus_.drawDecision(d, gui_);
             if (a.foulChoiceMade) mc_.applyFoulChoice(a.foulChoice);
             if (a.pushOutChoiceMade) mc_.applyPushOutChoice(a.pushOutPlayFromHere);
@@ -940,7 +1002,11 @@ void GameApp::drawUi() {
                 stroke_.resetForNewTurn(0.0);
                 aimAtRack();
             }
-            if (a.newMatch) startMatch(choice_);
+            if (a.newMatch) {
+                if (careerRival_ >= 0) startCareerMatch(careerRival_);
+                else startMatch(choice_);
+            }
+            if (a.career) openCareer();
             if (a.mainMenu) {
                 screen_ = Screen::Start;
                 cam_.setMode(input::CameraMode::FreeOrbit);
@@ -948,8 +1014,9 @@ void GameApp::drawUi() {
         }
 
         if (paused_) {
-            const auto a = menus_.drawPause(settings_, window_.display() == DisplayMode::BorderlessFullscreen,
-                                            !mc_.isPractice() && !isFrameEndPhase(ph),
+            const auto a = menus_.drawPause(settings_, progress_, window_.display() == DisplayMode::BorderlessFullscreen,
+                                            careerRival_ < 0,
+                                            !mc_.isPractice() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating,
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating, m.cameraName, gui_);
             if (a.resume) paused_ = false;
             if (a.replay && mc_.replay().hasRecording()) {
@@ -987,6 +1054,7 @@ void GameApp::drawUi() {
                 settingsDirty_ = true;
                 audio_.setVolume(settings_.masterVolume);
             }
+            if (a.lookChanged) applyLooks();
             if (a.qualityChanged) applyQuality();
             if (a.displayToggle) hudFullscreenRequest_ = true;
             if (a.fpsChanged) window_.applyFpsCap(settings_.fpsCap);
@@ -1363,7 +1431,7 @@ void GameApp::paceFrames(double dt) {
                        IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT) ||
                        ImGui::IsAnyItemActive();
     idleSeconds_ = input ? 0.0 : idleSeconds_ + dt;
-    window_.pace(activityOf(IsWindowFocused(), screen_ == Screen::Start, paused_, idleSeconds_));
+    window_.pace(activityOf(IsWindowFocused(), screen_ != Screen::Playing, paused_, idleSeconds_));
 }
 
 int GameApp::run() {
@@ -1402,8 +1470,8 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
-            "               [--overlay pause|controls|perf] [--table-style classic|xframe]\n"
-            "               [--pockets pro|club|standard]\n",
+            "               [--overlay pause|controls|perf|career] [--career-file file.ini]\n"
+            "               [--table-style classic|xframe] [--pockets pro|club|standard]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

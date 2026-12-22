@@ -10,15 +10,23 @@
 #include <array>
 #include <future>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace snooker {
 
+// A career rival's strength (0 Easy .. 1 Pro, see AIPlayer::configure) and way of playing.
+struct AIPersona {
+    double skill = 0.5;
+    AIStyle style = AIStyle::Balanced;
+};
+
 struct MatchConfig {
     GameRulesetType ruleset = GameRulesetType::Heyball;
     PlayMode playMode = PlayMode::Local2Player;
     AIDifficulty aiDifficulty = AIDifficulty::Medium;
+    std::optional<AIPersona> aiPersona; // Career rival; replaces aiDifficulty when set
     TableSizeOption tableSize = TableSizeOption::JoyQ8_9ft; // Snooker only
     PocketSize pockets = PocketSize::Pro;
     int bestOfFrames = 3;
@@ -45,7 +53,7 @@ public:
     void startMatch(const MatchConfig& config);
     void startNextFrame();
     void restartFrame();
-    void concedeFrame();
+    void concedeFrame(); // Against the AI it is always the player who concedes
 
     // Real-time tick: physics accumulator, interpolation, shot clock and AI.
     void update(double frameDt);
