@@ -1493,6 +1493,11 @@ private:
             check(mode_, labels, name + ": every label can be drawn");
             check(mode_, titles, name + ": every title can be drawn");
             check(mode_, draws(app_.gui_.body(), text::kChineseName), name + ": the language button can be drawn");
+            bool symbols = true;
+            for (int s = 0; s < ui::kPadStyles; ++s)
+                for (int k = 0; k < ui::kPadSymbols; ++k)
+                    symbols = symbols && draws(app_.gui_.body(), ui::padText(static_cast<ui::PadSymbol>(k), static_cast<input::PadStyle>(s)).c_str());
+            check(mode_, symbols, name + ": every controller button can be drawn");
         }
         app_.newLanguage_ = before;
         frames(2);

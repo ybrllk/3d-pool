@@ -88,6 +88,9 @@ private:
     int current_ = -1;
     std::array<TriggerRamp, kMaxPads> pull_{};
     std::array<TriggerRamp, kMaxPads> push_{};
+    // A pad without triggers, or one that has not reported them yet, reads as half pressed; a
+    // trigger counts once it has been seen at rest.
+    std::array<std::array<bool, 2>, kMaxPads> rested_{};
 };
 
 // Which device the hints speak about: the one last touched.

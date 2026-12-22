@@ -120,6 +120,7 @@ TEST_CASE("Pad: a second pad takes over when touched, but not mid-stroke", "[pad
     PadRaws two{};
     two[0].connected = two[1].connected = true;
     two[1].style = PadStyle::PlayStation;
+    pad.update(two, kFrame); // At rest first, as a pad is when plugged in
     two[0].l2 = 0.6f;
     pad.update(two, kFrame);
     two[1].set(PadButton::A, true);
@@ -147,6 +148,34 @@ TEST_CASE("Pad: pulling the plug is reported once, for the pad in use only", "[p
     CHECK(pad.update(two, kFrame).unplugged);
     CHECK(pad.frame().pull == 0.0);
     CHECK_FALSE(pad.update(two, kFrame).unplugged);
+}
+
+TEST_CASE("Pad: a trigger counts only once it has been seen at rest", "[pad]") {
+    // A pad with no triggers, or one that has not reported them yet, reads as half pressed for ever
+    GamepadInput in{};
+    PadRaw r{};
+    r.l2 = r.r2 = 0.5f;
+    for (int i = 0; i < 10; ++i) in.update(onePad(r), kFrame);
+    CHECK_FALSE(in.frame().active);
+    r.set(PadButton::A, true);
+    in.update(onePad(r), kFrame);
+    CHECK(in.frame().active);
+    CHECK(in.frame().pull == 0.0);
+    CHECK(in.frame().push == 0.0);
+    r.set(PadButton::A, false);
+    in.update(onePad(r), kFrame);
+    CHECK_FALSE(in.frame().active);
+    // Seen at rest, it works
+    r.l2 = 0.0f;
+    in.update(onePad(r), kFrame);
+    for (int i = 0; i < 5; ++i) in.update(onePad([&] { r.l2 = 0.2f * static_cast<float>(i + 1); return r; }()), kFrame);
+    CHECK(in.frame().active);
+    CHECK(in.frame().pull > 0.5);
+    CHECK(in.frame().push == 0.0); // R2 still has not been
+    // A new pad in the same place starts again
+    in.update(PadRaws{}, kFrame);
+    in.update(onePad(r), kFrame);
+    CHECK_FALSE(in.frame().active);
 }
 
 TEST_CASE("Pad: menus take the D-pad or the stick, one direction at a time", "[pad]") {

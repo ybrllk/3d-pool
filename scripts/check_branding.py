@@ -50,6 +50,13 @@ def main() -> int:
         print("check_branding: no sources found", file=sys.stderr)
         return 1
     hits = [h for p in files for h in scan(p.read_text(encoding="utf-8"), p.relative_to(root).as_posix())]
+    # The player's guide is all player-visible
+    guides = sorted((root / "docs").glob("MANUAL*.md"))
+    for p in guides:
+        for number, line in enumerate(p.read_text(encoding="utf-8").split("\n"), 1):
+            if BANNED.search(line):
+                hits.append(f"{p.relative_to(root).as_posix()}:{number}: {line.strip()}")
+    files += guides
     for h in hits:
         print(h)
     print(f"check_branding: {len(files)} files, {len(hits)} problem(s)")

@@ -7,6 +7,8 @@ single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 "Black Eight" is a working title. The name lives in `src/app/branding.hpp`. This is an independent
 game, not affiliated with or endorsed by any table maker, federation or tour.
 
+**Player's guide:** [English](docs/MANUAL.md) · [中文](docs/MANUAL.zh.md)
+
 ## Highlights
 - **Physics:** deterministic 1/240 s fixed step in double precision with swept time-of-impact
   collisions (no tunnelling on full-power breaks). It models screw, stun, follow and side;
@@ -67,6 +69,10 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
 
+**Controller:** everything can be played without a mouse, except moving a ball in practice. Right stick aims, left stick
+moves the camera, the left trigger pulls the cue back and the right trigger shoots. The hints and menus show the buttons
+of the controller in use; the full layout is in the player's guide and under Controls → Controller.
+
 The aim line plays the stroke you have set up to the first contact: the ghost ball, the object
 ball's line and the cue ball's line include throw, squirt and swerve for the current spin and
 power (a medium pace before you pull back). Line the object ball's line up with the pocket.
@@ -109,12 +115,12 @@ ctest --test-dir build-win -C Release --output-on-failure
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--overlay pause|controls]
         [--pockets pro|club|standard] [--table-style classic|xframe] [--seed N]
-        [--lang en|zh]
+        [--lang en|zh] [--pad letters|shapes|swapped]
 ```
-Every match gets its own racks; `--seed N` repeats one.
+Every match gets its own racks; `--seed N` repeats one. `--pad` shows the game as if that kind of controller were in use.
 
 `--e2e-suite` runs the built-in GUI checks: viewport sync, mode switching, the four cameras, a
-real stroke-driven break with replay, and fullscreen/resize. It writes frame-pacing telemetry
+real stroke-driven break with replay, a match started and played on a controller, and fullscreen/resize. It writes frame-pacing telemetry
 and exits non-zero on any failure.
 
 ## Verification

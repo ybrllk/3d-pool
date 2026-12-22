@@ -1,6 +1,7 @@
 # Controller support and user manual
 
-Approved by the user on 2026-12-22 ("yea build this layout, include user manual as well").
+Approved by the user on 2026-12-22 ("yea build this layout, include user manual as well"), and built. Only a scripted controller has been
+used so far; the feel still needs a person with a real one.
 
 **Why:** play from the sofa and on handhelds, and be able to say "controller support" on the Steam page.
 

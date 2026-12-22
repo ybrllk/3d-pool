@@ -45,8 +45,17 @@ bool GamepadInput::touched(int pad, const PadRaw& now) const {
            deadZone(now.rightX, now.rightY).length() > 0.3;
 }
 
-const PadFrame& GamepadInput::update(const PadRaws& raws, double dt) {
+const PadFrame& GamepadInput::update(const PadRaws& read, double dt) {
     PadFrame f{};
+    PadRaws raws = read;
+    for (std::size_t i = 0; i < raws.size(); ++i) {
+        const auto settle = [&](float& v, bool& rested) {
+            rested = raws[i].connected && (rested || v < 0.1f);
+            if (!rested) v = 0.0f;
+        };
+        settle(raws[i].l2, rested_[i][0]);
+        settle(raws[i].r2, rested_[i][1]);
+    }
     f.unplugged = current_ >= 0 && !raws[static_cast<std::size_t>(current_)].connected;
     if (f.unplugged) current_ = -1;
     // The other player picks up their own pad, but never in the middle of this one's stroke

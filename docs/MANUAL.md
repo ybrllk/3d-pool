@@ -1,0 +1,213 @@
+# Black Eight: player's guide
+
+[中文版](MANUAL.zh.md)
+
+1. [Your first match](#1-your-first-match)
+2. [Playing with mouse and keyboard](#2-playing-with-mouse-and-keyboard)
+3. [Playing with a controller](#3-playing-with-a-controller)
+4. [Aiming, spin and jump shots](#4-aiming-spin-and-jump-shots)
+5. [The games and their rules](#5-the-games-and-their-rules)
+6. [Career](#6-career)
+7. [Practice](#7-practice)
+8. [Settings](#8-settings)
+9. [If something goes wrong](#9-if-something-goes-wrong)
+
+## 1. Your first match
+
+![The home screen](manual/home-en.jpg)
+
+1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
+2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
+   - **Opponent**: two players on this PC, the computer (Easy, Medium or Pro), or practice.
+   - **Match**: how many frames, or how many points in Chinese 9-Ball.
+   - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
+   - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
+   - 9-Ball adds **Rules** (American or Chinese). Snooker offers a 9-foot or 12-foot **Table**.
+3. Press **Play**.
+
+The button at the top right switches between English and 中文. **Controls** shows every key and button at any time.
+
+## 2. Playing with mouse and keyboard
+
+**To shoot:** move the mouse to aim, hold the left button, pull the mouse back, and let go. The further you pull, the
+harder the shot. Right-click or `Esc` cancels.
+
+| To do this | Use |
+|---|---|
+| Aim | Move the mouse |
+| Tiny aim steps, even while pulled back | Scroll, or `←` `→` |
+| Slow, precise aim | Hold `Shift` |
+| Spin | `W` `A` `S` `D`, or hold `Alt` and drag the dial |
+| Raise or lower the cue | `↑` `↓`, or `Shift` + scroll |
+| Shoot on a touchpad | Press `Space`, glide back, press `Space` again |
+| Place the cue ball in hand | Mouse or arrow keys, then click |
+| Change the camera | `C`, or `1` `2` `3` `4` |
+| Look higher or lower, or round the table | Drag with the right button |
+| Zoom | `Ctrl` + scroll |
+| Change the called pocket (Chinese 8-Ball) | `Q`, or `Shift` + `Q` to go back |
+| Push-out (American 9-Ball) | `P` |
+| 30 more seconds on the shot clock | `E` |
+| Replay the last shot | `R` |
+| Aim help: Full, Short or Pro | `Tab` |
+| Fullscreen | `F` |
+| Sound on or off | `M` |
+| Pause and settings | `Esc` |
+| All the controls | `H` |
+
+## 3. Playing with a controller
+
+Plug it in, or pair it with your PC, and press any button. The hints on the screen change to your controller's own
+buttons, and change back when you touch the mouse or keyboard.
+
+![The controller page in the game](manual/pad-en.jpg)
+
+**To shoot:** aim with the right stick, hold the left trigger to pull the cue back, then press the right trigger. The
+further you hold the left trigger, the harder the shot. The power is fixed the moment the right trigger starts to move.
+Changed your mind? Let go of the left trigger without shooting, or press the cancel button.
+
+The table names the buttons for the two most common layouts.
+
+| Button | What it does |
+|---|---|
+| Right stick | Aim, or move the cue ball in hand |
+| Left stick | Up and down: camera height. Left and right: zoom. In Free Orbit it moves round the table |
+| `L2` / `LT` | Pull the cue back |
+| `R2` / `RT` | Shoot |
+| `✕` / `A` | Confirm. It also shoots while the cue is pulled back |
+| `○` / `B` | Cancel the shot, or go back |
+| Hold `L1` / `LB` | Slow, precise aim. In Free Orbit, with the left stick: zoom |
+| Hold `R1` / `RB` + right stick | Spin. Click the stick to go back to the centre |
+| D-pad left and right | Tiny aim steps, even while pulled back |
+| D-pad up and down | Raise or lower the cue |
+| `□` / `X` | Change the called pocket, or call a push-out. In practice: undo |
+| `△` / `Y` | Change the camera |
+| The small button left of centre | 30 more seconds when offered. In practice: retry. Otherwise: replay |
+| The small button right of centre | Pause and settings |
+
+**In menus**, move with the D-pad or left stick, confirm with `✕` / `A` and go back with `○` / `B`. To change a slider,
+confirm on it, press left or right, then go back.
+
+- **Two players** can share one controller, or use one each.
+- **If it comes unplugged**, the match pauses. Plug it back in, or carry on with the mouse.
+- **Controller aim speed** is in the pause menu.
+- **If your controller has its letters the other way round**, go by position: the bottom button confirms and the right one
+  cancels. The screen shows the right letters.
+- **If your triggers only click**, the power grows for as long as you hold the left one.
+- Moving any ball in practice still needs the mouse.
+
+## 4. Aiming, spin and jump shots
+
+![A match against the computer](manual/match-en.jpg)
+
+**The aim line** shows the cue ball's path, where it will meet the first ball, and where both balls go next. It allows
+for your spin and power. Line up the object ball's line with the pocket. In the pause menu you can shorten the line or
+turn it off.
+
+**Spin** is where the cue tip hits the white, shown on the dial at the bottom right.
+
+- Above the centre: the cue ball runs on after it hits.
+- Below the centre: it stops or comes back.
+- Left or right: it comes off the cushions at a different angle.
+
+**Jump shots:** raise the cue to 25° or more and hit firmly.
+
+**Two ways to shoot**, chosen in the pause menu:
+
+- **Pull-Back & Release** (the usual one): how far you pull sets the power.
+- **Velocity Push-Through**: pull back, then push forward. How fast you push sets the power. On a controller, that is how
+  fast you squeeze the right trigger.
+
+**Cameras:** Cue Aim (behind the cue), Free Orbit (anywhere round the table), Top-Down, and Shot Follow.
+
+## 5. The games and their rules
+
+In every game, potting the cue ball, missing every ball, hitting the wrong ball first or knocking a ball off the table
+is a foul. If nothing is potted, a ball must touch a cushion after the first contact, except in snooker.
+
+### Chinese 8-Ball
+- The break must pot a ball or send four balls to a cushion. After a break foul, the opponent places the cue ball behind
+  the head line.
+- The first ball you pot legally after the break makes you solids or stripes.
+- Pot all of yours, then the 8 in the pocket you called. The called pocket follows your aim, and you can change it.
+- After any other foul, the opponent places the cue ball anywhere.
+- You lose the frame if you pot the 8 early, in the wrong pocket or on a foul. If it goes in on the break, it goes back
+  on its spot.
+
+### American 9-Ball
+- Hit the lowest ball first. Any ball you then pot counts, and potting the 9 wins the rack.
+- Straight after the break, you may call a push-out: a free shot with no need to hit the lowest ball or a cushion. Your
+  opponent then plays from there or passes the shot back.
+- After a foul, the opponent places the cue ball anywhere. Three fouls in a row lose the rack.
+
+### Chinese 9-Ball
+
+![A rack won with 大金](manual/gold-en.jpg)
+
+You still hit the lowest ball first, but you play to a points target: 20, 30, 50 or 100.
+
+| Result | Points | How |
+|---|---|---|
+| 大金 Big Gold | 10 | Pot a ball on the break, then clear the table in the same visit |
+| 小金 Small Gold | 7 | Pot the 9 on the break, or early by combination in the same visit as a break that potted a ball |
+| 小金 Small Gold | 7 | Start a later visit with the 1 and the 9 both up, and clear the table |
+| 普胜 Win | 4 | Win the rack any other way |
+| Foul | 1 to the opponent | Your first and second foul in a rack |
+| Third foul | 2 to the opponent | They also win the rack |
+
+- On the break, hit the 1 first and send at least four balls to a cushion. A potted ball counts as one.
+- Enough balls must also come back past the head line. Each one counts 1, each potted ball counts 1 more, and you need 3.
+  With fewer, your opponent chooses who plays on or breaks again.
+- A foul point can win the match, even in the middle of a rack.
+- There is no push-out.
+
+### Snooker
+
+![Snooker](manual/snooker-en.jpg)
+
+- Pot a red (1 point), then a colour, then a red again. Colours come back until the reds are gone.
+- Then pot the colours in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.
+- After a red, the game takes the colour you aim at as your choice.
+- A foul gives your opponent 4 to 7 points. They can play on, make you play again, or have the balls put back after a foul
+  and a miss.
+- If a foul leaves them snookered, they get a free ball.
+- Missing three times in a row when you could have hit the ball loses the frame.
+- If the scores are level at the end, the black goes back on its spot to decide it.
+
+## 6. Career
+
+![The career screen](manual/career-en.jpg)
+
+Twenty rivals in four stages, each with a style of their own. Beat one to open the next. Each match can earn three stars:
+one for winning, one for winning with no fouls, and one for four balls in a row. Beat the fifth rival of a stage for a
+new cloth and a new cue, which you can choose in the pause menu. You can replay anyone you have beaten.
+
+## 7. Practice
+
+Choose **Practice** as the opponent. There is no score to lose, and you can:
+
+- take a shot back with **Undo**, or try it again with **Retry**
+- move any ball by holding `Ctrl` and dragging it with the mouse
+
+## 8. Settings
+
+Press `Esc`, or the pause button on a controller.
+
+- **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
+- **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
+- **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
+- **Camera**: smoothing, field of view, the pull-back after a shot, and ball trails.
+- **Language**, **cloth and cue**, and **sound**.
+
+Everything is saved by itself. On Windows, your settings and career are in `%APPDATA%\3d-pool`; on Linux, in
+`~/.config/3d-pool`.
+
+## 9. If something goes wrong
+
+| Problem | Try this |
+|---|---|
+| The game says it can't start its graphics | Update your graphics driver. The game needs OpenGL 3.3 |
+| It feels slow or choppy | Choose Low graphics, or a lower frame rate cap |
+| The controller does nothing | Click the game window, then press a button. Unplug it and plug it in again |
+| "This controller was not recognised" | Try it by cable instead of wireless, or use another controller |
+| You aim too fast or too slowly | Pause, then change **Aim sensitivity** or **Controller aim speed** |
+| The cursor has disappeared | That is normal while you aim. Hold `Alt` to show it |
