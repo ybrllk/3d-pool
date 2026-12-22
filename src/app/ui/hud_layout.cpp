@@ -27,9 +27,11 @@ std::string snookerLine(int currentBreak, int pointsRemaining) {
     return trf("Break {0}  ·  {1} remaining", {std::to_string(currentBreak), std::to_string(pointsRemaining)});
 }
 
-std::string calledPocketLine(const std::string& pocketName, bool canChange) {
+std::string calledPocketLine(const std::string& pocketName, bool canChange, const Pad& pad) {
     std::string s = trf("8-ball called: {0}", {pocketName});
-    if (canChange) s += std::string("  ·  ") + tr("Q to change");
+    if (!canChange) return s;
+    s += "  ·  ";
+    s += pad ? trf("{0} to change", {padText(PadSymbol::X, *pad)}) : std::string(tr("Q to change"));
     return s;
 }
 
@@ -41,11 +43,25 @@ FramePips framePips(PlayMode play, int bestOf, int framesWon) {
     return p;
 }
 
-std::string strokeHint(bool pushThrough, bool cursorLocked) {
+std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad) {
+    if (pad) {
+        const auto key = [&](PadSymbol p) { return padText(p, *pad); };
+        const std::string l2 = key(PadSymbol::L2), r2 = key(PadSymbol::R2);
+        std::string p = pushThrough ? trf("Hold {0} to pull back, then squeeze {1}: faster is harder", {l2, r2})
+                                    : trf("Hold {0} to pull back, press {1} to shoot", {l2, r2});
+        p += "  ·  " + trf("{0}: spin", {key(PadSymbol::R1) + " + " + key(PadSymbol::RightStick)});
+        return p + "  ·  " + trf("{0}: menu", {key(PadSymbol::Menu)});
+    }
     std::string s = pushThrough ? tr("Hold the left button, pull back, push through") : tr("Hold the left button, pull back, release");
     if (cursorLocked) s += std::string("  ·  ") + tr("Alt: cursor");
     s += std::string("  ·  ") + tr("H: controls");
     return s;
+}
+
+std::string placeHint(const Pad& pad) {
+    if (!pad) return tr("Ball in hand: move the mouse or arrows (Shift: fine), click to place");
+    return trf("Ball in hand: move with {0} (hold {1}: fine), {2} to place",
+               {padText(PadSymbol::RightStick, *pad), padText(PadSymbol::L1, *pad), padText(PadSymbol::A, *pad)});
 }
 
 void HintFader::update(int shotsTaken, double dt) {

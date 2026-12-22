@@ -151,4 +151,14 @@ void stepHomeMode(StartChoice& c, int dir) {
     c.mode = kHomeModes[static_cast<std::size_t>(wrap(i + dir, 3))];
 }
 
+int stepHomeFocus(int focus, int down, int tiles) {
+    if (down == 0) return focus;
+    if (focus == kFocusNone) return kFocusGames; // The first press only shows where it is
+    if (focus < kFocusNone) return down > 0 ? kFocusGames : focus;
+    if (focus == kFocusGames && down < 0) return kFocusControls;
+    return std::clamp(focus + down, 0, tiles + 2);
+}
+
+int stepHomeChip(int focus, int right) { return std::clamp(focus + right, kFocusLanguage, kFocusQuit); }
+
 } // namespace snooker::ui

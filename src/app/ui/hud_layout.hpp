@@ -3,10 +3,12 @@
 // Raylib/ImGui-free pieces of the match HUD, so the unit tests cover them.
 
 #include "app/ui/home_model.hpp"
+#include "app/ui/pad_symbols.hpp"
 #include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
+#include <optional>
 #include <string>
 
 namespace snooker::ui {
@@ -18,8 +20,11 @@ std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const B
 // Snooker's second line: "Break 12 · 135 remaining".
 std::string snookerLine(int currentBreak, int pointsRemaining);
 
+// The controller in the player's hands; none while they use the keyboard and mouse.
+using Pad = std::optional<input::PadStyle>;
+
 // Heyball's called-pocket line on the 8: "8-ball called: Right side · Q to change".
-std::string calledPocketLine(const std::string& pocketName, bool canChange);
+std::string calledPocketLine(const std::string& pocketName, bool canChange, const Pad& pad = {});
 
 // Frame pips on a player's pill (snooker, where the big number is points): how many to draw (frames needed to win) and how many are filled.
 // None for a single frame or practice.
@@ -87,7 +92,9 @@ std::string groupAssignedText(const std::string& name, bool solids);
 
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.
-std::string strokeHint(bool pushThrough, bool cursorLocked);
+std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad = {});
+// Ball in hand: what moves the cue ball and what puts it down.
+std::string placeHint(const Pad& pad = {});
 
 // Shows the control hint for the player's first few shots, then fades it out for good
 // (H still opens the full controls sheet).

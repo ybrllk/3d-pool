@@ -70,4 +70,10 @@ HomeOption homeOption(const StartChoice& c, int tile);
 void stepHomeOption(StartChoice& c, int tile, int dir);
 void stepHomeMode(StartChoice& c, int dir);
 
+// Where the arrow keys or the controller stand on the home screen: 0 the games, 1..tiles the
+// options, then Career and Play; below zero the chips along the top.
+inline constexpr int kFocusLanguage = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;
+int stepHomeFocus(int focus, int down, int tiles);
+int stepHomeChip(int focus, int right);
+
 } // namespace snooker::ui

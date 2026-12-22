@@ -57,6 +57,7 @@ add_library(pool_app_logic STATIC
     src/app/input/cursor_policy.cpp
     src/app/input/esc_router.cpp
     src/app/input/gamepad.cpp
+    src/app/input/pad_play.cpp
     src/app/input/placement_drag.cpp
     src/app/settings_io.cpp
     src/app/user_files.cpp
@@ -72,6 +73,7 @@ add_library(pool_app_logic STATIC
     src/app/ui/toast_queue.cpp
     src/app/ui/hud_layout.cpp
     src/app/ui/home_model.cpp
+    src/app/ui/pad_symbols.cpp
     src/app/career/rivals.cpp
     src/app/career/progress.cpp
     src/app/career/looks.cpp
@@ -138,6 +140,7 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/gpu_timer.cpp
         src/app/renderer/trail_renderer.cpp
         src/app/window_manager.cpp
+        src/app/input/pad_reader.cpp
         src/app/audio/audio_engine.cpp
     )
     target_link_libraries(3d-pool PRIVATE pool_app_logic pool_core raylib imgui_lib)

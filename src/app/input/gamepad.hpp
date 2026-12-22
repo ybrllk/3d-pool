@@ -102,6 +102,22 @@ private:
     bool pad_ = false;
 };
 
+// The pad as menu keys. A button still held from the match when a panel opens does nothing there
+// until it comes up, so the press that ended a shot cannot answer the question that follows.
+struct PadMenuKeys {
+    bool up = false, down = false, left = false, right = false;
+    bool ok = false;                  // A
+    bool back = false;                // B
+    bool previous = false, next = false; // L1, R1
+};
+class PadMenuGate {
+public:
+    PadMenuKeys update(const PadFrame& f, bool menusOpen);
+
+private:
+    std::array<bool, 8> blocked_{};
+};
+
 // What B and Menu do. Each press has one owner, like Esc.
 enum class PadBack : uint8_t { None, CloseControls, Resume, Pause, StopReplay, GoHome };
 struct PadBackContext {

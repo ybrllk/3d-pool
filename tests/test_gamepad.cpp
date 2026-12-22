@@ -3,11 +3,17 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "app/input/gamepad.hpp"
+#include "app/input/pad_play.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/settings_io.hpp"
+#include "app/text/language.hpp"
+#include "app/ui/hud_layout.hpp"
+#include "app/ui/pad_symbols.hpp"
 #include "core/table_geometry.hpp"
 
 #include <cmath>
+#include <set>
+#include <string>
 
 using namespace snooker;
 using namespace snooker::input;
@@ -385,4 +391,160 @@ TEST_CASE("The stick's aim speed is kept and held within reason", "[pad][setting
     s.padAimSpeed = 1.4f;
     CHECK(app::parseSettings(app::serializeSettings(s)).padAimSpeed == Approx(1.4f));
     CHECK(app::parseSettings("[controls]\npad_aim_speed=9\n").padAimSpeed == Approx(2.0f));
+}
+
+TEST_CASE("L2 held while waiting for the turn has to come up first", "[pad][stroke]") {
+    PadStroke f;
+    const auto held = PadStroke::triggers(0.9, 0.0);
+    for (int i = 0; i < 5; ++i) f.sc.update(held, f.settings, f.table, f.geom, false, kFrame);
+    for (int i = 0; i < 5; ++i) f.step(held);
+    CHECK_FALSE(f.sc.strokeArmed());
+    f.step({});
+    f.step(held);
+    CHECK(f.sc.strokeArmed());
+}
+
+// ------------------------------------------------------------------ Layout
+TEST_CASE("Layout: the right stick aims, spins with R1, and moves the ball in hand", "[pad]") {
+    PadFrame p{};
+    p.right = {1.0, 0.5};
+    StrokeInput in{};
+    padStroke(p, false, in);
+    CHECK(in.aimStick == Approx(1.0));
+    CHECK(in.spinStickX == 0.0);
+
+    p.down[static_cast<std::size_t>(PadButton::R1)] = true;
+    in = {};
+    padStroke(p, false, in);
+    CHECK(in.aimStick == 0.0);
+    CHECK(in.spinStickX == Approx(1.0));
+    CHECK(in.spinStickY > 0.0); // Up on the stick is follow
+
+    p.down = {};
+    in = {};
+    padStroke(p, true, in);
+    CHECK(in.aimStick == 0.0);
+    PlacementInput place{};
+    padPlacement(p, place);
+    CHECK(place.keyX > 1.0);
+    CHECK(place.keyY > 0.0);
+}
+
+TEST_CASE("Layout: the D-pad lifts the cue and nudges, L1 is precise", "[pad]") {
+    PadFrame p{};
+    p.down[static_cast<std::size_t>(PadButton::Up)] = p.down[static_cast<std::size_t>(PadButton::Left)] = true;
+    p.down[static_cast<std::size_t>(PadButton::L1)] = true;
+    StrokeInput in{};
+    padStroke(p, false, in);
+    CHECK(in.up);
+    CHECK(in.nudgeLeft);
+    CHECK(in.precise);
+    CHECK_FALSE(in.left); // The arrow keys turn at once; the D-pad steps
+}
+
+TEST_CASE("Layout: the left stick lifts the camera, zooms, and goes round the table", "[pad][camera]") {
+    CameraContext ctx{};
+    ctx.cueBall = {0.0, 0.028, 0.6};
+    const auto run = [&](CameraMode mode, Stick stick, bool l1) {
+        CameraRig rig;
+        rig.setMode(mode);
+        rig.snap(ctx);
+        PadFrame p{};
+        p.left = stick;
+        p.down[static_cast<std::size_t>(PadButton::L1)] = l1;
+        for (int i = 0; i < 40; ++i) rig.update(ctx, padCamera(p, mode, kFrame), kFrame);
+        return rig.pose();
+    };
+    const auto dist = [](const CamPose& p) { return (p.position - p.target).length(); };
+    const auto cue = run(CameraMode::CueAim, {}, false);
+    CHECK(run(CameraMode::CueAim, {0.0, 1.0}, false).position.y > cue.position.y + 0.1);
+    CHECK(dist(run(CameraMode::CueAim, {1.0, 0.0}, false)) < dist(cue) * 0.9);
+
+    const auto orbit = run(CameraMode::FreeOrbit, {}, false);
+    const Vec3 forward = (orbit.target - orbit.position).normalized();
+    const Vec3 right = forward.cross(Vec3{0.0, 1.0, 0.0}).normalized();
+    CHECK((run(CameraMode::FreeOrbit, {1.0, 0.0}, false).position - orbit.position).dot(right) > 0.2);
+    CHECK(run(CameraMode::FreeOrbit, {0.0, 1.0}, false).position.y > orbit.position.y + 0.1);
+    CHECK(dist(run(CameraMode::FreeOrbit, {0.0, 1.0}, true)) < dist(orbit) * 0.9);
+}
+
+TEST_CASE("X and View do the most urgent of their jobs", "[pad]") {
+    CHECK(padXJob(true, true, true) == PadX::PushOut);
+    CHECK(padXJob(false, true, true) == PadX::CallPocket);
+    CHECK(padXJob(false, false, true) == PadX::Undo);
+    CHECK(padXJob(false, false, false) == PadX::None);
+    CHECK(padViewJob(true, false, true) == PadView::ExtraTime);
+    CHECK(padViewJob(false, true, true) == PadView::Retry);
+    CHECK(padViewJob(false, false, true) == PadView::Replay);
+    CHECK(padViewJob(false, false, false) == PadView::None);
+}
+
+TEST_CASE("A button held since before a panel opened does not answer it", "[pad]") {
+    PadMenuGate gate;
+    PadFrame held{}, none{};
+    held.down[static_cast<std::size_t>(PadButton::A)] = held.menuDown = true;
+    CHECK_FALSE(gate.update(held, false).ok); // Playing: menus get nothing
+    CHECK_FALSE(gate.update(held, true).ok);
+    CHECK_FALSE(gate.update(held, true).down);
+    CHECK_FALSE(gate.update(none, true).ok);
+    CHECK(gate.update(held, true).ok);
+    CHECK(gate.update(held, true).down);
+}
+
+// ------------------------------------------------------------------ Symbols and wording
+TEST_CASE("Every button has its own character and something to draw", "[pad][ui]") {
+    using namespace snooker::ui;
+    std::set<uint32_t> seen;
+    for (int st = 0; st < kPadStyles; ++st)
+        for (int i = 0; i < kPadSymbols; ++i) {
+            const auto style = static_cast<PadStyle>(st);
+            const auto sym = static_cast<PadSymbol>(i);
+            CHECK(seen.insert(padCodepoint(sym, style)).second);
+            CHECK(padText(sym, style).size() == 3);
+            const float w = padSymbolWidth(sym, style);
+            int ink = 0, holes = 0;
+            for (int y = 0; y < 40; ++y)
+                for (int x = 0; x < 40; ++x) {
+                    const float px = (static_cast<float>(x) + 0.5f) / 40.0f * w, py = (static_cast<float>(y) + 0.5f) / 40.0f;
+                    const bool on = padSymbolInk(sym, style, px, py);
+                    ink += on ? 1 : 0;
+                    const float cx = px - w * 0.5f, cy = py - 0.5f;
+                    if (!on && cx * cx + cy * cy < 0.16f) ++holes;
+                }
+            CHECK(ink > 300);
+            if (padSymbolLetters(sym, style).empty()) CHECK(holes > 20); // A shape is cut out of it
+        }
+    CHECK(padSymbolLetters(PadSymbol::A, PadStyle::Nintendo) == "B"); // The lowest button there
+    CHECK(padText(PadSymbol::A, PadStyle::Xbox) == "\xEE\x84\x80");
+}
+
+TEST_CASE("Labels swap the key for the button", "[pad][ui]") {
+    using namespace snooker::ui;
+    CHECK(keyLabel("Undo  (U)", false) == "Undo  (U)");
+    CHECK(keyLabel("Undo  (U)", true) == "Undo");
+    CHECK(keyLabel("推球  (P)", true, "#") == "推球  #");
+    CHECK(keyLabel("Stop", true, "#") == "Stop  #");
+    const Pad xbox = PadStyle::Xbox;
+    const std::string l2 = padText(PadSymbol::L2, *xbox);
+    CHECK(strokeHint(false, true, xbox).find("Hold " + l2 + " to pull back") == 0);
+    CHECK(strokeHint(true, true, xbox) != strokeHint(false, true, xbox));
+    CHECK(strokeHint(false, true, xbox).find("button") == std::string::npos);
+    CHECK(placeHint().find("mouse") != std::string::npos);
+    CHECK(placeHint(xbox).find("mouse") == std::string::npos);
+    CHECK(calledPocketLine("Left side", true, xbox).find("Q") == std::string::npos);
+}
+
+TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pad][ui]") {
+    using namespace snooker::ui;
+    CHECK(stepHomeFocus(kFocusNone, 1, 4) == kFocusGames);
+    CHECK(stepHomeFocus(kFocusNone, -1, 4) == kFocusGames);
+    int f = kFocusGames;
+    for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, 1, 4);
+    CHECK(f == 6); // Four tiles, Career, Play
+    for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, -1, 4);
+    CHECK(f == kFocusControls);
+    CHECK(stepHomeChip(f, 1) == kFocusQuit);
+    CHECK(stepHomeChip(kFocusQuit, 1) == kFocusQuit);
+    CHECK(stepHomeChip(stepHomeChip(f, -1), -1) == kFocusLanguage);
+    CHECK(stepHomeFocus(f, 1, 4) == kFocusGames);
 }
