@@ -1,5 +1,8 @@
 #pragma once
 
+#include "app/input/gamepad.hpp"
+#include "app/ui/pad_symbols.hpp"
+
 #include <imgui.h>
 #include <raylib.h>
 
@@ -16,6 +19,14 @@ public:
     bool wantsMouse() const;
     // While the game locks the cursor for mouse-look, ImGui sees no pointer (no hover, no clicks).
     void setMouseCaptured(bool captured) { mouseCaptured_ = captured; }
+    // The controller in use, whose symbols the labels show, and what it does in the menus.
+    void setPad(const Pad& pad, const input::PadMenuKeys& keys);
+    const Pad& pad() const { return pad_; }
+    // For pages about the controller when none has been touched yet
+    input::PadStyle padStyle() const { return pad_.value_or(input::PadStyle::Xbox); }
+    // Bottom left of a panel's screen: "(A) Choose   (B) Back". Nothing without a controller.
+    void padLegend(bool back) const;
+
     bool wantsKeyboard() const;
     bool wantsTextInput() const;
     bool ready() const { return initialized_; }
@@ -31,6 +42,8 @@ public:
 
 private:
     bool mouseCaptured_ = false;
+    Pad pad_{};
+    input::PadMenuKeys padKeys_{};
     ImFont* body_ = nullptr;
     ImFont* bold_ = nullptr;
     ImFont* display_ = nullptr;

@@ -179,7 +179,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
     std::vector<Fact> facts;
     facts.push_back({matchHeader(m.mode, m.play, m.bestOf, m.ballOn, m.target), withAlpha(kInk, 0.88f), kWhite});
     if (snooker) facts.push_back({snookerLine(m.snookerBreak, m.pointsRemaining), withAlpha(kInk, 0.88f), kWhite});
-    if (!m.calledPocket.empty()) facts.push_back({calledPocketLine(m.calledPocket, m.callChangeable), kAmber, kInk});
+    if (!m.calledPocket.empty()) facts.push_back({calledPocketLine(m.calledPocket, m.callChangeable, gui.pad()), kAmber, kInk});
     const float td = 26.0f * s;
     const float trayW = m.tableTray.empty() ? 0.0f : trayWidth(m.tableTray.size(), td, s) + gap;
     float total = trayW - gap;
@@ -302,6 +302,12 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
                                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
+    // The key in a label, or the controller's button for the same thing
+    const bool onPad = gui.pad().has_value();
+    const auto label = [&](const char* text, std::optional<PadSymbol> sym = {}) {
+        return keyLabel(text, onPad, onPad && sym ? padText(*sym, *gui.pad()) : std::string{});
+    };
+
     const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
     const bool prompting = m.replayPlaying || m.aiThinking || m.placingCueBall || banner;
     float top = scoreBar(m, gui, s, m.overhead && prompting);
@@ -329,18 +335,19 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
             dl->AddRectFilled(ImVec2(cx - hw, cy + static_cast<float>(k) * 8.0f * s - 1.5f * s),
                               ImVec2(cx + hw, cy + static_cast<float>(k) * 8.0f * s + 1.5f * s), kInk, 1.5f * s);
         ImGui::Dummy(ImVec2(0.0f, 4.0f * s));
-        const auto extraButton = [&](const char* label, bool enabled, ImU32 bg, ImU32 hover) {
+        const auto extraButton = [&](const std::string& text, bool enabled, ImU32 bg, ImU32 hover) {
             ImGui::BeginDisabled(!enabled);
-            const bool r = theme::button(label, ImVec2(w, 46.0f * s), bg, hover, kInk);
+            const bool r = theme::button(text.c_str(), ImVec2(w, 46.0f * s), bg, hover, kInk);
             ImGui::EndDisabled();
             return r;
         };
+        const bool undoOnX = !m.canPushOut && !m.callChangeable; // X has more urgent jobs then
         if (m.practice) {
-            if (extraButton(tr("Undo  (U)"), m.canUndo && !m.simulating, kWhite, kPaperHover)) act.undo = true;
-            if (extraButton(tr("Retry  (T)"), m.canRetry && !m.simulating, kWhite, kPaperHover)) act.retry = true;
+            if (extraButton(label(tr("Undo  (U)"), undoOnX ? std::optional(PadSymbol::X) : std::nullopt), m.canUndo && !m.simulating, kWhite, kPaperHover)) act.undo = true;
+            if (extraButton(label(tr("Retry  (T)"), PadSymbol::View), m.canRetry && !m.simulating, kWhite, kPaperHover)) act.retry = true;
         }
-        if (m.canPushOut && extraButton(tr("Push-out  (P)"), true, kAmber, rgb(255, 188, 74))) act.pushOut = true;
-        if (m.shotClockOn && m.canExtend && extraButton(tr("+30 s  (E)"), true, kAmber, rgb(255, 188, 74))) act.extension = true;
+        if (m.canPushOut && extraButton(label(tr("Push-out  (P)"), PadSymbol::X), true, kAmber, rgb(255, 188, 74))) act.pushOut = true;
+        if (m.shotClockOn && m.canExtend && extraButton(label(tr("+30 s  (E)"), PadSymbol::View), true, kAmber, rgb(255, 188, 74))) act.extension = true;
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
@@ -382,11 +389,15 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
             const auto speed = [&](const char* label, bool on) {
                 return theme::button(label, ImVec2(0, 0), on ? kBlue : kPaper, on ? kBlueHover : kPaperHover, on ? kWhite : kInk);
             };
+            if (onPad) {
+                ImGui::TextUnformatted(padText(PadSymbol::X, *gui.pad()).c_str());
+                ImGui::SameLine();
+            }
             if (speed("0.5x", half)) act.replayHalf = true;
             ImGui::SameLine();
             if (speed("1x", !half)) act.replayFull = true;
             ImGui::SameLine();
-            if (theme::button(tr("Stop"), ImVec2(0, 0), kInk, kInkHover, kWhite)) act.replayStop = true;
+            if (theme::button(label(tr("Stop"), PadSymbol::B).c_str(), ImVec2(0, 0), kInk, kInkHover, kWhite)) act.replayStop = true;
             top += ImGui::GetWindowHeight() + 8.0f * s;
         }
         ImGui::End();
@@ -404,7 +415,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         top += ph + 8.0f * s;
     } else if (m.placingCueBall) {
         if (m.placementValid)
-            prompt(tr("Ball in hand: move the mouse or arrows (Shift: fine), click to place"), kGreen, kWhite, 1.0f);
+            prompt(placeHint(gui.pad()).c_str(), kGreen, kWhite, 1.0f);
         else
             prompt(tr("Ball in hand: that spot is not allowed"), kRed, kWhite, 1.0f);
     } else if (banner) {
@@ -415,7 +426,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 24.0f * s);
         if (ImGui::Begin("##cancel", nullptr, overlay | ImGuiWindowFlags_NoBackground))
-            if (theme::button(tr("Cancel shot  (RMB / Esc)"), ImVec2(0, 48.0f * s), kRed, rgb(222, 48, 60), kWhite)) act.cancelShot = true;
+            if (theme::button(label(tr("Cancel shot  (RMB / Esc)"), PadSymbol::B).c_str(), ImVec2(0, 48.0f * s), kRed, rgb(222, 48, 60), kWhite)) act.cancelShot = true;
         ImGui::End();
         ImGui::PopStyleVar(2);
     }

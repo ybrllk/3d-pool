@@ -8,7 +8,6 @@
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
-#include <optional>
 #include <string>
 
 namespace snooker::ui {
@@ -19,9 +18,6 @@ std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const B
 
 // Snooker's second line: "Break 12 · 135 remaining".
 std::string snookerLine(int currentBreak, int pointsRemaining);
-
-// The controller in the player's hands; none while they use the keyboard and mouse.
-using Pad = std::optional<input::PadStyle>;
 
 // Heyball's called-pocket line on the 8: "8-ball called: Right side · Q to change".
 std::string calledPocketLine(const std::string& pocketName, bool canChange, const Pad& pad = {});

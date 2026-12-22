@@ -5,10 +5,13 @@
 #include "app/ui/fonts_charset.hpp"
 #include "app/ui/fonts_data.hpp"
 #include "app/ui/home_model.hpp"
+#include "app/ui/pad_symbols.hpp"
 #include "app/ui/theme.hpp"
 
 #include <rlgl.h>
 
+#include <algorithm>
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -79,6 +82,73 @@ void addHan(ImGuiIO& io, bool title, float size, float grow, float down, const I
                                              static_cast<int>(title ? fonts::kTitleSC_compressed_size : fonts::kTextSC_compressed_size),
                                              std::round(size * grow), &cfg, ranges);
 }
+// The controller's buttons are characters of the text font: shapes drawn here, with their letters
+// cut out of them. Room is kept before the fonts are drawn; the letters come from the drawn bold font.
+struct PadGlyphs {
+    std::array<int, static_cast<std::size_t>(kPadSymbols * kPadStyles)> rects{};
+};
+PadGlyphs reservePadGlyphs(ImGuiIO& io, ImFont* body, float scale) {
+    PadGlyphs g{};
+    const float line = std::round(21.0f * scale), h = std::round(27.0f * scale);
+    for (int i = 0; i < kPadSymbols * kPadStyles; ++i) {
+        const auto style = static_cast<input::PadStyle>(i / kPadSymbols);
+        const auto sym = static_cast<PadSymbol>(i % kPadSymbols);
+        const float w = std::round(h * padSymbolWidth(sym, style)), side = std::round(1.5f * scale);
+        g.rects[static_cast<std::size_t>(i)] =
+            io.Fonts->AddCustomRectFontGlyph(body, static_cast<ImWchar>(padCodepoint(sym, style)), static_cast<int>(w), static_cast<int>(h),
+                                             w + side * 2.0f, ImVec2(side, std::round((line - h) * 0.5f)));
+    }
+    return g;
+}
+void drawPadGlyphs(ImGuiIO& io, const PadGlyphs& g, ImFont* letters) {
+    unsigned char* pixels = nullptr;
+    int tw = 0, th = 0;
+    io.Fonts->GetTexDataAsAlpha8(&pixels, &tw, &th);
+    const auto ink = [&](float u, float v) { // Bilinear, 0..1
+        const float x = std::clamp(u * static_cast<float>(tw) - 0.5f, 0.0f, static_cast<float>(tw - 2));
+        const float y = std::clamp(v * static_cast<float>(th) - 0.5f, 0.0f, static_cast<float>(th - 2));
+        const int xi = static_cast<int>(x), yi = static_cast<int>(y);
+        const float fx = x - static_cast<float>(xi), fy = y - static_cast<float>(yi);
+        const auto at = [&](int px, int py) { return static_cast<float>(pixels[py * tw + px]) / 255.0f; };
+        return (at(xi, yi) * (1.0f - fx) + at(xi + 1, yi) * fx) * (1.0f - fy) + (at(xi, yi + 1) * (1.0f - fx) + at(xi + 1, yi + 1) * fx) * fy;
+    };
+    const ImFontGlyph* cap = letters->FindGlyph('H');
+    const float capTop = cap->Y0, capH = cap->Y1 - cap->Y0;
+    constexpr int kSub = 4;
+    for (int i = 0; i < kPadSymbols * kPadStyles; ++i) {
+        const auto style = static_cast<input::PadStyle>(i / kPadSymbols);
+        const auto sym = static_cast<PadSymbol>(i % kPadSymbols);
+        const ImFontAtlasCustomRect* r = io.Fonts->GetCustomRectByIndex(g.rects[static_cast<std::size_t>(i)]);
+        if (!r->IsPacked()) continue;
+        const std::string_view text = padSymbolLetters(sym, style);
+        float textW = 0.0f;
+        for (const char c : text) textW += letters->FindGlyph(static_cast<ImWchar>(c))->AdvanceX;
+        const float w = padSymbolWidth(sym, style);
+        const float tall = text.size() > 1 ? 0.46f : (sym == PadSymbol::LeftStick || sym == PadSymbol::RightStick ? 0.42f : 0.54f);
+        const float k = capH / tall; // Font units to one height of the symbol
+        for (int y = 0; y < r->Height; ++y)
+            for (int x = 0; x < r->Width; ++x) {
+                float sum = 0.0f;
+                for (int s = 0; s < kSub * kSub; ++s) {
+                    const float px = (static_cast<float>(x) + (static_cast<float>(s % kSub) + 0.5f) / kSub) / static_cast<float>(r->Width) * w;
+                    const float py = (static_cast<float>(y) + (static_cast<float>(s / kSub) + 0.5f) / kSub) / static_cast<float>(r->Height);
+                    if (!padSymbolInk(sym, style, px, py)) continue;
+                    float letter = 0.0f, pen = (w * 0.5f) * k - textW * 0.5f;
+                    const float fx = px * k, fy = (py - 0.5f) * k + capTop + capH * 0.5f;
+                    for (const char c : text) {
+                        const ImFontGlyph* f = letters->FindGlyph(static_cast<ImWchar>(c));
+                        const float gx = fx - pen;
+                        if (gx >= f->X0 && gx <= f->X1 && fy >= f->Y0 && fy <= f->Y1)
+                            letter = std::max(letter, ink(f->U0 + (gx - f->X0) / (f->X1 - f->X0) * (f->U1 - f->U0),
+                                                          f->V0 + (fy - f->Y0) / (f->Y1 - f->Y0) * (f->V1 - f->V0)));
+                        pen += f->AdvanceX;
+                    }
+                    sum += 1.0f - letter;
+                }
+                pixels[(r->Y + y) * tw + r->X + x] = static_cast<unsigned char>(std::lround(255.0f * sum / (kSub * kSub)));
+            }
+    }
+}
 constexpr float kBodyGrow = 1.22f, kBoldGrow = 1.12f, kTitleGrow = 1.04f, kTitleDown = 0.04f;
 } // namespace
 
@@ -87,7 +157,8 @@ void ImGuiRaylibBackend::init() {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
-    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     io.IniFilename = nullptr;
 
     scale_ = uiScale(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
@@ -134,11 +205,13 @@ void ImGuiRaylibBackend::buildFonts() {
     addHan(io, true, 124.0f * scale_, kTitleGrow, kTitleDown, bigRanges.Data);
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
     hanzi_ = loadFont(io, fonts::kTitleSC_compressed_data, fonts::kTitleSC_compressed_size, 128.0f * scale_, results.Data);
+    const PadGlyphs pads = reservePadGlyphs(io, body_, scale_);
     fontScale_ = scale_;
     fontChinese_ = zh;
 
     unsigned char* pixels = nullptr;
     int width = 0, height = 0;
+    drawPadGlyphs(io, pads, bold_);
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     Image img{};
     img.data = pixels;
@@ -201,6 +274,16 @@ void ImGuiRaylibBackend::updateInput() {
             io.AddKeyEvent(ik, IsKeyDown(k));
         }
     }
+
+    io.AddKeyEvent(ImGuiKey_GamepadDpadUp, padKeys_.up);
+    io.AddKeyEvent(ImGuiKey_GamepadDpadDown, padKeys_.down);
+    io.AddKeyEvent(ImGuiKey_GamepadDpadLeft, padKeys_.left);
+    io.AddKeyEvent(ImGuiKey_GamepadDpadRight, padKeys_.right);
+    io.AddKeyEvent(ImGuiKey_GamepadFaceDown, padKeys_.ok);
+    io.AddKeyEvent(ImGuiKey_GamepadFaceRight, padKeys_.back);
+    io.AddKeyEvent(ImGuiKey_GamepadL1, padKeys_.previous);
+    io.AddKeyEvent(ImGuiKey_GamepadR1, padKeys_.next);
+    io.ConfigNavCursorVisibleAlways = pad_.has_value(); // Someone without a pointer has to see where they are
 
     int ch = GetCharPressed();
     while (ch > 0) {
@@ -288,6 +371,20 @@ void ImGuiRaylibBackend::renderDrawData(ImDrawData* drawData) {
     rlDrawRenderBatchActive();
     rlEnableDepthTest();
     rlEnableBackfaceCulling();
+}
+
+void ImGuiRaylibBackend::setPad(const Pad& pad, const input::PadMenuKeys& keys) {
+    pad_ = pad;
+    padKeys_ = pad ? keys : input::PadMenuKeys{};
+}
+
+void ImGuiRaylibBackend::padLegend(bool back) const {
+    if (!pad_) return;
+    const bool editing = ImGui::IsAnyItemActive() && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown); // A slider has the D-pad
+    std::string s = editing ? padText(PadSymbol::DpadSides, *pad_) + " " + text::tr("Change") : padText(PadSymbol::A, *pad_) + " " + text::tr("Choose");
+    if (back || editing) s += "    " + padText(PadSymbol::B, *pad_) + " " + text::tr("Back");
+    theme::chip(ImGui::GetForegroundDrawList(), body_, 20.0f * scale_, ImVec2(36.0f * scale_, ImGui::GetIO().DisplaySize.y - 54.0f * scale_), 0.0f,
+                theme::withAlpha(theme::kInk, 0.92f), theme::kWhite, s.c_str());
 }
 
 bool ImGuiRaylibBackend::wantsMouse() const {

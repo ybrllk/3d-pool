@@ -17,6 +17,9 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Break and clear for 10 points | 开球后一杆清台，得10分 |
 | Controls | 操作说明 |
 | Quit | 退出 |
+| Choose | 选择 |
+| Back | 返回 |
+| Change | 更改 |
 | Career | 生涯 |
 | Play | 开始 |
 | Locked | 未解锁 |
@@ -86,6 +89,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Break {0}  ·  {1} remaining | 单杆 {0}  ·  台面剩余 {1} |
 | 8-ball called: {0} | 黑八指定：{0} |
 | Q to change | Q 更换 |
+| {0} to change | {0} 更换 |
 | Far-left corner | 左上底袋 |
 | Far-right corner | 右上底袋 |
 | Near-left corner | 左下底袋 |
@@ -104,7 +108,12 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Hold the left button, pull back, push through | 按住左键，向后拉，再向前推出 |
 | Alt: cursor | Alt：显示光标 |
 | H: controls | H：操作说明 |
+| Hold {0} to pull back, press {1} to shoot | 按住 {0} 拉杆，按 {1} 出杆 |
+| Hold {0} to pull back, then squeeze {1}: faster is harder | 按住 {0} 拉杆，再扣 {1}：越快力量越大 |
+| {0}: spin | {0}：加塞 |
+| {0}: menu | {0}：菜单 |
 | Ball in hand: move the mouse or arrows (Shift: fine), click to place | 摆放母球：移动鼠标或方向键（Shift 微调），单击确认 |
+| Ball in hand: move with {0} (hold {1}: fine), {2} to place | 摆放母球：用 {0} 移动（按住 {1} 微调），按 {2} 确认 |
 | Ball in hand: that spot is not allowed | 摆放母球：这里不能放 |
 | {0} is studying the table | {0}正在思考 |
 | Cancel shot  (RMB / Esc) | 取消出杆  (右键 / Esc) |
@@ -141,6 +150,8 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Push-out available (P) | 可以推球 (P) |
 | {0} to play | 轮到{0} |
 | 10 seconds | 还剩10秒 |
+| Controller disconnected | 手柄已断开 |
+| This controller was not recognised | 无法识别这个手柄 |
 | {0} is on solids | {0}打全色 |
 | {0} is on stripes | {0}打花色 |
 | Your career file could not be read. It was kept, and a new career started. | 无法读取生涯存档。原文件已保留，并开始了新的生涯。 |
@@ -232,6 +243,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Stroke sensitivity | 出杆灵敏度 |
 | Aim sensitivity | 瞄准灵敏度 |
 | Micro-aim step | 微调幅度 |
+| Controller aim speed | 手柄瞄准速度 |
 | Camera | 镜头 |
 | Smoothing | 平滑度 |
 | Field of view | 视野 |
@@ -283,6 +295,22 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Chinese 8-Ball: change the called pocket | 中式八球：更换指定袋口 |
 | Performance readout (GPU, frame times) | 性能数据（显卡、帧时间） |
 | Mouse  ·  arrows  ·  Shift | 鼠标  ·  方向键  ·  Shift |
+| Keyboard and mouse | 键盘和鼠标 |
+| Controller | 手柄 |
+| Hold {0} | 按住 {0} |
+| Aim, or move the cue ball in hand | 瞄准，或移动手中的母球 |
+| Camera height and zoom; round the table in Free Orbit | 镜头高低和远近；自由视角下环绕球台 |
+| Pull the cue back: further is harder | 向后拉杆：拉得越深力量越大 |
+| Shoot with that power (Pull-Back & Release) | 以此力量出杆（后拉松开） |
+| Squeeze through: faster is harder (Velocity Push-Through) | 扣到底出杆：越快力量越大（前推出杆） |
+| Confirm; also shoots while the cue is pulled back | 确认；拉杆时也可出杆 |
+| Cancel the shot, or go back | 取消出杆，或返回 |
+| Slow, precise aim | 慢速精确瞄准 |
+| Spin; click the stick to centre it | 加塞；按下摇杆回到中心 |
+| Tiny aim steps, live even while pulled back | 微调瞄准，拉杆时也有效 |
+| Called pocket or push-out; practice: undo | 更换指定袋口或推球；练习：撤销 |
+| Change the camera view | 切换视角 |
+| Extra 30 s; practice: retry; otherwise the replay | 加30秒；练习：重打；其他时候：回放 |
 | Ball in hand: move the cue ball (Shift = fine) | 自由球：移动母球（Shift 微调） |
 | Mute | 静音 |
 | Pause & settings | 暂停与设置 |

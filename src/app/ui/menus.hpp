@@ -65,6 +65,8 @@ struct MenuActions {
 
 class Menus {
 public:
+    // Another panel lies over the home or career screen and has the keys
+    void setCovered(bool covered) { covered_ = covered; }
     MenuActions drawStart(StartChoice& choice, const ImGuiRaylibBackend& gui);
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
@@ -78,8 +80,10 @@ private:
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void settingsBody(app::AppSettings& s, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 
+    bool covered_ = false;
+    int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller
     std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet
-    int focus_ = -1;              // Keyboard focus on the home screen: 0 games, 1.. tiles, then Career, -1 mouse
+    int focus_ = kFocusNone;      // Home screen, for keys and controllers (home_model.hpp)
     std::array<float, career::kStages> stageGrow_{};
 };
 

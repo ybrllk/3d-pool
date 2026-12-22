@@ -13,7 +13,7 @@ PadStyle padStyleOf(std::string_view name) {
     const auto has = [&](const char* s) { return n.find(s) != std::string::npos; };
     if (has("ps3") || has("ps4") || has("ps5") || has("playstation") || has("dualshock") || has("dualsense") || has("sony"))
         return PadStyle::PlayStation;
-    if (has("nintendo") || has("switch") || has("joy-con")) return PadStyle::Nintendo;
+    if (has("nintendo") || has("switch")) return PadStyle::Nintendo;
     return PadStyle::Xbox;
 }
 

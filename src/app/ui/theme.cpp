@@ -116,6 +116,15 @@ bool button(const char* label, ImVec2 size, ImU32 bg, ImU32 hover, ImU32 fg) {
     return clicked;
 }
 
+MenuKeys menuKeys() {
+    const auto hit = [](ImGuiKey key, ImGuiKey pad) { return ImGui::IsKeyPressed(key) || ImGui::IsKeyPressed(pad) ? 1 : 0; };
+    MenuKeys k;
+    k.right = hit(ImGuiKey_RightArrow, ImGuiKey_GamepadDpadRight) - hit(ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft);
+    k.down = hit(ImGuiKey_DownArrow, ImGuiKey_GamepadDpadDown) - hit(ImGuiKey_UpArrow, ImGuiKey_GamepadDpadUp);
+    k.ok = ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceDown, false);
+    return k;
+}
+
 void applyStyle(float scale) {
     ImGuiStyle style{};
     style.CircleTessellationMaxError = 0.06f; // The home screen's balls are big enough to show corners

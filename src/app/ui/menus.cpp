@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <string>
+#include <vector>
 
 namespace snooker::ui {
 
@@ -57,11 +59,11 @@ bool lookRow(const char* id, int& value, const career::Progress& progress, bool 
         const ImVec2 c(p.x + d * 0.5f + step * static_cast<float>(i) + 6.0f * s, p.y + d * 0.5f + 4.0f * s);
         ImGui::SetCursorScreenPos(ImVec2(c.x - d * 0.5f, c.y - d * 0.5f));
         ImGui::PushID(i);
-        if (ImGui::InvisibleButton("look", ImVec2(d, d)) && open && i != current) {
+        if (ImGui::InvisibleButton("look", ImVec2(d, d), ImGuiButtonFlags_EnableNav) && open && i != current) {
             value = i;
             changed = true;
         }
-        if (ImGui::IsItemHovered()) shown = i;
+        if (ImGui::IsItemHovered() || (gui.pad() && ImGui::IsItemFocused())) shown = i;
         ImGui::PopID();
         const career::Rgb col = cloth ? career::cloths()[n].swatch : career::cues()[n].forearm;
         const career::Rgb in = cloth ? col : career::cues()[n].rings;
@@ -139,21 +141,30 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     // Keyboard: left/right change the focused row, up/down move between the games and the tiles
     std::vector<int> tiles = homeTiles(c);
     int nTiles = static_cast<int>(tiles.size());
-    if (!io.WantTextInput) {
-        const int row = focus_;
-        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, nTiles + 1);
-        if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) focus_ = std::max(row - 1, 0);
-        const int dir = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
-        if (dir != 0) {
-            if (focus_ < 0) focus_ = 0;
-            if (focus_ == 0) stepHomeMode(c, dir);
-            else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], dir);
+    const text::Language otherLanguage = text::chinese() ? text::Language::English : text::Language::Chinese;
+    if (gui.pad() && focus_ == kFocusNone) focus_ = kFocusGames;
+    if (!io.WantTextInput && !covered_) {
+        const MenuKeys k = menuKeys();
+        focus_ = stepHomeFocus(focus_, k.down, nTiles);
+        if (k.right != 0) {
+            if (focus_ == kFocusNone) focus_ = kFocusGames;
+            if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right);
+            else if (focus_ == kFocusGames) stepHomeMode(c, k.right);
+            else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], k.right);
+            else focus_ = nTiles + (k.right > 0 ? 2 : 1);
         }
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) (focus_ == nTiles + 1 ? a.career : a.startMatch) = true;
+        if (k.ok) {
+            if (focus_ == kFocusLanguage) a.language = otherLanguage;
+            else if (focus_ == kFocusControls) a.showControls = true;
+            else if (focus_ == kFocusQuit) a.quit = true;
+            else if (focus_ == nTiles + 1) a.career = true;
+            else a.startMatch = true;
+        }
     }
     tiles = homeTiles(c); // The game may have changed
     nTiles = static_cast<int>(tiles.size());
-    if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) focus_ = -1;
+    if (!gui.pad() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)) focus_ = kFocusNone;
+    focus_ = std::min(focus_, nTiles + 2);
 
     // The chosen game's column eases open
     for (std::size_t i = 0; i < 3; ++i) {
@@ -189,11 +200,11 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
         const float langW = chipWidth(gui.body(), chipSize, other);
         const UiRect lang{help.x - 10.0f * s - langW, quit.y, langW, chipH};
         if (hit("quit", quit)) a.quit = true;
-        const bool quitHot = ImGui::IsItemHovered();
+        const bool quitHot = ImGui::IsItemHovered() || focus_ == kFocusQuit;
         if (hit("controls", help)) a.showControls = true;
-        const bool helpHot = ImGui::IsItemHovered();
-        if (hit("language", lang)) a.language = text::chinese() ? text::Language::English : text::Language::Chinese;
-        const bool langHot = ImGui::IsItemHovered();
+        const bool helpHot = ImGui::IsItemHovered() || focus_ == kFocusControls;
+        if (hit("language", lang)) a.language = otherLanguage;
+        const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
         // Three games
         for (std::size_t i = 0; i < 3; ++i) {
@@ -204,7 +215,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
             ImGui::PushID(static_cast<int>(i));
             if (hit("game", r)) {
                 c.mode = mode;
-                focus_ = -1;
+                focus_ = kFocusNone;
             }
             const bool hot = ImGui::IsItemHovered() && !chosen;
             ImGui::PopID();
@@ -240,7 +251,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
             if (t > 0.02f)
                 theme::text(dl, gui.body(), bs, ImVec2(x, r.bottom() - 52.0f * s), 0.0f, withAlpha(look.fg, t * t),
                             blurb);
-            if (chosen && focus_ == 0)
+            if (chosen && focus_ == kFocusGames)
                 dl->AddRect(ImVec2(r.x + 8.0f * s, r.y + 8.0f * s), ImVec2(r.right() - 8.0f * s, r.bottom() - 8.0f * s),
                             look.fg, 18.0f * s, 0, 5.0f * s);
             dl->PopClipRect();
@@ -258,6 +269,14 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
              helpHot ? kWhite : kInk, tr("Controls"));
         chip(dl, gui.body(), chipSize, ImVec2(lang.x, lang.y + chipH * 0.5f), 0.0f, langHot ? kInk : kWhite,
              langHot ? kWhite : kInk, other);
+
+        if (gui.pad() && !covered_) {
+            const auto key = [&](PadSymbol p) { return padText(p, *gui.pad()); };
+            const bool plays = focus_ >= kFocusGames && focus_ != nTiles + 1;
+            std::string keys = key(PadSymbol::A) + " " + (plays ? tr("Play") : tr("Choose"));
+            if (plays && focus_ <= nTiles) keys += "    " + key(PadSymbol::DpadSides) + " " + tr("Change");
+            chip(dl, gui.body(), 20.0f * s, ImVec2(quit.right(), quit.bottom() + 32.0f * s), 1.0f, withAlpha(kInk, 0.88f), kWhite, keys.c_str());
+        }
 
         // Options: click for the next value, right-click for the one before
         fill(L.bar, kWhite, 0.0f);
@@ -295,7 +314,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
                     ImVec2(L.career.x + L.career.w * 0.5f, L.career.y + L.career.h * 0.5f), 0.5f, kWhite, tr("Career"));
 
         if (hit("play", L.play)) a.startMatch = true;
-        fill(L.play, ImGui::IsItemHovered() ? kOrange : kInk, L.play.h * 0.5f);
+        fill(L.play, ImGui::IsItemHovered() || focus_ == nTiles + 2 ? kOrange : kInk, L.play.h * 0.5f);
         const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 60.0f * s, tr("Play"));
         theme::text(dl, gui.display(80.0f * s), ps, ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f,
                     kWhite, tr("Play"));
@@ -319,7 +338,8 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
         st.quality = static_cast<app::GraphicsQuality>(q);
         a.qualityChanged = a.settingsChanged = true;
     }
-    if (ImGui::Button(fullscreen ? tr("Switch to Windowed  (F)") : tr("Borderless Fullscreen  (F)"), ImVec2(inner, 0))) {
+    const bool pad = gui.pad().has_value();
+    if (ImGui::Button((keyLabel(fullscreen ? tr("Switch to Windowed  (F)") : tr("Borderless Fullscreen  (F)"), pad) + "###display").c_str(), ImVec2(inner, 0))) {
         a.displayToggle = true;
     }
     int fps = static_cast<int>(st.fpsCap);
@@ -353,6 +373,8 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Aim sensitivity"), &st.aimSensitivity, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
     ImGui::SetNextItemWidth(inner * 0.56f);
+    if (ImGui::SliderFloat(tr("Controller aim speed"), &st.padAimSpeed, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
+    ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Micro-aim step"), &st.microAimStepDeg, 0.01f, 0.30f, "%.2f°")) a.settingsChanged = true;
 
     heading(tr("Camera"), gui);
@@ -365,7 +387,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
 
     heading(tr("Sound"), gui);
-    if (ImGui::Checkbox(tr("Mute (M)"), &st.muted)) a.settingsChanged = true;
+    if (ImGui::Checkbox((keyLabel(tr("Mute (M)"), pad) + "###muted").c_str(), &st.muted)) a.settingsChanged = true;
     ImGui::SameLine();
     ImGui::SetNextItemWidth(inner * 0.5f);
     if (ImGui::SliderFloat(tr("Volume"), &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
@@ -384,6 +406,8 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
     if (ImGui::Begin("##pause", nullptr, kPanelFlags)) {
         titleBlock(tr("Paused"), kBlue, kWhite, 104.0f * s, ImDrawFlags_RoundCornersNone, gui);
         const float inner = ImGui::GetContentRegionAvail().x;
+        const bool pad = gui.pad().has_value();
+        const auto named = [pad](const char* label, const char* id) { return keyLabel(label, pad) + id; }; // Same button whatever it says
         const float gap = 8.0f * s;
         const float half = (inner - gap) * 0.5f, third = (inner - gap * 2.0f) / 3.0f;
         ImGui::PushFont(gui.bold());
@@ -399,27 +423,26 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         ImGui::BeginDisabled(!canConcede);
         if (ImGui::Button(tr("Concede frame"), ImVec2(half, 0))) a.concede = true;
         ImGui::EndDisabled();
-        if (ImGui::Button(tr("Controls  (H)"), ImVec2(half, 0))) a.showControls = true;
+        if (ImGui::Button(named(tr("Controls  (H)"), "###controls").c_str(), ImVec2(half, 0))) a.showControls = true;
         ImGui::SameLine();
         if (ImGui::Button(tr("Main menu"), ImVec2(half, 0))) a.mainMenu = true;
         // Quick actions that used to sit on the HUD
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f * s, ImGui::GetStyle().FramePadding.y));
         ImGui::BeginDisabled(!replayAvailable);
-        if (ImGui::Button(tr("Replay  (R)"), ImVec2(third, 0))) a.replay = true;
+        if (ImGui::Button(named(tr("Replay  (R)"), "###replay").c_str(), ImVec2(third, 0))) a.replay = true;
         ImGui::EndDisabled();
         ImGui::SameLine();
-        char cam[48];
-        std::snprintf(cam, sizeof(cam), "%s  (C)###camera", cameraName);
-        if (ImGui::Button(cam, ImVec2(third, 0))) a.cycleCamera = true;
+        if (ImGui::Button(named((std::string(cameraName) + "  (C)").c_str(), "###camera").c_str(), ImVec2(third, 0))) a.cycleCamera = true;
         ImGui::SameLine();
-        if (ImGui::Button((std::string(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)")) + "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
+        if (ImGui::Button(named(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)"), "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
         ImGui::PopStyleVar(2);
-        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)))) settingsBody(settings, progress, fullscreen, a, gui);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, progress, fullscreen, a, gui);
         ImGui::EndChild();
         if (theme::button(tr("Quit game"), ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }
     ImGui::End();
     ImGui::PopStyleVar();
+    gui.padLegend(true);
     return a;
 }
 
@@ -428,11 +451,35 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
     centreNext(ImVec2(820.0f * s, 0.0f));
     if (ImGui::Begin("##controls", open, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         titleBlock(tr("Controls"), kAmber, kInk, 84.0f * s, ImDrawFlags_RoundCornersTop, gui);
+        if (ImGui::IsWindowAppearing()) controlsPage_ = gui.pad() ? 1 : 0; // The one in the player's hands
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) controlsPage_ = 0;
+        if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) controlsPage_ = 1;
+        const char* pages[] = {tr("Keyboard and mouse"), tr("Controller")};
+        segmented("page", controlsPage_, pages, 2, ImGui::GetContentRegionAvail().x);
         struct Row {
-            const char* key;
+            std::string key;
             const char* what;
         };
-        const Row rows[] = {
+        const auto key = [&gui](PadSymbol p) { return padText(p, gui.padStyle()); };
+        const auto hold = [](const std::string& k) { return trf("Hold {0}", {k}); };
+        const std::vector<Row> buttons = {
+            {key(PadSymbol::RightStick), tr("Aim, or move the cue ball in hand")},
+            {key(PadSymbol::LeftStick), tr("Camera height and zoom; round the table in Free Orbit")},
+            {key(PadSymbol::L2), tr("Pull the cue back: further is harder")},
+            {key(PadSymbol::R2), tr("Shoot with that power (Pull-Back & Release)")},
+            {"", tr("Squeeze through: faster is harder (Velocity Push-Through)")},
+            {key(PadSymbol::A), tr("Confirm; also shoots while the cue is pulled back")},
+            {key(PadSymbol::B), tr("Cancel the shot, or go back")},
+            {hold(key(PadSymbol::L1)), tr("Slow, precise aim")},
+            {hold(key(PadSymbol::R1)) + "  +  " + key(PadSymbol::RightStick), tr("Spin; click the stick to centre it")},
+            {key(PadSymbol::DpadSides), tr("Tiny aim steps, live even while pulled back")},
+            {key(PadSymbol::DpadUpDown), tr("Cue elevation")},
+            {key(PadSymbol::X), tr("Called pocket or push-out; practice: undo")},
+            {key(PadSymbol::Y), tr("Change the camera view")},
+            {key(PadSymbol::View), tr("Extra 30 s; practice: retry; otherwise the replay")},
+            {key(PadSymbol::Menu), tr("Pause & settings")},
+        };
+        const std::vector<Row> keys = {
             {tr("Mouse move"), tr("Aim (Cue view) / point to aim (Top-Down, Orbit)")},
             {tr("Hold Alt"), tr("Show the cursor to use the spin dial and buttons")},
             {tr("Scroll  ·  Left / Right"), tr("Micro-aim, live even while pulled back")},
@@ -458,19 +505,26 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"M", tr("Mute")},
             {"Esc", tr("Pause & settings")},
         };
+        // The button symbols stand taller than the text
+        const ImVec2 cell = ImGui::GetStyle().CellPadding;
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(cell.x, cell.y * (controlsPage_ == 1 ? 2.2f : 0.7f)));
         if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg)) {
             ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 250.0f * s);
             ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
-            for (const auto& r : rows) {
+            for (const auto& r : controlsPage_ == 1 ? buttons : keys) {
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                ImGui::TextColored(vec(kBlue), "%s", r.key);
+                ImGui::TextColored(vec(kBlue), "%s", r.key.c_str());
                 ImGui::TableSetColumnIndex(1);
                 ImGui::TextUnformatted(r.what);
             }
             ImGui::EndTable();
         }
-        if (theme::button(tr("Close"), ImVec2(-1.0f, 44.0f * s), kInk, kInkHover, kWhite)) *open = false;
+        ImGui::PopStyleVar();
+        const Pad& pad = gui.pad();
+        const std::string close = pad ? keyLabel(tr("Close"), true, padText(PadSymbol::B, *pad)) + "###close" : std::string(tr("Close"));
+        if (theme::button(close.c_str(), ImVec2(-1.0f, 44.0f * s), kInk, kInkHover, kWhite)) *open = false;
+        ImGui::SetItemDefaultFocus();
     }
     ImGui::End();
 }
@@ -508,7 +562,7 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
         used = 346.0f * s;
     }
     ImGui::Dummy(ImVec2(inner, used));
-    const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter);
+    const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     const auto primary = [&](const char* label) { return theme::button(label, ImVec2(half, bh), kInk, kInkHover, kWhite) || enter; };
     if (r.outcome.won) {
         if (primary(tr("Continue"))) a.career = true;
@@ -576,7 +630,7 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
         if (theme::button(tr("Rematch"), small, kInk, kInkHover, kWhite)) a.newMatch = true;
         ImGui::SameLine();
         if (ImGui::Button(tr("Main menu"), small)) a.mainMenu = true;
-    } else if (theme::button(tr("Next rack"), big, kInk, kInkHover, kWhite) || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
+    } else if (theme::button(tr("Next rack"), big, kInk, kInkHover, kWhite) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
         a.nextFrame = true;
     }
 }
@@ -681,7 +735,7 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                     if (primary(tr("Rematch"), half)) a.newMatch = true;
                     ImGui::SameLine();
                     if (other(tr("Main menu"), half)) a.mainMenu = true;
-                } else if (primary(tr("Next frame"), inner) || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
+                } else if (primary(tr("Next frame"), inner) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
                     a.nextFrame = true;
                 }
                 break;
@@ -690,6 +744,7 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
         }
     }
     ImGui::End();
+    gui.padLegend(false);
     return a;
 }
 

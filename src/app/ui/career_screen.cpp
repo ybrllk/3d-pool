@@ -40,11 +40,10 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
     const auto& list = career::rivals();
     rival = std::clamp(rival, 0, career::kRivals - 1);
 
-    const int moveRival = (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0);
-    const int moveStage = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
-    if (moveRival != 0) rival = stepRival(rival, moveRival);
-    if (moveStage != 0) rival = stepStage(rival, moveStage);
-    if (ImGui::IsKeyPressed(ImGuiKey_Enter) && progress.unlocked(rival)) a.startMatch = true;
+    const MenuKeys k = covered_ ? MenuKeys{} : menuKeys();
+    if (k.down != 0) rival = stepRival(rival, k.down);
+    if (k.right != 0) rival = stepStage(rival, k.right);
+    if (k.ok && progress.unlocked(rival)) a.startMatch = true;
 
     const int open = career::stageOf(rival);
     for (std::size_t i = 0; i < stageGrow_.size(); ++i) {
@@ -73,7 +72,8 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
 
         // Top right, kept above the columns so clicks reach it first
         const float cs = 22.0f * s, ch = cs * 1.9f;
-        const float homeW = chipWidth(gui.body(), cs, tr("Home"));
+        const std::string homeLabel = gui.pad() ? keyLabel(tr("Home"), true, padText(PadSymbol::B, *gui.pad())) : std::string(tr("Home"));
+        const float homeW = chipWidth(gui.body(), cs, homeLabel.c_str());
         const UiRect home{io.DisplaySize.x - 44.0f * s - homeW, 36.0f * s, homeW, ch};
         if (hit("home", home)) a.mainMenu = true;
         const bool homeHot = ImGui::IsItemHovered();
@@ -140,7 +140,7 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
         }
 
         theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, stageLook(0).fg, tr("Career"));
-        chip(dl, gui.body(), cs, ImVec2(home.x, home.y + ch * 0.5f), 0.0f, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, tr("Home"));
+        chip(dl, gui.body(), cs, ImVec2(home.x, home.y + ch * 0.5f), 0.0f, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, homeLabel.c_str());
         const CareerFigures f = careerFigures(progress);
         float x = home.x - 10.0f * s;
         for (const std::string& t : {trf("Pots {0}", {f.pots}), trf("Best run {0}", {f.bestRun}), trf("Won {0}", {f.won}), trf("Stars {0}", {f.stars})})

@@ -53,6 +53,14 @@ float chipWidth(ImFont* font, float size, const char* str);
 // Full-colour button. Pushes and pops its own colours.
 bool button(const char* label, ImVec2 size, ImU32 bg, ImU32 hover, ImU32 fg);
 
+// The arrow keys and Enter, or the controller's D-pad, left stick and A, on the screens that move
+// their own marker. Arrows repeat while held; Enter does not.
+struct MenuKeys {
+    int right = 0, down = 0; // -1, 0, 1
+    bool ok = false;
+};
+MenuKeys menuKeys();
+
 // Applies the light ImGui style at the given UI scale.
 void applyStyle(float scale);
 

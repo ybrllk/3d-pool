@@ -1373,6 +1373,10 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(o.lang == "zh");
         CHECK_FALSE(parse({"--lang", "fr"}, o).empty());
         CHECK_FALSE(parse({"--lang"}, o).empty());
+        CHECK(o.pad.empty()); // Whatever is plugged in
+        CHECK(parse({"--pad", "Shapes"}, o).empty());
+        CHECK(o.pad == "shapes");
+        CHECK_FALSE(parse({"--pad", "wheel"}, o).empty());
     }
     {
         LaunchOptions o;

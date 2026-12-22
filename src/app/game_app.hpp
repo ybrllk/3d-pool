@@ -7,6 +7,7 @@
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
+#include "app/input/gamepad.hpp"
 #include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/ball_trails.hpp"
@@ -68,6 +69,15 @@ private:
     void handleGlobalKeys();
     void routeEscapeKey();
     void handleGameplayInput(double dt);
+    void readPad(double dt, bool deterministic); // Which controller, and whether it or the mouse is in use
+    void handlePadButtons();
+    bool canCallPocket() const;
+    void cyclePocket(int dir);
+    void cycleCamera();
+    void toggleReplay();
+    void undoShot();
+    void retryShot();
+    void callPushOut();
     void updatePocketCall();
     void updateCamera(double dt);
     void processAudio();
@@ -78,6 +88,7 @@ private:
     void syncViewport();
     void paceFrames(double dt); // Fewer frames while nobody is playing
     bool overlayOpen() const;
+    bool menusOpen() const; // A screen or panel has the keys
     void updateCursorLock(bool deterministic);
 
     // ---- helpers ----
@@ -169,6 +180,15 @@ private:
     double idleSeconds_ = 0.0; // Since the last mouse input
     int framesRun_ = 0;
     input::CursorPolicy cursor_;
+    input::GamepadInput pad_;
+    input::DeviceTracker device_;
+    input::PadMenuGate padMenu_;
+    std::optional<input::PadRaws> scriptedPad_; // E2E: stands in for the hardware
+    bool pointerHidden_ = false;
+    bool padEditing_ = false;    // A slider is being moved with the controller
+    bool padHinted_ = false;     // The controller's own hint has had its turn
+    bool padUnknownTold_ = false;
+    int hintFrom_ = 0;           // Shots taken when the present hint appeared
     Vector2 cursorRestore_{0.0f, 0.0f};
 };
 

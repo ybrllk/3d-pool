@@ -7,6 +7,9 @@
 
 #include "app/input/aim_helper.hpp"
 #include "app/input/cursor_policy.hpp"
+#include "app/input/pad_play.hpp"
+#include "app/input/pad_reader.hpp"
+#include "app/ui/pad_symbols.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/match_text.hpp"
 #include "app/text/names.hpp"
@@ -15,6 +18,7 @@
 #include "core/ruleset.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h> // The E2E suite asks where the menu marker is
 #include <raylib.h>
 #include <raymath.h>
 
@@ -421,17 +425,48 @@ void GameApp::frame(double dt, bool deterministic) {
     // Raylib reports the first cursor position as a jump from (0,0); screenshots never read the mouse
     suppressMouse_ = wa.suppressMouse || framesRun_ < 3 || deterministic;
     ++framesRun_;
+    const bool wasPad = device_.pad();
+    readPad(dt, deterministic);
     updateCursorLock(deterministic);
+    device_.update(pad_.frame(), GetKeyPressed() != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT),
+                   std::hypot(GetMouseDelta().x, GetMouseDelta().y), suppressMouse_);
+    if (pad_.frame().unplugged && wasPad) {
+        toast(tr("Controller disconnected"), ui::ToastKind::Warning, 4.0);
+        if (screen_ == Screen::Playing) {
+            stroke_.cancelStroke();
+            paused_ = true;
+        }
+    }
+    const bool onPad = device_.pad() || !opts_.pad.empty();
+    if (onPad && !padHinted_) { // New buttons: say what they do, even after the first few shots
+        padHinted_ = true;
+        hintFrom_ = humanShots_;
+        hint_ = {};
+    }
+    // No pointer while the controller is in use. A locked one is hidden already.
+    if (const bool hide = onPad && !cursor_.locked(); hide != pointerHidden_) {
+        pointerHidden_ = hide;
+        if (hide) HideCursor();
+        else if (!cursor_.locked()) ShowCursor();
+    }
+    if (onPad) gui_.setMouseCaptured(true);
+    const input::PadMenuKeys menuKeys = padMenu_.update(pad_.frame(), menusOpen());
+    const input::PadStyle style = opts_.pad == "shapes" ? input::PadStyle::PlayStation
+                                  : opts_.pad == "swapped"  ? input::PadStyle::Nintendo
+                                                             : pad_.frame().style;
+    gui_.setPad(onPad ? ui::Pad(style) : ui::Pad{}, menuKeys);
     if (wa.toggleDisplay) {
         settingsDirty_ = true;
         toast(window_.display() == DisplayMode::BorderlessFullscreen ? tr("Borderless fullscreen") : tr("Windowed"));
     }
     syncViewport();
     applyLanguage();
+    padEditing_ = menusOpen() && ImGui::IsAnyItemActive(); // Asked now: the frame about to begin lets go of it on B
     gui_.beginFrame();
 
     routeEscapeKey();
     handleGlobalKeys();
+    handlePadButtons();
     if (screen_ == Screen::Playing && !paused_) {
         updatePocketCall();
         if (!scriptedInput_) handleGameplayInput(dt);
@@ -491,6 +526,119 @@ bool GameApp::overlayOpen() const {
     return isDecision(ph) && mc_.isHumanTurn();
 }
 
+bool GameApp::menusOpen() const { return screen_ != Screen::Playing || overlayOpen(); }
+
+void GameApp::readPad(double dt, bool deterministic) {
+    input::PadRaws raws{};
+    if (scriptedPad_) {
+        raws = *scriptedPad_;
+    } else if (!deterministic) {
+        bool unknown = false;
+        raws = input::readPads(&unknown);
+        if (unknown && !padUnknownTold_) {
+            padUnknownTold_ = true;
+            toast(tr("This controller was not recognised"), ui::ToastKind::Warning, 5.0);
+        }
+        if (!IsWindowFocused()) // The player is in another program; the pad is still plugged in
+            for (auto& r : raws) {
+                input::PadRaw rest{};
+                rest.connected = r.connected;
+                rest.style = r.style;
+                r = rest;
+            }
+    }
+    pad_.update(raws, dt);
+}
+
+void GameApp::handlePadButtons() {
+    const input::PadFrame& p = pad_.frame();
+    if (!p.connected) return;
+    const bool replay = screen_ == Screen::Playing && mc_.replay().isPlaying();
+    input::PadBackContext c{};
+    c.playing = screen_ == Screen::Playing;
+    c.paused = paused_;
+    c.controlsOpen = showControls_;
+    c.career = screen_ == Screen::Career;
+    c.replay = replay;
+    c.editing = padEditing_;
+    switch (input::routePadBack(c, p.wasPressed(input::PadButton::B), p.wasPressed(input::PadButton::Menu))) {
+        case input::PadBack::CloseControls: showControls_ = false; return;
+        case input::PadBack::Resume: paused_ = false; saveSettingsIfDirty(); return;
+        case input::PadBack::GoHome: screen_ = Screen::Start; return;
+        case input::PadBack::StopReplay: mc_.replay().stopPlayback(); return;
+        case input::PadBack::Pause:
+            stroke_.cancelStroke();
+            paused_ = true;
+            return;
+        case input::PadBack::None: break;
+    }
+    if (screen_ != Screen::Playing || paused_ || showControls_) return;
+    if (p.wasPressed(input::PadButton::Y)) cycleCamera();
+    if (replay) {
+        if (p.wasPressed(input::PadButton::X)) mc_.replay().setSpeed(mc_.replay().speed() < 0.75 ? 1.0 : 0.5);
+        return;
+    }
+    if (overlayOpen()) return;
+    if (p.wasPressed(input::PadButton::X)) {
+        switch (input::padXJob(mc_.canDeclarePushOut() && mc_.isHumanTurn(), canCallPocket(), mc_.isPractice())) {
+            case input::PadX::PushOut: callPushOut(); break;
+            case input::PadX::CallPocket: cyclePocket(1); break;
+            case input::PadX::Undo: undoShot(); break;
+            case input::PadX::None: break;
+        }
+    }
+    if (p.wasPressed(input::PadButton::View)) {
+        const auto& clock = mc_.shotClock();
+        const bool more = clock.enabled && mc_.isHumanTurn() &&
+                          !clock.extensionUsed[static_cast<std::size_t>(mc_.rulesState().activePlayer)];
+        switch (input::padViewJob(more, mc_.isPractice(), mc_.replay().hasRecording())) {
+            case input::PadView::ExtraTime: mc_.requestShotClockExtension(); break;
+            case input::PadView::Retry: retryShot(); break;
+            case input::PadView::Replay: toggleReplay(); break;
+            case input::PadView::None: break;
+        }
+    }
+}
+
+bool GameApp::canCallPocket() const { return humanCanShoot() && mc_.needsCalledPocket(); }
+
+void GameApp::cyclePocket(int dir) {
+    caller_.cycle(dir);
+    mc_.setCalledPocket(caller_.pocket());
+    toast(trf("Called: {0}", {input::pocketNameFacing(mc_.geometry(), caller_.pocket(), input::screenFarDirection(cam_.pose()))}),
+          ui::ToastKind::Info, 1.4);
+}
+
+void GameApp::cycleCamera() {
+    cam_.cycleMode();
+    showcase_.clear();
+    toast(trf("Camera: {0}", {input::cameraModeName(cam_.mode())}), ui::ToastKind::Info, 1.5);
+}
+
+void GameApp::toggleReplay() {
+    if (!mc_.replay().hasRecording() || mc_.phase() == TurnPhase::Simulating) return;
+    if (mc_.replay().isPlaying()) {
+        mc_.replay().stopPlayback();
+    } else {
+        stroke_.cancelStroke();
+        mc_.replay().startPlayback(1.0);
+        replayEventIdx_ = 0;
+    }
+}
+
+void GameApp::undoShot() {
+    if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating && mc_.undoPracticeShot()) toast(tr("Shot undone"), ui::ToastKind::Info, 1.5);
+}
+
+void GameApp::retryShot() {
+    if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating && mc_.retryPracticeShot())
+        toast(tr("Retrying the shot"), ui::ToastKind::Info, 1.5);
+}
+
+void GameApp::callPushOut() {
+    if (mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut()) toast(tr("Push-out declared"), ui::ToastKind::Warning);
+}
+
 void GameApp::updateCursorLock(bool deterministic) {
     input::CursorContext c{};
     c.focused = IsWindowFocused();
@@ -511,6 +659,7 @@ void GameApp::updateCursorLock(bool deterministic) {
             DisableCursor();
         } else {
             EnableCursor();
+            pointerHidden_ = false; // It has just become visible
             SetMousePosition(static_cast<int>(cursorRestore_.x), static_cast<int>(cursorRestore_.y));
         }
     }
@@ -550,11 +699,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_TWO)) cam_.setMode(input::CameraMode::FreeOrbit), showcase_.clear();
     if (IsKeyPressed(KEY_THREE)) cam_.setMode(input::CameraMode::TopDown), showcase_.clear();
     if (IsKeyPressed(KEY_FOUR)) cam_.setMode(input::CameraMode::ShotFollow), showcase_.clear();
-    if (IsKeyPressed(KEY_C)) {
-        cam_.cycleMode();
-        showcase_.clear();
-        toast(trf("Camera: {0}", {input::cameraModeName(cam_.mode())}), ui::ToastKind::Info, 1.5);
-    }
+    if (IsKeyPressed(KEY_C)) cycleCamera();
     if (IsKeyPressed(KEY_TAB)) {
         settings_.aimAssist = static_cast<AimAssistMode>((static_cast<int>(settings_.aimAssist) + 1) % 3);
         settingsDirty_ = true;
@@ -567,33 +712,18 @@ void GameApp::handleGlobalKeys() {
         toast(settings_.muted ? tr("Sound off") : tr("Sound on"), ui::ToastKind::Info, 1.4);
     }
     if (paused_) return;
-    if (IsKeyPressed(KEY_R) && mc_.replay().hasRecording() && mc_.phase() != TurnPhase::Simulating) {
-        if (mc_.replay().isPlaying()) mc_.replay().stopPlayback();
-        else {
-            mc_.replay().startPlayback(1.0);
-            replayEventIdx_ = 0;
-        }
-    }
-    if (mc_.isPractice() && mc_.phase() != TurnPhase::Simulating) {
-        if (IsKeyPressed(KEY_U) && mc_.undoPracticeShot()) toast(tr("Shot undone"), ui::ToastKind::Info, 1.5);
-        if (IsKeyPressed(KEY_T) && mc_.retryPracticeShot()) toast(tr("Retrying the shot"), ui::ToastKind::Info, 1.5);
-    }
+    if (IsKeyPressed(KEY_R)) toggleReplay();
+    if (IsKeyPressed(KEY_U)) undoShot();
+    if (IsKeyPressed(KEY_T)) retryShot();
     if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
-    if (IsKeyPressed(KEY_P) && mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut())
-        toast(tr("Push-out declared"), ui::ToastKind::Warning);
-    if (IsKeyPressed(KEY_Q) && humanCanShoot() && mc_.needsCalledPocket()) {
-        const bool back = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-        caller_.cycle(back ? -1 : 1);
-        mc_.setCalledPocket(caller_.pocket());
-        toast(trf("Called: {0}", {input::pocketNameFacing(mc_.geometry(), caller_.pocket(), input::screenFarDirection(cam_.pose()))}),
-              ui::ToastKind::Info, 1.4);
-    }
+    if (IsKeyPressed(KEY_P)) callPushOut();
+    if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
 }
 
 void GameApp::updatePocketCall() {
     // The call follows the aim line (the pocket the object ball's predicted line heads for) until
     // the player picks one with Q. AI turns call their own pocket inside the controller.
-    const bool needed = humanCanShoot() && mc_.needsCalledPocket();
+    const bool needed = canCallPocket();
     int aimed = -1, fallback = -1;
     if (needed) {
         const auto targets = mc_.ruleset().legalTargets(mc_.rulesState(), mc_.table());
@@ -642,7 +772,7 @@ void GameApp::handleGameplayInput(double dt) {
     const bool overUi = gui_.wantsMouse();
     const bool kb = !gui_.wantsKeyboard();
     const Vector2 rawDelta = GetMouseDelta();
-    const Vector2 md = suppressMouse_ ? Vector2{0, 0} : rawDelta;
+    const Vector2 md = suppressMouse_ || device_.pad() ? Vector2{0, 0} : rawDelta;
     const float wheel = (suppressMouse_ || overUi) ? 0.0f : GetMouseWheelMove();
     const bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
     const bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
@@ -676,6 +806,7 @@ void GameApp::handleGameplayInput(double dt) {
     si.mouseAim = showcase_.empty() &&
                   (cam_.mode() == input::CameraMode::CueAim || cam_.mode() == input::CameraMode::ShotFollow) &&
                   !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !overUi;
+    input::padStroke(pad_.frame(), humanPlacing(), si);
     if (humanPlacing()) { // Mouse and arrows move the cue ball, not the aim
         si.mouseDx = si.mouseDy = 0.0;
         si.mouseAim = false;
@@ -709,6 +840,11 @@ void GameApp::handleGameplayInput(double dt) {
     }
     camInput_.zoom += camZoom;
     if (camZoom != 0.0) showcase_.clear();
+    const input::CameraInput stick = input::padCamera(pad_.frame(), cam_.mode(), dt);
+    camInput_.dragDx += stick.dragDx;
+    camInput_.dragDy += stick.dragDy;
+    camInput_.zoom += stick.zoom;
+    if (stick.dragDx != 0.0 || stick.dragDy != 0.0 || stick.zoom != 0.0) showcase_.clear();
 
     // ---- Ball in hand ----
     if (humanPlacing()) {
@@ -728,12 +864,14 @@ void GameApp::handleGameplayInput(double dt) {
         }
         pi.dt = dt;
         pi.precise = shift;
+        input::padPlacement(pad_.frame(), pi);
         const auto& spec = mc_.geometry().spec();
         const Vec2 target = placeDrag_.update(pi, {spec.halfWidth(), spec.halfLength(), spec.ballRadius});
         placeValid_ = mc_.setCueBallPosition(target);
         // The rules may clamp the ball (into the D, behind the head string): follow it
         if (placeValid_) placeDrag_.follow({cue.pos.x, cue.pos.z});
-        if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER))) {
+        if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER)) ||
+            pad_.frame().wasPressed(input::PadButton::A)) {
             if (mc_.confirmCueBallPlacement()) {
                 audio_.play(audio::Sfx::UiTick, 0.6, 0.0);
                 aimAtRack();
@@ -822,7 +960,10 @@ void GameApp::postShotFeedback() {
             toast(what, ui::ToastKind::Foul, 4.0);
             audio_.play(audio::Sfx::Foul, 0.7, 0.0);
         }
-        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast(tr("Push-out available (P)"), ui::ToastKind::Info, 3.5);
+        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) 
+            toast(ui::keyLabel(tr("Push-out available (P)"), gui_.pad().has_value(),
+                               gui_.pad() ? ui::padText(ui::PadSymbol::X, *gui_.pad()) : std::string{}),
+                  ui::ToastKind::Info, 3.5);
         if (mc_.isAITurn()) toast(trf("{0} to play", {careerRival_ >= 0 ? names[1] : tr("AI")}), ui::ToastKind::Info, 1.8);
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
@@ -966,6 +1107,7 @@ ui::HudModel GameApp::buildHud() const {
 }
 
 void GameApp::drawUi() {
+    menus_.setCovered(showControls_);
     if (screen_ == Screen::Start) {
         const auto a = menus_.drawStart(choice_, gui_);
         if (a.startMatch) {
@@ -997,8 +1139,8 @@ void GameApp::drawUi() {
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
         m.bannerAlpha = banner_.alpha();
-        hint_.update(humanShots_, uiDt);
-        m.hint = ui::strokeHint(m.pushThrough, m.cursorLocked);
+        hint_.update(humanShots_ - hintFrom_, uiDt);
+        m.hint = gui_.pad() && overlayOpen() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
         m.hintAlpha = hint_.alpha();
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
@@ -1006,9 +1148,9 @@ void GameApp::drawUi() {
         if (h.replayStop) mc_.replay().stopPlayback();
         if (h.replayHalf) mc_.replay().setSpeed(0.5);
         if (h.replayFull) mc_.replay().setSpeed(1.0);
-        if (h.undo && mc_.undoPracticeShot()) toast(tr("Shot undone"), ui::ToastKind::Info, 1.5);
-        if (h.retry && mc_.retryPracticeShot()) toast(tr("Retrying the shot"), ui::ToastKind::Info, 1.5);
-        if (h.pushOut && mc_.declarePushOut()) toast(tr("Push-out declared"), ui::ToastKind::Warning);
+        if (h.undo) undoShot();
+        if (h.retry) retryShot();
+        if (h.pushOut) callPushOut();
         if (h.extension) mc_.requestShotClockExtension();
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
 
@@ -1205,6 +1347,8 @@ public:
         cameras();
         stage("shot");
         shot();
+        stage("controller");
+        controller();
         stage("fullscreen");
         fullscreen();
         app_.scriptedInput_ = false;
@@ -1497,6 +1641,142 @@ private:
         frames(4);
     }
 
+    // A match from the home screen on, played with a controller alone. The buttons go through the
+    // same path as a real one's.
+    void controller() {
+        using input::PadButton;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::PlayStation;
+        const auto feed = [&](int n = 1) {
+            input::PadRaws all{};
+            all[0] = raw;
+            app_.scriptedPad_ = all;
+            frames(n);
+        };
+        const auto press = [&](PadButton b) {
+            raw.set(b, true);
+            feed(2);
+            raw.set(b, false);
+            feed(2);
+        };
+        const auto pad = [&](bool ok, const char* what) { check(mode_, ok, std::string("controller: ") + what); };
+
+        app_.scriptedInput_ = false;
+        app_.screen_ = GameApp::Screen::Start;
+        app_.choice_ = ui::StartChoice{};
+        feed(2);
+        pad(!app_.gui_.pad(), "plugged in but untouched leaves the keyboard hints");
+        press(PadButton::Down); // Touching it puts the marker on the games, then the first option
+        pad(app_.gui_.pad() == ui::Pad(input::PadStyle::PlayStation), "touched, its own symbols show");
+        press(PadButton::Right);
+        pad(app_.choice_.play != PlayMode::Local2Player, "home: an option changes");
+        press(PadButton::Left);
+        press(PadButton::Up);
+        press(PadButton::Up);
+        press(PadButton::A);
+        pad(app_.showControls_, "home: the Controls chip opens the sheet");
+        press(PadButton::Down); // Must not move the home screen underneath
+        press(PadButton::B);
+        pad(!app_.showControls_, "B closes the Controls sheet");
+        press(PadButton::Down);
+        press(PadButton::A);
+        pad(app_.screen_ == GameApp::Screen::Playing && app_.humanPlacing(), "home: A starts the match");
+        frames(4);
+
+        const double x0 = app_.mc_.table().cueBall().pos.x;
+        raw.rightX = 1.0f;
+        feed(20);
+        raw.rightX = 0.0f;
+        feed(1);
+        pad(app_.mc_.table().cueBall().pos.x > x0 + 0.05, "the right stick moves the ball in hand");
+        press(PadButton::A);
+        pad(app_.mc_.phase() == TurnPhase::Aiming, "A puts the cue ball down");
+
+        const double yaw = app_.stroke_.aimYaw();
+        raw.rightX = 0.7f;
+        feed(10);
+        raw.rightX = 0.0f;
+        feed(1);
+        pad(std::abs(app_.stroke_.aimYaw() - yaw) > 0.01, "the right stick aims");
+        raw.set(PadButton::R1, true);
+        raw.rightY = 1.0f;
+        feed(10);
+        raw.set(PadButton::R1, false);
+        raw.rightY = 0.0f;
+        feed(1);
+        pad(app_.stroke_.tipOffsetY() < -0.05, "R1 and the right stick set the spin");
+        const input::CameraMode mode = app_.cam_.mode();
+        press(PadButton::Y);
+        pad(app_.cam_.mode() != mode, "Y changes the view");
+        app_.cam_.setMode(mode);
+
+        const auto squeeze = [&](float to) {
+            for (int i = 1; i <= 8; ++i) {
+                raw.l2 = to * static_cast<float>(i) / 8.0f;
+                feed();
+            }
+        };
+        squeeze(0.8f);
+        pad(app_.stroke_.strokeArmed() && app_.stroke_.powerPreview() > 0.2, "L2 pulls the cue back");
+        press(PadButton::B);
+        pad(!app_.stroke_.strokeArmed() && app_.mc_.phase() == TurnPhase::Aiming, "B cancels the shot");
+        raw.l2 = 0.0f;
+        feed(2);
+
+        press(PadButton::Menu);
+        pad(app_.paused_, "Menu pauses");
+        std::vector<ImGuiID> seen;
+        const float speed = app_.settings_.padAimSpeed;
+        for (int i = 0; i < 40; ++i) {
+            press(PadButton::Down);
+            const ImGuiContext& g = *ImGui::GetCurrentContext();
+            const ImGuiID id = g.NavId;
+            if (g.NavWindow != nullptr && id == g.NavWindow->GetID(tr("Controller aim speed")) && app_.settings_.padAimSpeed == speed) {
+                press(PadButton::A);
+                for (int k = 0; k < 4; ++k) press(PadButton::Right);
+                press(PadButton::B);
+                pad(app_.settings_.padAimSpeed > speed && app_.paused_, "a slider moves, and B only lets go of it");
+            }
+            if (id != 0 && std::find(seen.begin(), seen.end(), id) == seen.end()) seen.push_back(id);
+        }
+        pad(app_.settings_.padAimSpeed != speed, "the settings sliders can be reached");
+        app_.settings_.padAimSpeed = speed;
+        pad(seen.size() >= 20, "every row of the pause menu can be reached");
+        press(PadButton::B);
+        pad(!app_.paused_, "B resumes");
+        press(PadButton::Menu);
+        press(PadButton::A);
+        pad(!app_.paused_, "A on Resume resumes");
+
+        squeeze(0.9f);
+        raw.r2 = 0.5f;
+        feed(1);
+        raw.r2 = 1.0f;
+        feed(1);
+        pad(app_.mc_.phase() == TurnPhase::Simulating, "R2 plays the shot");
+        raw.set(PadButton::A, true); // Held while the balls run, so it must not answer anything
+        for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
+        feed(4);
+        pad(app_.mc_.phase() != TurnPhase::Simulating && !app_.stroke_.strokeArmed(), "L2 still held does not start the next shot");
+        app_.mc_.concedeFrame();
+        feed(4);
+        pad(app_.mc_.phase() == TurnPhase::FrameOver, "a held A does not skip the result");
+        raw = input::PadRaw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::PlayStation;
+        feed(2);
+        press(PadButton::A);
+        pad(app_.mc_.phase() != TurnPhase::FrameOver, "A goes on to the next frame");
+
+        raw.connected = false;
+        feed(2);
+        pad(app_.paused_ && !app_.gui_.pad(), "unplugging it pauses and brings the keyboard hints back");
+        app_.paused_ = false;
+        app_.scriptedPad_.reset();
+        frames(2);
+    }
+
     void fullscreen() {
         const int w0 = GetScreenWidth(), h0 = GetScreenHeight();
         app_.hudFullscreenRequest_ = true;
@@ -1577,7 +1857,7 @@ void GameApp::paceFrames(double dt) {
     const Vector2 mouse = GetMouseDelta();
     const bool input = mouse.x != 0.0f || mouse.y != 0.0f || GetMouseWheelMove() != 0.0f ||
                        IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT) ||
-                       ImGui::IsAnyItemActive();
+                       pad_.frame().active || ImGui::IsAnyItemActive();
     idleSeconds_ = input ? 0.0 : idleSeconds_ + dt;
     window_.pace(activityOf(IsWindowFocused(), screen_ != Screen::Playing, paused_, idleSeconds_));
 }
@@ -1619,7 +1899,7 @@ int runApp(int argc, char** argv) {
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
             "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing] [--career-file file.ini]\n"
-            "               [--table-style classic|xframe] [--pockets pro|club|standard]\n",
+            "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

@@ -6,10 +6,14 @@
 #include "app/input/gamepad.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace snooker::ui {
+
+// The controller in the player's hands; none while they use the keyboard and mouse.
+using Pad = std::optional<input::PadStyle>;
 
 enum class PadSymbol : uint8_t {
     A, B, X, Y, L1, R1, L2, R2, View, Menu, LeftStick, RightStick, DpadSides, DpadUpDown, Count
