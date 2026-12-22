@@ -67,6 +67,7 @@ struct AppSettings {
     StrokeStyle stroke = StrokeStyle::PullBackRelease;
     float strokeSensitivity = 1.0f;  // 0.4 .. 2.5 (raise for short touchpads)
     float aimSensitivity = 1.0f;     // 0.3 .. 2.0
+    float padAimSpeed = 1.0f;        // 0.3 .. 2.0, controller stick
     float microAimStepDeg = 0.05f;   // Scroll / arrow micro-aim step
     float precisionFactor = 0.15f;   // Shift-held aim multiplier
     // Camera

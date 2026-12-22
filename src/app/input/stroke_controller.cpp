@@ -15,6 +15,7 @@ constexpr double kScrollElevDeg = 1.0;
 constexpr double kSpinPerSec = 1.2;
 constexpr double kMaxTipOffset = 0.75;
 constexpr double kMaxElevationDeg = 60.0;
+constexpr double kNudgeRepeat = 0.35; // s a nudge is held before it turns into a slow turn
 constexpr double kPushGain = 4.0; // Virtual cue speed -> tip speed (mouse travel is short)
 } // namespace
 
@@ -29,6 +30,10 @@ void StrokeController::resetForNewTurn(double defaultYaw) {
 void StrokeController::cancelStroke() {
     armed_ = false;
     viaSpace_ = false;
+    viaPad_ = false;
+    padLatch_ = true;
+    pushing_ = false;
+    pullHeld_ = pullAge_ = pushTime_ = 0.0;
     pullBack_ = 0.0;
     maxPull_ = 0.0;
     velCount_ = 0;
@@ -116,6 +121,9 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     const double step = std::max(dt, 1e-4);
     maxCueSpeed_ = geom.spec().maxCueSpeed;
     if (!armed_) style_ = settings.stroke; // The style never changes mid-stroke
+    if (in.pull < kPullStart) padLatch_ = false;
+    const double pushBefore = pushPrev_;
+    pushPrev_ = in.push;
 
     auto refreshElevation = [&]() {
         minAutoElevationDeg_ = geom.computeMinCueElevationDeg(state, aimYaw_);
@@ -129,7 +137,7 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     }
 
     // Cancel first, so the same RMB / Esc press is never seen by the camera or the pause drawer.
-    if (in.cancelButton || (armed_ && (in.rmbPressed || in.escPressed))) {
+    if (in.cancelButton || (armed_ && (in.rmbPressed || in.escPressed || in.padCancel))) {
         if (armed_) {
             out.consumedRmb = in.rmbPressed;
             out.consumedEsc = in.escPressed;
@@ -140,7 +148,7 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     }
 
     // ---- Live micro-adjustments (also while the cue is drawn back) ----
-    const double precision = in.shift ? static_cast<double>(settings.precisionFactor) : 1.0;
+    const double precision = in.shift || in.precise ? static_cast<double>(settings.precisionFactor) : 1.0;
     if (std::abs(in.scroll) > 1e-9) {
         if (in.shift) setManualElevationDeg(manualElevationDeg_ + in.scroll * kScrollElevDeg);
         else if (in.scrollAims) setAimYaw(aimYaw_ + in.scroll * static_cast<double>(settings.microAimStepDeg) * kDeg);
@@ -152,6 +160,20 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     const double sx = (in.spinRight ? 1.0 : 0.0) - (in.spinLeft ? 1.0 : 0.0);
     const double sy = (in.spinUp ? 1.0 : 0.0) - (in.spinDown ? 1.0 : 0.0);
     if (sx != 0.0 || sy != 0.0) setTipOffset(tipOffsetX_ + sx * kSpinPerSec * step, tipOffsetY_ + sy * kSpinPerSec * step);
+    if (in.spinStickX != 0.0 || in.spinStickY != 0.0)
+        setTipOffset(tipOffsetX_ + in.spinStickX * kSpinPerSec * step, tipOffsetY_ + in.spinStickY * kSpinPerSec * step);
+    if (in.spinCentre) setTipOffset(0.0, 0.0);
+    if (in.aimStick != 0.0)
+        setAimYaw(aimYaw_ + in.aimStick * kStickAimDegPerSec * kDeg * static_cast<double>(settings.padAimSpeed) *
+                                precision * (armed_ ? kArmedStick : 1.0) * step);
+    const double nudge = (in.nudgeRight ? 1.0 : 0.0) - (in.nudgeLeft ? 1.0 : 0.0);
+    if (nudge == 0.0) {
+        nudgeAge_ = 0.0;
+    } else {
+        if (nudgeAge_ <= 0.0) setAimYaw(aimYaw_ + nudge * static_cast<double>(settings.microAimStepDeg) * kDeg);
+        nudgeAge_ += step;
+        if (nudgeAge_ > kNudgeRepeat) setAimYaw(aimYaw_ + nudge * kArrowAimDegPerSec * kDeg * precision * step);
+    }
 
     // Coarse mouse aim only while no stroke is armed (the aim line is locked during the stroke)
     if (!armed_ && in.mouseAim && !in.lmbDown)
@@ -167,10 +189,22 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
         } else if (in.spacePressed) {
             armed_ = true;
             viaSpace_ = true;
+        } else if (in.pull >= kPullStart && !padLatch_) {
+            armed_ = viaPad_ = true;
+            pushing_ = false;
+            pullHeld_ = in.pull;
+            pullAge_ = 0.0;
         }
         pullBack_ = maxPull_ = 0.0;
         velCount_ = velHead_ = 0;
         return out; // The arming frame never moves the cue
+    }
+
+    if (viaPad_) {
+        pushPrev_ = pushBefore; // padStroke needs to see R2 move
+        padStroke(in, step, out);
+        pushPrev_ = in.push;
+        return out;
     }
 
     const double travel = in.mouseDy * kPixelsToMeters * static_cast<double>(settings.strokeSensitivity);
@@ -208,6 +242,50 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     pullBack_ = std::clamp(next, 0.0, kMaxPullBack);
     maxPull_ = std::max(maxPull_, pullBack_);
     return out;
+}
+
+void StrokeController::padStroke(const StrokeInput& in, double step, StrokeResult& out) {
+    // A finger leaving L2 as the other presses R2 must not take the power with it
+    pullAge_ = in.pull >= pullHeld_ ? 0.0 : pullAge_ + step;
+    if (in.pull >= pullHeld_ || pullAge_ > kPullHold) {
+        pullHeld_ = in.pull;
+        pullAge_ = 0.0;
+    }
+
+    // Where within the frame R2 passed a mark: frames are too coarse to time a quick squeeze
+    const auto passed = [&](double mark) {
+        const double d = in.push - pushPrev_;
+        return d > 1e-9 ? std::clamp((mark - pushPrev_) / d, 0.0, 1.0) * step : 0.0;
+    };
+    double sinceStart = pushTime_ + step;
+    if (!pushing_ && pushPrev_ < kPushStart && in.push >= kPushStart) {
+        pushing_ = true;
+        sinceStart = step - passed(kPushStart);
+    } else if (pushing_ && in.push < kPushStart) {
+        pushing_ = false; // Thought better of it
+    }
+    if (!pushing_) {
+        if (pullHeld_ < kPullStart) {
+            cancelStroke();
+            return;
+        }
+        pullBack_ = std::clamp((pullHeld_ - kPullStart) / (1.0 - kPullStart), 0.0, 1.0) * kMaxPullBack;
+        maxPull_ = std::max(maxPull_, pullBack_);
+    }
+
+    const bool timed = style_ == app::StrokeStyle::VelocityPushThrough && !in.pushIsSwitch && !in.padShoot;
+    const bool pushed = pushing_ && in.push >= (timed ? kPushEnd : kPushFire);
+    if (pullBack_ >= kMinPullToShoot && (pushed || in.padShoot)) {
+        double speed = pullReleaseSpeed(pullBack_, maxCueSpeed_);
+        if (timed) {
+            const double took = sinceStart - (step - passed(kPushEnd));
+            speed = maxCueSpeed_ * std::min(1.0, kFastPush / std::max(took, 1e-3));
+        }
+        out.shot = makeShot(speed);
+        cancelStroke();
+        return;
+    }
+    pushTime_ = sinceStart;
 }
 
 } // namespace snooker::input

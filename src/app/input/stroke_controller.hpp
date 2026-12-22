@@ -11,6 +11,9 @@
 //    Velocity Push-Through: push forward through the ball; tip speed = stroke speed at contact
 //  Cancel       RMB, Esc or the HUD button while a stroke is armed (consumed: no RMB conflict)
 //  Spin         W/A/S/D nudge the tip offset (Spin Dial sets it directly)
+//  Controller   right stick aims (slower once the cue is drawn), L2 draws the cue back, R2 pushes
+//               it through; power is locked as R2 starts to move. A shoots too while L2 is held.
+//               Letting go of L2, or B, cancels. L2 must come up before the next stroke.
 
 #include "app/app_settings.hpp"
 #include "core/table_geometry.hpp"
@@ -37,6 +40,17 @@ struct StrokeInput {
     bool spinUp = false, spinDown = false, spinLeft = false, spinRight = false;
     bool mouseAim = true;     // Plain mouse X aims (CueAim view); false in orbit / top-down
     bool scrollAims = true;   // False where plain scroll belongs to the camera (Free Orbit)
+
+    // Controller
+    double aimStick = 0.0;               // -1..1, + turns right
+    double spinStickX = 0.0, spinStickY = 0.0; // -1..1
+    bool spinCentre = false;
+    bool precise = false;                // L1
+    bool nudgeLeft = false, nudgeRight = false; // Held: one step, then a slow turn
+    double pull = 0.0, push = 0.0;       // Triggers, 0..1
+    bool pushIsSwitch = false;           // R2 is only on or off: no speed to read
+    bool padShoot = false;               // A pressed
+    bool padCancel = false;              // B pressed
 };
 
 struct StrokeResult {
@@ -51,6 +65,14 @@ public:
     static constexpr double kMinPullToShoot = 0.012;    // Pull-release must draw at least 1.2 cm
     static constexpr double kPixelsToMeters = 0.00075;  // Mouse travel -> virtual cue travel
     static constexpr double kMinPushSpeed = 0.06;       // Slower returns are not a stroke
+    static constexpr double kStickAimDegPerSec = 70.0;  // Right stick at the edge
+    static constexpr double kArmedStick = 0.25;         // ... once the cue is drawn back
+    static constexpr double kPullStart = 0.08;          // L2 travel before the cue moves
+    static constexpr double kPullHold = 0.08;           // s a finger may slip off L2 before it counts
+    static constexpr double kPushStart = 0.05;          // R2: power locks
+    static constexpr double kPushFire = 0.35;           // R2: shoots (Pull-Back & Release)
+    static constexpr double kPushEnd = 0.80;            // R2: shoots (Push-Through)
+    static constexpr double kFastPush = 0.045;          // s from start to end for a full-power push
 
     void resetForNewTurn(double defaultYaw);
     void cancelStroke();
@@ -74,6 +96,7 @@ public:
 
     bool strokeArmed() const { return armed_; }
     bool viaSpaceToggle() const { return viaSpace_; }
+    bool viaPad() const { return viaPad_; }
     double pullBack() const { return pullBack_; }     // Current virtual draw (m), for the cue pose
     double powerPreview() const;                       // 0..1 for the HUD power bar
 
@@ -87,6 +110,7 @@ public:
 
 private:
     ShotInput makeShot(double speed) const;
+    void padStroke(const StrokeInput& in, double step, StrokeResult& out);
     void pushVelocitySample(double v);
     double recentForwardSpeed() const;
 
@@ -101,6 +125,14 @@ private:
 
     bool armed_ = false;
     bool viaSpace_ = false;
+    bool viaPad_ = false;
+    bool padLatch_ = false;   // L2 has been down since before this stroke: wait for it to come up
+    bool pushing_ = false;    // R2 is on its way: power is locked
+    double pullHeld_ = 0.0;   // L2, ignoring a finger that slips for a moment
+    double pullAge_ = 0.0;
+    double pushPrev_ = 0.0;
+    double pushTime_ = 0.0;   // s since R2 passed kPushStart
+    double nudgeAge_ = 0.0;
     double pullBack_ = 0.0;
     double maxPull_ = 0.0;
 

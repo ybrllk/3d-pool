@@ -56,6 +56,7 @@ add_library(pool_app_logic STATIC
     src/app/input/aim_helper.cpp
     src/app/input/cursor_policy.cpp
     src/app/input/esc_router.cpp
+    src/app/input/gamepad.cpp
     src/app/input/placement_drag.cpp
     src/app/settings_io.cpp
     src/app/user_files.cpp
@@ -184,6 +185,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career_progress.cpp
         tests/test_camera_audio.cpp
         tests/test_text.cpp
+        tests/test_gamepad.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)

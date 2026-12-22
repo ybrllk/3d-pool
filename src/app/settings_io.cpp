@@ -90,6 +90,7 @@ const char* fmtFloat(float f, char (&buf)[32]) {
 AppSettings sanitized(AppSettings s) {
     s.strokeSensitivity = std::clamp(s.strokeSensitivity, 0.4f, 2.5f);
     s.aimSensitivity = std::clamp(s.aimSensitivity, 0.3f, 2.0f);
+    s.padAimSpeed = std::clamp(s.padAimSpeed, 0.3f, 2.0f);
     s.microAimStepDeg = std::clamp(s.microAimStepDeg, 0.01f, 0.5f);
     s.precisionFactor = std::clamp(s.precisionFactor, 0.05f, 1.0f);
     s.cameraDamping = std::clamp(s.cameraDamping, 2.0f, 30.0f);
@@ -118,6 +119,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "stroke=" << kStroke[static_cast<int>(s.stroke)] << "\n";
     o << "stroke_sensitivity=" << fmtFloat(s.strokeSensitivity, b) << "\n";
     o << "aim_sensitivity=" << fmtFloat(s.aimSensitivity, b) << "\n";
+    o << "pad_aim_speed=" << fmtFloat(s.padAimSpeed, b) << "\n";
     o << "micro_aim_step_deg=" << fmtFloat(s.microAimStepDeg, b) << "\n";
     o << "precision_factor=" << fmtFloat(s.precisionFactor, b) << "\n";
     o << "\n[camera]\n";
@@ -175,6 +177,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "controls.stroke") ok = parseEnum(val, kStroke, s.stroke);
         else if (key == "controls.stroke_sensitivity") ok = parseFloat(val, s.strokeSensitivity);
         else if (key == "controls.aim_sensitivity") ok = parseFloat(val, s.aimSensitivity);
+        else if (key == "controls.pad_aim_speed") ok = parseFloat(val, s.padAimSpeed);
         else if (key == "controls.micro_aim_step_deg") ok = parseFloat(val, s.microAimStepDeg);
         else if (key == "controls.precision_factor") ok = parseFloat(val, s.precisionFactor);
         else if (key == "camera.damping") ok = parseFloat(val, s.cameraDamping);
