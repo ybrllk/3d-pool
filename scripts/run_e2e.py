@@ -17,6 +17,7 @@ import math
 import os
 import re
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -565,21 +566,23 @@ def run_app_headless(
         env.setdefault("MESA_SHADER_CACHE_DISABLE", "true")
 
     try:
-        proc = subprocess.run(
+        proc = subprocess.Popen(
             cmd,
             cwd=str(cwd.resolve()),
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            timeout=timeout,
-            check=False,
+            start_new_session=True,
         )
+        output, _ = proc.communicate(timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        partial = exc.stdout if isinstance(exc.stdout, str) else ""
+        # Stop xvfb-run together with the X server and the game it started, or they run on
+        os.killpg(proc.pid, signal.SIGKILL)
+        partial, _ = proc.communicate()
         raise ValidationError(f"Command timed out after {timeout}s: {' '.join(cmd)}\n{partial[-800:]}") from exc
 
-    output = proc.stdout or ""
+    output = output or ""
     if verbose:
         print(output)
     return proc.returncode, output
@@ -972,8 +975,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--timeout",
         type=int,
-        default=120,
-        help="Subprocess timeout per invocation in seconds (default: 120)",
+        default=300,
+        help="Subprocess timeout per invocation in seconds (default: 300). Guards against a hang; the frame-time budgets judge speed",
     )
     parser.add_argument(
         "--max-p95-ms",

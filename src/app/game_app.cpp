@@ -1178,11 +1178,17 @@ public:
         std::printf("[e2e] start %dx%d\n", GetScreenWidth(), GetScreenHeight());
         frames(8);
         checkViewport("startup");
+        stage("modes");
         modes();
+        stage("weak break");
         weakBreak();
+        stage("qualities");
         qualities();
+        stage("cameras");
         cameras();
+        stage("shot");
         shot();
+        stage("fullscreen");
         fullscreen();
         app_.scriptedInput_ = false;
         const bool ok = viewport_.failed == 0 && mode_.failed == 0 && camera_.failed == 0 && shot_.failed == 0 &&
@@ -1212,6 +1218,11 @@ private:
         }
     }
 
+    // Flushed at once, so a run that is cut off says how far it got
+    void stage(const char* name) {
+        std::printf("[e2e] %.0f s: %s\n", GetTime(), name);
+        std::fflush(stdout);
+    }
     void frames(int n, double dt = 1.0 / 60.0) {
         for (int i = 0; i < n && !WindowShouldClose(); ++i) step(dt);
     }
