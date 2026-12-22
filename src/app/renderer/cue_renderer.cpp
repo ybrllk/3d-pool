@@ -161,6 +161,20 @@ void CueRenderer::drawGroundRing(const Vec3& pos, double radius, Color color) {
     rlEnableDepthMask();
 }
 
+void CueRenderer::drawBreakBox(float halfX, float z0, float z1) {
+    constexpr float y = 0.0010f, w = 0.006f; // m: line width
+    const float midZ = 0.5f * (z0 + z1), len = z1 - z0;
+    const Color line{255, 206, 96, 230};
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    DrawPlane({0.0f, y, midZ}, {2.0f * halfX, len}, Color{255, 206, 96, 34});
+    DrawPlane({0.0f, y + 0.0003f, z0}, {2.0f * halfX + w, w}, line);
+    DrawPlane({-halfX, y + 0.0003f, midZ}, {w, len}, line);
+    DrawPlane({+halfX, y + 0.0003f, midZ}, {w, len}, line);
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void CueRenderer::drawPocketCall(const Vec3& mouth, float radius, float t) {
     const float pulse = 0.5f + 0.5f * std::sin(t * 4.0f);
     const Vector3 c{static_cast<float>(mouth.x), static_cast<float>(mouth.y) + 0.0015f, static_cast<float>(mouth.z)};

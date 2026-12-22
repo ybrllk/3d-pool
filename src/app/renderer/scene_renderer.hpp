@@ -30,6 +30,8 @@ struct SceneFrame {
     bool showCall = false;  // Called pocket marker (Heyball 8-ball)
     Vec3 callPos{};         // Pocket mouth, slate height
     float callRadius = 0.05f;
+    bool showBox = false;   // Break box: where the cue ball may be placed
+    float boxHalfX = 0.0f, boxZ0 = 0.0f, boxZ1 = 0.0f;
     bool showRing = false;  // Placement / selection ring
     Vec3 ringPos{};
     Color ringColor{255, 255, 255, 180};

@@ -24,6 +24,14 @@ struct DecisionModel {
     std::string matchWinner;
     int frameScore[2] = {0, 0};
     int frames[2] = {0, 0};
+    // Chinese 9-ball
+    uint32_t breakChoices = 0;    // A bit per BreakChoice
+    int breakCrossings = 0;
+    std::string breakerName;
+    RackResult result = RackResult::None;
+    int resultPoints = 0;
+    int target = 0;               // The match is to this many points, shown in `frames`
+    bool practice = false;
     std::optional<CareerResult> career; // Match over: against a career rival
 };
 
@@ -48,6 +56,7 @@ struct MenuActions {
     FoulChoice foulChoice = FoulChoice::PlayFromHere;
     bool pushOutChoiceMade = false;
     bool pushOutPlayFromHere = true;
+    std::optional<BreakChoice> breakChoice;
     bool nextFrame = false;
     bool newMatch = false;
 };
@@ -63,6 +72,7 @@ public:
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 
 private:
+    void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void settingsBody(app::AppSettings& s, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 

@@ -7,6 +7,7 @@ namespace snooker::ui {
 namespace {
 
 constexpr std::array<int, 4> kLengths{1, 3, 5, 9};
+constexpr std::array<int, 4> kTargets{20, 30, 50, 100};
 
 int wrap(int i, int n) { return ((i % n) + n) % n; }
 
@@ -16,17 +17,28 @@ int opponentIndex(const StartChoice& c) {
     return 1 + static_cast<int>(c.ai);
 }
 
-int lengthIndex(int bestOf) {
+int stepIndex(const std::array<int, 4>& steps, int value) {
     int i = 0;
-    while (i + 1 < static_cast<int>(kLengths.size()) && kLengths[static_cast<std::size_t>(i)] < bestOf) ++i;
+    while (i + 1 < static_cast<int>(steps.size()) && steps[static_cast<std::size_t>(i)] < value) ++i;
     return i;
 }
 
+bool toPoints(const StartChoice& c) { return playedMode(c) == GameRulesetType::ChineseNineBall; }
+
 } // namespace
+
+GameRulesetType playedMode(const StartChoice& c) {
+    return c.mode == GameRulesetType::NineBall && c.chineseNine ? GameRulesetType::ChineseNineBall : c.mode;
+}
+
+std::vector<int> homeTiles(const StartChoice& c) {
+    if (c.mode == GameRulesetType::NineBall) return {kRulesTile, 0, 1, 2, 3};
+    return {0, 1, 2, 3};
+}
 
 float uiScale(float width, float height) { return std::clamp(std::min(height / 900.0f, width / 1400.0f), 0.72f, 1.8f); }
 
-HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow) {
+HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles) {
     HomeLayout l{};
     const float s = scale;
     const float barH = std::min(200.0f * s, height * 0.3f);
@@ -47,9 +59,9 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
     l.play = {width - pad - playW, l.bar.y + (barH - playH) * 0.5f, playW, playH};
     l.career = {l.play.x - gap - careerW, l.play.y, careerW, playH};
     const float tileH = std::min(112.0f * s, barH * 0.62f);
-    const float tileW = (l.career.x - pad - gap * static_cast<float>(kHomeOptions)) / static_cast<float>(kHomeOptions);
-    for (std::size_t i = 0; i < l.tiles.size(); ++i)
-        l.tiles[i] = {pad + (tileW + gap) * static_cast<float>(i), l.bar.y + (barH - tileH) * 0.5f, tileW, tileH};
+    const float tileW = (l.career.x - pad - gap * static_cast<float>(tiles)) / static_cast<float>(tiles);
+    for (int i = 0; i < tiles; ++i)
+        l.tiles.push_back({pad + (tileW + gap) * static_cast<float>(i), l.bar.y + (barH - tileH) * 0.5f, tileW, tileH});
     return l;
 }
 
@@ -58,6 +70,7 @@ const char* modeBlurb(GameRulesetType mode) {
         case GameRulesetType::Heyball: return "Solids or stripes, then call the 8";
         case GameRulesetType::NineBall: return "Lowest ball first, 9 to win";
         case GameRulesetType::Snooker: return "Reds, then colours";
+        case GameRulesetType::ChineseNineBall: return "Break and clear for 10 points";
     }
     return "";
 }
@@ -72,7 +85,10 @@ HomeOption homeOption(const StartChoice& c, int tile) {
         }
         case 1: {
             if (practice) return {"Match", "Free play", 0, 1, false};
-            return {"Match", c.bestOf <= 1 ? "1 frame" : "Best of " + std::to_string(c.bestOf), lengthIndex(c.bestOf),
+            if (toPoints(c))
+                return {"Match", "First to " + std::to_string(c.target), stepIndex(kTargets, c.target),
+                        static_cast<int>(kTargets.size()), true};
+            return {"Match", c.bestOf <= 1 ? "1 frame" : "Best of " + std::to_string(c.bestOf), stepIndex(kLengths, c.bestOf),
                     static_cast<int>(kLengths.size()), true};
         }
         case 2: {
@@ -91,6 +107,7 @@ HomeOption homeOption(const StartChoice& c, int tile) {
             if (practice) return {"Shot clock", "Off", 0, 1, false};
             return {"Shot clock", c.shotClock ? "45 s" : "Off", c.shotClock ? 1 : 0, 2, true};
         }
+        case kRulesTile: return {"Rules", c.chineseNine ? "Chinese" : "American", c.chineseNine ? 1 : 0, 2, true};
         default: return {};
     }
 }
@@ -104,7 +121,11 @@ void stepHomeOption(StartChoice& c, int tile, int dir) {
             c.play = i == 0 ? PlayMode::Local2Player : (i == 4 ? PlayMode::FreePractice : PlayMode::VsAI);
             if (c.play == PlayMode::VsAI) c.ai = static_cast<AIDifficulty>(i - 1);
             break;
-        case 1: c.bestOf = kLengths[static_cast<std::size_t>(i)]; break;
+        case 1:
+            if (toPoints(c)) c.target = kTargets[static_cast<std::size_t>(i)];
+            else c.bestOf = kLengths[static_cast<std::size_t>(i)];
+            break;
+        case kRulesTile: c.chineseNine = i == 1; break;
         case 2: c.pockets = static_cast<PocketSize>(i); break;
         case 3:
             if (c.mode == GameRulesetType::Snooker) c.table = i == 1 ? TableSizeOption::WPBSA_12ft : TableSizeOption::JoyQ8_9ft;

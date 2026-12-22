@@ -68,6 +68,7 @@ void ChineseNineBallRules::winRack(RulesState& rules, int winner, RackResult res
         case RackResult::None: break;
     }
     if (!rules.practice) rules.rackPoints[static_cast<std::size_t>(winner)] += points;
+    rules.resultPoints = points;
     rules.statusBanner = std::string(what) + " - " + player(winner) + " wins the rack";
 }
 
@@ -83,7 +84,10 @@ bool ChineseNineBallRules::countFoul(RulesState& rules, const std::string& reaso
     const bool last = fouls >= kFoulsPerRack;
     rules.lastFoul.penaltyPoints = last ? kLastFoul : kFoul;
     rules.rackPoints[static_cast<std::size_t>(opponent)] += rules.lastFoul.penaltyPoints;
-    if (last) winRack(rules, opponent, RackResult::ThreeFouls);
+    if (last) {
+        winRack(rules, opponent, RackResult::ThreeFouls);
+        rules.resultPoints = kLastFoul;
+    }
     return last;
 }
 
@@ -187,6 +191,7 @@ void ChineseNineBallRules::judgeBreak(RulesState& rules, TableState& table, cons
     }
     rules.breakCrossings = pool::countBits(tel.pastHeadStringMask) + pots;
     if (rules.breakCrossings < kBreakCrossings) {
+        ++rules.weakBreaks;
         if (ninePotted) pool::spotBall(geom_, table, kNineId);
         offerBreakChoices(rules, bit(BreakChoice::Play) | bit(BreakChoice::MakeBreakerPlay) | again);
         rules.statusBanner = "Weak break: " + std::to_string(rules.breakCrossings) + " of 3 - " + player(1 - striker) + " to choose";
@@ -236,8 +241,8 @@ void ChineseNineBallRules::applyTimeFoul(RulesState& rules, TableState& table) c
 
 void ChineseNineBallRules::applyConcede(RulesState& rules, const TableState& table, int loser) const {
     winRack(rules, 1 - loser, RackResult::Conceded);
-    if (!rules.practice)
-        rules.rackPoints[static_cast<std::size_t>(1 - loser)] += isUp(table, kOneId) ? kSmallGold : kWin;
+    rules.resultPoints = isUp(table, kOneId) ? kSmallGold : kWin;
+    if (!rules.practice) rules.rackPoints[static_cast<std::size_t>(1 - loser)] += rules.resultPoints;
 }
 
 int ChineseNineBallRules::clearancePoints(const RulesState& rules) const {

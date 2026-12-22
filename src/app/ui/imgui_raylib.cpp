@@ -84,11 +84,13 @@ void ImGuiRaylibBackend::buildFonts() {
     // Titles and scores only need plain letters and digits, which keeps the big size cheap
     static const ImWchar kPlain[] = {0x20, 0x7E, 0};
     static const ImWchar kBallDigits[] = {'8', '9', 0};
+    static const ImWchar kHanzi[] = {0x5927, 0x5927, 0x5C0F, 0x5C0F, 0x666E, 0x666E, 0x80DC, 0x80DC, 0x91D1, 0x91D1, 0};
     body_ = loadFont(io, fonts::kRubikMedium_compressed_data, fonts::kRubikMedium_compressed_size, 21.0f * scale_);
     bold_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 34.0f * scale_);
     display_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 64.0f * scale_, kPlain);
     displayBig_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 124.0f * scale_, kPlain);
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
+    hanzi_ = loadFont(io, fonts::kHanzi_compressed_data, fonts::kHanzi_compressed_size, 128.0f * scale_, kHanzi);
     fontScale_ = scale_;
 
     unsigned char* pixels = nullptr;

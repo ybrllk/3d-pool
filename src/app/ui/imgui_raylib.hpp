@@ -25,6 +25,7 @@ public:
     // Bowlby One: titles, scores, PLAY. Two sizes are drawn, so ask for the one nearest to px.
     ImFont* display(float px) const { return px > 78.0f * scale_ ? displayBig_ : display_; }
     ImFont* ballDigits() const { return ballDigits_; } // Only "8" and "9", drawn big for the home screen
+    ImFont* hanzi() const { return hanzi_; } // Noto Sans SC Black: only 大 小 金 普 胜
     // UI scale for the current window (1.0 at 1600x900).
     float scale() const { return scale_; }
 
@@ -35,6 +36,7 @@ private:
     ImFont* display_ = nullptr;
     ImFont* displayBig_ = nullptr;
     ImFont* ballDigits_ = nullptr;
+    ImFont* hanzi_ = nullptr;
     float scale_ = 1.0f;
     float fontScale_ = 0.0f;    // Scale the glyphs were drawn for
     double scaleSettled_ = 0.0; // s since the window size last changed the scale

@@ -20,9 +20,10 @@ std::string ballOnPart(const std::string& ballOn) {
 
 } // namespace
 
-std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn) {
+std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn, int target) {
     std::string s = rulesetDisplayName(mode);
     if (play == PlayMode::FreePractice) s += "  ·  Practice";
+    else if (target > 0) s += "  ·  First to " + std::to_string(target);
     else if (bestOf <= 1) s += "  ·  Single frame";
     else s += "  ·  Best of " + std::to_string(bestOf);
     const std::string on = ballOnPart(ballOn);
@@ -122,7 +123,42 @@ float promptTop(const ScoreBarLayout& bar, float scale, bool overhead) {
 float trayBallDiameter(int balls, float scale) { return (balls <= 4 ? 36.0f : 29.0f) * scale; }
 
 int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon) {
-    return mode == GameRulesetType::Snooker || play == PlayMode::FreePractice ? points : framesWon;
+    return mode == GameRulesetType::Snooker || mode == GameRulesetType::ChineseNineBall || play == PlayMode::FreePractice ? points : framesWon;
+}
+
+std::string foulCountTag(int fouls) { return fouls > 0 ? std::to_string(fouls) + " OF 3 FOULS" : ""; }
+
+RackResultText rackResultText(RackResult r) {
+    switch (r) {
+        case RackResult::BigGold: return {"大金", "Big Gold"};
+        case RackResult::SmallGold: return {"小金", "Small Gold"};
+        case RackResult::Win: return {"普胜", "Win"};
+        case RackResult::ThreeFouls: return {nullptr, "Three fouls"};
+        case RackResult::Conceded: return {nullptr, "Conceded"};
+        case RackResult::None: break;
+    }
+    return {};
+}
+
+std::string breakChoiceLabel(BreakChoice c, const std::string& breaker) {
+    const std::string s = breaker == "You" ? "" : "s"; // "You play on", "Player 1 plays on"
+    switch (c) {
+        case BreakChoice::Play: return "I play on";
+        case BreakChoice::MakeBreakerPlay: return breaker + " play" + s + " on";
+        case BreakChoice::Rebreak: return "I break again";
+        case BreakChoice::MakeBreakerRebreak: return breaker + " break" + s + " again";
+    }
+    return {};
+}
+
+std::string weakBreakReason(int crossings) {
+    return (crossings > 0 ? "Only " + std::to_string(crossings) : std::string("None")) + " of the 3 needed.";
+}
+
+std::string foulPointsText(int points, const std::string& to) {
+    std::string name = to;
+    if (name == "You") name = "you";
+    return std::to_string(points) + (points == 1 ? " point to " : " points to ") + name;
 }
 
 SnookerBallOn snookerBallOn(const std::string& ballOn) {

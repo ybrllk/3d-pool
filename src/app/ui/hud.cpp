@@ -70,7 +70,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     const bool snooker = m.mode == GameRulesetType::Snooker;
-    const bool nine = m.mode == GameRulesetType::NineBall;
+    const bool nine = isNineBall(m.mode);
     const int players = m.players[1].name.empty() ? 1 : 2;
     const ScoreBarLayout L = scoreBarLayout(disp.x, s, players, m.shotClockOn || snooker || nine);
 
@@ -167,7 +167,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
         ImU32 bg, fg;
     };
     std::vector<Fact> facts;
-    facts.push_back({matchHeader(m.mode, m.play, m.bestOf, m.ballOn), withAlpha(kInk, 0.88f), kWhite});
+    facts.push_back({matchHeader(m.mode, m.play, m.bestOf, m.ballOn, m.target), withAlpha(kInk, 0.88f), kWhite});
     if (snooker) facts.push_back({snookerLine(m.snookerBreak, m.pointsRemaining), withAlpha(kInk, 0.88f), kWhite});
     if (!m.calledPocket.empty()) facts.push_back({calledPocketLine(m.calledPocket, m.callChangeable), kAmber, kInk});
     const float td = 26.0f * s;

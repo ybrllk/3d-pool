@@ -2,6 +2,7 @@
 
 #include "app/branding.hpp"
 #include "app/career/looks.hpp"
+#include "app/ui/hud_layout.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -117,7 +118,8 @@ struct ColumnLook {
 ColumnLook columnLook(GameRulesetType mode) {
     switch (mode) {
         case GameRulesetType::Heyball: return {kBlue, kWhite};
-        case GameRulesetType::NineBall: return {kAmber, kInk};
+        case GameRulesetType::NineBall:
+        case GameRulesetType::ChineseNineBall: return {kAmber, kInk};
         case GameRulesetType::Snooker: return {kGreen, kWhite};
     }
     return {kBlue, kWhite};
@@ -131,18 +133,22 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale();
 
     // Keyboard: left/right change the focused row, up/down move between the games and the tiles
+    std::vector<int> tiles = homeTiles(c);
+    int nTiles = static_cast<int>(tiles.size());
     if (!io.WantTextInput) {
         const int row = focus_;
-        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, kHomeOptions + 1);
+        if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) focus_ = std::min(row + 1, nTiles + 1);
         if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) focus_ = std::max(row - 1, 0);
         const int dir = (ImGui::IsKeyPressed(ImGuiKey_RightArrow) ? 1 : 0) - (ImGui::IsKeyPressed(ImGuiKey_LeftArrow) ? 1 : 0);
         if (dir != 0) {
             if (focus_ < 0) focus_ = 0;
             if (focus_ == 0) stepHomeMode(c, dir);
-            else if (focus_ <= kHomeOptions) stepHomeOption(c, focus_ - 1, dir);
+            else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], dir);
         }
-        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) (focus_ == kHomeOptions + 1 ? a.career : a.startMatch) = true;
+        if (ImGui::IsKeyPressed(ImGuiKey_Enter)) (focus_ == nTiles + 1 ? a.career : a.startMatch) = true;
     }
+    tiles = homeTiles(c); // The game may have changed
+    nTiles = static_cast<int>(tiles.size());
     if (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f) focus_ = -1;
 
     // The chosen game's column eases open
@@ -152,7 +158,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
         grow_[i] += (target - grow_[i]) * (1.0f - std::exp(-io.DeltaTime * 14.0f));
         if (std::abs(target - grow_[i]) < 0.002f) grow_[i] = target;
     }
-    const HomeLayout L = homeLayout(io.DisplaySize.x, io.DisplaySize.y, s, grow_);
+    const HomeLayout L = homeLayout(io.DisplaySize.x, io.DisplaySize.y, s, grow_, nTiles);
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
@@ -220,10 +226,11 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
                 y -= size * 0.68f;
             }
             theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, first.c_str());
-            const float bs = fitSize(gui.body(), 30.0f * s, room, modeBlurb(mode));
+            const char* blurb = modeBlurb(chosen ? playedMode(c) : mode);
+            const float bs = fitSize(gui.body(), 30.0f * s, room, blurb);
             if (t > 0.02f)
                 theme::text(dl, gui.body(), bs, ImVec2(x, r.bottom() - 52.0f * s), 0.0f, withAlpha(look.fg, t * t),
-                            modeBlurb(mode));
+                            blurb);
             if (chosen && focus_ == 0)
                 dl->AddRect(ImVec2(r.x + 8.0f * s, r.y + 8.0f * s), ImVec2(r.right() - 8.0f * s, r.bottom() - 8.0f * s),
                             look.fg, 18.0f * s, 0, 5.0f * s);
@@ -243,14 +250,15 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
 
         // Options: click for the next value, right-click for the one before
         fill(L.bar, kWhite, 0.0f);
-        for (int i = 0; i < kHomeOptions; ++i) {
+        for (int i = 0; i < nTiles; ++i) {
             const UiRect& r = L.tiles[static_cast<std::size_t>(i)];
+            const int tile = tiles[static_cast<std::size_t>(i)];
             ImGui::PushID(100 + i);
-            if (hit("option", r)) stepHomeOption(c, i, 1);
+            if (hit("option", r)) stepHomeOption(c, tile, 1);
             const bool hot = ImGui::IsItemHovered();
-            if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) stepHomeOption(c, i, -1);
+            if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) stepHomeOption(c, tile, -1);
             ImGui::PopID();
-            const HomeOption o = homeOption(c, i);
+            const HomeOption o = homeOption(c, tile);
             const float fade = o.enabled ? 1.0f : 0.45f;
             fill(r, hot && o.enabled ? kPaperHover : withAlpha(kPaper, o.enabled ? 1.0f : 0.6f), 22.0f * s);
             if (focus_ == i + 1)
@@ -269,7 +277,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
 
         if (hit("career", L.career)) a.career = true;
         fill(L.career, ImGui::IsItemHovered() ? kBlueHover : kBlue, L.career.h * 0.5f);
-        if (focus_ == kHomeOptions + 1)
+        if (focus_ == nTiles + 1)
             dl->AddRect(ImVec2(L.career.x - 7.0f * s, L.career.y - 7.0f * s),
                         ImVec2(L.career.right() + 7.0f * s, L.career.bottom() + 7.0f * s), kBlue, L.career.h * 0.5f + 7.0f * s, 0, 4.0f * s);
         theme::text(dl, gui.display(58.0f * s), fitSize(gui.display(58.0f * s), 58.0f * s, L.career.w - 60.0f * s, "Career"),
@@ -497,6 +505,67 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     }
 }
 
+// The end of a rack or match played for points: what won it, what it paid and the score.
+void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale();
+    const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+    const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const ImVec2 big(inner, 56.0f * s), small(half, 56.0f * s);
+    const bool match = d.phase == TurnPhase::MatchOver;
+    titleBlock(match ? "Match over" : "Rack over", match ? kGreen : kBlue, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float cx = p.x + inner * 0.5f;
+    float y = p.y;
+
+    // Big Gold and Small Gold sit on a gold plate, a plain win on a grey one
+    const RackResultText r = rackResultText(d.result);
+    const bool gold = d.result == RackResult::BigGold || d.result == RackResult::SmallGold;
+    char pts[16];
+    std::snprintf(pts, sizeof(pts), "+%d", d.resultPoints);
+    if (r.hanzi != nullptr) {
+        const float h = 152.0f * s;
+        dl->AddRectFilled(ImVec2(p.x, y), ImVec2(p.x + inner, y + h), gold ? kAmber : kPaper, 26.0f * s);
+        const float hs = 128.0f * s;
+        const float x = d.practice ? cx : p.x + inner * 0.36f;
+        theme::text(dl, gui.hanzi(), hs, ImVec2(x, y + 60.0f * s), 0.5f, kInk, r.hanzi);
+        theme::text(dl, gui.bold(), 28.0f * s, ImVec2(x, y + 130.0f * s), 0.5f, kInk, r.name);
+        if (!d.practice) theme::text(dl, gui.display(104.0f * s), 104.0f * s, ImVec2(p.x + inner * 0.8f, y + h * 0.5f), 0.5f, kInk, pts);
+        y += h + 16.0f * s;
+    } else if (d.result != RackResult::None) {
+        const float h = 76.0f * s;
+        dl->AddRectFilled(ImVec2(p.x, y), ImVec2(p.x + inner, y + h), kPaper, 26.0f * s);
+        theme::text(dl, gui.bold(), 34.0f * s, ImVec2(p.x + 28.0f * s, y + h * 0.5f), 0.0f, kInk, r.name);
+        theme::text(dl, gui.display(52.0f * s), 52.0f * s, ImVec2(p.x + inner - 28.0f * s, y + h * 0.5f), 1.0f, kInk, pts);
+        y += h + 16.0f * s;
+    }
+
+    if (!d.practice) {
+        const std::string& who = match ? d.matchWinner : d.frameWinner;
+        const std::string line = who + (who == "You" ? " win the " : " wins the ") + (match ? "match" : "rack") +
+                                 (d.result == RackResult::None ? " on a foul point" : "");
+        theme::text(dl, gui.bold(), fitSize(gui.bold(), 32.0f * s, inner, line.c_str()), ImVec2(cx, y + 14.0f * s), 0.5f, kInk,
+                    line.c_str());
+        char score[24];
+        std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
+        theme::text(dl, gui.display(96.0f * s), 96.0f * s, ImVec2(cx, y + 68.0f * s), 0.5f, kInk, score);
+        y += 110.0f * s;
+        if (!match) {
+            const std::string to = "First to " + std::to_string(d.target);
+            theme::text(dl, gui.body(), 24.0f * s, ImVec2(cx, y), 0.5f, kMuted, to.c_str());
+            y += 14.0f * s;
+        }
+    }
+    ImGui::Dummy(ImVec2(inner, y - p.y));
+    if (match) {
+        if (theme::button("Rematch", small, kInk, kInkHover, kWhite)) a.newMatch = true;
+        ImGui::SameLine();
+        if (ImGui::Button("Main menu", small)) a.mainMenu = true;
+    } else if (theme::button("Next rack", big, kInk, kInkHover, kWhite) || ImGui::IsKeyPressed(ImGuiKey_Enter)) {
+        a.nextFrame = true;
+    }
+}
+
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -550,8 +619,33 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                 }
                 break;
             }
+            case TurnPhase::BreakDecision: {
+                const bool foul = !d.foulReason.empty();
+                title(foul ? "Break foul" : "Weak break", foul ? kRed : kAmber, foul ? kWhite : kInk);
+                if (foul) {
+                    ImGui::TextWrapped("%s.", d.foulReason.c_str());
+                    if (d.penalty > 0) ImGui::Text("%s.", foulPointsText(d.penalty, d.deciderName).c_str());
+                } else {
+                    ImGui::TextWrapped("%s Each ball that gets past the head line counts one, and each potted ball one more.",
+                                       weakBreakReason(d.breakCrossings).c_str());
+                }
+                ImGui::Spacing();
+                ImGui::Text("%s, your choice:", d.deciderName.c_str());
+                bool first = true;
+                for (const BreakChoice c : {BreakChoice::Play, BreakChoice::MakeBreakerPlay, BreakChoice::Rebreak, BreakChoice::MakeBreakerRebreak}) {
+                    if ((d.breakChoices & (uint32_t{1} << static_cast<int>(c))) == 0) continue;
+                    const std::string label = breakChoiceLabel(c, d.breakerName);
+                    if (first ? primary(label.c_str(), inner) : other(label.c_str(), inner)) a.breakChoice = c;
+                    first = false;
+                }
+                break;
+            }
             case TurnPhase::FrameOver:
             case TurnPhase::MatchOver: {
+                if (d.target > 0 || d.result != RackResult::None) {
+                    rackResult(d, a, W, gui);
+                    break;
+                }
                 const bool match = d.phase == TurnPhase::MatchOver;
                 if (match && d.career) {
                     careerResult(d, a, W, gui);

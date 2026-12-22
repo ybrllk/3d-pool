@@ -19,7 +19,9 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   - **Chinese 8-Ball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
     pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
     with one 30 s extension.
-  - **9-Ball:** push-out and three-foul loss.
+  - **9-Ball:** American rules (push-out and three-foul loss) or Chinese tournament rules: first to
+    20, 30, 50 or 100 points, with 大金 Big Gold (10), 小金 Small Gold (7) and 普胜 Win (4), a point
+    to the opponent for each foul, and a break that must send enough balls back up the table.
   - **Snooker:** free ball, foul and a miss, re-spotted black, and touching ball.
 - **Career:** twenty rivals over four stages, each with a style and a strength of their own; beat one
   to meet the next. Up to three stars per rival, and every boss beaten opens a new cloth and cue.
@@ -101,7 +103,7 @@ ctest --test-dir build-win -C Release --output-on-failure
 
 ## Command line
 ```
-3d-pool [--nomenu] [--mode 8ball|9ball|snooker] [--table 9ft|12ft]
+3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
@@ -117,11 +119,11 @@ and exits non-zero on any failure.
 ## Verification
 - `scripts/run_all_tests.sh`: build, Catch2 (physics, rules, camera, stroke, audio, UI), E2E
   tiers 1–4, AI soak, and headless GL E2E at 1440×900 and 1280×720.
-  - `--previews DIR` also captures the 12-shot PNG gallery.
+  - `--previews DIR` also captures the 13-shot PNG gallery.
   - `--windows` also cross-compiles `3d-pool.exe` and audits its DLL imports.
 - `python3 scripts/run_e2e.py --capture-previews DIR`: the GL E2E and preview gallery on their own.
 
 See `PROJECT.md` for milestones and interface contracts, and `TEST_INFRA.md` for the test plan.
 
-The interface uses Bowlby One and Rubik, both under the SIL Open Font License 1.1. The fonts and
+The interface uses Bowlby One, Rubik and a few characters of Noto Sans SC, all under the SIL Open Font License 1.1. The fonts and
 their licences are in `assets/fonts`; `scripts/embed_fonts.sh` builds them into the executable.

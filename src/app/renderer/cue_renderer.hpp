@@ -33,6 +33,8 @@ public:
                               Color tint = Color{255, 255, 255, 200});
     // Soft ring on the cloth (ball-in-hand placement, selection highlight).
     static void drawGroundRing(const Vec3& pos, double radius, Color color);
+    // Chinese 9-ball: the area behind the head string the break is played from.
+    static void drawBreakBox(float halfX, float z0, float z1);
     // Called pocket: a pulsing gold ring on the mouth and a marker hovering over it.
     static void drawPocketCall(const Vec3& mouth, float radius, float timeSeconds);
 

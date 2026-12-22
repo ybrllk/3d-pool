@@ -13,7 +13,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
   - `types.hpp`: Double-precision SI meters (`1.0 unit = 1.0 m`, `y = 0` slate top), `Vec2/Vec3/Quat`, `BallState`, `TableSpec` presets, `ShotInput`, `ImpactEvent`, `ShotTelemetry`, `TableState`.
   - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop holes at WPA shelf depths (corners behind the knuckle tangents, 25-57 mm; side pockets 6 mm behind the nose line, so a ball whose centre is over the hole drops even while touching a jaw), spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
   - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
-  - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (JOY Q8 9-ft default + optional 12-ft WPBSA).
+  - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (JOY Q8 9-ft default + optional 12-ft WPBSA).
   - `ai_player.*`: Seeded deterministic AI (`Easy / Medium / Pro` with lookahead simulation & safety/BIH planner).
   - `replay_recorder.*`: Pure-core 60 Hz keyframe + `ImpactEvent` shot replay recorder & playback controller.
   - `match_controller.*`: Owns fixed-timestep accumulator (`prevTable_`, `currTable_`, `renderTable_`), active `IRuleset`, `AIPlayer`, `ReplayRecorder`, `ShotClock`, `35s` shot safety timeout, Practice undo/retry/free-drag.
@@ -38,6 +38,7 @@ src/core/
   ruleset.hpp                        # [M2] IRuleset, GameRulesetType, PlayMode, AIDifficulty, RulesState, ShotClockState
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
+  chinese_nineball_rules.hpp/.cpp    # Chinese tournament 9-ball for points (10 / 7 / 4), break choices
   snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (JOY Q8 9-ft default + 12-ft toggle)
   ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner; kicks off the cushions when snookered
   replay_recorder.hpp/.cpp           # [M2] 60 Hz shot replay recorder & playback controller
@@ -77,6 +78,7 @@ tests/
   test_rules.cpp                     # [M2] Snooker rules Catch2 tests
   test_heyball_rules.cpp             # [M2] WPA Heyball rules Catch2 tests
   test_nineball_rules.cpp            # [M2] 9-Ball rules Catch2 tests
+  test_chinese_nineball_rules.cpp    # Chinese 9-ball rules and points matches
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests
   e2e/                               # [E2E Track] Exclusive E2E test suite (Tiers 1-4 + AI soak + e2e_tests.cmake)
 scripts/
@@ -118,7 +120,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | M3 | JOY Q8 3D Table, PBR Shaders, Balls & Arena | `pbr_shader.*`, `mesh_builder.*`, `procedural_textures.*`, `post_process.*`, `table_mesh.*`, `ball_renderer.*`, `cue_renderer.*`, `club_scene.*`, `app_settings.hpp` 
 | M4 | Smooth 4-Mode Camera, Stroke, Fullscreen & Audio | `camera_rig.*`, `stroke_controller.*`, `window_manager.*`, `audio_engine.*`, `settings_io.*`, `test_camera_audio.cpp` | M2, M3 | **DONE** |
 | M5 | Broadcast HUD, Menus, Full App Integration (`3d-pool.exe`) & CI | `imgui_raylib.*`, `hud.*`, `menus.*`, `spin_widget.*`, `toast_system.*`, `main.cpp`, `CMakeLists.txt`, `windows-build.yml`, `README.md` | M4 | **DONE** (`spin_widget` folded into `Hud::spinDial`, `toast_system` is `ui/toast_queue`; targets renamed `pool_core` / `pool_app_logic` / `3d-pool` / `pool_tests`; built-in `--e2e-suite`) |
-| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 12-PNG gallery) |
+| E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 13-PNG gallery) |
 | M6 | Final Milestone — E2E Pass (Tiers 1–4) + Tier 5 Hardening + Windows `.exe` & Previews | Phase 1: 100% pass Tiers 1–4 + MinGW `3d-pool.exe` + DLL check + preview screenshots; Phase 2: Tier 5 adversarial coverage hardening | M5, E2E | **IN PROGRESS** |
 
 ## Checkpoint Status (Paused Cleanly for Quota Reset)
@@ -198,13 +200,15 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
   - `void requestShotClockExtension();`
   - `void applyPushOutChoice(bool playFromHere);`
   - `void applyFoulChoice(FoulChoice choice);`
+  - `void applyBreakChoice(BreakChoice choice);` (Chinese 9-ball, after a break that does not stand)
+  - `int playerPoints(int player) const; std::array<int, 2> matchScore() const;` Rule sets that score points (`IRuleset::scoresPoints`) play to `MatchConfig::targetPoints`; the controller asks the rule set who breaks next and what conceding costs.
   - `bool undoPracticeShot(); bool retryPracticeShot(); bool moveBallInPractice(int ballId, Vec2 xz);`
   - `const ReplayRecorder& replay() const; ReplayRecorder& replay();`
 
 ### 4. CLI Automation & E2E Contract (`src/app/main.cpp`)
 Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture:
 - `--nomenu`: Launch directly into active match (skip start overlay).
-- `--mode <8ball|9ball|snooker>`: Initial ruleset (`heyball` still works as an alias of `8ball`).
+- `--mode <8ball|9ball|9ball-cn|snooker>`: Initial ruleset (`9ball-cn`: 9-Ball by the Chinese tournament rules) (`heyball` still works as an alias of `8ball`).
 - `--table <9ft|12ft>`: Table size option (for Snooker).
 - `--play <2p|ai|practice>`: Play mode.
 - `--quality <low|medium|high|ultra>`: Initial graphics quality preset. The scene draws into `renderer/scene_target.*`, whose size and MSAA follow the preset live (Low: 75% size, no MSAA); the UI is always full size.
@@ -212,5 +216,5 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--width <int> --height <int>`: Initial window dimensions (default `1280×760`; E2E tests `1440×900` and `1280×720`).
 - `--screenshot <path.png>`: Render deterministic frames and save PNG screenshot, then exit 0.
 - `--no-audio`: Do not initialize audio device (for headless CI).
-- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker`, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
+- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

@@ -84,6 +84,8 @@ struct AppSettings {
     int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro
     bool snooker12ft = false;        // WPBSA 12-ft table for Snooker (9-ft otherwise)
     PocketSize pockets = PocketSize::Standard; // Pro is the tight 85 mm tournament cut
+    bool chineseNine = false;        // 9-Ball by the Chinese tournament rules
+    int targetPoints = 30;           // ... first to 20, 30, 50 or 100
 };
 
 } // namespace snooker::app

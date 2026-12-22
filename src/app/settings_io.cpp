@@ -77,6 +77,7 @@ constexpr const char* kFps[] = {"VSync", "60", "120", "144", "Uncapped"};
 constexpr const char* kAim[] = {"Full", "Short", "Off"};
 constexpr const char* kStroke[] = {"PullBackRelease", "VelocityPushThrough"};
 constexpr const char* kPockets[] = {"Pro", "Club", "Standard"};
+constexpr const char* kNineRules[] = {"American", "Chinese"};
 
 const char* fmtFloat(float f, char (&buf)[32]) {
     std::snprintf(buf, sizeof(buf), "%.3f", static_cast<double>(f));
@@ -93,6 +94,7 @@ AppSettings sanitized(AppSettings s) {
     s.cameraDamping = std::clamp(s.cameraDamping, 2.0f, 30.0f);
     s.fieldOfView = std::clamp(s.fieldOfView, 30.0f, 75.0f);
     s.defaultCamera = std::clamp(s.defaultCamera, 0, 3);
+    if (s.targetPoints != 20 && s.targetPoints != 50 && s.targetPoints != 100) s.targetPoints = 30;
     s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
     s.aiLevel = std::clamp(s.aiLevel, 0, 2);
     s.cloth = std::clamp(s.cloth, 0, career::kLooks - 1);
@@ -132,6 +134,8 @@ std::string serializeSettings(const AppSettings& in) {
     o << "ai_level=" << s.aiLevel << "\n";
     o << "snooker_12ft=" << (s.snooker12ft ? 1 : 0) << "\n";
     o << "pockets=" << kPockets[static_cast<int>(s.pockets)] << "\n";
+    o << "nine_ball_rules=" << kNineRules[s.chineseNine ? 1 : 0] << "\n";
+    o << "target_points=" << s.targetPoints << "\n";
     return o.str();
 }
 
@@ -184,6 +188,11 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "match.ai_level") ok = parseInt(val, s.aiLevel);
         else if (key == "match.snooker_12ft") ok = parseBool(val, s.snooker12ft);
         else if (key == "match.pockets") ok = parseEnum(val, kPockets, s.pockets);
+        else if (key == "match.nine_ball_rules") {
+            int rules = 0;
+            ok = parseEnum(val, kNineRules, rules);
+            if (ok) s.chineseNine = rules == 1;
+        } else if (key == "match.target_points") ok = parseInt(val, s.targetPoints);
         else warn("unknown key '" + key + "'");
         if (!ok) warn("bad value for '" + key + "', using default");
     }

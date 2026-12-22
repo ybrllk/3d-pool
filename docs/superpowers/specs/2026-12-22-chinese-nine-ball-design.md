@@ -1,6 +1,6 @@
 # Chinese 9-Ball: design
 
-Status: waiting for approval. Nothing is built.
+Status: approved by the user on 22 December 2026, and built (see `docs/superpowers/plans/2026-12-22-chinese-nine-ball.md`).
 
 ## Why
 Chinese players should recognise the tournament game they watch: 大金, 小金 and 普胜 points, and a break that
@@ -69,6 +69,8 @@ rack breaks the next one. Restarting a rack puts the points back to where that r
 - 9 potted on a weak break: it goes back on its spot before the choice.
 - After a weak break played on, 大金 is gone, but the 7-point clearance is still possible.
 - Re-breaks keep the fouls and points already given in that rack.
+- The clock running out before the break is struck: one foul point, and the other player breaks the standing rack from
+  the box. (Ball in hand anywhere would mean nothing while the rack is still up.) Found while building.
 
 ## What the player sees
 - **Home:** with 9-Ball chosen, a fifth button, "Rules", switches American and Chinese. In Chinese the Match button

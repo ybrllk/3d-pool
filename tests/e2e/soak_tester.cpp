@@ -43,6 +43,7 @@ const char* rulesetName(GameRulesetType r) {
         case GameRulesetType::Heyball: return "Heyball";
         case GameRulesetType::NineBall: return "9-Ball";
         case GameRulesetType::Snooker: return "Snooker";
+        case GameRulesetType::ChineseNineBall: return "Chinese 9-Ball";
     }
     return "Unknown";
 }
@@ -58,7 +59,7 @@ const char* difficultyName(AIDifficulty d) {
 
 TableSpec specForConfig(const MatchConfig& cfg) {
     if (cfg.ruleset == GameRulesetType::Heyball) return TableSpec::joyQ8Heyball();
-    if (cfg.ruleset == GameRulesetType::NineBall) return TableSpec::joyQ8NineBall();
+    if (isNineBall(cfg.ruleset)) return tableSpecFor(cfg.ruleset, cfg.tableSize);
     if (cfg.tableSize == TableSizeOption::WPBSA_12ft) return TableSpec::wpbsa12ftSnooker();
     return TableSpec::joyQ8Snooker();
 }
@@ -256,7 +257,7 @@ ShotInput planTargetedShot(const TableState& table, const TableGeometry& geom,
 
     // Otherwise compute genuine ghost-ball potting shot toward best aligned pocket
     std::vector<const BallState*> targets;
-    if (ruleset == GameRulesetType::NineBall) {
+    if (isNineBall(ruleset)) {
         int minNum = 999;
         const BallState* lowest = nullptr;
         for (const auto& b : table.balls) {
@@ -383,6 +384,12 @@ bool runSingleRack(GameRulesetType ruleset, AIDifficulty diff, TableSizeOption t
         if (phase.has_value()) {
             if (*phase == TurnPhase::PushOutDecision) {
                 mc.applyPushOutChoice((rng() % 2) == 0);
+                phase = queryPhase(mc);
+            }
+            if (phase.has_value() && *phase == TurnPhase::BreakDecision) {
+                // Any choice, offered or not: one that is not must change nothing
+                for (int k = 0; k < 32 && queryPhase(mc) == TurnPhase::BreakDecision; ++k)
+                    mc.applyBreakChoice(static_cast<BreakChoice>(rng() % 4));
                 phase = queryPhase(mc);
             }
             if (phase.has_value() && *phase == TurnPhase::FoulDecision) {
@@ -515,7 +522,7 @@ bool runSingleRack(GameRulesetType ruleset, AIDifficulty diff, TableSizeOption t
 
 void printUsage(const char* argv0) {
     std::cout << "Usage: " << argv0 << " [--racks <N>] [--seed <S>] [--max-turns <T>]\n"
-              << "Headless multi-rack AI soak tester across WPA Heyball, 9-Ball, and Snooker.\n"
+              << "Headless multi-rack AI soak tester across WPA Heyball, 9-Ball, Snooker, and Chinese 9-Ball.\n"
               << "  --racks <N>      Number of racks per game mode (default: 5)\n"
               << "  --seed <S>       Base deterministic RNG seed (default: 42)\n"
               << "  --max-turns <T>  Max turn budget per rack (default: 300)\n"
@@ -554,10 +561,11 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const std::array<GameRulesetType, 3> modes = {
+    const std::array<GameRulesetType, 4> modes = {
         GameRulesetType::Heyball,
         GameRulesetType::NineBall,
         GameRulesetType::Snooker,
+        GameRulesetType::ChineseNineBall,
     };
     const std::array<AIDifficulty, 3> diffs = {
         AIDifficulty::Easy,

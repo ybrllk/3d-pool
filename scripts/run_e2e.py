@@ -129,6 +129,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--overlay", "career"),
         "Career ladder of a new player",
     ),
+    PreviewSpec(
+        "13_chinese_nineball.png",
+        ("--mode", "9ball-cn", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "overhead", "--overlay", "rack_end"),
+        "Chinese 9-ball: rack with the 9 on the spot, score to 30, Big Gold panel",
+    ),
 )
 
 

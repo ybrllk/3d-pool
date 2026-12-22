@@ -254,7 +254,10 @@ TEST_CASE("AI after a weak Chinese 9-ball break: plays a good table, breaks agai
     r.put(3, {0.058, 1.19});
     r.put(4, {-0.058, 1.19});
     CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Rebreak);
-    r.s.reracks = 1; // A second time in the same rack: play on, so a rack always ends
+    r.s.weakBreaks = 1;
+    r.s.reracks = 1; // A missed rack broken again is not a weak break
+    CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Rebreak);
+    r.s.weakBreaks = 2; // A second time in the same rack: play on, so a rack always ends
     CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Play);
     // Only what is on offer
     r.s.breakChoices = again;

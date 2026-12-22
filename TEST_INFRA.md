@@ -111,7 +111,7 @@ scripts/
 ## 4. Automated Headless AI-vs-AI Soak Tester (`pool_soak_test`)
 
 Standalone native executable (`tests/e2e/soak_tester.cpp`, CLI args: `--racks <N>` default `5`, `--seed <S>` default `42`, `--max-turns <T>` default `300`):
-- Simulates `>= 5` complete racks **each** across **WPA Heyball**, **9-Ball**, and **Snooker** (total `>= 15` full racks), cycling `Easy`, `Medium`, and `Pro` AI profiles and deterministically injecting edge-case shots (power breaks, soft safeties, deliberate fouls/scratches, max spin, push-out/foul decisions).
+- Simulates `>= 5` complete racks **each** across **WPA Heyball**, **9-Ball**, **Snooker** and **Chinese 9-Ball** (total `>= 20` full racks), cycling `Easy`, `Medium`, and `Pro` AI profiles and deterministically injecting edge-case shots (power breaks, soft safeties, deliberate fouls/scratches, max spin, push-out/foul/break decisions).
 - Asserts on **every single physics step and turn**:
   - Zero unhandled exceptions.
   - Zero `NaN` or `Inf` in any ball's `pos`, `vel`, `angVel`, or `orientation`.
@@ -154,6 +154,7 @@ Captures 12 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir
 10. `10_snooker_12ft_overhead.png` (`--mode snooker --table 12ft --quality high --view overhead`)
 11. `11_ultra_hdr_bloom.png` (`--mode 8ball --table 9ft --quality ultra --view cue`)
 12. `12_career_ladder.png` (`--overlay career`, a new player's ladder)
+13. `13_chinese_nineball.png` (`--mode 9ball-cn --view overhead --overlay rack_end`)
 
 Validates every PNG with the pure-stdlib decoder: valid PNG signature/CRC/IHDR/IDAT/IEND, exact `1280×720` dimensions, non-blank luminance (`3.0 < mean_luma < 252.0`), non-zero pixel variance (`stddev_luma > 5.0`), and color richness (`>= 12` distinct quantized RGB buckets). Also provides `--self-test` to validate the PNG decoder and telemetry validator deterministically without requiring a compiled app binary.
 

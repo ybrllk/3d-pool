@@ -66,11 +66,13 @@ struct RulesState {
     int targetPoints = 0;                      // Points that win the match, 0 when there is no target
     std::array<int, 2> rackFouls = {0, 0};     // Over the whole rack, not in a row
     RackResult rackResult = RackResult::None;
+    int resultPoints = 0;                      // What that result paid the winner
     bool goldRun = false;         // The breaker is still in the visit that began with a pot on the break
     bool fullTableVisit = false;  // This visit began after the break with the 1 and the 9 up
     uint32_t breakChoices = 0;    // BreakDecision: a bit per BreakChoice on offer
     int breakCrossings = 0;       // Of the 3 the last break needed
     int reracks = 0;
+    int weakBreaks = 0;           // In this rack
     uint64_t rackSeed = 0;
 
     // Snooker (WPBSA engine state)

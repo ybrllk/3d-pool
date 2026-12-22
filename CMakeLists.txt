@@ -75,7 +75,7 @@ add_library(pool_app_logic STATIC
 )
 target_link_libraries(pool_app_logic PUBLIC pool_core)
 if(MSVC)
-    target_compile_options(pool_app_logic PRIVATE /W4)
+    target_compile_options(pool_app_logic PUBLIC /utf-8 PRIVATE /W4) # Our sources hold Chinese characters
 else()
     target_compile_options(pool_app_logic PRIVATE -Wall -Wextra -Wpedantic)
 endif()

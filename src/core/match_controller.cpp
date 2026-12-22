@@ -443,6 +443,7 @@ bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
         // Rearranging an object ball breaks up the rack: the next shot is an
         // ordinary shot, not a break (no break-legality checks, no 8 respot).
         rules_.isBreakShot = false;
+        rules_.goldRun = rules_.fullTableVisit = false; // Nor is it a clearance any more
     }
     if (ballId == kCueBallId && isPlacementPhase(rules_.phase)) {
         rules_.phase = TurnPhase::Aiming;

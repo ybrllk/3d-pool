@@ -709,6 +709,15 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.snooker12ft);
     CHECK(r.pockets == PocketSize::Club);
     CHECK(r.defaultCamera == 3);
+    CHECK_FALSE(r.chineseNine);
+    CHECK(r.targetPoints == 30);
+    app::AppSettings cn{};
+    cn.chineseNine = true;
+    cn.targetPoints = 100;
+    const app::AppSettings back = app::parseSettings(app::serializeSettings(cn));
+    CHECK(back.chineseNine);
+    CHECK(back.targetPoints == 100);
+    CHECK(app::parseSettings("[match]\ntarget_points=7\nnine_ball_rules=Martian\n").targetPoints == 30);
 }
 
 TEST_CASE("Defaults match the locked decisions", "[settings]") {
@@ -1134,6 +1143,73 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     CHECK(c.bestOf == 1);
 }
 
+TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a score", "[ui][chinese9]") {
+    ui::StartChoice c{};
+    CHECK(ui::homeTiles(c) == std::vector<int>{0, 1, 2, 3});
+    c.chineseNine = true; // Remembered from last time: only 9-Ball listens
+    CHECK(ui::playedMode(c) == GameRulesetType::Heyball);
+    c.mode = GameRulesetType::Snooker;
+    CHECK(ui::playedMode(c) == GameRulesetType::Snooker);
+    CHECK(ui::homeOption(c, 1).value == "Best of 3");
+    c.mode = GameRulesetType::NineBall;
+    CHECK(ui::playedMode(c) == GameRulesetType::ChineseNineBall);
+    CHECK(ui::homeTiles(c) == std::vector<int>{ui::kRulesTile, 0, 1, 2, 3});
+    CHECK(ui::homeOption(c, ui::kRulesTile).value == "Chinese");
+    c.target = 20;
+    std::vector<std::string> seen;
+    for (int i = 0; i < 4; ++i) {
+        CHECK(ui::homeOption(c, 1).index == i);
+        seen.push_back(ui::homeOption(c, 1).value);
+        ui::stepHomeOption(c, 1, 1);
+    }
+    CHECK(seen == std::vector<std::string>{"First to 20", "First to 30", "First to 50", "First to 100"});
+    CHECK(c.target == 20);
+    CHECK(c.bestOf == 3); // Its own setting is left alone
+    ui::stepHomeOption(c, ui::kRulesTile, 1);
+    CHECK(ui::homeOption(c, ui::kRulesTile).value == "American");
+    CHECK(ui::playedMode(c) == GameRulesetType::NineBall);
+    CHECK(ui::homeOption(c, 1).value == "Best of 3");
+    CHECK(std::string(ui::modeBlurb(GameRulesetType::ChineseNineBall)) != ui::modeBlurb(GameRulesetType::NineBall));
+    c.chineseNine = true;
+    c.play = PlayMode::FreePractice;
+    CHECK_FALSE(ui::homeOption(c, 1).enabled);
+
+    // Five tiles still fit beside Career and Play
+    for (const auto& [w, h] : {std::pair{1024.0f, 768.0f}, {1280.0f, 720.0f}, {1600.0f, 900.0f}, {1920.0f, 1080.0f}, {3840.0f, 2160.0f}}) {
+        CAPTURE(w, h);
+        const float s = ui::uiScale(w, h);
+        const ui::HomeLayout l = ui::homeLayout(w, h, s, {1.0f, ui::kColumnWide, 1.0f}, 5);
+        REQUIRE(l.tiles.size() == 5);
+        for (std::size_t i = 0; i < 5; ++i) {
+            CHECK(l.tiles[i].w >= 120.0f * s);
+            CHECK(l.tiles[i].right() < (i < 4 ? l.tiles[i + 1].x : l.career.x));
+        }
+    }
+}
+
+TEST_CASE("Match HUD: Chinese 9-ball words", "[ui][chinese9]") {
+    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::VsAI, 3, "Lowest: 3", 30) ==
+          "Chinese 9-Ball  ·  First to 30  ·  On the 3");
+    CHECK(ui::matchHeader(GameRulesetType::ChineseNineBall, PlayMode::FreePractice, 1, "Break") ==
+          "Chinese 9-Ball  ·  Practice  ·  Break");
+    CHECK(ui::pillScore(GameRulesetType::ChineseNineBall, PlayMode::VsAI, 17, 2) == 17);
+    CHECK(ui::foulCountTag(0).empty());
+    CHECK(ui::foulCountTag(2) == "2 OF 3 FOULS");
+    CHECK(std::string(ui::rackResultText(RackResult::BigGold).hanzi) == "大金");
+    CHECK(std::string(ui::rackResultText(RackResult::SmallGold).hanzi) == "小金");
+    CHECK(std::string(ui::rackResultText(RackResult::Win).hanzi) == "普胜");
+    CHECK(ui::rackResultText(RackResult::ThreeFouls).hanzi == nullptr);
+    CHECK(std::string(ui::rackResultText(RackResult::Conceded).name) == "Conceded");
+    CHECK(ui::breakChoiceLabel(BreakChoice::Play, "Player 1") == "I play on");
+    CHECK(ui::breakChoiceLabel(BreakChoice::MakeBreakerPlay, "Player 1") == "Player 1 plays on");
+    CHECK(ui::breakChoiceLabel(BreakChoice::Rebreak, "Player 1") == "I break again");
+    CHECK(ui::breakChoiceLabel(BreakChoice::MakeBreakerRebreak, "Player 1") == "Player 1 breaks again");
+    CHECK(ui::weakBreakReason(2) == "Only 2 of the 3 needed.");
+    CHECK(ui::weakBreakReason(0) == "None of the 3 needed.");
+    CHECK(ui::foulPointsText(1, "Player 2") == "1 point to Player 2");
+    CHECK(ui::foulPointsText(2, "You") == "2 points to you");
+}
+
 TEST_CASE("Match HUD: the score bar is centred and clear of the menu button", "[ui]") {
     for (const auto& [w, h] : {std::pair{1024.0f, 768.0f}, {1280.0f, 720.0f}, {1600.0f, 900.0f}, {2560.0f, 1080.0f},
                                {3840.0f, 2160.0f}}) {
@@ -1316,6 +1392,11 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(o.view == "side_elevated");
         CHECK(o.screenshot == "out.png");
         CHECK(o.overlay == "pause");
+    }
+    {
+        LaunchOptions o;
+        CHECK(parse({"--mode", "9ball-cn"}, o).empty());
+        CHECK(o.mode == "9ball-cn");
     }
     {
         LaunchOptions o;

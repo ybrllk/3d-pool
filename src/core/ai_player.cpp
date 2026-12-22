@@ -632,7 +632,7 @@ BreakChoice AIPlayer::chooseBreakChoice(const IRuleset& ruleset, const RulesStat
     const bool canPlay = (rules.breakChoices & (uint32_t{1} << static_cast<int>(BreakChoice::Play))) != 0;
     if (!canPlay) return BreakChoice::Rebreak;
     // Ball in hand is worth having, and a second weak break in a rack is always played on
-    if (rules.lastFoul.occurred || rules.reracks > 0) return BreakChoice::Play;
+    if (rules.lastFoul.occurred || rules.weakBreaks > 1) return BreakChoice::Play;
     RulesState asMe = rules;
     asMe.phase = TurnPhase::Aiming;
     return bestPotOpportunity(ruleset, asMe, table) >= 0.5 ? BreakChoice::Play : BreakChoice::Rebreak;

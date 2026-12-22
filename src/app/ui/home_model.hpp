@@ -6,6 +6,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace snooker::ui {
 
@@ -17,7 +18,12 @@ struct StartChoice {
     PocketSize pockets = PocketSize::Standard;
     bool shotClock = false;
     int bestOf = 3;
+    bool chineseNine = false; // 9-Ball by the Chinese tournament rules, first to `target` points
+    int target = 30;
 };
+
+// The rule set to play: the column's, or the one picked inside it.
+GameRulesetType playedMode(const StartChoice& c);
 
 // UI scale for a window: 1.0 at 1600x900, limited by whichever side is tighter.
 float uiScale(float width, float height);
@@ -31,18 +37,21 @@ struct UiRect {
 inline constexpr std::array<GameRulesetType, 3> kHomeModes{GameRulesetType::Heyball, GameRulesetType::NineBall,
                                                            GameRulesetType::Snooker};
 inline constexpr int kHomeOptions = 4;       // Opponent, match, pockets, shot clock (snooker: table)
+inline constexpr int kRulesTile = 4;         // 9-Ball only: American or Chinese
+// The tiles the chosen game shows, left to right.
+std::vector<int> homeTiles(const StartChoice& c);
 inline constexpr float kColumnWide = 2.2f;   // The chosen game's column against the others' 1.0
 
 // Three game columns over a bar of options, CAREER and PLAY.
 struct HomeLayout {
     std::array<UiRect, 3> columns{};
     UiRect bar;
-    std::array<UiRect, kHomeOptions> tiles{};
+    std::vector<UiRect> tiles;
     UiRect career;
     UiRect play;
     float ball = 0.0f; // Diameter of the big ball in each column
 };
-HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow);
+HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles = kHomeOptions);
 
 // One line under the chosen game's name.
 const char* modeBlurb(GameRulesetType mode);

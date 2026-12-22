@@ -518,3 +518,26 @@ TEST_CASE("Points match: practice plays on after a weak break and never scores",
     CHECK(mc.undoPracticeShot());
     CHECK(mc.rulesState().isBreakShot);
 }
+
+TEST_CASE("Practice: moving balls about never makes a gold", "[match][chinese9]") {
+    MatchController mc;
+    mc.startMatch(pointsMatch(20, PlayMode::FreePractice));
+    REQUIRE(mc.placeCueBall({0.0, 0.8}));
+    REQUIRE(mc.moveBallInPractice(9, {0.4, 0.2}));
+    CHECK(mc.ruleset().clearancePoints(mc.rulesState()) == ChineseNineBallRules::kWin);
+}
+
+TEST_CASE("Restarting a finished rack takes back its win in every mode", "[match]") {
+    MatchConfig c{};
+    c.bestOfFrames = 3;
+    MatchController mc;
+    mc.startMatch(c);
+    mc.concedeFrame();
+    CHECK(mc.framesWon() == std::array<int, 2>{0, 1});
+    mc.restartFrame();
+    CHECK(mc.framesWon() == std::array<int, 2>{0, 0}); // Or the rack would count twice
+    mc.concedeFrame();
+    mc.startNextFrame();
+    mc.concedeFrame(); // Player 2 breaks and concedes this one
+    CHECK(mc.framesWon() == std::array<int, 2>{1, 1});
+}

@@ -46,7 +46,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (v == "nineball" || v == "9-ball") v = "9ball";
             if (v == "heyball" || v == "8-ball") v = "8ball";
-            if (!oneOf(v, {"8ball", "9ball", "snooker"})) return "unknown --mode '" + v + "'";
+            if (!oneOf(v, {"8ball", "9ball", "9ball-cn", "snooker"})) return "unknown --mode '" + v + "'";
             o.mode = v;
         } else if (a == "--table") {
             if (!value(v)) return "--table needs a value";
@@ -77,7 +77,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--table-style") {
             if (!value(v)) return "--table-style needs a value";

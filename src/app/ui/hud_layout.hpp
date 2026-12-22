@@ -12,7 +12,8 @@ namespace snooker::ui {
 
 // The line under the score bar: "Chinese 8-Ball · Best of 3 · Open table".
 // ballOn is the ruleset's label ("Break", "Open table", "Solids", "Lowest: 3", "Red", "-").
-std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn);
+// A match played to points says "First to 30" instead.
+std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn, int target = 0);
 
 // Snooker's second line: "Break 12 · 135 remaining".
 std::string snookerLine(int currentBreak, int pointsRemaining);
@@ -57,8 +58,26 @@ float promptTop(const ScoreBarLayout& bar, float scale, bool overhead);
 // Size of a player's remaining-ball tray: seven balls must leave room for the name.
 float trayBallDiameter(int balls, float scale);
 
-// The big number on a pill: frames won, except points in snooker and balls potted in practice.
+// The big number on a pill: frames won, except points in snooker and Chinese 9-ball, and balls potted in practice.
 int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon);
+
+// Under a player's name in Chinese 9-ball: "2 OF 3 FOULS", "" with none.
+std::string foulCountTag(int fouls);
+
+// The end of a Chinese 9-ball rack. hanzi is null for one that was not won at the table.
+struct RackResultText {
+    const char* hanzi = nullptr;
+    const char* name = "";
+};
+RackResultText rackResultText(RackResult r);
+
+// The choices after a break that does not stand, for the player choosing: "I play on",
+// "Player 1 breaks again".
+std::string breakChoiceLabel(BreakChoice c, const std::string& breaker);
+// Why: "Only 2 of the 3 needed."
+std::string weakBreakReason(int crossings);
+// What a foul cost: "1 point to Player 2".
+std::string foulPointsText(int points, const std::string& to);
 
 // Snooker's ball on, from the ruleset's label.
 enum class BallOnDisc { None, One, AnyColour, FreeBall };

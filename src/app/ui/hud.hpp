@@ -46,6 +46,7 @@ struct HudModel {
     std::array<PlayerPanel, 2> players{};
     int frameNumber = 1;
     int bestOf = 3;
+    int target = 0;                  // Points that win the match, 0 when it is best of N
     std::string ballOn;
     std::string banner;              // Current rule banner (already faded in/out by the app)
     float bannerAlpha = 1.0f;

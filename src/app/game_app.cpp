@@ -33,6 +33,10 @@ bool isPlacement(TurnPhase p) {
            p == TurnPhase::BallInHandAnywhere;
 }
 
+bool isDecision(TurnPhase p) {
+    return p == TurnPhase::FoulDecision || p == TurnPhase::PushOutDecision || p == TurnPhase::BreakDecision;
+}
+
 const char* aiName(AIDifficulty d) {
     switch (d) {
         case AIDifficulty::Easy: return "Easy";
@@ -76,7 +80,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
                                            : GraphicsQuality::High;
     }
     choice_.mode = opts_.mode == "snooker" ? GameRulesetType::Snooker
-                   : opts_.mode == "9ball" ? GameRulesetType::NineBall
+                   : opts_.mode == "9ball" || opts_.mode == "9ball-cn" ? GameRulesetType::NineBall
                                            : GameRulesetType::Heyball;
     choice_.table = opts_.table == "12ft" || (opts_.mode == "snooker" && settings_.snooker12ft && opts_.table != "9ft")
                         ? TableSizeOption::WPBSA_12ft
@@ -84,6 +88,8 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.play = opts_.play == "ai" ? PlayMode::VsAI : (opts_.play == "practice" ? PlayMode::FreePractice : PlayMode::Local2Player);
     choice_.ai = opts_.ai == "easy" ? AIDifficulty::Easy : (opts_.ai == "pro" ? AIDifficulty::Pro : static_cast<AIDifficulty>(settings_.aiLevel));
     if (opts_.ai != "medium") settings_.aiLevel = static_cast<int>(choice_.ai);
+    choice_.chineseNine = opts_.mode == "9ball-cn" || (opts_.mode != "9ball" && settings_.chineseNine);
+    choice_.target = settings_.targetPoints;
     choice_.shotClock = settings_.shotClock;
     if (!opts_.pockets.empty())
         settings_.pockets = opts_.pockets == "pro" ? PocketSize::Pro
@@ -143,7 +149,7 @@ bool GameApp::initWindowAndRenderer() {
     else if (v == "0" || v == "cue") cam_.setMode(input::CameraMode::CueAim);
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
-    if (!opts_.screenshot.empty()) autoPlaceCueBall();
+    if (!opts_.screenshot.empty() && opts_.overlay != "placing") autoPlaceCueBall();
     aimAtRack();
     cam_.snap(cameraContext());
     lastViewportW_ = GetRenderWidth();
@@ -178,7 +184,8 @@ void GameApp::applyQuality() {
 
 void GameApp::startMatch(const ui::StartChoice& c) {
     MatchConfig cfg{};
-    cfg.ruleset = c.mode;
+    cfg.ruleset = ui::playedMode(c);
+    cfg.targetPoints = c.target;
     cfg.playMode = c.play;
     cfg.aiDifficulty = c.ai;
     cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
@@ -467,7 +474,7 @@ bool GameApp::overlayOpen() const {
     if (paused_ || showControls_) return true;
     const TurnPhase ph = mc_.phase();
     if (ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) return true;
-    return (ph == TurnPhase::FoulDecision || ph == TurnPhase::PushOutDecision) && mc_.isHumanTurn();
+    return isDecision(ph) && mc_.isHumanTurn();
 }
 
 void GameApp::updateCursorLock(bool deterministic) {
@@ -794,7 +801,11 @@ void GameApp::postShotFeedback() {
     const auto& r = mc_.rulesState();
     if (prevPhase_ == TurnPhase::Simulating && ph != TurnPhase::Simulating) {
         if (r.lastFoul.occurred) {
-            toast("Foul: " + r.lastFoul.reason, ui::ToastKind::Foul, 4.0);
+            std::string what = "Foul: " + r.lastFoul.reason;
+            if (r.targetPoints > 0 && r.lastFoul.penaltyPoints > 0)
+                what += ", " + ui::foulPointsText(r.lastFoul.penaltyPoints,
+                                                  mc_.config().playerNames[static_cast<std::size_t>(1 - r.lastFoul.offender)]);
+            toast(what, ui::ToastKind::Foul, 4.0);
             audio_.play(audio::Sfx::Foul, 0.7, 0.0);
         }
         if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) toast("Push-out available (P)", ui::ToastKind::Info, 3.5);
@@ -825,11 +836,13 @@ ui::HudModel GameApp::buildHud() const {
     m.play = cfg.playMode;
     m.frameNumber = mc_.frameNumber();
     m.bestOf = cfg.bestOfFrames;
+    m.target = r.targetPoints;
     for (int i = 0; i < 2; ++i) {
         auto& p = m.players[static_cast<std::size_t>(i)];
         p.name = cfg.playerNames[static_cast<std::size_t>(i)];
         p.score = cfg.ruleset == GameRulesetType::Snooker ? r.snooker.scores[static_cast<std::size_t>(i)]
                                                           : r.scores[static_cast<std::size_t>(i)];
+        if (r.targetPoints > 0) p.score = mc_.playerPoints(i);
         p.frames = mc_.framesWon()[static_cast<std::size_t>(i)];
         p.active = r.activePlayer == i && !isFrameEndPhase(r.phase);
         if (cfg.ruleset == GameRulesetType::Heyball) {
@@ -856,12 +869,13 @@ ui::HudModel GameApp::buildHud() const {
             p.tag = std::to_string(r.consecutiveFouls[static_cast<std::size_t>(i)]) + " FOUL" +
                     (r.consecutiveFouls[static_cast<std::size_t>(i)] > 1 ? "S" : "");
         }
+        if (r.rackFouls[static_cast<std::size_t>(i)] > 0) p.tag = ui::foulCountTag(r.rackFouls[static_cast<std::size_t>(i)]);
     }
     if (cfg.playMode == PlayMode::FreePractice) {
         m.players[1].name = "";
         m.players[0].active = true;
     }
-    if (cfg.ruleset == GameRulesetType::NineBall) {
+    if (isNineBall(cfg.ruleset)) {
         int lowest = 99;
         for (const auto& b : t.balls)
             if (b.id != kCueBallId && isOnTable(b)) lowest = std::min(lowest, b.number);
@@ -946,6 +960,8 @@ void GameApp::drawUi() {
             settings_.shotClock = choice_.shotClock;
             settings_.snooker12ft = choice_.table == TableSizeOption::WPBSA_12ft;
             settings_.pockets = choice_.pockets;
+            settings_.chineseNine = choice_.chineseNine;
+            settings_.targetPoints = choice_.target;
             settingsDirty_ = true;
             startMatch(choice_);
             enterTable();
@@ -984,7 +1000,7 @@ void GameApp::drawUi() {
 
         // Decisions that belong to a human
         const TurnPhase ph = mc_.phase();
-        const bool humanDecision = (ph == TurnPhase::FoulDecision || ph == TurnPhase::PushOutDecision) && mc_.isHumanTurn();
+        const bool humanDecision = isDecision(ph) && mc_.isHumanTurn();
         if (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) {
             const auto& r = mc_.rulesState();
             const auto& names = mc_.config().playerNames;
@@ -997,12 +1013,24 @@ void GameApp::drawUi() {
             d.deciderName = names[static_cast<std::size_t>(std::clamp(r.activePlayer, 0, 1))];
             d.frameWinner = r.frameWinner >= 0 ? names[static_cast<std::size_t>(r.frameWinner)] : "";
             d.matchWinner = mc_.matchWinner() >= 0 ? names[static_cast<std::size_t>(mc_.matchWinner())] : "";
-            d.frames[0] = mc_.framesWon()[0];
-            d.frames[1] = mc_.framesWon()[1];
+            d.frames[0] = mc_.matchScore()[0];
+            d.frames[1] = mc_.matchScore()[1];
+            d.breakChoices = r.breakChoices;
+            d.breakCrossings = r.breakCrossings;
+            d.breakerName = names[static_cast<std::size_t>(std::clamp(r.breaker, 0, 1))];
+            d.result = r.rackResult;
+            d.resultPoints = r.resultPoints;
+            d.target = r.targetPoints;
+            d.practice = mc_.isPractice();
             if (ph == TurnPhase::MatchOver) d.career = careerResult_;
             const auto a = menus_.drawDecision(d, gui_);
             if (a.foulChoiceMade) mc_.applyFoulChoice(a.foulChoice);
             if (a.pushOutChoiceMade) mc_.applyPushOutChoice(a.pushOutPlayFromHere);
+            if (a.breakChoice) {
+                mc_.applyBreakChoice(*a.breakChoice);
+                stroke_.resetForNewTurn(0.0);
+                aimAtRack();
+            }
             if (a.nextFrame) {
                 mc_.startNextFrame();
                 stroke_.resetForNewTurn(0.0);
@@ -1067,6 +1095,20 @@ void GameApp::drawUi() {
             if (!paused_) saveSettingsIfDirty();
         }
     }
+    if (opts_.overlay == "weak_break" || opts_.overlay == "rack_end") { // Preview pictures: a sample panel
+        ui::DecisionModel d{};
+        d.phase = opts_.overlay == "rack_end" ? TurnPhase::FrameOver : TurnPhase::BreakDecision;
+        d.breakChoices = 0b1111;
+        d.breakCrossings = 2;
+        d.breakerName = d.frameWinner = "Player 1";
+        d.deciderName = "Player 2";
+        d.result = RackResult::BigGold;
+        d.resultPoints = 10;
+        d.target = 30;
+        d.frames[0] = 21;
+        d.frames[1] = 14;
+        menus_.drawDecision(d, gui_);
+    }
     if (showControls_) menus_.drawControls(&showControls_, gui_);
 }
 
@@ -1105,6 +1147,13 @@ void GameApp::renderScene() {
         f.callRadius = static_cast<float>(pk.dropRadius * 1.35);
     }
     if (humanPlacing()) {
+        const TableSpec& sp = mc_.geometry().spec();
+        if (sp.breakBoxSideGap > 0.0 && mc_.phase() == TurnPhase::BallInHandBehindHeadString) {
+            f.showBox = true;
+            f.boxHalfX = static_cast<float>(sp.halfWidth() - sp.breakBoxSideGap);
+            f.boxZ0 = static_cast<float>(sp.headStringZ);
+            f.boxZ1 = static_cast<float>(sp.halfLength());
+        }
         f.showRing = true;
         f.ringPos = mc_.table().cueBall().pos;
         f.ringColor = placeValid_ ? Color{90, 230, 140, 200} : Color{240, 80, 70, 220};
@@ -1130,6 +1179,7 @@ public:
         frames(8);
         checkViewport("startup");
         modes();
+        weakBreak();
         qualities();
         cameras();
         shot();
@@ -1192,10 +1242,11 @@ private:
             GameRulesetType type;
             int balls;
         };
-        const M list[] = {{GameRulesetType::Heyball, 16}, {GameRulesetType::NineBall, 10}, {GameRulesetType::Snooker, 22}};
+        const M list[] = {{GameRulesetType::Heyball, 16}, {GameRulesetType::NineBall, 10}, {GameRulesetType::Snooker, 22}, {GameRulesetType::ChineseNineBall, 10}};
         for (const auto& m : list) {
             ui::StartChoice c{};
-            c.mode = m.type;
+            c.chineseNine = m.type == GameRulesetType::ChineseNineBall;
+            c.mode = c.chineseNine ? GameRulesetType::NineBall : m.type;
             app_.startMatch(c);
             frames(12);
             check(mode_, app_.sceneReady_, std::string(rulesetDisplayName(m.type)) + ": renderer rebuilt");
@@ -1210,6 +1261,30 @@ private:
         frames(8);
         check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
         check(mode_, app_.scene_.shaderCompiles() == 1, "changing mode or table keeps the compiled shader (no freeze)");
+    }
+
+    // A break that falls short: the panel opens, and choosing goes on with the match
+    void weakBreak() {
+        ui::StartChoice c{};
+        c.mode = GameRulesetType::NineBall;
+        c.chineseNine = true;
+        app_.startMatch(c);
+        app_.autoPlaceCueBall();
+        app_.aimAtRack();
+        ShotInput soft{};
+        soft.aimYaw = app_.stroke_.aimYaw();
+        soft.cueSpeed = 1.2;
+        check(mode_, app_.mc_.executeShot(soft), "Chinese 9-Ball: break played");
+        for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
+        frames(3);
+        check(mode_, app_.mc_.phase() == TurnPhase::BreakDecision && app_.overlayOpen(), "Chinese 9-Ball: a short break asks the opponent");
+        app_.mc_.applyBreakChoice(BreakChoice::MakeBreakerRebreak);
+        frames(3);
+        check(mode_, app_.mc_.phase() == TurnPhase::BallInHandBehindHeadString && app_.mc_.activePlayer() == 0,
+              "Chinese 9-Ball: the breaker breaks again");
+        app_.mc_.concedeFrame();
+        frames(3);
+        check(mode_, app_.mc_.phase() == TurnPhase::FrameOver && app_.mc_.playerPoints(1) >= 7, "Chinese 9-Ball: rack scored in points");
     }
 
     // Every quality step takes effect at once, without a restart
@@ -1471,12 +1546,12 @@ int runApp(int argc, char** argv) {
     if (!err.empty()) {
         std::printf(
             "%s%s"
-            "Usage: 3d-pool [--nomenu] [--mode 8ball|9ball|snooker] [--table 9ft|12ft]\n"
+            "Usage: 3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
-            "               [--overlay pause|controls|perf|career] [--career-file file.ini]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing] [--career-file file.ini]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
