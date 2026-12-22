@@ -2,6 +2,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "core/ai_player.hpp"
+#include "core/chinese_nineball_rules.hpp"
+#include "core/match_controller.hpp"
 #include "core/nineball_rules.hpp"
 #include "core/physics_solver.hpp"
 #include "core/ruleset.hpp"
@@ -189,5 +191,134 @@ TEST_CASE("AI with ball in hand pots a ball hanging in a pocket's mouth", "[ai][
                 CHECK(called == pocket.index);
             }
         }
+    }
+}
+
+// ------------------------------------------------------------------ Chinese 9-ball
+namespace {
+
+struct ChineseRack {
+    TableGeometry geom{tableSpecFor(GameRulesetType::ChineseNineBall, TableSizeOption::JoyQ8_9ft, PocketSize::Standard)};
+    ChineseNineBallRules rules{geom};
+    PhysicsSolver physics{geom};
+    RulesState s{};
+    TableState t{};
+
+    ChineseRack() {
+        rules.startFrame(s, t, 0, 7, false);
+        s.isBreakShot = false;
+        s.phase = TurnPhase::Aiming;
+        s.targetPoints = 100;
+        for (auto& b : t.balls)
+            if (b.id != kCueBallId) b.pocketed = true;
+    }
+    void put(int id, Vec2 p) { pool::restoreToSlate(t.balls[static_cast<std::size_t>(id)], p, geom.spec().ballRadius); }
+    // The 9 stands at the right foot corner with the 1 in line behind it. From the cue ball the 1
+    // sends the 9 in, or goes into the left foot corner itself. `extra` more balls stand clear.
+    void earlyNine(int extra) {
+        put(kCueBallId, {0.45, -0.60});
+        put(1, {0.36, -0.99});
+        put(9, {0.53, -1.16});
+        const Vec2 spots[] = {{-0.45, 0.1}, {-0.45, 0.4}, {-0.45, 0.7}, {0.45, 0.4}, {0.45, 0.7}, {0.0, 0.9}};
+        for (int i = 0; i < extra; ++i) put(2 + i, spots[i]);
+    }
+    // Does this player go for the 9 with the shot it chooses? Played without its execution error.
+    bool takesTheNine(AIDifficulty level) {
+        AIPlayer ai;
+        ai.configure(level, 3);
+        const ShotInput shot = ai.planShot(rules, physics, s, t);
+        TableState after = t;
+        const ShotTelemetry tel = physics.simulateShotToRest(after, shot);
+        return std::find(tel.pocketedBallIds.begin(), tel.pocketedBallIds.end(), 9) != tel.pocketedBallIds.end();
+    }
+};
+
+} // namespace
+
+TEST_CASE("AI after a weak Chinese 9-ball break: plays a good table, breaks again on a bad one", "[ai][chinese9]") {
+    ChineseRack r;
+    AIPlayer ai;
+    r.s.phase = TurnPhase::BreakDecision;
+    r.s.activePlayer = 1;
+    const auto bit = [](BreakChoice c) { return uint32_t{1} << static_cast<int>(c); };
+    const uint32_t again = bit(BreakChoice::Rebreak) | bit(BreakChoice::MakeBreakerRebreak);
+    r.s.breakChoices = again | bit(BreakChoice::Play) | bit(BreakChoice::MakeBreakerPlay);
+    r.put(kCueBallId, {0.45, -0.95});
+    r.put(1, {0.55, -1.13}); // At the corner
+    r.put(9, {0.0, 0.0});
+    CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Play);
+    // The 1 on the head cushion's middle, behind a wall
+    r.put(kCueBallId, {0.0, -0.9});
+    r.put(1, {0.0, 1.235});
+    r.put(2, {0.0, 1.17});
+    r.put(3, {0.058, 1.19});
+    r.put(4, {-0.058, 1.19});
+    CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Rebreak);
+    r.s.reracks = 1; // A second time in the same rack: play on, so a rack always ends
+    CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Play);
+    // Only what is on offer
+    r.s.breakChoices = again;
+    CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Rebreak);
+}
+
+TEST_CASE("AI takes an early 9 unless clearing the table pays more", "[ai][chinese9]") {
+    AIPlayer pro, easy;
+    pro.configure(AIDifficulty::Pro, 1);
+    easy.configure(AIDifficulty::Easy, 1);
+    ChineseRack r;
+    CHECK(pro.clearChance(r.geom.spec(), 2) > easy.clearChance(r.geom.spec(), 2));
+    CHECK(pro.clearChance(r.geom.spec(), 2) > pro.clearChance(r.geom.spec(), 6));
+
+    r.earlyNine(6);
+    r.s.goldRun = true; // Now it is worth 7, clearing eight balls 10
+    CHECK(r.takesTheNine(AIDifficulty::Easy));
+    CHECK(r.takesTheNine(AIDifficulty::Pro));
+
+    ChineseRack two;
+    two.earlyNine(0);
+    two.s.goldRun = true; // The 1 and the 9 left: pot them in turn for 10
+    CHECK_FALSE(two.takesTheNine(AIDifficulty::Pro));
+    two.s.carriedPoints = {93, 0}; // 7 wins the match
+    CHECK(two.takesTheNine(AIDifficulty::Pro));
+}
+
+TEST_CASE("AI plays whole Chinese 9-ball matches to the target", "[ai][chinese9][duel]") {
+    for (const AIDifficulty level : {AIDifficulty::Easy, AIDifficulty::Medium, AIDifficulty::Pro}) {
+        const TableGeometry geom(tableSpecFor(GameRulesetType::ChineseNineBall, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
+        const PhysicsSolver physics(geom);
+        const auto rules = makeRuleset(GameRulesetType::ChineseNineBall, geom);
+        AIPlayer ai[2];
+        ai[0].configure(level, 5);
+        ai[1].configure(level, 6);
+        int points[2] = {0, 0}, breaker = 0, rack = 0;
+        for (; rack < 40 && std::max(points[0], points[1]) < 20; ++rack) {
+            RulesState s{};
+            TableState t{};
+            rules->startFrame(s, t, breaker, 100 + static_cast<uint64_t>(rack), false);
+            int turn = 0;
+            for (; turn < 300 && !isFrameEndPhase(s.phase); ++turn) {
+                const int me = s.activePlayer;
+                if (isPlacementPhase(s.phase)) {
+                    const Vec2 p = ai[me].planCuePlacement(*rules, s, t);
+                    if (s.phase == TurnPhase::BallInHandBehindHeadString) REQUIRE(geom.isBehindHeadString(p));
+                    pool::restoreToSlate(t.cueBall(), p, geom.spec().ballRadius);
+                    s.phase = TurnPhase::Aiming;
+                } else if (s.phase == TurnPhase::BreakDecision) {
+                    const BreakChoice c = ai[me].chooseBreakChoice(*rules, s, t);
+                    REQUIRE((s.breakChoices & (uint32_t{1} << static_cast<int>(c))) != 0);
+                    rules->applyBreakChoice(s, t, c);
+                } else {
+                    const ShotInput shot = ai[me].planShot(*rules, physics, s, t);
+                    rules->prepareShot(s, t);
+                    rules->evaluateShot(s, t, physics.simulateShotToRest(t, shot));
+                }
+            }
+            CAPTURE(static_cast<int>(level), rack, turn);
+            REQUIRE(s.frameWinner >= 0);
+            CHECK(s.reracks <= 6);
+            for (int p = 0; p < 2; ++p) points[p] += s.rackPoints[static_cast<std::size_t>(p)];
+            breaker = rules->nextBreaker(breaker, s.frameWinner);
+        }
+        CHECK(std::max(points[0], points[1]) >= 20);
     }
 }

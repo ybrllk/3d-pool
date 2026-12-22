@@ -66,6 +66,11 @@ public:
                                 const TableState& table) const;
     bool choosePlayAfterPushOut(const IRuleset& ruleset, const RulesState& rules,
                                 const TableState& table) const;
+    // After a break that does not stand; always one of RulesState::breakChoices.
+    BreakChoice chooseBreakChoice(const IRuleset& ruleset, const RulesState& rules,
+                                  const TableState& table) const;
+    // Chance that this player pots `balls` balls in a row, as a rough average over positions.
+    double clearChance(const TableSpec& spec, int balls) const;
 
     // Chance (0..1) that a pot drops when it is aimed with this error: how far the object ball may
     // stray and still fit the pocket, against how far the error sends it.
@@ -92,7 +97,7 @@ private:
     double gaussian();
 
     double scoreOutcome(const IRuleset& ruleset, const RulesState& before, const RulesState& after,
-                        const TableState& tableAfter, int me) const;
+                        const TableState& tableAfter, int me, double playOn) const; // playOn: chance of clearing the table
 };
 
 } // namespace snooker

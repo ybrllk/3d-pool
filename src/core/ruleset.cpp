@@ -1,5 +1,6 @@
 #include "core/ruleset.hpp"
 
+#include "core/chinese_nineball_rules.hpp"
 #include "core/heyball_rules.hpp"
 #include "core/nineball_rules.hpp"
 #include "core/snooker_ruleset.hpp"
@@ -13,6 +14,7 @@ std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry&
         case GameRulesetType::Heyball:  return std::make_unique<HeyballRules>(geometry);
         case GameRulesetType::NineBall: return std::make_unique<NineBallRules>(geometry);
         case GameRulesetType::Snooker:  return std::make_unique<SnookerRuleset>(geometry);
+        case GameRulesetType::ChineseNineBall: return std::make_unique<ChineseNineBallRules>(geometry);
     }
     return std::make_unique<HeyballRules>(geometry);
 }
@@ -51,6 +53,10 @@ TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size, PocketSize po
     switch (type) {
         case GameRulesetType::Heyball:  spec = TableSpec::joyQ8Heyball(); break;
         case GameRulesetType::NineBall: spec = TableSpec::joyQ8NineBall(); break;
+        case GameRulesetType::ChineseNineBall:
+            spec = TableSpec::joyQ8NineBall();
+            spec.breakBoxSideGap = ChineseNineBallRules::kBreakBoxSideGap;
+            break;
         case GameRulesetType::Snooker:
             spec = size == TableSizeOption::WPBSA_12ft ? TableSpec::wpbsa12ftSnooker()
                                                       : TableSpec::joyQ8Snooker();

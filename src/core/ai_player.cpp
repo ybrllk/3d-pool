@@ -12,6 +12,7 @@ constexpr double kFoulScore = -2000.0;            // Before the points a foul gi
 constexpr double kFouled = 0.5 * kFoulScore;      // Any outcome below this is a foul or a lost frame
 constexpr double kKeepsTurn = 900.0;              // Above this the player shoots again...
 constexpr double kWinsFrame = 5e4;                // ...or has won
+constexpr double kDeclinedWin = 800.0;            // A win worth less than playing on: still better than any safety
 
 double yawFromTo(const Vec2& from, const Vec2& to) {
     const Vec2 d = to - from;
@@ -275,11 +276,22 @@ double AIPlayer::bestPotOpportunity(const IRuleset& ruleset, const RulesState& r
 }
 
 double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
-                              const RulesState& after, const TableState& tableAfter, int me) const {
+                              const RulesState& after, const TableState& tableAfter, int me, double playOn) const {
     const int opp = 1 - me;
+    const auto mi = static_cast<std::size_t>(me);
+    const auto reachesTarget = [&](int p) {
+        const auto i = static_cast<std::size_t>(p);
+        return after.targetPoints > 0 && after.carriedPoints[i] + after.rackPoints[i] >= after.targetPoints;
+    };
     if (isFrameEndPhase(after.phase) || after.frameWinner >= 0) {
-        return after.frameWinner == me ? 1e5 : -1e5;
+        if (after.frameWinner != me) return -1e5;
+        // Where racks are worth points, an early win may cost a better one: leave it when clearing
+        // the table is likely enough to pay more, unless it wins the match.
+        const int clear = ruleset.clearancePoints(before);
+        const int gain = after.rackPoints[mi] - before.rackPoints[mi];
+        return clear > gain && !reachesTarget(me) && playOn * clear > gain ? kDeclinedWin : 1e5;
     }
+    if (reachesTarget(opp)) return -1e5; // A foul point can lose the match
     double s = 0.0;
     const bool fouled = after.lastFoul.occurred && after.lastFoul.offender == me;
     if (fouled) s += kFoulScore - 60.0 * after.lastFoul.penaltyPoints;
@@ -346,6 +358,23 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
     const int touching = ruleset.touchingBallId(rules);
     const Vec2 touchPos = touching >= 0 ? xz(table.balls[touching].pos) : Vec2{};
 
+    const auto pots = enumeratePots(geom, table, targets);
+    const int nPots = std::min<int>(profile_.potCandidates, static_cast<int>(pots.size()));
+    const auto chanceOf = [&](const PotLine& p) {
+        const bool corner = geom.pockets()[static_cast<std::size_t>(p.pocket)].isCorner;
+        return potChance(profile_.aimSigmaRad, p.cueDist, p.objDist, p.cutCos,
+                         corner ? spec.cornerMouthWidth : spec.middleMouthWidth, spec.ballRadius);
+    };
+    // Chance of clearing the table from here, for rule sets that pay for it
+    double playOn = 0.0;
+    if (ruleset.clearancePoints(rules) > 0) {
+        for (int i = 0; i < nPots; ++i) playOn = std::max(playOn, chanceOf(pots[static_cast<std::size_t>(i)]));
+        int balls = 0;
+        for (const auto& b : table.balls)
+            if (b.id != kCueBallId && pool::isOnTable(b)) ++balls;
+        playOn *= clearChance(spec, balls - 1);
+    }
+
     auto outcome = [&](const ShotInput& shot, int pocket) {
         TableState sim = table;
         RulesState r = rules;
@@ -363,7 +392,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             b.angVel = {};
         }
         ruleset.evaluateShot(r, sim, tel);
-        return scoreOutcome(ruleset, rules, r, sim, me);
+        return scoreOutcome(ruleset, rules, r, sim, me, playOn);
     };
     auto evaluate = [&](const ShotInput& shot, int pocket, double chance = 1.0) {
         double sc = outcome(shot, pocket);
@@ -383,23 +412,54 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
     };
 
     // 1) Pots
-    const auto pots = enumeratePots(geom, table, targets);
-    const int nPots = std::min<int>(profile_.potCandidates, static_cast<int>(pots.size()));
     static constexpr int kVariants = 8; // Later ones are for players who study the next ball
     static constexpr double kSpins[kVariants] = {0.0, 0.35, -0.35, 0.15, 0.0, -0.45, 0.45, -0.2};
     static constexpr double kPaceScale[kVariants] = {1.0, 1.0, 0.85, 1.25, 1.5, 1.2, 0.85, 1.0};
     for (int i = 0; i < nPots; ++i) {
         const double pace = potPace(pots[i], spec.maxCueSpeed) * profile_.paceScale;
-        const bool corner = geom.pockets()[static_cast<std::size_t>(pots[i].pocket)].isCorner;
-        const double mouth = corner ? spec.cornerMouthWidth : spec.middleMouthWidth;
-        const double chance = potChance(profile_.aimSigmaRad, pots[i].cueDist, pots[i].objDist, pots[i].cutCos,
-                                        mouth, spec.ballRadius);
+        const double chance = chanceOf(pots[i]);
         for (int v = 0; v < std::min(profile_.potVariants, kVariants); ++v) {
             ShotInput s{};
             s.aimYaw = pots[i].yaw;
             s.cueSpeed = pace * kPaceScale[v];
             s.tipOffsetY = kSpins[v];
             evaluate(s, pots[i].pocket, chance);
+        }
+    }
+
+    // 1b) The ball on into a ball that wins the rack early, when it is likely enough to drop
+    if (const int gold = ruleset.combinationBall(rules, table); gold >= 0 && !targets.empty()) {
+        constexpr double kMinComboChance = 0.5;
+        const double R = spec.ballRadius;
+        const int on = targets.front();
+        const Vec2 onPos = xz(table.balls[static_cast<std::size_t>(on)].pos);
+        const Vec2 goldPos = xz(table.balls[static_cast<std::size_t>(gold)].pos);
+        for (const auto& p : geom.pockets()) {
+            const Vec2 toPocket = p.dropCenter - goldPos;
+            const Vec2 meet = goldPos - toPocket * (2.0 * R / toPocket.length()); // The ball on must arrive here
+            const Vec2 toMeet = meet - onPos;
+            if (toMeet.length() < 1e-3) continue;
+            const Vec2 ghost = onPos - toMeet * (2.0 * R / toMeet.length());
+            const Vec2 toGhost = ghost - cue;
+            if (toGhost.length() < 1e-3) continue;
+            const double cut1 = toGhost.dot(toMeet) / (toGhost.length() * toMeet.length());
+            const double cut2 = toMeet.dot(toPocket) / (toMeet.length() * toPocket.length());
+            if (cut1 < 0.35 || cut2 < 0.5) continue;
+            if (!pathClear(table, cue, ghost, R, kCueBallId, on) || !pathClear(table, onPos, meet, R, on, gold) ||
+                !pathClear(table, goldPos, p.dropCenter, R, gold, on))
+                continue;
+            // The ball on strays as in a pot, and the winning ball turns by that over its own contact
+            const double stray = profile_.aimSigmaRad * toGhost.length() / (2.0 * R * cut1);
+            const double chance = potChance(stray, toMeet.length(), toPocket.length(), cut2,
+                                            p.isCorner ? spec.cornerMouthWidth : spec.middleMouthWidth, R);
+            if (chance < kMinComboChance) continue;
+            for (const double pace : {1.0, 1.5}) {
+                ShotInput s{};
+                s.aimYaw = yawFromTo(cue, ghost);
+                s.cueSpeed = std::clamp(pace * (1.2 + 1.1 * (toGhost.length() + toMeet.length() + toPocket.length())) /
+                                            std::sqrt(cut1 * cut2), 1.5, 0.6 * spec.maxCueSpeed);
+                evaluate(s, p.index, chance);
+            }
         }
     }
 
@@ -565,6 +625,25 @@ bool AIPlayer::choosePlayAfterPushOut(const IRuleset& ruleset, const RulesState&
     RulesState asMe = rules;
     asMe.phase = TurnPhase::Aiming;
     return bestPotOpportunity(ruleset, asMe, table) >= 0.5 || profile_.tactics == 0;
+}
+
+BreakChoice AIPlayer::chooseBreakChoice(const IRuleset& ruleset, const RulesState& rules,
+                                        const TableState& table) const {
+    const bool canPlay = (rules.breakChoices & (uint32_t{1} << static_cast<int>(BreakChoice::Play))) != 0;
+    if (!canPlay) return BreakChoice::Rebreak;
+    // Ball in hand is worth having, and a second weak break in a rack is always played on
+    if (rules.lastFoul.occurred || rules.reracks > 0) return BreakChoice::Play;
+    RulesState asMe = rules;
+    asMe.phase = TurnPhase::Aiming;
+    return bestPotOpportunity(ruleset, asMe, table) >= 0.5 ? BreakChoice::Play : BreakChoice::Rebreak;
+}
+
+double AIPlayer::clearChance(const TableSpec& spec, int balls) const {
+    // A mid-length pot at a medium angle, with a fifth of them lost to poor position
+    // (fits a measured run of 80 scattered positions each: Pro clears 2 / 3 / 5 / 8 balls in
+    // 68 / 46 / 24 / 11%, Medium 34 / 14 / 1 / 1%).
+    const double pot = potChance(profile_.aimSigmaRad, 0.8, 0.8, 0.85, spec.cornerMouthWidth, spec.ballRadius);
+    return std::pow(0.8 * pot, balls);
 }
 
 } // namespace snooker

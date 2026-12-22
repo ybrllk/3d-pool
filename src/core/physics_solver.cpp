@@ -666,6 +666,11 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
 
     // Smooth gravitational pocket drop animation & outer-table bounds check
     updatePocketsAndBounds(state, dt, telemetry);
+    if (telemetry) {
+        for (const auto& b : state.balls)
+            if (b.id != kCueBallId && b.inTable && !b.pocketed && b.pos.z >= s.headStringZ)
+                telemetry->pastHeadStringMask |= uint32_t{1} << b.id;
+    }
 
     // Track touching-ball movement (WPBSA touching ball rule)
     if (telemetry && touchingBallId >= 0 && touchingBallId < kMaxBalls) {
@@ -1246,7 +1251,10 @@ void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
                 if (dx * dx + dz * dz < near * near) overRail = false;
             }
             if (overRail || std::abs(b.pos.x) > halfOuterW || std::abs(b.pos.z) > halfOuterL) {
-                if (telemetry) telemetry->ballOffTable = true;
+                if (telemetry) {
+                    telemetry->ballOffTable = true;
+                    telemetry->offTableMask |= uint32_t{1} << b.id;
+                }
                 b.vel = {0.0, 0.0, 0.0};
                 b.angVel = {0.0, 0.0, 0.0};
                 b.pos.x = std::clamp(b.pos.x, -(s.halfWidth() - R), +(s.halfWidth() - R));

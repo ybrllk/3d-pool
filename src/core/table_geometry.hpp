@@ -101,7 +101,9 @@ public:
 
     // Rack / drill builders
     TableState createHeyballRack(uint64_t seed = 1) const;
-    TableState createNineBallRack(uint64_t seed = 1) const;
+    // 1 at the front, 9 in the middle, the rest shuffled. nineOnSpot is the Chinese tournament rack:
+    // the 9 (not the 1) on the foot spot and the 2 at the back.
+    TableState createNineBallRack(uint64_t seed = 1, bool nineOnSpot = false) const;
     TableState createSnookerRack() const;
     TableState createStandardRack() const;
     TableState createPracticeDrill(PracticeDrill drill) const;

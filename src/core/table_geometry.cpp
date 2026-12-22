@@ -222,12 +222,13 @@ Vec2 TableGeometry::clampToD(const Vec2& pos) const {
 }
 
 bool TableGeometry::isBehindHeadString(const Vec2& pos) const {
-    return pos.z >= spec_.headStringZ - 1e-6 && isValidTablePosition(pos);
+    return pos.z >= spec_.headStringZ - 1e-6 && std::abs(pos.x) <= spec_.halfWidth() - spec_.breakBoxSideGap + 1e-6 &&
+           isValidTablePosition(pos);
 }
 
 Vec2 TableGeometry::clampBehindHeadString(const Vec2& pos) const {
     const double R = spec_.ballRadius;
-    const double maxX = std::max(0.0, spec_.halfWidth() - R - 0.002);
+    const double maxX = std::max(0.0, std::min(spec_.halfWidth() - R - 0.002, spec_.halfWidth() - spec_.breakBoxSideGap));
     const double minZ = spec_.headStringZ;
     const double maxZ = std::max(minZ, spec_.halfLength() - R - 0.002);
 
@@ -574,7 +575,7 @@ TableState TableGeometry::createHeyballRack(uint64_t seed) const {
     return state;
 }
 
-TableState TableGeometry::createNineBallRack(uint64_t seed) const {
+TableState TableGeometry::createNineBallRack(uint64_t seed, bool nineOnSpot) const {
     TableState state{};
     const double R = spec_.ballRadius;
 
@@ -619,11 +620,12 @@ TableState TableGeometry::createNineBallRack(uint64_t seed) const {
     const double spacing = 2.0 * R + 0.0002;
     const double rowDz = 0.5 * kSqrt3 * spacing;
     constexpr std::array<int, 5> rowCounts = {1, 2, 3, 2, 1};
+    const double apexZ = spec_.footSpotZ + (nineOnSpot ? 2.0 * rowDz : 0.0);
     std::array<Vec2, 9> slots{};
     int idx = 0;
     for (int row = 0; row < 5; ++row) {
         const int cnt = rowCounts[row];
-        const double z = spec_.footSpotZ - row * rowDz;
+        const double z = apexZ - row * rowDz;
         const double startX = -0.5 * (cnt - 1) * spacing;
         for (int col = 0; col < cnt; ++col) {
             slots[idx++] = {startX + col * spacing, z};
@@ -633,6 +635,7 @@ TableState TableGeometry::createNineBallRack(uint64_t seed) const {
     uint64_t rng = seed ? seed : 1ULL;
     std::array<int, 7> middle = {2, 3, 4, 5, 6, 7, 8};
     deterministicShuffle(middle, rng);
+    if (nineOnSpot) std::iter_swap(std::find(middle.begin(), middle.end(), 2), middle.end() - 1); // The back slot is last
 
     std::array<int, 9> slotBall{};
     slotBall[0] = 1; // Apex

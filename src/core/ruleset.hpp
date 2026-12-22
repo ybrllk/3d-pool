@@ -60,6 +60,19 @@ struct RulesState {
     // Cleared once the shot is judged.
     int calledPocket = -1;
 
+    // Modes scored in points towards a target (Chinese 9-Ball)
+    std::array<int, 2> carriedPoints = {0, 0}; // Match points before this rack, set by the controller
+    std::array<int, 2> rackPoints = {0, 0};    // Won in this rack so far
+    int targetPoints = 0;                      // Points that win the match, 0 when there is no target
+    std::array<int, 2> rackFouls = {0, 0};     // Over the whole rack, not in a row
+    RackResult rackResult = RackResult::None;
+    bool goldRun = false;         // The breaker is still in the visit that began with a pot on the break
+    bool fullTableVisit = false;  // This visit began after the break with the 1 and the 9 up
+    uint32_t breakChoices = 0;    // BreakDecision: a bit per BreakChoice on offer
+    int breakCrossings = 0;       // Of the 3 the last break needed
+    int reracks = 0;
+    uint64_t rackSeed = 0;
+
     // Snooker (WPBSA engine state)
     FrameState snooker{};
 
@@ -91,6 +104,23 @@ public:
 
     virtual void applyFoulChoice(RulesState&, TableState&, FoulChoice) const {}
     virtual void applyPushOutChoice(RulesState&, TableState&, bool /*playFromHere*/) const {}
+    virtual void applyBreakChoice(RulesState&, TableState&, BreakChoice) const {}
+
+    // --- Match format. The controller asks these instead of knowing any mode. ---
+    // True when a match is first to RulesState::targetPoints; otherwise it is best of N racks.
+    virtual bool scoresPoints() const { return false; }
+    virtual int nextBreaker(int lastBreaker, int /*rackWinner*/) const { return 1 - lastBreaker; }
+    // Ends the rack for `loser`, with whatever it is worth to the other player.
+    virtual void applyConcede(RulesState& rules, const TableState&, int loser) const {
+        rules.frameWinner = 1 - loser;
+        rules.phase = TurnPhase::FrameOver;
+    }
+    // Points for clearing the table from here in this visit; 0 where racks are not scored.
+    virtual int clearancePoints(const RulesState&) const { return 0; }
+    // A ball worth sending in off the ball on, because it wins the rack however early it drops.
+    // -1: the AI does not look for such combinations.
+    virtual int combinationBall(const RulesState&, const TableState&) const { return -1; }
+
     virtual bool canDeclarePushOut(const RulesState&) const { return false; }
 
     // True when the active player must call a pocket before shooting (Heyball: shooting at the 8).

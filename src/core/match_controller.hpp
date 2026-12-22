@@ -30,6 +30,7 @@ struct MatchConfig {
     TableSizeOption tableSize = TableSizeOption::JoyQ8_9ft; // Snooker only
     PocketSize pockets = PocketSize::Pro;
     int bestOfFrames = 3;
+    int targetPoints = 30; // Instead of bestOfFrames, for rule sets that score points
     bool shotClockEnabled = false;
     double shotClockSeconds = 45.0;
     uint64_t rngSeed = 42;
@@ -73,6 +74,7 @@ public:
     int calledPocket() const;
     void applyPushOutChoice(bool playFromHere);
     void applyFoulChoice(FoulChoice choice);
+    void applyBreakChoice(BreakChoice choice);
     void requestShotClockExtension();
 
     // --- Free Practice ---
@@ -113,6 +115,10 @@ public:
     const std::array<int, 2>& framesWon() const { return framesWon_; }
     int framesToWin() const { return config_.bestOfFrames / 2 + 1; }
     int matchWinner() const { return matchWinner_; }
+    // Match points of a player including this rack's; 0 for rule sets that do not score them.
+    int playerPoints(int player) const;
+    // The match score: points or racks won, whichever the match is played to.
+    std::array<int, 2> matchScore() const;
 
 private:
     MatchConfig config_{};
@@ -147,6 +153,9 @@ private:
     int frameNumber_ = 1;
     std::array<int, 2> framesWon_ = {0, 0};
     int matchWinner_ = -1;
+    int frameBreaker_ = 0;                          // Who opens this rack (a re-break does not change it)
+    std::array<int, 2> pointsBefore_ = {0, 0};      // Points and racks won before this rack
+    std::array<int, 2> framesWonBefore_ = {0, 0};
 
     struct PracticeSnapshot {
         TableState table;

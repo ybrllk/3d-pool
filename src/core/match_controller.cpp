@@ -1,6 +1,7 @@
 #include "core/match_controller.hpp"
 
 #include <algorithm>
+#include <initializer_list>
 #include <cmath>
 
 namespace snooker {
@@ -22,13 +23,14 @@ void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) 
 void MatchController::startMatch(const MatchConfig& config) {
     config_ = config;
     config_.bestOfFrames = std::max(1, config_.bestOfFrames | 1); // Odd: 1, 3, 5, 7...
+    config_.targetPoints = std::max(1, config_.targetPoints);
     rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize, config_.pockets), config_.ruleset);
     const uint64_t aiSeed = config_.rngSeed ^ 0xA11CE5EEDULL;
     if (config_.aiPersona) ai_.configure(config_.aiPersona->skill, config_.aiPersona->style, aiSeed);
     else ai_.configure(config_.aiDifficulty, aiSeed);
-    framesWon_ = {0, 0};
+    framesWon_ = framesWonBefore_ = pointsBefore_ = {0, 0};
     frameNumber_ = 1;
-    matchWinner_ = -1;
+    frameBreaker_ = 0;
     beginFrame();
 }
 
@@ -38,12 +40,18 @@ uint64_t MatchController::rackSeed() const {
 
 void MatchController::beginFrame() {
     cancelAIPlan();
+    // A restarted rack takes back what it had won
+    framesWon_ = framesWonBefore_;
+    matchWinner_ = -1;
     rules_ = RulesState{};
     rules_.shotClock.enabled = config_.shotClockEnabled && !isPractice();
     rules_.shotClock.limitSeconds = std::max(1.0, config_.shotClockSeconds);
     rules_.shotClock.remainingSeconds = rules_.shotClock.limitSeconds;
-    const int breaker = isPractice() ? 0 : (frameNumber_ - 1) % 2;
-    ruleset_->startFrame(rules_, table_, breaker, rackSeed(), isPractice());
+    ruleset_->startFrame(rules_, table_, frameBreaker_, rackSeed(), isPractice());
+    if (ruleset_->scoresPoints() && !isPractice()) {
+        rules_.carriedPoints = pointsBefore_;
+        rules_.targetPoints = config_.targetPoints;
+    }
     telemetry_.reset();
     replay_.clear();
     undoStack_.clear();
@@ -59,6 +67,9 @@ void MatchController::beginFrame() {
 void MatchController::startNextFrame() {
     if (matchWinner_ >= 0) return;
     if (!isFrameEndPhase(rules_.phase) && !isPractice()) return;
+    pointsBefore_ = {playerPoints(0), playerPoints(1)};
+    framesWonBefore_ = framesWon_;
+    if (!isPractice() && rules_.frameWinner >= 0) frameBreaker_ = ruleset_->nextBreaker(frameBreaker_, rules_.frameWinner);
     ++frameNumber_;
     beginFrame();
 }
@@ -70,8 +81,7 @@ void MatchController::concedeFrame() {
     cancelAIPlan();
     // Only a human can concede, whoever is at the table
     const int loser = config_.playMode == PlayMode::VsAI ? 1 - kAIPlayer : rules_.activePlayer;
-    rules_.frameWinner = 1 - loser;
-    rules_.phase = TurnPhase::FrameOver;
+    ruleset_->applyConcede(rules_, table_, loser);
     rules_.statusBanner = config_.playerNames[static_cast<std::size_t>(loser)] + " conceded the frame";
     afterRulesChange();
 }
@@ -221,6 +231,10 @@ void MatchController::afterRulesChange() {
                 ruleset_->applyFoulChoice(rules_, table_, FoulChoice::PlayFromHere);
             } else if (rules_.phase == TurnPhase::PushOutDecision) {
                 ruleset_->applyPushOutChoice(rules_, table_, true);
+            } else if (rules_.phase == TurnPhase::BreakDecision) {
+                // Play on where the rules allow it, else break again
+                for (const BreakChoice c : {BreakChoice::MakeBreakerPlay, BreakChoice::Play, BreakChoice::MakeBreakerRebreak})
+                    ruleset_->applyBreakChoice(rules_, table_, c);
             } else {
                 break;
             }
@@ -231,15 +245,30 @@ void MatchController::afterRulesChange() {
 
     if (rules_.phase == TurnPhase::FrameOver && !isPractice() && rules_.frameWinner >= 0) {
         ++framesWon_[rules_.frameWinner];
-        if (framesWon_[rules_.frameWinner] >= framesToWin()) {
-            matchWinner_ = rules_.frameWinner;
-            rules_.phase = TurnPhase::MatchOver;
-            rules_.statusBanner = config_.playerNames[matchWinner_] + " wins the match " +
-                                  std::to_string(framesWon_[0]) + "-" + std::to_string(framesWon_[1]);
-        }
+        if (!ruleset_->scoresPoints() && framesWon_[rules_.frameWinner] >= framesToWin()) matchWinner_ = rules_.frameWinner;
+    }
+    if (rules_.targetPoints > 0 && matchWinner_ < 0) { // Reached by a rack, or in the middle of one by a foul
+        for (int p = 0; p < 2; ++p)
+            if (playerPoints(p) >= rules_.targetPoints) matchWinner_ = p;
+    }
+    if (matchWinner_ >= 0) {
+        rules_.phase = TurnPhase::MatchOver;
+        const auto score = matchScore();
+        rules_.statusBanner = config_.playerNames[static_cast<std::size_t>(matchWinner_)] + " wins the match " +
+                              std::to_string(score[0]) + "-" + std::to_string(score[1]);
     }
     aiTimer_ = 0.0;
     resetShotClock();
+}
+
+int MatchController::playerPoints(int player) const {
+    const auto p = static_cast<std::size_t>(player);
+    return pointsBefore_[p] + rules_.rackPoints[p];
+}
+
+std::array<int, 2> MatchController::matchScore() const {
+    if (!ruleset_->scoresPoints()) return framesWon_;
+    return {playerPoints(0), playerPoints(1)};
 }
 
 // -------------------------------------------------------------------------------------------
@@ -282,6 +311,13 @@ void MatchController::applyPushOutChoice(bool playFromHere) {
 void MatchController::applyFoulChoice(FoulChoice choice) {
     if (rules_.phase != TurnPhase::FoulDecision) return;
     ruleset_->applyFoulChoice(rules_, table_, choice);
+    afterRulesChange();
+    syncRenderToTable();
+}
+
+void MatchController::applyBreakChoice(BreakChoice choice) {
+    if (rules_.phase != TurnPhase::BreakDecision) return;
+    ruleset_->applyBreakChoice(rules_, table_, choice);
     afterRulesChange();
     syncRenderToTable();
 }
@@ -358,6 +394,8 @@ void MatchController::tickAI(double dt) {
         applyFoulChoice(ai_.chooseFoulChoice(*ruleset_, rules_, table_));
     } else if (p == TurnPhase::PushOutDecision) {
         applyPushOutChoice(ai_.choosePlayAfterPushOut(*ruleset_, rules_, table_));
+    } else if (p == TurnPhase::BreakDecision) {
+        applyBreakChoice(ai_.chooseBreakChoice(*ruleset_, rules_, table_));
     } else if (p == TurnPhase::Aiming) {
         // Planning started on a worker thread when the think pause began (see below); if it is
         // still running when the pause ends we wait, so headless runs stay deterministic.
@@ -412,6 +450,7 @@ bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
     if (isFrameEndPhase(rules_.phase)) {
         rules_.phase = TurnPhase::Aiming;
         rules_.frameWinner = -1;
+        rules_.rackResult = RackResult::None;
     }
     ruleset_->onControllerEdit(rules_, table_);
     syncRenderToTable();

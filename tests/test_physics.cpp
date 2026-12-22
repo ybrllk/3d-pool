@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
+#include <utility>
 #include <vector>
 
 using namespace snooker;
@@ -1560,4 +1562,66 @@ TEST_CASE("Played near a rail, a soft centre-ball stop shot does not draw back",
     shot.cueSpeed = 2.0;
     solver.applyCueStrike(s, shot);
     CHECK(s.cueBall().angVel.length() < 1e-9);
+}
+
+TEST_CASE("A shot reports which balls got past the head string", "[physics][telemetry]") {
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const PhysicsSolver solver(geom);
+    const double R = geom.spec().ballRadius, line = geom.spec().headStringZ;
+    // One ball rolls up the table from `start` at `speed`; the cue ball rests out of the way
+    const auto roll = [&](double start, double speed) {
+        TableState t = emptyTableWithCue(geom, {-0.4, line + 0.3}); // Behind the line: the cue ball never counts
+        BallState& b = t.balls[3];
+        b.id = 3;
+        b.inTable = true;
+        b.pocketed = false;
+        b.pos = {0.1, R, start};
+        b.vel = {0.0, 0.0, speed};
+        ShotTelemetry tel{};
+        for (int i = 0; i < 240 * 20 && solver.stepFixed(t, &tel); ++i) {}
+        return std::pair{tel.pastHeadStringMask, t.balls[3].pos.z};
+    };
+    const auto [stopped, z1] = roll(0.0, 0.35);
+    REQUIRE(z1 < line);
+    CHECK(stopped == 0u);
+    const auto [back, z2] = roll(0.0, 3.0); // Over the line, off the head cushion and back down
+    REQUIRE(z2 < line);
+    CHECK(back == (1u << 3));
+    ShotTelemetry tel{};
+    tel.pastHeadStringMask = tel.offTableMask = 5;
+    tel.reset();
+    CHECK(tel.pastHeadStringMask == 0u);
+    CHECK(tel.offTableMask == 0u);
+}
+
+TEST_CASE("The break box keeps the cue ball away from the side cushions", "[physics][geometry]") {
+    TableSpec s = TableSpec::joyQ8NineBall();
+    REQUIRE(TableGeometry(s).isBehindHeadString({0.4, 0.8})); // No box by default
+    s.breakBoxSideGap = 0.42;
+    const TableGeometry geom(s);
+    CHECK(geom.isBehindHeadString({0.21, 0.8}));
+    CHECK(geom.isBehindHeadString({-0.21, 0.8}));
+    CHECK_FALSE(geom.isBehindHeadString({0.215, 0.8}));
+    CHECK_FALSE(geom.isBehindHeadString({0.0, 0.6}));
+    for (const Vec2 p : {Vec2{0.6, 1.2}, Vec2{-0.6, 0.0}, Vec2{0.3, 0.9}}) CHECK(geom.isBehindHeadString(geom.clampBehindHeadString(p)));
+    CHECK(geom.isBehindHeadString(geom.findValidCueBallSpot(true, false, geom.createNineBallRack(1, true))));
+}
+
+TEST_CASE("The Chinese 9-ball rack has the 9 on the spot and the 2 at the back", "[physics][geometry]") {
+    const TableGeometry geom(TableSpec::joyQ8NineBall());
+    const double R = geom.spec().ballRadius;
+    std::set<double> threeAt;
+    for (uint64_t seed = 1; seed <= 30; ++seed) {
+        const TableState t = geom.createNineBallRack(seed, true);
+        CHECK(t.balls[9].pos.x == Approx(0.0).margin(1e-12));
+        CHECK(t.balls[9].pos.z == Approx(geom.spec().footSpotZ));
+        for (int a = 1; a <= 9; ++a) {
+            if (a != 1) CHECK(t.balls[a].pos.z < t.balls[1].pos.z);
+            if (a != 2) CHECK(t.balls[a].pos.z > t.balls[2].pos.z);
+            for (int b = a + 1; b <= 9; ++b) CHECK((t.balls[a].pos - t.balls[b].pos).length() >= 2.0 * R);
+        }
+        threeAt.insert(t.balls[3].pos.z * 10.0 + t.balls[3].pos.x);
+        CHECK(geom.createNineBallRack(seed).balls[1].pos.z == Approx(geom.spec().footSpotZ)); // American: the 1 is on it
+    }
+    CHECK(threeAt.size() > 3);
 }

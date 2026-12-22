@@ -259,6 +259,9 @@ struct TableSpec {
     // Pool markings (head string & foot spot, +Z = head, -Z = foot)
     double headStringZ = +0.635; // 635 mm from head cushion (+1.270)
     double footSpotZ = -0.635;   // 635 mm from foot cushion (-1.270)
+    // Break box: how far the cue ball must stay from both side cushions when placed behind the head
+    // string. 0 = anywhere behind it.
+    double breakBoxSideGap = 0.0;
 
     // Baulk & D markings (proportionally scaled on JOY Q8; exact WPBSA on 12ft)
     double baulkFromCushion = 0.525; // Baulk line at +0.745 m on JOY Q8
@@ -432,6 +435,8 @@ struct ShotTelemetry {
     int firstHitBallId = -1;
     std::vector<int> pocketedBallIds;
     uint32_t objectBallsHitRailMask = 0;      // Bit (1u << ballId) for object balls contacting rail/jaw
+    uint32_t pastHeadStringMask = 0;          // Bit per object ball that was at least half over the head string
+    uint32_t offTableMask = 0;                // Bit per ball that left the table
     bool cushionHitAfterFirstContact = false; // True if any ball hits rail/jaw after firstHitBallId != -1
     bool cueBallPocketed = false;
     bool touchingBallMoved = false;
@@ -445,6 +450,8 @@ struct ShotTelemetry {
         pocketedBallIds.clear();
         firstHitBallId = -1;
         objectBallsHitRailMask = 0;
+        pastHeadStringMask = 0;
+        offTableMask = 0;
         cushionHitAfterFirstContact = false;
         cueBallPocketed = false;
         touchingBallMoved = false;
