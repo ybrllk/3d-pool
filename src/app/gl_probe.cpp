@@ -40,9 +40,14 @@ std::string probeOpenGL33() {
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_FALSE);
     std::string error;
     GLFWwindow* window = glfwCreateWindow(64, 64, brand::kName, nullptr, nullptr);
-    if (window) glfwDestroyWindow(window);
-    else error = lastGlfwError();
-    glfwTerminate();
+    if (window) {
+        // GLFW stays initialised for raylib: closing the last connection to the display here can
+        // make a display server reset, and InitWindow would then crash on a dead display.
+        glfwDestroyWindow(window);
+    } else {
+        error = lastGlfwError();
+        glfwTerminate();
+    }
     return error;
 }
 

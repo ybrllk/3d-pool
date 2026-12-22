@@ -651,6 +651,37 @@ def check_missing_graphics(binary: Path, timeout: float) -> None:
     print("[run_e2e] PASS: no graphics available -> clear message, exit 2")
 
 
+def check_display_closing_with_last_window(binary: Path, timeout: float) -> None:
+    """Start-up opens a hidden test window before the real one. A display that shuts down with its
+    last window must survive that, so the game has to stay connected in between."""
+    if shutil.which("Xvfb") is None:
+        raise ValidationError("Xvfb not found on PATH (pass --no-xvfb if DISPLAY is already active)")
+    server = subprocess.Popen(
+        ["Xvfb", "-displayfd", "1", "-screen", "0", "640x480x24", "-terminate"],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    )
+    try:
+        assert server.stdout is not None
+        number = server.stdout.readline().strip()
+        if not number:
+            raise ValidationError("Xvfb did not start for the closing-display check")
+        env = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
+        env["DISPLAY"] = f":{number}"
+        with tempfile.TemporaryDirectory(prefix="3dpool_e2e_start_") as tmp:
+            shot = Path(tmp) / "start.png"
+            proc = subprocess.run(
+                [str(binary), "--no-audio", "--nomenu", "--quality", "low", "--width", "640", "--height", "480",
+                 "--screenshot", str(shot)],
+                env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=timeout,
+            )
+            if proc.returncode != 0 or not shot.is_file():
+                raise ValidationError(f"Start-up on a display that closes with its last window: exit {proc.returncode}\n{proc.stdout}")
+    finally:
+        server.terminate()
+        server.wait()
+    print("[run_e2e] PASS start-up keeps its display connection")
+
+
 def capture_previews(
     binary: Path,
     out_dir: Path,
@@ -990,6 +1021,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if not args.skip_e2e_suite:
             check_missing_graphics(binary.resolve(), args.timeout)
+            if use_xvfb:
+                check_display_closing_with_last_window(binary.resolve(), args.timeout)
             if args.telemetry_dir is not None:
                 tel_dir = args.telemetry_dir
             else:
