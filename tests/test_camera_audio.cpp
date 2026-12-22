@@ -348,6 +348,10 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
         CHECK(hud.top * sz.h >= ui::scoreBarLayout(sz.w, s, 2, true).bottom + ui::ScoreBarLayout::kInfoHeight * s);
         CHECK(hud.right * sz.w >= (ui::kGaugeSize + ui::kGaugeEdge) * s);
         CHECK(hud.bottom * sz.h >= 73.0f * s); // The control hint
+        // A prompt stays above the table too: "Ball in hand" is up until the ball is placed
+        const ui::ScoreBarLayout bar = ui::scoreBarLayout(sz.w, s, 2, true);
+        CHECK(ui::promptTop(bar, s, true) + ui::ScoreBarLayout::kPromptHeight * s <= hud.top * sz.h);
+        CHECK(ui::promptTop(bar, s, false) >= bar.bottom + ui::ScoreBarLayout::kInfoHeight * s);
         for (const Table t : {Table{1.41, 0.77}, Table{3.909 * 0.5, 2.118 * 0.5}}) { // 9-ft, 12-ft
             CameraContext c = ctxAt();
             c.aspect = static_cast<double>(sz.w) / sz.h;

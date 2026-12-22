@@ -115,6 +115,10 @@ HudInsets hudInsets(float displayW, float displayH) {
     return {side / displayW, top / displayH, right / displayW, bottom / displayH};
 }
 
+float promptTop(const ScoreBarLayout& bar, float scale, bool overhead) {
+    return overhead ? bar.bottom : bar.bottom + (ScoreBarLayout::kInfoHeight + 16.0f) * scale;
+}
+
 float trayBallDiameter(int balls, float scale) { return (balls <= 4 ? 36.0f : 29.0f) * scale; }
 
 int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon) {

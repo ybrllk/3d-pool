@@ -841,6 +841,7 @@ ui::HudModel GameApp::buildHud() const {
     m.elevationDeg = stroke_.effectiveElevationDeg();
     m.minElevationDeg = stroke_.minAutoElevationDeg();
     m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : "Showcase";
+    m.overhead = showcase_.empty() && cam_.mode() == input::CameraMode::TopDown;
     m.assist = settings_.aimAssist;
     m.aiThinking = mc_.isAITurn() && mc_.phase() != TurnPhase::Simulating;
     m.aiProgress = mc_.aiThinkProgress();

@@ -35,6 +35,7 @@ struct ScoreBarLayout {
     float discR = 0.0f;    // 0 when there is no disc
     float bottom = 0.0f;   // Where the info line starts
     static constexpr float kInfoText = 20.0f, kInfoHeight = 38.0f; // The info line, unscaled
+    static constexpr float kPromptText = 24.0f, kPromptHeight = 45.6f; // The prompt under it
 };
 ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool disc);
 
@@ -48,6 +49,10 @@ struct HudInsets {
     double left = 0.0, top = 0.0, right = 0.0, bottom = 0.0;
 };
 HudInsets hudInsets(float displayW, float displayH);
+
+// Where the prompt ("Ball in hand ...") starts. Normally that is under the info line; in the
+// overhead view it takes the info line's place, or it would sit on the top middle pocket.
+float promptTop(const ScoreBarLayout& bar, float scale, bool overhead);
 
 // Size of a player's remaining-ball tray: seven balls must leave room for the name.
 float trayBallDiameter(int balls, float scale);

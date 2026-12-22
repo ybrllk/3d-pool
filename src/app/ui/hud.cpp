@@ -66,7 +66,7 @@ bool Hud::spinDial(const char* id, double& tipX, double& tipY, float R, bool int
     return edited;
 }
 
-float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s) {
+float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, bool hideFacts) {
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     const bool snooker = m.mode == GameRulesetType::Snooker;
@@ -160,6 +160,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s) {
     }
 
     // One line of facts under the bar
+    if (hideFacts) return promptTop(L, s, true);
     const float size = ScoreBarLayout::kInfoText * s, gap = 8.0f * s, h = ScoreBarLayout::kInfoHeight * s;
     struct Fact {
         std::string text;
@@ -177,7 +178,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s) {
     const float y = L.bottom + h * 0.5f;
     for (const auto& f : facts) x += chip(dl, gui.body(), size, ImVec2(x, y), 0.0f, f.bg, f.fg, f.text.c_str()) + gap;
     if (!m.tableTray.empty()) drawTray(dl, gui.bold(), m.tableTray, ImVec2(x, y), td, s); // 9-Ball: what is left, in order
-    return L.bottom + h + 16.0f * s;
+    return promptTop(L, s, false);
 }
 
 void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s) {
@@ -295,7 +296,9 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
                                      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
                                      ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
-    float top = scoreBar(m, gui, s);
+    const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
+    const bool prompting = m.replayPlaying || m.aiThinking || m.placingCueBall || banner;
+    float top = scoreBar(m, gui, s, m.overhead && prompting);
     if (m.perf.show) perfPanel(m.perf, s);
 
     // ---- Top right: the menu button, and under it buttons that only exist right now ----
@@ -352,7 +355,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
 
     // ---- Under the score bar: one prompt at a time, then messages ----
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
-    const float ps = 24.0f * s, ph = ps * 1.9f;
+    const float ps = ScoreBarLayout::kPromptText * s, ph = ScoreBarLayout::kPromptHeight * s;
     const auto prompt = [&](const char* str, ImU32 back, ImU32 fore, float alpha) {
         chip(bg, gui.body(), ps, ImVec2(disp.x * 0.5f, top + ph * 0.5f), 0.5f, withAlpha(back, alpha), withAlpha(fore, alpha), str);
         top += ph + 8.0f * s;
@@ -398,7 +401,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
             prompt("Ball in hand: move the mouse or arrows (Shift: fine), click to place", kGreen, kWhite, 1.0f);
         else
             prompt("Ball in hand: that spot is not allowed", kRed, kWhite, 1.0f);
-    } else if (!m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating) {
+    } else if (banner) {
         prompt(m.banner.c_str(), kInk, kWhite, m.bannerAlpha);
     }
     if (m.strokeArmed) {

@@ -70,6 +70,7 @@ struct HudModel {
     double elevationDeg = 0.0;
     double minElevationDeg = 0.0;
     const char* cameraName = "";
+    bool overhead = false;       // Top-Down view: the whole table is framed under the score bar
     bool cursorLocked = false;   // Mouse-look aiming: hint that Alt frees the cursor
     app::AimAssistMode assist = app::AimAssistMode::Full;
 
@@ -117,7 +118,8 @@ public:
 private:
     // Top centre: a pill per player, the clock or ball on between them, the match line below.
     // Returns where the space below it starts.
-    float scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s);
+    // hideFacts leaves the line under the bar to a prompt. Returns where that prompt starts.
+    float scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, bool hideFacts);
     // Bottom right: the cue ball (spin) inside a ring that fills with power.
     void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
     void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s);
