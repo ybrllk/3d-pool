@@ -16,6 +16,17 @@ int firstContact(const TableState& table, double ballRadius, Vec2 dir);
 // when pink and blue cover the pack). Returns a point on that line at the rack spot's distance.
 std::optional<Vec2> openingAimPoint(const TableState& table, double ballRadius, Vec2 rackSpot, bool redsOnly);
 
+// The cue as drawn: straight, with this length and radius along it.
+inline constexpr double kDrawnCueLength = 1.47;
+inline constexpr double drawnCueRadius(double fromTip) { return 0.0065 + 0.0080 * fromTip / kDrawnCueLength; }
+// Tip-to-ball height at the contact point, above the slate.
+double drawnTipHeight(double ballRadius, double tipOffsetY, double elevationDeg);
+
+// How steeply to draw the cue: at least `playedDeg` (the shot's own elevation), and enough to pass
+// over the rails behind the cue ball instead of through them. For the eye only; the shot is
+// unchanged. Stops at 32 degrees, where a ball frozen to a cushion would ask for more.
+double drawnCueElevationDeg(const TableSpec& spec, Vec2 cueBall, double aimYaw, double tipOffsetY, double playedDeg);
+
 // --- Called pocket (Heyball 8-ball) ------------------------------------------------------------
 
 // Pocket the object ball heads for from `from` along `dir` (unit, x/z): the pocket ahead of it

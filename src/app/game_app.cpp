@@ -281,6 +281,12 @@ void GameApp::aimAtRack() {
     stroke_.setAimTowards({cue.x, cue.z}, target);
 }
 
+double GameApp::drawnCueElevation() const {
+    const Vec3& cue = displayTable().cueBall().pos;
+    return input::drawnCueElevationDeg(mc_.geometry().spec(), {cue.x, cue.z}, stroke_.aimYaw(), stroke_.tipOffsetY(),
+                                       stroke_.effectiveElevationDeg());
+}
+
 input::CameraContext GameApp::cameraContext() const {
     input::CameraContext c{};
     const TableState& t = displayTable();
@@ -288,7 +294,7 @@ input::CameraContext GameApp::cameraContext() const {
     const auto& cue = t.cueBall();
     c.cueBall = isOnTable(cue) ? cue.pos : Vec3{0.0, s.ballRadius, s.headStringZ};
     c.aimYaw = stroke_.aimYaw();
-    c.elevationDeg = stroke_.effectiveElevationDeg();
+    c.elevationDeg = drawnCueElevation();
     c.simulating = mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying();
     double wsum = 0.0;
     Vec3 focus{};
@@ -1084,7 +1090,7 @@ void GameApp::renderScene() {
     const bool aiming = humanCanShoot() && dragBall_ < 0;
     f.showCue = aiming;
     f.cue.aimYaw = stroke_.aimYaw();
-    f.cue.elevationDeg = std::max(stroke_.effectiveElevationDeg(), 1.5);
+    f.cue.elevationDeg = drawnCueElevation();
     f.cue.tipOffsetX = stroke_.tipOffsetX();
     f.cue.tipOffsetY = stroke_.tipOffsetY();
     f.cue.pullBack = 0.012 + stroke_.pullBack() * 0.8;

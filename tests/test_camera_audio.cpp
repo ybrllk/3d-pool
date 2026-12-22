@@ -20,6 +20,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/window_policy.hpp"
+#include "core/ruleset.hpp"
 #include "core/table_geometry.hpp"
 
 #include <cmath>
@@ -1477,6 +1478,51 @@ TEST_CASE("Perf stats average a rolling window and name the bottleneck", "[perf]
 TEST_CASE("VSync uses adaptive swap when the driver supports tearing", "[perf]") {
     CHECK(snooker::app::vsyncSwapInterval(true) == -1);
     CHECK(snooker::app::vsyncSwapInterval(false) == 1);
+}
+
+TEST_CASE("The drawn cue passes over the rails, never through them", "[aim][cue]") {
+    using namespace snooker::input;
+    constexpr double kPi = 3.14159265358979323846;
+    for (const auto mode : {GameRulesetType::Heyball, GameRulesetType::Snooker}) {
+        for (const auto size : {TableSizeOption::JoyQ8_9ft, TableSizeOption::WPBSA_12ft}) {
+            const TableSpec spec = tableSpecFor(mode, size, PocketSize::Standard);
+            const double hw = spec.halfWidth(), hl = spec.halfLength();
+            int raised = 0, checked = 0;
+            for (double x = -0.95; x <= 0.96; x += 0.19) {
+                for (double z = -0.95; z <= 0.96; z += 0.19) {
+                    for (int a = 0; a < 24; ++a) {
+                        for (const double oy : {-0.5, 0.0, 0.5}) {
+                            const Vec2 ball{x * (hw - 0.05), z * (hl - 0.05)};
+                            const double yaw = a * kPi / 12.0 + 0.01, played = a % 3 == 0 ? 4.0 : 0.0;
+                            const double deg = drawnCueElevationDeg(spec, ball, yaw, oy, played);
+                            CHECK(deg >= played);
+                            CHECK(deg <= 32.0);
+                            ++checked;
+                            if (deg > 1.5) ++raised;
+                            if (deg > 31.9) continue; // As steep as it goes: the ball is all but frozen
+                            // Walk along the cue: over the wood and cushions its underside stays clear
+                            const double e = deg * kPi / 180.0;
+                            for (double s = 0.0; s <= kDrawnCueLength; s += 0.01) {
+                                const double flat = s * std::cos(e);
+                                const double px = ball.x - std::sin(yaw) * flat, pz = ball.z + std::cos(yaw) * flat;
+                                if (std::abs(px) <= hw && std::abs(pz) <= hl) continue;
+                                const double under = drawnTipHeight(spec.ballRadius, oy, deg) + s * std::sin(e) - drawnCueRadius(s) / std::cos(e);
+                                if (under < spec.railTopY) {
+                                    CAPTURE(ball.x, ball.z, yaw, oy, deg, s, under);
+                                    FAIL("the cue is inside the rail");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            CHECK(raised > checked / 4);
+        }
+    }
+    // In the middle of a big table, pointing down its length, nothing is in the way
+    const TableSpec big = tableSpecFor(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft, PocketSize::Standard);
+    CHECK(drawnCueElevationDeg(big, {0.0, 0.0}, 0.0, 0.0, 0.0) == Approx(1.5));
+    CHECK(drawnCueElevationDeg(big, {0.0, 0.0}, 0.0, 0.0, 45.0) == Approx(45.0)); // A jump shot is drawn as played
 }
 
 TEST_CASE("Esc has exactly one owner each press", "[esc]") {

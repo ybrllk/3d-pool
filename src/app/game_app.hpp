@@ -81,6 +81,7 @@ private:
     Camera3D raylibCamera() const;
     std::optional<Vec2> mouseOnSlate() const;
     input::CameraContext cameraContext() const;
+    double drawnCueElevation() const;
     const TableState& displayTable() const;
     bool humanCanShoot() const;
     bool humanPlacing() const;

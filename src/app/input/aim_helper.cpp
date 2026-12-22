@@ -108,6 +108,30 @@ std::string pocketNameFacing(const TableGeometry& geom, int pocket, Vec2 far) {
     return std::string(along > 0.0 ? "Far-" : "Near-") + (across < 0.0 ? "left" : "right") + " corner";
 }
 
+double drawnTipHeight(double ballRadius, double tipOffsetY, double elevationDeg) {
+    const double e = elevationDeg * (3.14159265358979323846 / 180.0), oy = std::clamp(tipOffsetY, -0.8, 0.8);
+    return ballRadius * (1.0 + oy * std::cos(e) + std::sqrt(1.0 - oy * oy) * std::sin(e));
+}
+
+double drawnCueElevationDeg(const TableSpec& spec, Vec2 cueBall, double aimYaw, double tipOffsetY, double playedDeg) {
+    constexpr double kDeg = 3.14159265358979323846 / 180.0, kGap = 0.003, kLevel = 1.5, kSteepest = 32.0;
+    double deg = std::max(playedDeg, kLevel);
+    // Distance back along the cue's shadow to where the rail starts. Its top is level from there
+    // out, so a cue that clears the start clears all of it.
+    const Vec2 back{-std::sin(aimYaw), std::cos(aimYaw)};
+    const auto toRail = [](double pos, double dir, double half) {
+        return std::abs(dir) < 1e-9 ? 1e9 : ((dir > 0.0 ? half : -half) - pos) / dir;
+    };
+    const double run = std::max(0.02, std::min(toRail(cueBall.x, back.x, spec.halfWidth()), toRail(cueBall.z, back.z, spec.halfLength())));
+    if (run >= kDrawnCueLength) return deg;
+    for (; deg < kSteepest; deg += 0.05) {
+        const double e = deg * kDeg;
+        const double axis = drawnTipHeight(spec.ballRadius, tipOffsetY, deg) + run * std::tan(e);
+        if (axis - drawnCueRadius(std::min(kDrawnCueLength, run / std::cos(e))) / std::cos(e) >= spec.railTopY + kGap) break;
+    }
+    return std::max(playedDeg, std::min(deg, kSteepest));
+}
+
 int cyclePocket(int pocket, int step) {
     // Clockwise from above: top-left, top-right, right side, bottom-right, bottom-left, left side.
     static constexpr int kRing[6] = {0, 1, 3, 5, 4, 2};
