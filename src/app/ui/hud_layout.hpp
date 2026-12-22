@@ -89,6 +89,8 @@ std::string groupAssignedText(const std::string& name, bool solids);
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.
 std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad = {});
+// The cue's angle beside the power, or "" when it is level or nobody here has a shot to play.
+std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg);
 // Ball in hand: what moves the cue ball and what puts it down.
 std::string placeHint(const Pad& pad = {});
 

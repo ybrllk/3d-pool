@@ -4,6 +4,7 @@
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 
+#include <cstdio>
 #include <algorithm>
 
 namespace snooker::ui {
@@ -56,6 +57,18 @@ std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad) {
     if (cursorLocked) s += std::string("  ·  ") + tr("Alt: cursor");
     s += std::string("  ·  ") + tr("H: controls");
     return s;
+}
+
+std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg) {
+    const bool overRail = minElevationDeg > 0.5;
+    if (!canShoot || (elevationDeg < 0.5 && !overRail)) return {};
+    const auto degrees = [](double v) {
+        char b[16];
+        std::snprintf(b, sizeof(b), "%.1f", v);
+        return std::string(b);
+    };
+    return overRail ? trf("Cue raised {0}° (min {1}°)", {degrees(elevationDeg), degrees(minElevationDeg)})
+                    : trf("Cue raised {0}°", {degrees(elevationDeg)});
 }
 
 std::string placeHint(const Pad& pad) {

@@ -1239,6 +1239,13 @@ TEST_CASE("Match HUD: match line, frame pips and the stroke hint", "[ui]") {
     CHECK(strokeHint(false, true) == "Hold the left button, pull back, release  ·  Alt: cursor  ·  H: controls");
     CHECK(strokeHint(true, false) == "Hold the left button, pull back, push through  ·  H: controls");
 
+    // The cue's angle, only while there is a shot to play: not over rolling balls or on the opponent's turn
+    CHECK(cueRaisedText(true, 5.4, 5.4) == "Cue raised 5.4° (min 5.4°)");
+    CHECK(cueRaisedText(true, 30.0, 0.0) == "Cue raised 30.0°");
+    CHECK(cueRaisedText(true, 0.2, 0.0).empty());
+    CHECK(cueRaisedText(false, 5.4, 5.4).empty());
+    CHECK(cueRaisedText(false, 30.0, 0.0).empty());
+
     CHECK(powerBand(0.30) == 0);
     CHECK(powerBand(0.60) == 1);
     CHECK(powerBand(0.90) == 2);

@@ -235,10 +235,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         const float pw = 116.0f * s, ph = 60.0f * s;
         dl->AddRectFilled(ImVec2(pr.x - pw, pr.y - ph * 0.5f), ImVec2(pr.x, pr.y + ph * 0.5f), kInk, ph * 0.5f);
         theme::text(dl, gui.display(44.0f * s), 44.0f * s, ImVec2(pr.x - pw * 0.5f, pr.y), 0.5f, kWhite, line);
-        const std::string raised = m.minElevationDeg > 0.5
-                                       ? trf("Cue raised {0}° (min {1}°)", {fixed(m.elevationDeg, 1), fixed(m.minElevationDeg, 1)})
-                                       : trf("Cue raised {0}°", {fixed(m.elevationDeg, 1)});
-        if (m.elevationDeg >= 0.5 || m.minElevationDeg > 0.5)
+        const std::string raised = cueRaisedText(m.canShoot, m.elevationDeg, m.minElevationDeg);
+        if (!raised.empty())
             chip(dl, gui.body(), 19.0f * s, ImVec2(wp.x - pw + 44.0f * s, pr.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, raised.c_str());
         dl->PopClipRect();
     }
