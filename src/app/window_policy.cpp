@@ -32,4 +32,24 @@ WindowActions WindowPolicy::update(const WindowEvents& ev, bool fullscreen) {
     return a;
 }
 
+Activity activityOf(bool focused, bool homeScreen, bool paused, double idleSeconds) {
+    if (!focused) return Activity::Background;
+    if (homeScreen) return Activity::Menu; // Its camera keeps moving, so it never rests
+    if (paused) return idleSeconds >= kRestAfterSeconds ? Activity::Resting : Activity::Menu;
+    return Activity::Playing;
+}
+
+int frameRateLimit(FpsCapMode cap, Activity activity, int refreshHz) {
+    int chosen = 0; // The player's own cap
+    if (cap == FpsCapMode::Cap60) chosen = 60;
+    else if (cap == FpsCapMode::Cap120) chosen = 120;
+    else if (cap == FpsCapMode::Cap144) chosen = 144;
+    if (activity == Activity::Playing) return chosen;
+
+    const int saving = activity == Activity::Menu ? 60 : 30;
+    // A limit close to the refresh rate would fight VSync and make frames uneven
+    if (cap == FpsCapMode::VSync && refreshHz > 0 && saving * 5 >= refreshHz * 4) return 0;
+    return chosen > 0 && chosen < saving ? chosen : saving;
+}
+
 } // namespace snooker::app

@@ -25,18 +25,27 @@ void WindowManager::applyFpsCap(FpsCapMode m) {
     switch (m) {
         case FpsCapMode::VSync:
             SetWindowState(FLAG_VSYNC_HINT);
-            SetTargetFPS(0);
             // Adaptive VSync: a frame that misses the refresh tears a little instead of the
             // rate halving (60 -> 30 FPS on a 60 Hz laptop panel).
             adaptiveVsync_ = glfwExtensionSupported("WGL_EXT_swap_control_tear") ||
                              glfwExtensionSupported("GLX_EXT_swap_control_tear");
             glfwSwapInterval(vsyncSwapInterval(adaptiveVsync_));
             break;
-        case FpsCapMode::Cap60: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(60); break;
-        case FpsCapMode::Cap120: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(120); break;
-        case FpsCapMode::Cap144: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(144); break;
-        case FpsCapMode::Uncapped: ClearWindowState(FLAG_VSYNC_HINT); SetTargetFPS(0); break;
+        case FpsCapMode::Cap60:
+        case FpsCapMode::Cap120:
+        case FpsCapMode::Cap144:
+        case FpsCapMode::Uncapped: ClearWindowState(FLAG_VSYNC_HINT); break;
     }
+    fpsLimit_ = -1;
+    pace(activity_);
+}
+
+void WindowManager::pace(Activity activity) {
+    activity_ = activity;
+    const int fps = frameRateLimit(limit_, activity, GetMonitorRefreshRate(GetCurrentMonitor()));
+    if (fps == fpsLimit_) return;
+    fpsLimit_ = fps;
+    SetTargetFPS(fps);
 }
 
 void WindowManager::toggle() {

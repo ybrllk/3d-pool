@@ -64,6 +64,7 @@ private:
     void drawUi();
     void renderScene();
     void syncViewport();
+    void paceFrames(double dt); // Fewer frames while nobody is playing
     bool overlayOpen() const;
     void updateCursorLock(bool deterministic);
 
@@ -144,6 +145,7 @@ private:
     bool scriptedInput_ = false;     // E2E drives the stroke controller directly
     std::string captureNow_;         // Screenshot path to grab before the buffer swap
     bool prevTableOpen_ = true;
+    double idleSeconds_ = 0.0; // Since the last mouse input
     int framesRun_ = 0;
     input::CursorPolicy cursor_;
     Vector2 cursorRestore_{0.0f, 0.0f};

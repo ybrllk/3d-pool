@@ -116,6 +116,7 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/mesh_builder.cpp
         src/app/renderer/procedural_textures.cpp
         src/app/renderer/post_process.cpp
+        src/app/renderer/scene_target.cpp
         src/app/renderer/table_mesh.cpp
         src/app/renderer/ball_renderer.cpp
         src/app/renderer/cue_renderer.cpp

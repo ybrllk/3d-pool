@@ -95,7 +95,6 @@ GameApp::~GameApp() { shutdown(); }
 bool GameApp::initWindowAndRenderer() {
     const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
     unsigned flags = FLAG_WINDOW_RESIZABLE;
-    if (settings_.quality != GraphicsQuality::Low) flags |= FLAG_MSAA_4X_HINT;
     if (!automated && settings_.fpsCap == FpsCapMode::VSync) flags |= FLAG_VSYNC_HINT;
     SetConfigFlags(flags);
     SetTraceLogLevel(LOG_WARNING);
@@ -1063,6 +1062,7 @@ public:
         frames(8);
         checkViewport("startup");
         modes();
+        qualities();
         cameras();
         shot();
         fullscreen();
@@ -1142,6 +1142,25 @@ private:
         frames(8);
         check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
         check(mode_, app_.scene_.shaderCompiles() == 1, "changing mode or table keeps the compiled shader (no freeze)");
+    }
+
+    // Every quality step takes effect at once, without a restart
+    void qualities() {
+        const GraphicsQuality before = app_.settings_.quality;
+        for (const GraphicsQuality q : {GraphicsQuality::Low, GraphicsQuality::High, GraphicsQuality::Low, before}) {
+            app_.settings_.quality = q;
+            app_.applyQuality();
+            frames(3);
+            const QualityPreset p = presetFor(q);
+            const auto& t = app_.scene_.target();
+            const std::string name = qualityName(q);
+            check(mode_, app_.sceneReady_, name + ": renderer ready");
+            if (app_.scene_.hdrActive()) continue; // Ultra draws into its own HDR target
+            const SceneSize want = sceneSize(p, GetRenderWidth(), GetRenderHeight());
+            check(mode_, t.ready() && t.width() == want.width && t.height() == want.height, name + ": 3D scene size");
+            check(mode_, (t.samples() > 0) == (p.samples > 0), name + ": edge smoothing");
+        }
+        check(mode_, app_.scene_.shaderCompiles() == 1, "changing quality keeps the compiled shader");
     }
 
     static bool finite(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
@@ -1344,6 +1363,15 @@ private:
 };
 
 // ============================================================================ run
+void GameApp::paceFrames(double dt) {
+    const Vector2 mouse = GetMouseDelta();
+    const bool input = mouse.x != 0.0f || mouse.y != 0.0f || GetMouseWheelMove() != 0.0f ||
+                       IsMouseButtonDown(MOUSE_BUTTON_LEFT) || IsMouseButtonDown(MOUSE_BUTTON_RIGHT) ||
+                       ImGui::IsAnyItemActive();
+    idleSeconds_ = input ? 0.0 : idleSeconds_ + dt;
+    window_.pace(activityOf(IsWindowFocused(), screen_ == Screen::Start, paused_, idleSeconds_));
+}
+
 int GameApp::run() {
     if (!initWindowAndRenderer()) {
         shutdown();
@@ -1360,6 +1388,7 @@ int GameApp::run() {
     while (!WindowShouldClose() && !quit_) {
         const double dt = deterministic ? 1.0 / 60.0 : std::clamp(static_cast<double>(GetFrameTime()), 0.0, 0.1);
         if (deterministic && frames == 7) captureNow_ = opts_.screenshot;
+        if (!deterministic) paceFrames(dt);
         frame(dt, deterministic);
         if (deterministic && ++frames >= 8) break;
     }

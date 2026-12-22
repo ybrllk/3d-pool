@@ -35,6 +35,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   - Top right: the menu button, plus Undo / Retry / Push-out / +30 s only when they apply.
   - Rule banners show for 3 s and fade. The control hint fades after your first three shots.
   - Toasts, foul / push-out / frame-over decisions, and instant replay at 0.5× / 1×.
+- **Light on old PCs:** Low draws the 3D scene at 75% size without edge smoothing and keeps the
+  text sharp; quality changes apply at once. The frame rate drops in menus and in the background.
 - **Cameras:** `1` Cue Aim, `2` Free Orbit, `3` Top-Down, `4` Shot Follow. Mode changes are smooth.
   - After the strike, Cue Aim rises over the whole table, facing down the shot line, and glides back to aiming once the balls stop.
   - Each ball leaves a fading trail on the cloth.

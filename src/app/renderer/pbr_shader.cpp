@@ -123,7 +123,14 @@ vec3 envBRDFApprox(vec3 f0, float rough, float NoV) {
 }
 
 // ---------------------------------------------------------------- Canopy area light
-// Exact Lambert irradiance factor of the rectangular canopy (polygon form factor * pi).
+// One edge of the form factor: cross(a, b) * angle / sin(angle) / (2 pi). The rational fit is
+// within 2e-6 of acos() and much cheaper on integrated graphics.
+vec3 edgeIntegral(vec3 a, vec3 b) {
+    float x = dot(a, b), y = abs(x);
+    float v = (0.8543985 + (0.4965155 + 0.0145206 * y) * y) / (3.4175940 + (4.1616724 + y) * y);
+    return cross(a, b) * (x > 0.0 ? v : 0.5 * inversesqrt(max(1.0 - x * x, 1e-7)) - v);
+}
+// Lambert irradiance factor of the rectangular canopy (polygon form factor * pi).
 float rectIrradiance(vec3 P, vec3 N) {
     vec3 c = u_lightCenter;
     vec3 p0 = vec3(c.x - u_lightHalf.x, c.y, c.z - u_lightHalf.y) - P;
@@ -132,14 +139,9 @@ float rectIrradiance(vec3 P, vec3 N) {
     vec3 p3 = vec3(c.x - u_lightHalf.x, c.y, c.z + u_lightHalf.y) - P;
     if (p0.y <= 0.0) return 0.0; // Point above the canopy plane
     vec3 v0 = normalize(p0), v1 = normalize(p1), v2 = normalize(p2), v3 = normalize(p3);
-    float s = 0.0;
-    vec3 e;
-    e = cross(v0, v1); s += acos(clamp(dot(v0, v1), -1.0, 1.0)) * dot(normalize(e), N);
-    e = cross(v1, v2); s += acos(clamp(dot(v1, v2), -1.0, 1.0)) * dot(normalize(e), N);
-    e = cross(v2, v3); s += acos(clamp(dot(v2, v3), -1.0, 1.0)) * dot(normalize(e), N);
-    e = cross(v3, v0); s += acos(clamp(dot(v3, v0), -1.0, 1.0)) * dot(normalize(e), N);
+    float s = dot(edgeIntegral(v0, v1) + edgeIntegral(v1, v2) + edgeIntegral(v2, v3) + edgeIntegral(v3, v0), N);
     // Corners wind clockwise as seen from below, so the sum is negative for lit surfaces.
-    return max(0.0, -s * 0.5);
+    return max(0.0, -s * PI);
 }
 
 // Representative point on the canopy for specular (reflection ray clamped to the rectangle).

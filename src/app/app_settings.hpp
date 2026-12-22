@@ -15,19 +15,33 @@ enum class FpsCapMode : uint8_t { VSync = 0, Cap60 = 1, Cap120 = 2, Cap144 = 3, 
 // Derived rendering parameters for a quality preset.
 struct QualityPreset {
     int level = 2;            // 0..3 passed to the shader and mesh builders
-    bool msaa = true;         // Requested at window creation
+    int samples = 4;          // Edge smoothing (MSAA) of the 3D scene; 0 = off
+    float renderScale = 1.0f; // 3D scene size relative to the window; menus and HUD stay sharp
     bool hdrBloom = false;    // Ultra: RGBA16F + bloom + FXAA
     int ballTextureSize = 1024;
 };
 
 constexpr QualityPreset presetFor(GraphicsQuality q) {
     switch (q) {
-        case GraphicsQuality::Low: return {0, false, false, 512};
-        case GraphicsQuality::Medium: return {1, true, false, 512};
-        case GraphicsQuality::High: return {2, true, false, 1024};
-        case GraphicsQuality::Ultra: return {3, true, true, 1024};
+        case GraphicsQuality::Low: return {0, 0, 0.75f, false, 512};
+        case GraphicsQuality::Medium: return {1, 4, 1.0f, false, 512};
+        case GraphicsQuality::High: return {2, 4, 1.0f, false, 1024};
+        case GraphicsQuality::Ultra: return {3, 4, 1.0f, true, 1024};
     }
     return {};
+}
+
+struct SceneSize {
+    int width = 0;
+    int height = 0;
+};
+// Pixels the 3D scene is drawn with for a window of w x h.
+constexpr SceneSize sceneSize(const QualityPreset& p, int w, int h) {
+    const auto scaled = [&](int v) {
+        const int n = static_cast<int>(static_cast<float>(v) * p.renderScale + 0.5f);
+        return n < 1 ? 1 : n;
+    };
+    return {scaled(w), scaled(h)};
 }
 
 constexpr const char* qualityName(GraphicsQuality q) {

@@ -24,6 +24,7 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
     cue_.init(pbr_, preset_.level);
     club_.init(pbr_, light_, table_.floorY(), preset_.level);
     if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
+    if (!post_.ready()) target_.init(width, height, preset_);
     ready_ = true;
     return true;
 }
@@ -34,6 +35,7 @@ void SceneRenderer::shutdown() {
 }
 
 void SceneRenderer::unloadScene() {
+    target_.shutdown();
     post_.shutdown();
     club_.shutdown();
     cue_.shutdown();
@@ -50,7 +52,10 @@ void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     cloth_.railCaps = table_.railCaps();
 }
 
-void SceneRenderer::resize(int width, int height) { post_.resize(width, height); }
+void SceneRenderer::resize(int width, int height) {
+    post_.resize(width, height);
+    target_.resize(width, height);
+}
 
 void SceneRenderer::buildCloth(const TableGeometry& geom, GameRulesetType mode) {
     const TableSpec& s = geom.spec();
@@ -90,9 +95,12 @@ void SceneRenderer::render(const SceneFrame& f) {
     if (!ready_ || f.table == nullptr) return;
     const bool hdr = post_.ready();
     if (hdr) post_.beginScene();
+    else target_.begin();
     ClearBackground(BLACK);
     BeginMode3D(f.camera);
-    const Vector2 res{static_cast<float>(GetRenderWidth()), static_cast<float>(GetRenderHeight())};
+    const bool scaled = !hdr && target_.ready();
+    const Vector2 res{static_cast<float>(scaled ? target_.width() : GetRenderWidth()),
+                      static_cast<float>(scaled ? target_.height() : GetRenderHeight())};
     pbr_.beginFrame(f.camera, light_, cloth_, preset_.level, !hdr, res, static_cast<float>(GetTime()));
     std::array<Vector4, 24> occ{};
     const int n = BallRenderer::collectOccluders(*f.table, ballRadius_, occ.data(), static_cast<int>(occ.size()));
@@ -110,6 +118,8 @@ void SceneRenderer::render(const SceneFrame& f) {
     if (hdr) {
         post_.endScene();
         post_.present();
+    } else {
+        target_.present();
     }
 }
 

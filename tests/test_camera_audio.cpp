@@ -882,6 +882,43 @@ TEST_CASE("F11 + Alt+Enter in one press toggle once", "[window]") {
     CHECK(p.update(ev, true).toggleDisplay);
 }
 
+TEST_CASE("Frame rate drops only while nobody is playing", "[window][pace]") {
+    using app::Activity;
+    using app::FpsCapMode;
+    CHECK(app::activityOf(true, false, false, 60.0) == Activity::Playing); // Thinking about a shot is playing
+    CHECK(app::activityOf(true, false, true, 0.5) == Activity::Menu);
+    CHECK(app::activityOf(true, false, true, 5.0) == Activity::Resting);
+    CHECK(app::activityOf(true, true, false, 60.0) == Activity::Menu);
+    CHECK(app::activityOf(false, false, false, 0.0) == Activity::Background);
+
+    // In play: exactly what the player chose
+    CHECK(app::frameRateLimit(FpsCapMode::Uncapped, Activity::Playing, 144) == 0);
+    CHECK(app::frameRateLimit(FpsCapMode::VSync, Activity::Playing, 144) == 0);
+    CHECK(app::frameRateLimit(FpsCapMode::Cap120, Activity::Playing, 60) == 120);
+    // Otherwise less, whatever the cap
+    for (const auto cap : {FpsCapMode::VSync, FpsCapMode::Cap60, FpsCapMode::Cap144, FpsCapMode::Uncapped}) {
+        CHECK(app::frameRateLimit(cap, Activity::Menu, 144) == 60);
+        CHECK(app::frameRateLimit(cap, Activity::Resting, 144) == 30);
+        CHECK(app::frameRateLimit(cap, Activity::Background, 144) == 30);
+    }
+    // VSync at 60 Hz already holds 60: a second limit would only make frames uneven
+    CHECK(app::frameRateLimit(FpsCapMode::VSync, Activity::Menu, 60) == 0);
+    CHECK(app::frameRateLimit(FpsCapMode::VSync, Activity::Background, 60) == 30);
+}
+
+TEST_CASE("Low draws a smaller scene without edge smoothing; High is full size", "[settings]") {
+    const auto low = app::presetFor(app::GraphicsQuality::Low);
+    const auto high = app::presetFor(app::GraphicsQuality::High);
+    CHECK(low.samples == 0);
+    CHECK(high.samples == 4);
+    const auto a = app::sceneSize(low, 1920, 1080), b = app::sceneSize(high, 1920, 1080);
+    CHECK(a.width == 1440);
+    CHECK(a.height == 810);
+    CHECK(b.width == 1920);
+    CHECK(b.height == 1080);
+    CHECK(app::sceneSize(low, 1, 1).width == 1);
+}
+
 // ------------------------------------------------------------------ Toasts
 TEST_CASE("Toasts fade in, expire and never stack duplicates", "[ui]") {
     ui::ToastQueue q;

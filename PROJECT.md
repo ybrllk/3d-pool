@@ -201,7 +201,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--mode <8ball|9ball|snooker>`: Initial ruleset (`heyball` still works as an alias of `8ball`).
 - `--table <9ft|12ft>`: Table size option (for Snooker).
 - `--play <2p|ai|practice>`: Play mode.
-- `--quality <low|medium|high|ultra>`: Initial graphics quality preset.
+- `--quality <low|medium|high|ultra>`: Initial graphics quality preset. The scene draws into `renderer/scene_target.*`, whose size and MSAA follow the preset live (Low: 75% size, no MSAA); the UI is always full size.
 - `--view <0|1|2|3|hero|cue|orbit|overhead|pocket|legs|side_elevated>`: Camera view/framing preset.
 - `--width <int> --height <int>`: Initial window dimensions (default `1280×760`; E2E tests `1440×900` and `1280×720`).
 - `--screenshot <path.png>`: Render deterministic frames and save PNG screenshot, then exit 0.

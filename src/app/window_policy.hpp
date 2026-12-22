@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/app_settings.hpp"
+
 // Window focus / minimize / resize / display-toggle policy. Pure C++ so it is unit-tested;
 // WindowManager feeds it Raylib state and executes the resulting actions.
 
@@ -34,5 +36,19 @@ private:
     int suppress_ = 0;
     int toggleCooldown_ = 0;
 };
+
+// How much is going on, for the frame rate. The game never slows down while a match is in front.
+enum class Activity : unsigned char {
+    Playing,
+    Menu,       // Home screen, or a menu over the match
+    Resting,    // Paused and the mouse untouched for a while
+    Background, // Another window has the focus
+};
+constexpr double kRestAfterSeconds = 3.0;
+Activity activityOf(bool focused, bool homeScreen, bool paused, double idleSeconds);
+
+// Frames per second to hold (0 = no limit of ours; VSync may still apply). `refreshHz` is the
+// monitor's rate, 0 if unknown.
+int frameRateLimit(FpsCapMode cap, Activity activity, int refreshHz);
 
 } // namespace snooker::app

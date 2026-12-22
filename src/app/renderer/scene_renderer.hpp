@@ -8,6 +8,7 @@
 #include "app/renderer/cue_renderer.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "app/renderer/post_process.hpp"
+#include "app/renderer/scene_target.hpp"
 #include "app/renderer/table_mesh.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/table_geometry.hpp"
@@ -46,6 +47,7 @@ public:
     // Window size changed (HDR targets).
     void resize(int width, int height);
     bool hdrActive() const { return post_.ready(); }
+    const SceneTarget& target() const { return target_; }
     int qualityLevel() const { return preset_.level; }
     int shaderCompiles() const { return shaderCompiles_; } // 1 for a whole session: see init()
 
@@ -62,6 +64,7 @@ private:
     CueRenderer cue_;
     ClubScene club_;
     PostProcess post_;
+    SceneTarget target_;
     SceneLighting light_{};
     ClothParams cloth_{};
     app::QualityPreset preset_{};
