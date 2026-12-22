@@ -1,8 +1,11 @@
-# 3D Pool: JOY Q8 Tournament Edition
+# Black Eight
 
-A native C++20 / OpenGL 3.3 billiards simulator built around the **JOY Q8 Gold-Leg 9-ft** table:
-**WPA Heyball** (default), **9-Ball** and **Snooker** (with an optional 12-ft WPBSA table). It ships as
-a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
+A native C++20 / OpenGL 3.3 billiards simulator: **Chinese 8-Ball** (default), **9-Ball** and
+**Snooker** (9-ft, or a full-size 12-ft table), on a gold-leg tournament table. It ships as a
+single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
+
+"Black Eight" is a working title. The name lives in `src/app/branding.hpp`. This is an independent
+game, not affiliated with or endorsed by any table maker, federation or tour.
 
 ## Highlights
 - **Physics:** deterministic 1/240 s fixed step in double precision with swept time-of-impact
@@ -13,7 +16,7 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
   (4.5 in corners, 5 in sides, straight facings narrowing into the pocket). Club is 100/108 mm.
   Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws.
 - **Rules behind one interface:**
-  - **Heyball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
+  - **Chinese 8-Ball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
     pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
     with one 30 s extension.
   - **9-Ball:** push-out and three-foul loss.
@@ -21,7 +24,7 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
   Ctrl+drag any ball).
 - **Table and room:**
-  - JOY Q8 cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
+  - Gold-leg cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
     with 18 sights, cream leather pocket hoods, braided nets.
   - Room: a canopy light over the table and club lighting.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
@@ -50,7 +53,7 @@ a single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 | Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
 | Replay · Undo · Retry | Esc menu · HUD (practice) | `R` · `U` · `T` |
 | Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
-| Change the called pocket (Heyball 8-ball) | — | `Q` (`Shift`+`Q` goes back) |
+| Change the called pocket (Chinese 8-Ball) | — | `Q` (`Shift`+`Q` goes back) |
 | Aim assist (Full / Short / Pro) | — | `Tab` |
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
@@ -89,12 +92,12 @@ ctest --test-dir build-win -C Release --output-on-failure
 
 ## Command line
 ```
-3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]
+3d-pool [--nomenu] [--mode 8ball|9ball|snooker] [--table 9ft|12ft]
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini] [--overlay pause|controls]
-        [--pockets pro|club|standard] [--table-style joy|xframe]
+        [--pockets pro|club|standard] [--table-style classic|xframe]
 ```
 `--e2e-suite` runs the built-in GUI checks: viewport sync, mode switching, the four cameras, a
 real stroke-driven break with replay, and fullscreen/resize. It writes frame-pacing telemetry

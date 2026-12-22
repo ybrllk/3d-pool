@@ -66,7 +66,7 @@ private:
     app::QualityPreset preset_{};
     double ballRadius_ = 0.028575;
     bool ready_ = false;
-    TableStyle style_ = TableStyle::JoyGold;
+    TableStyle style_ = TableStyle::ClassicGold;
 
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);
 };

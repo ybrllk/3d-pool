@@ -70,58 +70,58 @@ class PreviewSpec:
 
 PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
     PreviewSpec(
-        "01_joyq8_hero_heyball.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "hero"),
-        "JOY Q8 9-ft hero shot + Heyball 15-ball rack",
+        "01_hero_chinese8.png",
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
+        "9-ft gold-leg hero shot + Chinese 8-ball rack",
     ),
     PreviewSpec(
-        "02_joyq8_gold_legs.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "legs"),
+        "02_gold_legs.png",
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "legs"),
         "6 diamond-faceted gold legs, flanged feet & espresso apron",
     ),
     PreviewSpec(
-        "03_joyq8_rounded_pocket.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "pocket"),
+        "03_rounded_pocket.png",
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "pocket"),
         "Rounded pocket jaws, cream leather hood, braided net & wire runner",
     ),
     PreviewSpec(
-        "04_heyball_cue_pov.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "cue"),
+        "04_cue_pov.png",
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "cue"),
         "Heyball Cue Aim POV + aim assist + Broadcast HUD + Spin Dial",
     ),
     PreviewSpec(
         "05_side_rail_elevated_pov.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "side_elevated"),
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "side_elevated"),
         "Side-rail high-elevation cue POV regression check",
     ),
     PreviewSpec(
         "06_free_orbit_view.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "orbit"),
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "orbit"),
         "Free 3D Orbit camera framing",
     ),
     PreviewSpec(
         "07_overhead_tactical.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "overhead"),
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "overhead"),
         "Top-Down Tactical overhead view (head string, foot spot, cloth markings)",
     ),
     PreviewSpec(
         "08_nineball_rack.png",
-        ("--mode", "9ball", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "hero"),
+        ("--mode", "9ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
         "9-Ball diamond rack & HUD",
     ),
     PreviewSpec(
-        "09_snooker_joyq8.png",
-        ("--mode", "snooker", "--table", "joyq8", "--play", "2p", "--quality", "high", "--view", "hero"),
-        "Snooker 15-red + 6 colors on JOY Q8 9-ft table",
+        "09_snooker_9ft.png",
+        ("--mode", "snooker", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
+        "Snooker 15-red + 6 colors on the 9-ft table",
     ),
     PreviewSpec(
-        "10_snooker_wpbsa12_overhead.png",
-        ("--mode", "snooker", "--table", "wpbsa12", "--play", "2p", "--quality", "high", "--view", "overhead"),
+        "10_snooker_12ft_overhead.png",
+        ("--mode", "snooker", "--table", "12ft", "--play", "2p", "--quality", "high", "--view", "overhead"),
         "12-ft WPBSA Snooker table toggle overhead view",
     ),
     PreviewSpec(
         "11_ultra_hdr_bloom.png",
-        ("--mode", "heyball", "--table", "joyq8", "--play", "2p", "--quality", "ultra", "--view", "cue"),
+        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "ultra", "--view", "cue"),
         "Ultra preset RGBA16F HDR bloom + HUD check",
     ),
 )

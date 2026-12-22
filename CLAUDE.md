@@ -1,6 +1,6 @@
 # 3d-pool — Claude Code guide
 
-Tournament-grade JOY Q8 3D billiards (Heyball default, 9-Ball, Snooker). C++20, Raylib 5.5 (GL 3.3 core), Dear ImGui, Catch2 v3.7.1, CMake.
+Tournament-grade 3D billiards, public name "Black Eight" (working title). Chinese 8-Ball default, 9-Ball, Snooker. C++20, Raylib 5.5 (GL 3.3 core), Dear ImGui, Catch2 v3.7.1, CMake.
 **Read `PROJECT.md` first** (milestones, interface contracts, checkpoint status) and `TEST_INFRA.md` (4-tier E2E plan). Do not duplicate them here.
 
 ## Build / test (Linux)
@@ -18,6 +18,7 @@ Tournament-grade JOY Q8 3D billiards (Heyball default, 9-Ball, Snooker). C++20, 
 - `src/core/` is pure C++20: no Raylib/ImGui includes, headless-testable, deterministic (fixed 1/240 s step, double precision, SI meters, y=0 is slate top). Seeded RNG only.
 - Physics: swept TOI CCD; never add per-frame allocations in the solver (`ShotTelemetry::reset()` is zero-realloc).
 - Rules go behind `IRuleset` (`ruleset.hpp`); `match_controller` must not special-case a mode.
+- Player-visible text never names a real maker, federation or competitor. The name is in `src/app/branding.hpp`; ctest `branding_check` enforces it. `JoyQ8` / `Heyball` are internal identifiers only.
 - Every behavior change needs a Catch2 test in the same change. Never skip or weaken a test to get green.
 - Keep MSVC `/W4` and GCC `-Wall -Wextra -Wpedantic` clean. MSVC uses a static CRT across all targets.
 

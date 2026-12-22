@@ -7,8 +7,8 @@ namespace snooker::app {
 // Command line (PROJECT.md section 4: CLI Automation & E2E Contract).
 struct LaunchOptions {
     bool noMenu = false;
-    std::string mode = "heyball";   // heyball | 9ball | snooker
-    std::string table = "joyq8";    // joyq8 | wpbsa12
+    std::string mode = "8ball";     // 8ball (Chinese 8-ball) | 9ball | snooker
+    std::string table = "9ft";      // 9ft | 12ft (snooker)
     std::string play = "2p";        // 2p | ai | practice
     std::string ai = "medium";      // easy | medium | pro
     std::string quality;            // low | medium | high | ultra (empty: settings file)
@@ -21,7 +21,7 @@ struct LaunchOptions {
     std::string telemetryOut;
     std::string settingsPath = "3d-pool.ini";
     std::string overlay;            // Screenshot aid: pause | controls
-    std::string tableStyle;         // Cabinet prototype: joy (default) | xframe
+    std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
     std::string pockets;            // pro | club | standard (empty: settings file)
 };
 

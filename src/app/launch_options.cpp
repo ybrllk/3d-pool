@@ -43,12 +43,13 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(v)) return "--mode needs a value";
             v = lower(v);
             if (v == "nineball" || v == "9-ball") v = "9ball";
-            if (!oneOf(v, {"heyball", "9ball", "snooker"})) return "unknown --mode '" + v + "'";
+            if (v == "heyball" || v == "8-ball") v = "8ball";
+            if (!oneOf(v, {"8ball", "9ball", "snooker"})) return "unknown --mode '" + v + "'";
             o.mode = v;
         } else if (a == "--table") {
             if (!value(v)) return "--table needs a value";
             v = lower(v);
-            if (!oneOf(v, {"joyq8", "wpbsa12"})) return "unknown --table '" + v + "'";
+            if (!oneOf(v, {"9ft", "12ft"})) return "unknown --table '" + v + "'";
             o.table = v;
         } else if (a == "--play") {
             if (!value(v)) return "--play needs a value";
@@ -79,7 +80,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--table-style") {
             if (!value(v)) return "--table-style needs a value";
             v = lower(v);
-            if (!oneOf(v, {"joy", "xframe"})) return "unknown --table-style '" + v + "'";
+            if (!oneOf(v, {"classic", "xframe"})) return "unknown --table-style '" + v + "'";
             o.tableStyle = v;
         } else if (a == "--pockets") {
             if (!value(v)) return "--pockets needs a value";

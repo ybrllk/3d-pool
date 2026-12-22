@@ -9,7 +9,7 @@
 
 namespace snooker::ui {
 
-// The gold line over the player cards: "HEYBALL · BEST OF 3 · OPEN TABLE".
+// The gold line over the player cards: "CHINESE 8-BALL · BEST OF 3 · OPEN TABLE".
 // ballOn is the ruleset's label ("Break", "Open table", "Solids", "Lowest: 3", "Red", "-").
 std::string matchHeader(GameRulesetType mode, PlayMode play, int bestOf, const std::string& ballOn);
 

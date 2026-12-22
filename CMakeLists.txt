@@ -169,6 +169,12 @@ if(SNOOKER_BUILD_TESTS)
     include(CTest)
     include(Catch)
     catch_discover_tests(pool_tests)
+
+    # Player-visible text must not name a real maker, federation or competitor
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_FOUND)
+        add_test(NAME branding_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_branding.py)
+    endif()
 endif()
 
 if(POOL_BUILD_E2E_TESTS AND EXISTS "${CMAKE_SOURCE_DIR}/tests/e2e/e2e_tests.cmake")

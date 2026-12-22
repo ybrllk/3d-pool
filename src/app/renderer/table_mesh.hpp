@@ -11,17 +11,17 @@
 namespace snooker::renderer {
 
 // Cabinet styles over the same playing surface and pocket geometry.
-//   JoyGold:   JOY Q8 gold legs, espresso apron, cream leather pocket rims, woven nets.
+//   ClassicGold:   JOY Q8 gold legs, espresso apron, cream leather pocket rims, woven nets.
 //   XFrameRed: red lacquer rails, chrome pocket castings, open wire ball baskets, X-frame base
 //              (a common Chinese 8-ball club cabinet; unbranded).
-enum class TableStyle : uint8_t { JoyGold = 0, XFrameRed = 1 };
+enum class TableStyle : uint8_t { ClassicGold = 0, XFrameRed = 1 };
 
 // JOY Q8 Gold-Leg table built procedurally from the physics TableGeometry: the cushion nose,
 // knuckles, throats and pocket liners follow the exact collision contour. ~10 static draw calls.
 class TableMesh {
 public:
     // quality 0..3 (Low..Ultra) controls tessellation.
-    void init(const TableGeometry& geom, PbrShader& shader, int quality, TableStyle style = TableStyle::JoyGold);
+    void init(const TableGeometry& geom, PbrShader& shader, int quality, TableStyle style = TableStyle::ClassicGold);
     TableStyle style() const { return style_; }
     // Rail top albedo (linear rgb) and gold inlay strength for the cloth shader.
     Vector4 railTopShade() const;
@@ -53,7 +53,7 @@ private:
     std::vector<Texture2D> textures_;
     float railTopY_ = 0.05f;
     float floorY_ = -0.80f;
-    TableStyle style_ = TableStyle::JoyGold;
+    TableStyle style_ = TableStyle::ClassicGold;
 
     void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, Shader& shader);
 };

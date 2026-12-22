@@ -1,5 +1,7 @@
 #include "app/settings_io.hpp"
 
+#include "app/branding.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <charconv>
@@ -98,7 +100,7 @@ std::string serializeSettings(const AppSettings& in) {
     const AppSettings s = sanitized(in);
     char b[32];
     std::ostringstream o;
-    o << "; 3d-pool settings (edit freely; invalid values fall back to defaults)\n";
+    o << "; " << brand::kName << " settings (edit freely; invalid values fall back to defaults)\n";
     o << "[graphics]\n";
     o << "quality=" << kQuality[static_cast<int>(s.quality)] << "\n";
     o << "display=" << kDisplay[static_cast<int>(s.display)] << "\n";

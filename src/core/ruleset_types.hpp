@@ -43,7 +43,7 @@ enum class FoulChoice : uint8_t {
 
 constexpr const char* rulesetDisplayName(GameRulesetType r) {
     switch (r) {
-        case GameRulesetType::Heyball:  return "Heyball";
+        case GameRulesetType::Heyball:  return "Chinese 8-Ball"; // The generic name of the game
         case GameRulesetType::NineBall: return "9-Ball";
         case GameRulesetType::Snooker:  return "Snooker";
     }

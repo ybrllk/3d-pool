@@ -65,7 +65,7 @@ struct AppSettings {
     // Match defaults
     bool shotClock = false;
     int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro
-    bool snooker12ft = false;        // WPBSA 12-ft table for Snooker (JOY Q8 9-ft otherwise)
+    bool snooker12ft = false;        // WPBSA 12-ft table for Snooker (9-ft otherwise)
     PocketSize pockets = PocketSize::Standard; // Pro is the tight 85 mm tournament cut
 };
 

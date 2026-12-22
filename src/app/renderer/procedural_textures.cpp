@@ -56,7 +56,9 @@ float ellipseDist(V2 p, V2 c, float rx, float ry) {
 float glyphAdvance(char c) {
     switch (c) {
         case 'O': case 'Q': return 0.66f;
-        case 'Y': return 0.64f;
+        case 'Y': case 'A': return 0.64f;
+        case 'I': return 0.24f;
+        case 'L': case 'E': return 0.54f;
         case ' ': return 0.30f;
         case '1': return 0.48f;
         default: return 0.60f;
@@ -142,6 +144,35 @@ float glyphDistance(char c, float x, float y) {
         case '7': seg(0.05f, 1.0f, 0.56f, 1.0f); seg(0.56f, 1.0f, 0.20f, 0.0f); break;
         case '8': ring(0.30f, 0.77f, 0.20f); ring(0.30f, 0.29f, 0.25f); break;
         case '9': ring(0.30f, 0.71f, 0.25f); seg(0.53f, 0.64f, 0.13f, 0.01f); break;
+        case 'A': seg(0.04f, 0.0f, 0.32f, 1.0f); seg(0.60f, 0.0f, 0.32f, 1.0f); seg(0.15f, 0.36f, 0.49f, 0.36f); break;
+        case 'B':
+            seg(0.08f, 0.0f, 0.08f, 1.0f);
+            seg(0.08f, 1.0f, 0.30f, 1.0f);
+            seg(0.08f, 0.54f, 0.30f, 0.54f);
+            seg(0.08f, 0.0f, 0.30f, 0.0f);
+            arc(0.30f, 0.77f, 0.23f, 90.0f, -180.0f);
+            arc(0.30f, 0.27f, 0.27f, 90.0f, -180.0f);
+            break;
+        case 'C': case 'G':
+            arc(0.31f, 0.74f, 0.26f, 180.0f, -145.0f);
+            seg(0.05f, 0.74f, 0.05f, 0.26f);
+            arc(0.31f, 0.26f, 0.26f, 180.0f, c == 'G' ? 180.0f : 145.0f);
+            if (c == 'G') {
+                seg(0.57f, 0.26f, 0.57f, 0.46f);
+                seg(0.57f, 0.46f, 0.36f, 0.46f);
+            }
+            break;
+        case 'E':
+            seg(0.08f, 0.0f, 0.08f, 1.0f);
+            seg(0.08f, 1.0f, 0.50f, 1.0f);
+            seg(0.08f, 0.52f, 0.44f, 0.52f);
+            seg(0.08f, 0.0f, 0.50f, 0.0f);
+            break;
+        case 'H': seg(0.08f, 0.0f, 0.08f, 1.0f); seg(0.52f, 0.0f, 0.52f, 1.0f); seg(0.08f, 0.52f, 0.52f, 0.52f); break;
+        case 'I': seg(0.12f, 0.0f, 0.12f, 1.0f); break;
+        case 'K': seg(0.08f, 0.0f, 0.08f, 1.0f); seg(0.54f, 1.0f, 0.08f, 0.38f); seg(0.24f, 0.60f, 0.57f, 0.0f); break;
+        case 'L': seg(0.08f, 0.0f, 0.08f, 1.0f); seg(0.08f, 0.0f, 0.50f, 0.0f); break;
+        case 'T': seg(0.30f, 0.0f, 0.30f, 1.0f); seg(0.03f, 1.0f, 0.57f, 1.0f); break;
         case 'J':
             seg(0.46f, 1.0f, 0.46f, 0.28f);
             arc(0.27f, 0.28f, 0.19f, 0.0f, -180.0f);
@@ -281,7 +312,8 @@ Image nameplate(const std::string& text, int width, int height) {
     float textW = 0.0f;
     textDistance(text, 0.0f, 0.0f, &textW);
     const float aspect = static_cast<float>(width) / height;
-    const float glyphH = 0.56f;                          // Text height as a fraction of the plate
+    // Text height as a fraction of the plate, shrunk so a long name clears the border
+    const float glyphH = std::min(0.56f, (aspect - 0.42f) / std::max(textW, 0.1f));
     const float pxg = 1.0f / (height * glyphH);          // One texel in glyph units
     for (int j = 0; j < height; ++j) {
         for (int i = 0; i < width; ++i) {
@@ -297,7 +329,7 @@ Image nameplate(const std::string& text, int width, int height) {
             // Lettering, centred; image row 0 is the top of the plate
             const float gx = (u - 0.5f) * aspect / glyphH + textW * 0.5f;
             const float gy = (0.5f - v) / glyphH + 0.5f;
-            const float dist = textDistance(text, gx, gy) - 0.085f;
+            const float dist = textDistance(text, gx, gy) - 0.068f;
             const float a = std::clamp(0.5f - dist / (1.5f * pxg), 0.0f, 1.0f);
             c = lerpColor(c, ink, a);
             setPixel(img, i, j, c);

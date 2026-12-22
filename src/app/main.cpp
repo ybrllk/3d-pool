@@ -1,4 +1,4 @@
-// 3D Pool: JOY Q8 tournament billiards (Heyball, 9-Ball, Snooker).
+// Black Eight: Chinese 8-ball, 9-ball and snooker (see app/branding.hpp for the name).
 #include "app/game_app.hpp"
 
 #ifdef _WIN32

@@ -1,4 +1,10 @@
-# Project: 3d-pool (Tournament-Grade JOY Q8 3D Billiards Upgrade)
+# Project: 3d-pool (public name: Black Eight, a working title)
+
+> **Branding (2026-12-22, user-approved):** nothing the player sees may name a real table maker,
+> federation or competitor. The public name lives in `src/app/branding.hpp`; the default mode is shown
+> as "Chinese 8-Ball". `scripts/check_branding.py` (ctest `branding_check`) enforces it. "JOY Q8",
+> "Heyball" and "WPBSA" below, and in C++ identifiers, are internal names for the table presets and
+> rule sets only.
 
 ## Architecture
 Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`miniaudio`) + Catch2 v3.7.1 + CMake** desktop application producing a lightweight standalone Windows executable **`3d-pool.exe`** (~6–8 MB) and Linux executable **`3d-pool`**.
@@ -45,7 +51,7 @@ src/app/
   input/stroke_controller.hpp/.cpp   # [M4] Dual Pull-Release / Push-Through stroke, scroll/arrow live micro-aim, touchpad Space
   renderer/pbr_shader.hpp/.cpp       # [M3] Linear GLSL 330 GGX PBR + clearcoat + LED canopy + IBL + SDF cloth + ACES
   renderer/mesh_builder.hpp/.cpp     # [M3] Static material-batched procedural mesh accumulator
-  renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, JOY Q8 plate
+  renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, nameplate
   renderer/post_process.hpp/.cpp     # [M3] Ultra-tier RGBA16F HDR bloom/vignette FBO w/ resize rebuild
   renderer/table_mesh.hpp/.cpp       # [M3] JOY Q8 Gold-Leg 9-ft (and optional 12-ft) batched 3D table
   renderer/ball_renderer.hpp/.cpp    # [M3] Dynamic-radius PBR clearcoat balls + contact shadows + interpolated poses
@@ -79,7 +85,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `88 mm` side rounded jaws, throat walls, back-liner arc, WPA shelf depths (corner drop clear of the jaws; side-pocket hole overlaps the jaw zone, as on a real table), realistic rattle/reject. `PocketSize` (`tableSpecFor`/`withPocketSize`): Pro = this JOY cut; Club `100/108 mm` and Standard (app default, WPA `114.3/127 mm`, 142°/104° facings, 10/8 mm jaw noses, 28/6 mm shelves) scale with the ball. Every table has a `10 mm` rounded slate edge (`pocketEdgeRadius`): a ball over it rolls in at `(5/7) g sinθ cosθ` unless rolling resistance holds it (<1 mm in) | M1 | ORIGINAL_REQUEST Phase 1 & 2 + user request 2026-12-20 |
 | 5 | Sleep guards, timeout & zero hot-path allocs | Aligned linear/angular rest thresholds, `35s` shot timeout, `NaN/Inf` guard, pre-reserved vectors/fixed ring buffers, VSync default | M1, M2, M4 | ORIGINAL_REQUEST Phase 1 |
 | 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `2540×1260 mm` play, `2820×1540×850 mm` outer, 6 diamond-faceted gold legs w/ flanged feet & leveling rings | M3 | ORIGINAL_REQUEST Phase 2 |
-| 7 | Espresso apron, black rails, trim & nameplates | Dark mahogany/espresso apron w/ champagne-gold trim & brass cue hooks; satin/gloss black rails w/ gold banding, 18 sight markers & JOY Q8 nameplates | M3 | ORIGINAL_REQUEST Phase 2 |
+| 7 | Espresso apron, black rails, trim & nameplates | Dark mahogany/espresso apron w/ champagne-gold trim & brass cue hooks; satin/gloss black rails w/ gold banding, 18 sight markers & nameplates (`brand::kNameplate`) | M3 | ORIGINAL_REQUEST Phase 2 |
 | 8 | Leather pocket hoods, woven nets & wire runners | Perforated open slate pockets, cream/white leather hoods, braided/woven nets, curved brass/copper wire ball-catch runners | M3 | ORIGINAL_REQUEST Phase 2 |
 | 9 | Tournament green cloth & mode-aware markings | Napped wool normal/roughness/sheen + crisp head string (`635 mm`), foot spot (`635 mm`), Snooker baulk/D/spots | M3 | ORIGINAL_REQUEST Phase 2 |
 | 10 | Arena lighting, PBR clearcoat balls & presets | Overhead rectangular LED canopy, grounded contact shadows, 6-dot Pro-Cup cue ball, anti-aliased 1–15 solids/stripes & snooker balls, analytical arena IBL, ACES Filmic, dimmed arena, `Low/Medium/High/Ultra` presets (`High` default, `Ultra` HDR bloom) | M3 | ORIGINAL_REQUEST Phase 2 + Follow-up |
@@ -189,8 +195,8 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 ### 4. CLI Automation & E2E Contract (`src/app/main.cpp`)
 Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture:
 - `--nomenu`: Launch directly into active match (skip start overlay).
-- `--mode <heyball|9ball|snooker>`: Initial ruleset.
-- `--table <joyq8|wpbsa12>`: Table size option (for Snooker).
+- `--mode <8ball|9ball|snooker>`: Initial ruleset (`heyball` still works as an alias of `8ball`).
+- `--table <9ft|12ft>`: Table size option (for Snooker).
 - `--play <2p|ai|practice>`: Play mode.
 - `--quality <low|medium|high|ultra>`: Initial graphics quality preset.
 - `--view <0|1|2|3|hero|cue|orbit|overhead|pocket|legs|side_elevated>`: Camera view/framing preset.

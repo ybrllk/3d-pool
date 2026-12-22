@@ -1,5 +1,6 @@
 #include "app/game_app.hpp"
 
+#include "app/branding.hpp"
 #include "app/ui/hud_layout.hpp"
 
 #include "app/input/aim_helper.hpp"
@@ -64,7 +65,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.mode = opts_.mode == "snooker" ? GameRulesetType::Snooker
                    : opts_.mode == "9ball" ? GameRulesetType::NineBall
                                            : GameRulesetType::Heyball;
-    choice_.table = opts_.table == "wpbsa12" || (opts_.mode == "snooker" && settings_.snooker12ft && opts_.table != "joyq8")
+    choice_.table = opts_.table == "12ft" || (opts_.mode == "snooker" && settings_.snooker12ft && opts_.table != "9ft")
                         ? TableSizeOption::WPBSA_12ft
                         : TableSizeOption::JoyQ8_9ft;
     choice_.play = opts_.play == "ai" ? PlayMode::VsAI : (opts_.play == "practice" ? PlayMode::FreePractice : PlayMode::Local2Player);
@@ -94,7 +95,7 @@ bool GameApp::initWindowAndRenderer() {
     if (!automated && settings_.fpsCap == FpsCapMode::VSync) flags |= FLAG_VSYNC_HINT;
     SetConfigFlags(flags);
     SetTraceLogLevel(LOG_WARNING);
-    InitWindow(opts_.width, opts_.height, "3D Pool - JOY Q8 Tournament");
+    InitWindow(opts_.width, opts_.height, brand::kName);
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
     if (automated) SetTargetFPS(0);
@@ -142,7 +143,7 @@ void GameApp::shutdown() {
 }
 
 void GameApp::rebuildScene() {
-    scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::JoyGold);
+    scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::ClassicGold);
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
 }
 
@@ -178,7 +179,7 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     std::string label = std::string(rulesetDisplayName(cfg.ruleset)) +
                         (c.play == PlayMode::VsAI ? "  ·  vs AI" : (c.play == PlayMode::FreePractice ? "  ·  Free Practice" : "  ·  2 Players"));
     if (cfg.ruleset == GameRulesetType::Snooker)
-        label += cfg.tableSize == TableSizeOption::WPBSA_12ft ? "  ·  12-ft WPBSA" : "  ·  JOY Q8 9-ft";
+        label += cfg.tableSize == TableSizeOption::WPBSA_12ft ? "  ·  Full-size 12-ft" : "  ·  9-ft";
     label += std::string("  ·  ") + pocketSizeName(cfg.pockets) + " pockets";
     toast(label, ui::ToastKind::Success, 3.5);
 }
@@ -1125,7 +1126,7 @@ private:
         c.table = TableSizeOption::WPBSA_12ft;
         app_.startMatch(c);
         frames(8);
-        check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: 12-ft WPBSA table option");
+        check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
     }
 
     static bool finite(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
@@ -1358,12 +1359,12 @@ int runApp(int argc, char** argv) {
     if (!err.empty()) {
         std::printf(
             "%s%s"
-            "Usage: 3d-pool [--nomenu] [--mode heyball|9ball|snooker] [--table joyq8|wpbsa12]\n"
+            "Usage: 3d-pool [--nomenu] [--mode 8ball|9ball|snooker] [--table 9ft|12ft]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
-            "               [--overlay pause|controls|perf] [--table-style joy|xframe]\n"
+            "               [--overlay pause|controls|perf] [--table-style classic|xframe]\n"
             "               [--pockets pro|club|standard]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

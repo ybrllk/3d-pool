@@ -113,8 +113,8 @@ StartMenuLayout startMenuLayout(float displayW, float displayH, float scale) {
 
 const char* modeBlurb(GameRulesetType mode) {
     switch (mode) {
-        case GameRulesetType::Heyball: return "Chinese 8-ball  ·  Joy rules  ·  flukes count";
-        case GameRulesetType::NineBall: return "WPA rules  ·  push-out  ·  three-foul rule";
+        case GameRulesetType::Heyball: return "Solids or stripes  ·  call the 8  ·  flukes count";
+        case GameRulesetType::NineBall: return "Lowest ball first  ·  push-out  ·  three-foul rule";
         case GameRulesetType::Snooker: return "22 balls  ·  free ball  ·  9-ft or 12-ft table";
     }
     return "";

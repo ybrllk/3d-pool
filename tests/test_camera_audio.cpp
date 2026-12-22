@@ -847,17 +847,18 @@ TEST_CASE("Home screen: the menu column fits beside the table at common sizes", 
     }
     CHECK(ui::startMenuLayout(1280, 720, 1.0f).compact);
     CHECK_FALSE(ui::startMenuLayout(1920, 1080, 1.0f).compact);
-    CHECK(std::string(ui::modeBlurb(GameRulesetType::Heyball)).find("Chinese 8-ball") != std::string::npos);
+    CHECK(std::string(rulesetDisplayName(GameRulesetType::Heyball)) == "Chinese 8-Ball"); // The card's title
+    CHECK(std::string(ui::modeBlurb(GameRulesetType::Heyball)).find("call the 8") != std::string::npos);
     CHECK(std::string(ui::modeBlurb(GameRulesetType::NineBall)) != ui::modeBlurb(GameRulesetType::Snooker));
 }
 
 TEST_CASE("Corner-card HUD: match line, frame pips and the stroke hint", "[ui]") {
     using namespace snooker::ui;
     CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 3, "Open table") ==
-          "HEYBALL  ·  BEST OF 3  ·  OPEN TABLE");
-    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "HEYBALL  ·  BEST OF 3  ·  BREAK");
+          "CHINESE 8-BALL  ·  BEST OF 3  ·  OPEN TABLE");
+    CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::VsAI, 3, "Break") == "CHINESE 8-BALL  ·  BEST OF 3  ·  BREAK");
     CHECK(matchHeader(GameRulesetType::Heyball, PlayMode::Local2Player, 1, "Solids") ==
-          "HEYBALL  ·  SINGLE FRAME  ·  ON SOLIDS");
+          "CHINESE 8-BALL  ·  SINGLE FRAME  ·  ON SOLIDS");
     CHECK(matchHeader(GameRulesetType::NineBall, PlayMode::Local2Player, 5, "Lowest: 3") ==
           "9-BALL  ·  BEST OF 5  ·  ON THE 3");
     CHECK(matchHeader(GameRulesetType::Snooker, PlayMode::FreePractice, 3, "Red") == "SNOOKER  ·  PRACTICE  ·  ON RED");
@@ -966,7 +967,7 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     {
         LaunchOptions o;
         CHECK(parse({}, o).empty());
-        CHECK(o.mode == "heyball");
+        CHECK(o.mode == "8ball");
         CHECK(o.width == 1280);
         CHECK(o.height == 760);
         CHECK_FALSE(o.noMenu);
@@ -986,12 +987,12 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     }
     {
         LaunchOptions o;
-        CHECK(parse({"--mode", "9-Ball", "--table", "WPBSA12", "--play", "ai", "--ai", "pro", "--quality", "ultra",
+        CHECK(parse({"--mode", "9-Ball", "--table", "12FT", "--play", "ai", "--ai", "pro", "--quality", "ultra",
                      "--view", "side_elevated", "--screenshot", "out.png", "--overlay", "pause"},
                     o)
                   .empty());
         CHECK(o.mode == "9ball");
-        CHECK(o.table == "wpbsa12");
+        CHECK(o.table == "12ft");
         CHECK(o.play == "ai");
         CHECK(o.ai == "pro");
         CHECK(o.quality == "ultra");
@@ -1004,7 +1005,7 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--overlay", "perf", "--view", "side_pocket"}, o).empty());
         CHECK(o.view == "side_pocket");
         CHECK(o.overlay == "perf");
-        CHECK(o.tableStyle.empty()); // Joy table unless asked
+        CHECK(o.tableStyle.empty()); // Classic gold-leg table unless asked
     }
     {
         LaunchOptions o;
@@ -1019,7 +1020,15 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--pockets", "standard"}, o).empty());
         CHECK(o.pockets == "standard");
     }
+    for (const char* spelling : {"8ball", "8-Ball", "heyball"}) { // The old name still works in scripts
+        LaunchOptions o;
+        o.mode = "snooker";
+        CHECK(parse({"--mode", spelling}, o).empty());
+        CHECK(o.mode == "8ball");
+    }
     LaunchOptions bad;
+    CHECK_FALSE(parse({"--table", "joyq8"}, bad).empty());
+    CHECK_FALSE(parse({"--table-style", "joy"}, bad).empty());
     CHECK_FALSE(parse({"--pockets", "huge"}, bad).empty());
     CHECK_FALSE(parse({"--pockets"}, bad).empty());
     CHECK_FALSE(parse({"--table-style", "duya"}, bad).empty());

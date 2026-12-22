@@ -1,5 +1,6 @@
 #include "app/ui/menus.hpp"
 
+#include "app/branding.hpp"
 #include "app/ui/hud_layout.hpp"
 
 #include <imgui.h>
@@ -114,15 +115,15 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
         {
             const ImVec2 p = ImGui::GetCursorScreenPos();
             const float ts = (L.compact ? 50.0f : 64.0f) * s;
-            dl->AddText(display, ts, p, col(244, 236, 218), "3D POOL");
+            dl->AddText(display, ts, p, col(244, 236, 218), app::brand::kTitle);
             dl->AddText(body, 13.0f * s, ImVec2(p.x + 3.0f * s, p.y + ts + 4.0f * s), col(222, 184, 110),
-                        "JOY  TOURNAMENT  EDITION");
+                        app::brand::kTagline);
             ImGui::Dummy(ImVec2(W, L.titleH - L.gap));
         }
 
         // Game cards
         const GameRulesetType modes[3] = {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker};
-        const char* names[3] = {"Heyball", "9-Ball", "Snooker"};
+        const char* names[3] = {rulesetDisplayName(modes[0]), rulesetDisplayName(modes[1]), rulesetDisplayName(modes[2])};
         for (int i = 0; i < 3; ++i) {
             ImGui::PushID(i);
             const ImVec2 p0 = ImGui::GetCursorScreenPos();
@@ -163,7 +164,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
         } else if (c.mode == GameRulesetType::Snooker) {
             heading("TABLE");
             int t = static_cast<int>(c.table);
-            const char* tables[] = {"JOY 9-ft", "WPBSA 12-ft"};
+            const char* tables[] = {"9-ft", "Full-size 12-ft"};
             if (segmented("table", t, tables, 2, W)) c.table = static_cast<TableSizeOption>(t);
         }
         heading("POCKETS");
@@ -344,7 +345,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"Ctrl + LMB drag", "Practice: move any ball"},
             {"U  ·  T", "Practice: undo / retry shot"},
             {"E  ·  P", "Shot-clock extension  ·  9-Ball push-out"},
-            {"Q  ·  Shift + Q", "Heyball 8-ball: change the called pocket"},
+            {"Q  ·  Shift + Q", "Chinese 8-Ball: change the called pocket"},
             {"F  ·  F11  ·  Alt+Enter", "Borderless fullscreen"},
             {"F3", "Performance readout (GPU, frame times)"},
             {"Mouse  ·  arrows  ·  Shift", "Ball in hand: move the cue ball (Shift = fine)"},

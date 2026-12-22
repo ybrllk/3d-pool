@@ -1,5 +1,6 @@
 #include "app/renderer/table_mesh.hpp"
 
+#include "app/branding.hpp"
 #include "app/renderer/mesh_builder.hpp"
 #include "app/renderer/procedural_textures.hpp"
 
@@ -751,7 +752,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     if (!nets.empty()) addBatch(nets.upload(), ShadingModel::Net, Texture2D{}, 0.0f, pbr.shader());
     if (xf) return; // Unbranded: no nameplates
 
-    // ------------------------------------------------------------------ JOY Q8 nameplates
+    // ------------------------------------------------------------------ Nameplates
     MeshBuilder plates;
     {
         const float y0 = -0.165f, y1 = -0.110f, hwp = 0.085f, off = 0.0015f;
@@ -764,7 +765,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         quadUV(plates, {xf, y0, zc + hwp}, {xf, y0, zc - hwp}, {xf, y1, zc - hwp}, {xf, y1, zc + hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
         quadUV(plates, {-xf, y0, zc - hwp}, {-xf, y0, zc + hwp}, {-xf, y1, zc + hwp}, {-xf, y1, zc - hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
     }
-    Texture2D plateTex = proctex::upload(proctex::nameplate("JOY Q8", 512, 166), false);
+    Texture2D plateTex = proctex::upload(proctex::nameplate(app::brand::kNameplate, 512, 166), false);
     textures_.push_back(plateTex);
     addBatch(plates.upload(), ShadingModel::Standard, plateTex, 0.0f, pbr.shader());
 }
