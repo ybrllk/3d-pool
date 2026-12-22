@@ -39,13 +39,16 @@ src/core/
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
   snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (JOY Q8 9-ft default + 12-ft toggle)
-  ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner
+  ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner; kicks off the cushions when snookered
   replay_recorder.hpp/.cpp           # [M2] 60 Hz shot replay recorder & playback controller
   match_controller.hpp/.cpp          # [M2] Fixed-step accumulator, interpolation, active ruleset/AI/clock/replay coordinator
 src/app/
   app_settings.hpp                   # [M3/M4/M5] Settings struct (Low/Med/High/Ultra, StrokeStyle, DisplayMode, Audio, Camera)
   window_manager.hpp/.cpp            # [M4] Borderless Fullscreen, resize/FBO sync, minimize/focus-loss guards
   settings_io.hpp/.cpp               # [M4] Zero-dependency INI persistence
+  user_files.hpp/.cpp                # Per-user folder, safe writes with a backup (settings; career saves should use it too)
+  match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
+  gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
   audio/audio_engine.hpp/.cpp        # [M4] Procedural raudio/miniaudio velocity-scaled SFX + Mute
   input/camera_rig.hpp/.cpp          # [M4] Polar-damped 4-mode camera + smooth transitions + wall ray-shortening
   input/stroke_controller.hpp/.cpp   # [M4] Dual Pull-Release / Push-Through stroke, scroll/arrow live micro-aim, touchpad Space

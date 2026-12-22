@@ -1,8 +1,10 @@
 #include "app/launch_options.hpp"
 
 #include <cctype>
+#include <charconv>
 #include <cstdlib>
 #include <initializer_list>
+#include <system_error>
 
 namespace snooker::app {
 
@@ -97,6 +99,10 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(o.telemetryOut)) return "--telemetry-out needs a path";
         } else if (a == "--settings") {
             if (!value(o.settingsPath)) return "--settings needs a path";
+        } else if (a == "--seed") {
+            if (!value(v)) return "--seed needs a number";
+            const auto [end, ec] = std::from_chars(v.data(), v.data() + v.size(), o.seed);
+            if (ec != std::errc{} || end != v.data() + v.size() || o.seed < 1) return "--seed needs a whole number from 1";
         } else if (a == "--help" || a == "-h") {
             return "help";
         } else {

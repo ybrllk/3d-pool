@@ -19,7 +19,8 @@ struct LaunchOptions {
     bool noAudio = false;
     bool e2eSuite = false;
     std::string telemetryOut;
-    std::string settingsPath = "3d-pool.ini";
+    std::string settingsPath;       // Empty: the per-user folder (user_files.hpp)
+    int seed = 0;                   // Racks and AI errors; 0: a new one every match
     std::string overlay;            // Screenshot aid: pause | controls
     std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
     std::string pockets;            // pro | club | standard (empty: settings file)

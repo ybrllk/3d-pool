@@ -1,6 +1,7 @@
 #include "app/settings_io.hpp"
 
 #include "app/branding.hpp"
+#include "app/user_files.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -183,25 +184,26 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
     return sanitized(s);
 }
 
-bool saveSettings(const AppSettings& s, const std::string& path) {
-    const std::string tmp = path + ".tmp";
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) return false;
-        f << serializeSettings(s);
-        if (!f.good()) return false;
-    }
-    std::remove(path.c_str()); // rename() does not replace on Windows
-    return std::rename(tmp.c_str(), path.c_str()) == 0;
+bool saveSettings(const AppSettings& s, const std::filesystem::path& path) {
+    return writeFileSafely(path, serializeSettings(s));
 }
 
-AppSettings loadSettings(const std::string& path, bool* existed) {
-    std::ifstream f(path, std::ios::binary);
-    if (existed) *existed = static_cast<bool>(f);
-    if (!f) return AppSettings{};
-    std::ostringstream ss;
-    ss << f.rdbuf();
-    return parseSettings(ss.str());
+AppSettings loadSettings(const std::filesystem::path& path, bool* existed) {
+    // Every file we write has sections; an empty or cut-off one falls back to the backup
+    const auto text = readFileOrBackup(path, [](const std::string& t) { return t.find('[') != std::string::npos; });
+    if (existed) *existed = text.has_value();
+    return text ? parseSettings(*text) : AppSettings{};
+}
+
+std::filesystem::path settingsFile(const std::string& requested, const std::filesystem::path& userDir) {
+    if (!requested.empty()) return requested;
+    return userDir.empty() ? std::filesystem::path("3d-pool.ini") : userDir / "settings.ini";
+}
+
+AppSettings loadSettingsOrLegacy(const std::filesystem::path& path, const std::filesystem::path& legacy) {
+    bool existed = false;
+    const AppSettings s = loadSettings(path, &existed);
+    return existed ? s : loadSettings(legacy);
 }
 
 } // namespace snooker::app

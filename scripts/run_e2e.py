@@ -640,6 +640,17 @@ def run_e2e_suite(
         )
 
 
+def check_missing_graphics(binary: Path, timeout: float) -> None:
+    """Without a usable OpenGL 3.3 the game must explain itself and exit 2, never crash."""
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    proc = subprocess.run([str(binary), "--nomenu", "--no-audio"], env=env, capture_output=True, text=True,
+                          timeout=timeout, check=False)
+    output = proc.stdout + proc.stderr
+    if proc.returncode != 2 or "OpenGL 3.3" not in output:
+        raise ValidationError(f"No-graphics start: exit {proc.returncode} (expected 2 and a message): {output[-400:]}")
+    print("[run_e2e] PASS: no graphics available -> clear message, exit 2")
+
+
 def capture_previews(
     binary: Path,
     out_dir: Path,
@@ -978,6 +989,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     temp_ctx = None
     try:
         if not args.skip_e2e_suite:
+            check_missing_graphics(binary.resolve(), args.timeout)
             if args.telemetry_dir is not None:
                 tel_dir = args.telemetry_dir
             else:

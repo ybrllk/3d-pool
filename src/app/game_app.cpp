@@ -1,12 +1,15 @@
 #include "app/game_app.hpp"
 
 #include "app/branding.hpp"
+#include "app/gl_probe.hpp"
+#include "app/match_seed.hpp"
 #include "app/ui/hud_layout.hpp"
 
 #include "app/input/aim_helper.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/settings_io.hpp"
 #include "app/ui/banner_text.hpp"
+#include "app/user_files.hpp"
 #include "core/ruleset.hpp"
 
 #include <imgui.h>
@@ -54,7 +57,8 @@ int snookerValue(BallColor c) { return ballPointValue(c); }
 // ============================================================================ lifecycle
 GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
-    if (!automated) settings_ = loadSettings(opts_.settingsPath);
+    settingsPath_ = settingsFile(opts_.settingsPath, userDataDir());
+    if (!automated) settings_ = loadSettingsOrLegacy(settingsPath_, "3d-pool.ini");
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
         settings_.quality = q == "low" ? GraphicsQuality::Low
@@ -95,6 +99,11 @@ bool GameApp::initWindowAndRenderer() {
     if (!automated && settings_.fpsCap == FpsCapMode::VSync) flags |= FLAG_VSYNC_HINT;
     SetConfigFlags(flags);
     SetTraceLogLevel(LOG_WARNING);
+    if (const std::string reason = probeOpenGL33(); !reason.empty()) {
+        showFatalError("This PC could not start the game's graphics (OpenGL 3.3).\n\n"
+                       "Updating the graphics driver often fixes this.\n\nDetails: " + reason);
+        return false;
+    }
     InitWindow(opts_.width, opts_.height, brand::kName);
     if (!IsWindowReady()) return false;
     SetExitKey(KEY_NULL);
@@ -113,7 +122,8 @@ bool GameApp::initWindowAndRenderer() {
     cam_.setFieldOfView(settings_.fieldOfView);
     startMatch(choice_);
     if (!sceneReady_) {
-        TraceLog(LOG_ERROR, "3D-POOL: renderer failed to initialise (OpenGL 3.3 shaders)");
+        showFatalError("The graphics driver rejected the game's shaders.\n\n"
+                       "Updating the graphics driver often fixes this.");
         return false;
     }
 
@@ -159,6 +169,9 @@ void GameApp::startMatch(const ui::StartChoice& c) {
     cfg.aiDifficulty = c.ai;
     cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
     cfg.pockets = c.pockets;
+    // Automated runs (screenshots, E2E) keep one fixed match so their results compare
+    const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
+    cfg.rngSeed = chooseMatchSeed(opts_.seed > 0 ? static_cast<uint64_t>(opts_.seed) : (automated ? 42u : 0u));
     cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
     cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
     if (c.play == PlayMode::VsAI) cfg.playerNames = {"You", std::string("AI  ") + aiName(c.ai)};
@@ -187,7 +200,8 @@ void GameApp::startMatch(const ui::StartChoice& c) {
 void GameApp::saveSettingsIfDirty() {
     if (!settingsDirty_ || opts_.e2eSuite || !opts_.screenshot.empty()) return;
     settings_.display = window_.display();
-    saveSettings(settings_, opts_.settingsPath);
+    if (!saveSettings(settings_, settingsPath_))
+        toast("Your settings could not be saved", ui::ToastKind::Warning, 5.0);
     settingsDirty_ = false;
 }
 
@@ -1127,6 +1141,7 @@ private:
         app_.startMatch(c);
         frames(8);
         check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
+        check(mode_, app_.scene_.shaderCompiles() == 1, "changing mode or table keeps the compiled shader (no freeze)");
     }
 
     static bool finite(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
@@ -1363,7 +1378,7 @@ int runApp(int argc, char** argv) {
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
-            "               [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini]\n"
+            "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
             "               [--overlay pause|controls|perf] [--table-style classic|xframe]\n"
             "               [--pockets pro|club|standard]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

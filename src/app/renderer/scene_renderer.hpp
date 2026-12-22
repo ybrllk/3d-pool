@@ -47,6 +47,7 @@ public:
     void resize(int width, int height);
     bool hdrActive() const { return post_.ready(); }
     int qualityLevel() const { return preset_.level; }
+    int shaderCompiles() const { return shaderCompiles_; } // 1 for a whole session: see init()
 
     // Clears, draws the 3D scene (and post-processing) into the current framebuffer.
     void render(const SceneFrame& f);
@@ -66,8 +67,10 @@ private:
     app::QualityPreset preset_{};
     double ballRadius_ = 0.028575;
     bool ready_ = false;
+    int shaderCompiles_ = 0;
     TableStyle style_ = TableStyle::ClassicGold;
 
+    void unloadScene(); // Everything but the shader
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);
 };
 

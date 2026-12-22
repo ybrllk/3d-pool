@@ -9,9 +9,14 @@ namespace snooker::renderer {
 
 bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::GraphicsQuality quality,
                          int width, int height) {
-    shutdown();
+    unloadScene();
     preset_ = app::presetFor(quality);
-    if (!pbr_.init()) return false;
+    // One shader serves every table, mode and quality. Compiling it takes a second or more on
+    // slow drivers, so it survives rebuilds.
+    if (!pbr_.ready()) {
+        ++shaderCompiles_;
+        if (!pbr_.init()) return false;
+    }
     light_ = SceneLighting{};
     light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
@@ -24,12 +29,16 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
 }
 
 void SceneRenderer::shutdown() {
+    unloadScene();
+    pbr_.shutdown();
+}
+
+void SceneRenderer::unloadScene() {
     post_.shutdown();
     club_.shutdown();
     cue_.shutdown();
     balls_.shutdown();
     table_.shutdown();
-    pbr_.shutdown();
     ready_ = false;
 }
 

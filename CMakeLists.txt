@@ -57,6 +57,7 @@ add_library(pool_app_logic STATIC
     src/app/input/esc_router.cpp
     src/app/input/placement_drag.cpp
     src/app/settings_io.cpp
+    src/app/user_files.cpp
     src/app/launch_options.cpp
     src/app/audio/sfx_synth.cpp
     src/app/window_policy.cpp
@@ -107,6 +108,7 @@ if(SNOOKER_BUILD_APP)
     add_executable(3d-pool
         src/app/main.cpp
         src/app/game_app.cpp
+        src/app/gl_probe.cpp
         src/app/ui/imgui_raylib.cpp
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
@@ -127,7 +129,7 @@ if(SNOOKER_BUILD_APP)
     target_link_libraries(3d-pool PRIVATE pool_app_logic pool_core raylib imgui_lib)
     target_include_directories(3d-pool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     # Third-party headers are system headers: our own code stays warning-clean on its own terms
-    target_include_directories(3d-pool SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src ${imgui_SOURCE_DIR})
+    target_include_directories(3d-pool SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src ${raylib_SOURCE_DIR}/src/external/glfw/include ${imgui_SOURCE_DIR})
     if(MSVC)
         target_compile_options(3d-pool PRIVATE /W4)
     else()

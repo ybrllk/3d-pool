@@ -22,6 +22,7 @@
 #include "core/match_controller.hpp"
 
 #include <array>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <vector>
@@ -81,6 +82,7 @@ private:
     std::optional<Camera3D> showcaseCamera() const;
 
     LaunchOptions opts_;
+    std::filesystem::path settingsPath_;
     AppSettings settings_{};
     bool settingsDirty_ = false;
 

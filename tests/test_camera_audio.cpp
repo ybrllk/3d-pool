@@ -12,7 +12,9 @@
 #include "app/perf_stats.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/launch_options.hpp"
+#include "app/match_seed.hpp"
 #include "app/settings_io.hpp"
+#include "app/user_files.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/banner_text.hpp"
 #include "app/ui/hud_layout.hpp"
@@ -21,6 +23,9 @@
 
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -683,9 +688,100 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     CHECK_FALSE(r.ballTrails);
     REQUIRE(app::saveSettings(r, path)); // Overwrite works (Windows rename semantics)
     std::remove(path.c_str());
+    std::remove((path + ".bak").c_str());
     const auto missing = app::loadSettings("does_not_exist_3dpool.ini", &existed);
     CHECK_FALSE(existed);
     CHECK(missing.quality == app::GraphicsQuality::High);
+}
+
+namespace {
+
+// A folder of its own per test, removed at the end
+struct ScratchDir {
+    std::filesystem::path dir;
+    explicit ScratchDir(const char* name) : dir(std::filesystem::path("scratch_test_files") / name) {
+        std::filesystem::remove_all(dir);
+    }
+    ~ScratchDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+void writeRaw(const std::filesystem::path& p, const std::string& text) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+} // namespace
+
+TEST_CASE("Player files live in the per-user folder", "[settings][files]") {
+    namespace fs = std::filesystem;
+    CHECK(app::userDataDirFrom("AppData", "cfg", "home") == fs::path("AppData") / "3d-pool");
+    CHECK(app::userDataDirFrom({}, "cfg", "home") == fs::path("cfg") / "3d-pool");
+    CHECK(app::userDataDirFrom({}, {}, "home") == fs::path("home") / ".config" / "3d-pool");
+    CHECK(app::userDataDirFrom({}, {}, {}).empty());
+    CHECK(app::settingsFile("", "user") == fs::path("user") / "settings.ini");
+    CHECK(app::settingsFile("mine.ini", "user") == fs::path("mine.ini")); // --settings wins
+    CHECK(app::settingsFile("", {}) == fs::path("3d-pool.ini"));
+}
+
+TEST_CASE("Safe writes create folders, replace the file and keep a backup", "[settings][files]") {
+    const ScratchDir scratch("safe_write");
+    // A Chinese user name in the path must work
+    const auto path = scratch.dir / std::filesystem::path(u8"\u5C0F\u660E") / "save.txt";
+    auto any = [](const std::string& t) { return !t.empty(); };
+    CHECK_FALSE(app::readFileOrBackup(path, any).has_value());
+    REQUIRE(app::writeFileSafely(path, "one"));
+    REQUIRE(app::writeFileSafely(path, "two"));
+    CHECK(app::readFileOrBackup(path, any) == "two");
+
+    writeRaw(path, ""); // Cut off by a power cut
+    CHECK(app::readFileOrBackup(path, any) == "one");
+    std::filesystem::remove(path);
+    CHECK(app::readFileOrBackup(path, any) == "one");
+
+    // A folder in the way: the save fails and says so
+    std::filesystem::create_directories(scratch.dir / "blocked");
+    writeRaw(scratch.dir / "blocked" / "x", "x");
+    CHECK_FALSE(app::writeFileSafely(scratch.dir / "blocked", "text"));
+    CHECK_FALSE(app::writeFileSafely(scratch.dir / "blocked" / "x" / "inside.txt", "text"));
+}
+
+TEST_CASE("Settings survive a damaged file and move from the old location", "[settings][files]") {
+    const ScratchDir scratch("settings");
+    const auto path = scratch.dir / "user" / "settings.ini";
+    const auto legacy = scratch.dir / "3d-pool.ini";
+    app::AppSettings old{};
+    old.fieldOfView = 61.0f;
+    REQUIRE(app::saveSettings(old, legacy));
+    CHECK(app::loadSettingsOrLegacy(path, legacy).fieldOfView == Approx(61.0f)); // First run after the update
+
+    app::AppSettings s{};
+    s.fieldOfView = 50.0f;
+    REQUIRE(app::saveSettings(s, path));
+    CHECK(app::loadSettingsOrLegacy(path, legacy).fieldOfView == Approx(50.0f)); // The new file wins
+    s.fieldOfView = 52.0f;
+    REQUIRE(app::saveSettings(s, path));
+    writeRaw(path, "");
+    CHECK(app::loadSettings(path).fieldOfView == Approx(50.0f)); // The backup
+}
+
+TEST_CASE("Every match gets its own racks unless a seed is asked for", "[settings][seed]") {
+    std::set<uint64_t> seeds;
+    for (int i = 0; i < 64; ++i) seeds.insert(app::chooseMatchSeed(0));
+    CHECK(seeds.size() == 64);
+    CHECK(seeds.count(0) == 0);
+    CHECK(app::chooseMatchSeed(77) == 77);
+
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    auto order = [&](uint64_t seed) {
+        std::vector<double> x;
+        for (const auto& b : geom.createHeyballRack(seed).balls) x.push_back(b.pos.x);
+        return x;
+    };
+    CHECK(order(1) == order(1));
+    CHECK(order(1) != order(2));
 }
 
 // ------------------------------------------------------------------ Audio synthesis
@@ -1026,7 +1122,16 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--mode", spelling}, o).empty());
         CHECK(o.mode == "8ball");
     }
+    {
+        LaunchOptions o;
+        CHECK(o.seed == 0); // A new match every time
+        CHECK(o.settingsPath.empty());
+        CHECK(parse({"--seed", "1234"}, o).empty());
+        CHECK(o.seed == 1234);
+    }
     LaunchOptions bad;
+    for (const char* v : {"0", "-3", "abc", "12x"}) CHECK_FALSE(parse({"--seed", v}, bad).empty());
+    CHECK_FALSE(parse({"--seed"}, bad).empty());
     CHECK_FALSE(parse({"--table", "joyq8"}, bad).empty());
     CHECK_FALSE(parse({"--table-style", "joy"}, bad).empty());
     CHECK_FALSE(parse({"--pockets", "huge"}, bad).empty());

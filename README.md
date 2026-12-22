@@ -63,7 +63,9 @@ ball's line and the cue ball's line include throw, squirt and swerve for the cur
 power (a medium pace before you pull back). Line the object ball's line up with the pocket.
 
 Velocity Push-Through stroking, sensitivities, frame rate cap, camera smoothing and field of
-view are in the pause drawer. They are saved to `3d-pool.ini` next to the executable.
+view are in the pause drawer. They are saved in your user
+folder (`%APPDATA%\3d-pool\settings.ini` on Windows, `~/.config/3d-pool/settings.ini` on Linux) with
+a backup beside them. An older `3d-pool.ini` in the working directory is picked up once.
 
 ## Building
 
@@ -96,9 +98,11 @@ ctest --test-dir build-win -C Release --output-on-failure
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
-        [--e2e-suite] [--telemetry-out t.json] [--settings 3d-pool.ini] [--overlay pause|controls]
-        [--pockets pro|club|standard] [--table-style classic|xframe]
+        [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--overlay pause|controls]
+        [--pockets pro|club|standard] [--table-style classic|xframe] [--seed N]
 ```
+Every match gets its own racks; `--seed N` repeats one.
+
 `--e2e-suite` runs the built-in GUI checks: viewport sync, mode switching, the four cameras, a
 real stroke-driven break with replay, and fullscreen/resize. It writes frame-pacing telemetry
 and exits non-zero on any failure.
