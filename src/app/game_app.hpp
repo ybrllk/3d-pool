@@ -129,6 +129,7 @@ private:
     ui::ImGuiRaylibBackend gui_;
     ui::Hud hud_;
     ui::HintFader hint_;     // Bottom-left control hint: first few shots only
+    ui::MiscueNote miscueNote_;
     ui::BannerFader banner_; // Rule banners show for a few seconds, then fade
     int humanShots_ = 0;
     // The aim line simulates the stroke up to first contact; redo it only when its inputs change.

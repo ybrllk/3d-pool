@@ -22,7 +22,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
   - `input/`: Framerate-independent polar-damped 4-mode `CameraRig` (`CueAim`, `FreeOrbit`, `TopDown`, `DynamicShotFollow`) + zero-conflict `StrokeController` (default Pull-Back & Release + Velocity Push-Through toggle, live scroll-wheel & arrow-key micro-adjust during pull-back, Space touchpad toggle, `Shift` `0.15×` precision aim).
   - `window_manager.*`: Borderless Windowed Fullscreen (`F`/`F11`/`Alt+Enter`/HUD button), focus-loss `TOPMOST` cleanup + stroke cancel + mouse-delta suppression, minimized guard, `IsWindowResized()` FBO sync.
   - `audio/`: Procedural `raudio` (`miniaudio`) velocity-scaled SFX synthesizer (cue thud, polyphonic stereo phenolic clacks, rail thumps, pocket leather/wire rattle, shot-clock countdown & UI cues, Mute toggle, headless safe no-op).
-  - `ui/`: Fixed-lifecycle `ImGuiRaylibBackend`, responsive minimal Broadcast HUD, Spin Dial w/ miscue warning zone, animated `ToastSystem`, Mode/AI selector & compact Pause/Settings drawer, INI `settings_io.*`.
+  - `ui/`: Fixed-lifecycle `ImGuiRaylibBackend`, responsive minimal Broadcast HUD, Spin Dial w/ shrinking miscue circle, animated `ToastSystem`, Mode/AI selector & compact Pause/Settings drawer, INI `settings_io.*`.
 - **Automated Testing & Preview Pipeline:**
   - Catch2 unit suites (`pool_tests`) + Dual-Track E2E suite (`tests/e2e/*` Tiers 1–4 + `soak_tester`) + `scripts/run_e2e.py` (`xvfb-run` Mesa GL E2E at `1440×900` & `1280×720`, frame-pacing telemetry & visual preview PNG generator) + `scripts/run_all_tests.sh` + MinGW-w64 `3d-pool.exe` cross-compile & `.github/workflows/windows-build.yml`.
 
@@ -79,7 +79,7 @@ src/app/
   ui/home_model.hpp/.cpp             # Home screen options and layout (Raylib/ImGui-free, tested)
   ui/hud.hpp/.cpp                    # [M5] Minimal responsive Broadcast HUD (3 modes, ball trays, shot clock, replay, fullscreen/mute)
   ui/menus.hpp/.cpp                  # [M5] Mode/AI/Table selector, Push-Out/Foul modals, compact Pause/Settings drawer, Controls cheatsheet
-  ui/spin_widget.hpp/.cpp            # [M5] Interactive Spin Dial w/ 0.65-0.75R warning zone, power bar & Cancel Shot button
+  ui/spin_widget.hpp/.cpp            # [M5] Interactive Spin Dial w/ shrinking miscue circle, power bar & Cancel Shot button
   ui/toast_system.hpp/.cpp           # [M5] Animated foul-reason & alert toast banners
   main.cpp                           # [M5] Main loop integration + CLI flags (--e2e-suite, --screenshot, --mode, --quality, --view, --width, --height, --telemetry-out, --no-audio)
 tests/
@@ -114,7 +114,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 10 | Arena lighting, PBR clearcoat balls & presets | Overhead rectangular LED canopy, grounded contact shadows, 6-dot Pro-Cup cue ball, anti-aliased 1–15 solids/stripes & snooker balls, analytical arena IBL, ACES Filmic, dimmed arena, `Low/Medium/High/Ultra` presets (`High` default, `Ultra` HDR bloom) | M3 | ORIGINAL_REQUEST Phase 2 + Follow-up |
 | 11 | Framerate-independent 4-mode damped camera | Exponential polar damping, smooth transitions, ray-shortened wall clamp; `1` Cue Aim, `2` Free 3D Orbit (plain scroll zoom), `3` Top-Down Tactical, `4` Dynamic Shot-Follow | M4 | ORIGINAL_REQUEST Phase 3 |
 | 12 | Precision controls, dual stroke & touchpad | Pull-Back & Release (default) + Velocity Push-Through toggle, live scroll-wheel & arrow-key micro-adjust during pull-back, Space touchpad toggle, `Shift` `0.15×` micro-aim, Cancel Shot button, zero RMB conflict | M4, M5 | ORIGINAL_REQUEST Phase 3 + Follow-up |
-| 13 | Aim assist & Spin Dial | `Full / Short / Pro Off` Ghost Ball, aim line, object path & cue tangent; interactive Spin Dial w/ `0.65–0.75R` miscue safe/warning ring | M3, M4, M5 | ORIGINAL_REQUEST Phase 3 |
+| 13 | Aim assist & Spin Dial | `Full / Short / Pro Off` Ghost Ball, aim line, object path & cue tangent; interactive Spin Dial w/ a safe circle (`0.60R` soft to `0.50R` full power) outside which the tip slips (`src/core/miscue.*`) | M3, M4, M5 | ORIGINAL_REQUEST Phase 3 |
 | 14 | WPA Heyball (Default Mode) | `57.15 mm` 15-ball rack, flukes legal (group balls), called pocket on the 8, 4-rail-or-pot break, open after break, kitchen/full BIH, optional 45s shot clock w/ 10s warn, 5s countdown, `1×30s` ext | M2, M5 | ORIGINAL_REQUEST Phase 4 |
 | 15 | 9-Ball Mode | `57.15 mm` diamond rack, lowest-ball-first, early legal 9-ball win, Push-Out after legal break, 3-consecutive-fouls loss | M2, M5 | ORIGINAL_REQUEST Phase 4 |
 | 16 | Snooker Mode (JOY Q8 9-ft + optional 12-ft) | `52.5 mm` 15 reds + 6 colors, red-color alternation, auto respot, clearance order, 4–7 pt fouls, break counter, touching/free ball, JOY Q8 default + 12-ft toggle, Solo Practice fix | M2, M5 | ORIGINAL_REQUEST Phase 4 + Follow-up |

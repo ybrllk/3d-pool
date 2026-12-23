@@ -105,6 +105,10 @@ public:
     static constexpr double kPreviewSpeed = 2.0;
     ShotInput previewShot() const;
 
+    // How far out the tip holds, in ball radii, for the backswing as it is now. Pushing through has
+    // no speed until the cue lands, so it shows what holds at any speed.
+    double safeTip() const;
+
     // Power curve used by Pull-Back & Release (exposed for tests and HUD ticks).
     static double pullReleaseSpeed(double pull, double maxSpeed);
 
@@ -121,6 +125,7 @@ private:
     double tipOffsetX_ = 0.0;
     double tipOffsetY_ = 0.0;
     double maxCueSpeed_ = 7.5;
+    bool miscues_ = true;
     app::StrokeStyle style_ = app::StrokeStyle::PullBackRelease;
 
     bool armed_ = false;

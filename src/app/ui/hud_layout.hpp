@@ -91,6 +91,32 @@ std::string groupAssignedText(const std::string& name, bool solids);
 std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad = {});
 // The cue's angle beside the power, or "" when it is level or nobody here has a shot to play.
 std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg);
+
+// Miscues. The spin dial's safe circle: how near its edge the tip is.
+enum class TipRisk { Safe, Close, Slips };
+TipRisk tipRisk(double tipX, double tipY, double safe);
+// Why the tip slipped: "Too low for that much power", or "Too low on the ball" where no power would do.
+std::string miscueReason(double tipX, double tipY);
+// The note after a miscue: shown at once, faded out a few seconds later, gone with the next shot.
+class MiscueNote {
+public:
+    static constexpr double kHold = 4.5; // s
+    static constexpr double kFade = 0.6; // s
+
+    // shooting: balls are moving after a shot; slipped: that shot was a miscue.
+    void update(bool shooting, bool slipped, double tipX, double tipY, double safe, double dt);
+    void clear() { *this = {}; }
+    bool visible() const { return alpha() > 0.0f; }
+    float alpha() const;
+    double tipX() const { return tipX_; }
+    double tipY() const { return tipY_; }
+    double safe() const { return safe_; }
+
+private:
+    bool on_ = false, wasShooting_ = false;
+    double age_ = 0.0, tipX_ = 0.0, tipY_ = 0.0, safe_ = 0.0;
+};
+
 // Ball in hand: what moves the cue ball and what puts it down.
 std::string placeHint(const Pad& pad = {});
 

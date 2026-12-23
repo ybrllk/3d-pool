@@ -17,7 +17,8 @@ constexpr double kMostWander = 0.14;
 double tipDistance(const ShotInput& s) { return std::sqrt(s.tipOffsetX * s.tipOffsetX + s.tipOffsetY * s.tipOffsetY); }
 
 // A tip that slides off the top or bottom comes off to one side or the other. Which one is read
-// from the shot itself, so that a replay or a retry does the same again.
+// from the shot itself, so that a replay or a retry does the same again. A tip that was already to
+// one side slips off that side, which adds to the push away from it.
 double wander(const ShotInput& s) {
     uint64_t h = 0x9E3779B97F4A7C15ull;
     for (const double v : {s.aimYaw, s.cueSpeed, s.tipOffsetX, s.tipOffsetY}) {
@@ -26,7 +27,8 @@ double wander(const ShotInput& s) {
     }
     const double u = static_cast<double>(h >> 11) * 0x1.0p-53; // 0..1
     const double size = kLeastWander + (kMostWander - kLeastWander) * std::abs(2.0 * u - 1.0);
-    return u < 0.5 ? -size : size;
+    const bool left = std::abs(s.tipOffsetX) > 0.02 ? s.tipOffsetX > 0.0 : u < 0.5;
+    return left ? -size : size;
 }
 } // namespace
 

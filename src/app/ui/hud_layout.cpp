@@ -3,9 +3,11 @@
 #include "app/text/match_text.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
+#include "core/miscue.hpp"
 
 #include <cstdio>
 #include <algorithm>
+#include <cmath>
 
 namespace snooker::ui {
 
@@ -97,6 +99,38 @@ float BannerFader::alpha() const {
     if (text_.empty()) return 0.0f;
     if (age_ <= kHold) return 1.0f;
     return static_cast<float>(std::clamp(1.0 - (age_ - kHold) / kFade, 0.0, 1.0));
+}
+
+TipRisk tipRisk(double tipX, double tipY, double safe) {
+    const double r = std::hypot(tipX, tipY);
+    return r > safe + 1e-9 ? TipRisk::Slips : (r > safe - 0.06 ? TipRisk::Close : TipRisk::Safe);
+}
+
+std::string miscueReason(double tipX, double tipY) {
+    const bool power = std::hypot(tipX, tipY) <= kSoftTipLimit; // A softer shot would have held
+    if (std::abs(tipY) >= std::abs(tipX)) {
+        if (tipY < 0.0) return power ? tr("Too low for that much power") : tr("Too low on the ball");
+        return power ? tr("Too high for that much power") : tr("Too high on the ball");
+    }
+    if (tipX < 0.0) return power ? tr("Too far left for that much power") : tr("Too far left on the ball");
+    return power ? tr("Too far right for that much power") : tr("Too far right on the ball");
+}
+
+void MiscueNote::update(bool shooting, bool slipped, double tipX, double tipY, double safe, double dt) {
+    if (shooting && !wasShooting_) {
+        on_ = slipped;
+        age_ = 0.0;
+        tipX_ = tipX;
+        tipY_ = tipY;
+        safe_ = safe;
+    } else {
+        age_ += dt;
+    }
+    wasShooting_ = shooting;
+}
+
+float MiscueNote::alpha() const {
+    return on_ ? static_cast<float>(std::clamp((kHold + kFade - age_) / kFade, 0.0, 1.0)) : 0.0f;
 }
 
 int powerBand(double power) {

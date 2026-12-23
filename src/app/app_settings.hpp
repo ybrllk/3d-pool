@@ -70,6 +70,7 @@ struct AppSettings {
     float padAimSpeed = 1.0f;        // 0.3 .. 2.0, controller stick
     float microAimStepDeg = 0.05f;   // Scroll / arrow micro-aim step
     float precisionFactor = 0.15f;   // Shift-held aim multiplier
+    bool miscues = true;             // The tip can slip; off keeps it inside the safe circle
     // Camera
     float cameraDamping = 10.0f;     // Exponential damping rate (1/s)
     float fieldOfView = 45.0f;

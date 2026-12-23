@@ -119,6 +119,16 @@ inline constexpr Entry kStrings[] = {
     {"Ball in hand: move the mouse or arrows (Shift: fine), click to place", "摆放母球：移动鼠标或方向键（Shift 微调），单击确认"},
     {"Ball in hand: move with {0} (hold {1}: fine), {2} to place", "摆放母球：用 {0} 移动（按住 {1} 微调），按 {2} 确认"},
     {"Ball in hand: that spot is not allowed", "摆放母球：这里不能放"},
+    {"The tip will slip", "会滑杆"},
+    {"Miscue", "滑杆"},
+    {"Too low for that much power", "这个力量下，击球点太低"},
+    {"Too high for that much power", "这个力量下，击球点太高"},
+    {"Too far left for that much power", "这个力量下，击球点太偏左"},
+    {"Too far right for that much power", "这个力量下，击球点太偏右"},
+    {"Too low on the ball", "击球点太低"},
+    {"Too high on the ball", "击球点太高"},
+    {"Too far left on the ball", "击球点太偏左"},
+    {"Too far right on the ball", "击球点太偏右"},
     {"{0} is studying the table", "{0}正在思考"},
     {"Cancel shot  (RMB / Esc)", "取消出杆  (右键 / Esc)"},
     {"Spin: drag the tip; double-click to centre (W A S D)", "加塞：拖动击球点，双击回到中心 (W A S D)"},
@@ -236,6 +246,7 @@ inline constexpr Entry kStrings[] = {
     {"Aim sensitivity", "瞄准灵敏度"},
     {"Micro-aim step", "微调幅度"},
     {"Controller aim speed", "手柄瞄准速度"},
+    {"Miscues: the tip can slip", "滑杆：皮头可能打滑"},
     {"Camera", "镜头"},
     {"Smoothing", "平滑度"},
     {"Field of view", "视野"},
@@ -268,7 +279,7 @@ inline constexpr Entry kStrings[] = {
     {"RMB  ·  Esc  ·  Cancel button", "右键  ·  Esc  ·  取消按钮"},
     {"Cancel an armed stroke", "取消出杆"},
     {"W A S D  ·  Spin dial", "W A S D  ·  加塞盘"},
-    {"Tip offset (spin); red ring = miscue risk", "击球点（加塞）；红圈有滑杆风险"},
+    {"Tip offset (spin); outside the circle the tip slips", "击球点（加塞）；出圈就会滑杆"},
     {"RMB drag", "按住右键拖动"},
     {"Orbit (Free Orbit) / eye height (Cue view)", "环绕（自由视角）/ 视线高度（瞄准视角）"},
     {"Ctrl + Scroll", "Ctrl + 滚轮"},
@@ -513,9 +524,9 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 18> kTitles{
+inline constexpr std::array<Key, 19> kTitles{
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
-    "Practice rack", "Not this time", "Stage cleared", "You win", "Back Room", "City League", "National Tour", "The Masters"};
+    "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters"};
 // The Chinese 9-ball results, shown as they are in both languages.
 inline constexpr std::array<const char*, 3> kRackHanzi{"大金", "小金", "普胜"};
 // The language button offers the other language in its own script.

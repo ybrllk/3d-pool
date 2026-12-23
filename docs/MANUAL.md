@@ -109,6 +109,11 @@ turn it off.
 - Below the centre: it stops or comes back.
 - Left or right: it comes off the cushions at a different angle.
 
+**Miscues:** the circle on the dial is where the tip holds. It shrinks as you pull back further, because a hard shot is
+less forgiving. If the tip is outside it when you shoot, the tip slips and the white rolls away slowly, off line. The game
+warns you first, and afterwards shows where the tip hit. You can turn miscues off in the pause menu; the dial then stops
+at the edge of the circle.
+
 **Jump shots:** raise the cue to 25° or more and hit firmly.
 
 **Two ways to shoot**, chosen in the pause menu:

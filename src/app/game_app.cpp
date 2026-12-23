@@ -15,6 +15,7 @@
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/user_files.hpp"
+#include "core/miscue.hpp"
 #include "core/ruleset.hpp"
 
 #include <imgui.h>
@@ -442,6 +443,7 @@ void GameApp::frame(double dt, bool deterministic) {
         padHinted_ = true;
         hintFrom_ = humanShots_;
         hint_ = {};
+        miscueNote_.clear();
     }
     // No pointer while the controller is in use. A locked one is hidden already.
     if (const bool hide = onPad && !cursor_.locked(); hide != pointerHidden_) {
@@ -1065,8 +1067,11 @@ ui::HudModel GameApp::buildHud() const {
     m.strokeArmed = stroke_.strokeArmed();
     m.power = stroke_.powerPreview();
     m.pushThrough = settings_.stroke == StrokeStyle::VelocityPushThrough;
-    m.tipX = stroke_.tipOffsetX();
-    m.tipY = stroke_.tipOffsetY();
+    const ShotInput shown = stroke_.previewShot(); // With miscues off a hard stroke moves the tip in
+    m.tipX = shown.tipOffsetX;
+    m.tipY = shown.tipOffsetY;
+    m.safeTip = stroke_.safeTip();
+    m.miscue = miscueNote_;
     m.elevationDeg = stroke_.effectiveElevationDeg();
     m.minElevationDeg = stroke_.minAutoElevationDeg();
     m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : tr("Showcase");
@@ -1133,8 +1138,11 @@ void GameApp::drawUi() {
         }
         if (a.mainMenu) screen_ = Screen::Start;
     } else {
-        ui::HudModel m = buildHud();
         const double uiDt = GetFrameTime();
+        const ShotInput& last = mc_.lastShot();
+        miscueNote_.update(mc_.phase() == TurnPhase::Simulating, mc_.lastTelemetry().miscue, last.tipOffsetX, last.tipOffsetY,
+                           tipLimit(last.cueSpeed, mc_.geometry().spec().maxCueSpeed), uiDt);
+        ui::HudModel m = buildHud();
         const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.aiThinking && !m.placingCueBall;
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
@@ -1290,8 +1298,9 @@ void GameApp::renderScene() {
     f.showCue = aiming;
     f.cue.aimYaw = stroke_.aimYaw();
     f.cue.elevationDeg = drawnCueElevation();
-    f.cue.tipOffsetX = stroke_.tipOffsetX();
-    f.cue.tipOffsetY = stroke_.tipOffsetY();
+    const ShotInput shown = stroke_.previewShot();
+    f.cue.tipOffsetX = shown.tipOffsetX;
+    f.cue.tipOffsetY = shown.tipOffsetY;
     f.cue.pullBack = 0.012 + stroke_.pullBack() * 0.8;
     f.showAim = aiming && settings_.aimAssist != AimAssistMode::Off;
     f.assist = settings_.aimAssist == AimAssistMode::Full ? renderer::AimAssist::Full : renderer::AimAssist::Short;

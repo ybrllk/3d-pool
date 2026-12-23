@@ -3,6 +3,7 @@
 #include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/theme.hpp"
+#include "core/miscue.hpp"
 
 #include <imgui.h>
 
@@ -39,9 +40,23 @@ void drawTray(ImDrawList* dl, ImFont* font, const std::vector<TrayBall>& tray, I
     }
 }
 
+// The cue ball seen from the cue: the circle the tip holds in, and the tip
+void tipBall(ImDrawList* dl, ImVec2 c, float R, double tipX, double tipY, double safe, float alpha = 1.0f) {
+    const ImU32 cols[] = {kGreen, kAmber, kRed};
+    const ImU32 col = withAlpha(cols[static_cast<int>(tipRisk(tipX, tipY, safe))], alpha);
+    const ImU32 line = withAlpha(rgb(195, 199, 211), alpha);
+    const float reach = R * static_cast<float>(kMaxTipOffset), hold = R * static_cast<float>(safe);
+    dl->AddCircleFilled(c, R, withAlpha(kWhite, alpha));
+    dl->AddCircleFilled(c, hold, withAlpha(rgb(217, 239, 223), alpha));
+    dl->AddLine(ImVec2(c.x - reach, c.y), ImVec2(c.x + reach, c.y), line, R * 0.025f);
+    dl->AddLine(ImVec2(c.x, c.y - reach), ImVec2(c.x, c.y + reach), line, R * 0.025f);
+    dl->AddCircle(c, hold, col, 0, R * 0.05f);
+    dl->AddCircleFilled(ImVec2(c.x + static_cast<float>(tipX) * R, c.y - static_cast<float>(tipY) * R), R * 0.115f, col);
+}
+
 } // namespace
 
-bool Hud::spinDial(const char* id, double& tipX, double& tipY, float R, bool interactive) {
+bool Hud::spinDial(const char* id, double& tipX, double& tipY, double safe, float R, bool interactive) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const ImVec2 c(p0.x + R, p0.y + R);
@@ -50,12 +65,7 @@ bool Hud::spinDial(const char* id, double& tipX, double& tipY, float R, bool int
     if (interactive && ImGui::IsItemActive()) {
         const ImVec2 m = ImGui::GetIO().MousePos;
         double x = (m.x - c.x) / R, y = -(m.y - c.y) / R;
-        const double r = std::sqrt(x * x + y * y);
-        if (r > 0.75) {
-            x *= 0.75 / r;
-            y *= 0.75 / r;
-        }
-        tipX = x;
+        tipX = x; // The stroke keeps it in reach
         tipY = y;
         edited = true;
     }
@@ -63,16 +73,8 @@ bool Hud::spinDial(const char* id, double& tipX, double& tipY, float R, bool int
         tipX = tipY = 0.0;
         edited = true;
     }
-    // Flat cue ball with the safe (amber) and miscue (red) rings
-    dl->AddCircleFilled(c, R, kWhite);
-    dl->AddLine(ImVec2(c.x - R * 0.75f, c.y), ImVec2(c.x + R * 0.75f, c.y), rgb(195, 199, 211), R * 0.025f);
-    dl->AddLine(ImVec2(c.x, c.y - R * 0.75f), ImVec2(c.x, c.y + R * 0.75f), rgb(195, 199, 211), R * 0.025f);
-    dl->AddCircle(c, R * 0.65f, kAmber, 0, R * 0.025f);
-    dl->AddCircle(c, R * 0.75f, kRed, 0, R * 0.025f);
-    // Tip marker: turns red once a miscue is likely
-    const double r = std::sqrt(tipX * tipX + tipY * tipY);
-    const ImVec2 t(c.x + static_cast<float>(tipX) * R, c.y - static_cast<float>(tipY) * R);
-    dl->AddCircleFilled(t, R * 0.15f, r > 0.65 ? kRed : kBlue);
+    const double r = std::hypot(tipX, tipY), k = r > kMaxTipOffset ? kMaxTipOffset / r : 1.0;
+    tipBall(dl, c, R, tipX * k, tipY * k, safe);
     return edited;
 }
 
@@ -216,7 +218,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
         ImGui::SetCursorScreenPos(ImVec2(c.x - R, c.y - R));
         double tx = m.tipX, ty = m.tipY;
-        if (spinDial("##spin", tx, ty, R, !m.simulating)) {
+        if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating)) {
             act.spinEdited = true;
             act.spinX = tx;
             act.spinY = ty;
@@ -228,7 +230,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
 
         // Read-outs over the ring's lower left: power, and the cue's angle above it
-        dl->PushClipRect(ImVec2(wp.x - left - 200.0f * s, wp.y), ImVec2(wp.x + D, wp.y + D), false);
+        dl->PushClipRect(ImVec2(wp.x - left - 200.0f * s, wp.y - 60.0f * s), ImVec2(wp.x + D + kGaugeEdge * s, wp.y + D), false);
         char line[64];
         std::snprintf(line, sizeof(line), "%.0f%%", m.power * 100.0);
         const ImVec2 pr(wp.x + 56.0f * s, wp.y + D - 30.0f * s);
@@ -236,6 +238,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         dl->AddRectFilled(ImVec2(pr.x - pw, pr.y - ph * 0.5f), ImVec2(pr.x, pr.y + ph * 0.5f), kInk, ph * 0.5f);
         theme::text(dl, gui.display(44.0f * s), 44.0f * s, ImVec2(pr.x - pw * 0.5f, pr.y), 0.5f, kWhite, line);
         const std::string raised = cueRaisedText(m.canShoot, m.elevationDeg, m.minElevationDeg);
+        if (m.canShoot && tipRisk(m.tipX, m.tipY, m.safeTip) == TipRisk::Slips)
+            chip(dl, gui.body(), 19.0f * s, ImVec2(c.x, wp.y - 24.0f * s), 0.5f, kRed, kWhite, tr("The tip will slip"));
         if (!raised.empty())
             chip(dl, gui.body(), 19.0f * s, ImVec2(wp.x - pw + 44.0f * s, pr.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, raised.c_str());
         dl->PopClipRect();
@@ -261,6 +265,24 @@ void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, f
              withAlpha(fg, a), t.text.c_str());
         y += h + 8.0f * s;
     }
+}
+
+void Hud::miscuePanel(const MiscueNote& note, const ImGuiRaylibBackend& gui, float top, float s) {
+    const float a = note.alpha();
+    if (a <= 0.0f) return;
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const std::string why = miscueReason(note.tipX(), note.tipY());
+    const char* title = tr("Miscue");
+    const float big = 38.0f * s, small = 22.0f * s, R = 50.0f * s, pad = 18.0f * s, h = R * 2.0f + pad * 2.0f;
+    const float textW = std::max(gui.display(big)->CalcTextSizeA(big, 1e9f, 0.0f, title).x,
+                                 gui.body()->CalcTextSizeA(small, 1e9f, 0.0f, why.c_str()).x);
+    const float w = pad + R * 2.0f + pad * 1.3f + textW + pad * 1.6f;
+    const float x = kGaugeEdge * s; // At the side: the balls are still rolling
+    dl->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + h), withAlpha(kInk, a), h * 0.5f);
+    tipBall(dl, ImVec2(x + pad + R, top + h * 0.5f), R, note.tipX(), note.tipY(), note.safe(), a);
+    const float tx = x + pad + R * 2.0f + pad * 1.3f;
+    theme::text(dl, gui.display(big), big, ImVec2(tx, top + h * 0.36f), 0.0f, withAlpha(rgb(255, 110, 102), a), title);
+    theme::text(dl, gui.body(), small, ImVec2(tx, top + h * 0.70f), 0.0f, withAlpha(kWhite, a), why.c_str());
 }
 
 void Hud::perfPanel(const PerfReadout& p, float s) {
@@ -429,6 +451,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PopStyleVar(2);
     }
 
+    miscuePanel(m.miscue, gui, 170.0f * s, s);
     toastsPanel(toasts, gui, top, s);
     return act;
 }

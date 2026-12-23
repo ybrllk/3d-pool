@@ -1,5 +1,7 @@
 #include "app/input/stroke_controller.hpp"
 
+#include "core/miscue.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -13,7 +15,6 @@ constexpr double kArrowAimDegPerSec = 1.5;
 constexpr double kArrowElevDegPerSec = 12.0;
 constexpr double kScrollElevDeg = 1.0;
 constexpr double kSpinPerSec = 1.2;
-constexpr double kMaxTipOffset = 0.75;
 constexpr double kMaxElevationDeg = 60.0;
 constexpr double kNudgeRepeat = 0.35; // s a nudge is held before it turns into a slow turn
 constexpr double kPushGain = 4.0; // Virtual cue speed -> tip speed (mouse travel is short)
@@ -58,9 +59,10 @@ void StrokeController::setTipOffset(double ox, double oy) {
     tipOffsetX_ = ox;
     tipOffsetY_ = oy;
     const double r = std::sqrt(ox * ox + oy * oy);
-    if (r > kMaxTipOffset) {
-        tipOffsetX_ *= kMaxTipOffset / r;
-        tipOffsetY_ *= kMaxTipOffset / r;
+    const double reach = miscues_ ? kMaxTipOffset : kSoftTipLimit;
+    if (r > reach) {
+        tipOffsetX_ *= reach / r;
+        tipOffsetY_ *= reach / r;
     }
 }
 
@@ -83,6 +85,12 @@ ShotInput StrokeController::previewShot() const {
     if (armed_ && style_ == app::StrokeStyle::PullBackRelease && pullBack_ > 0.005)
         speed = pullReleaseSpeed(pullBack_, maxCueSpeed_);
     return makeShot(speed);
+}
+
+double StrokeController::safeTip() const {
+    if (!miscues_) return tipLimit(previewShot().cueSpeed, maxCueSpeed_);
+    if (style_ == app::StrokeStyle::VelocityPushThrough) return kHardTipLimit;
+    return tipLimit(powerPreview() * maxCueSpeed_, maxCueSpeed_);
 }
 
 void StrokeController::pushVelocitySample(double v) {
@@ -111,7 +119,7 @@ ShotInput StrokeController::makeShot(double speed) const {
     s.cueSpeed = std::clamp(speed, 0.05, maxCueSpeed_);
     s.tipOffsetX = tipOffsetX_;
     s.tipOffsetY = tipOffsetY_;
-    return s;
+    return miscues_ ? s : withinTipLimit(s, maxCueSpeed_);
 }
 
 StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSettings& settings,
@@ -120,6 +128,8 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     StrokeResult out{};
     const double step = std::max(dt, 1e-4);
     maxCueSpeed_ = geom.spec().maxCueSpeed;
+    miscues_ = settings.miscues;
+    if (!miscues_) setTipOffset(tipOffsetX_, tipOffsetY_); // Just turned off: back inside
     if (!armed_) style_ = settings.stroke; // The style never changes mid-stroke
     if (in.pull < kPullStart) padLatch_ = false;
     const double pushBefore = pushPrev_;

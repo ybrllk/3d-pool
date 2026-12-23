@@ -122,6 +122,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "pad_aim_speed=" << fmtFloat(s.padAimSpeed, b) << "\n";
     o << "micro_aim_step_deg=" << fmtFloat(s.microAimStepDeg, b) << "\n";
     o << "precision_factor=" << fmtFloat(s.precisionFactor, b) << "\n";
+    o << "miscues=" << (s.miscues ? 1 : 0) << "\n";
     o << "\n[camera]\n";
     o << "damping=" << fmtFloat(s.cameraDamping, b) << "\n";
     o << "fov=" << fmtFloat(s.fieldOfView, b) << "\n";
@@ -180,6 +181,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "controls.pad_aim_speed") ok = parseFloat(val, s.padAimSpeed);
         else if (key == "controls.micro_aim_step_deg") ok = parseFloat(val, s.microAimStepDeg);
         else if (key == "controls.precision_factor") ok = parseFloat(val, s.precisionFactor);
+        else if (key == "controls.miscues") ok = parseBool(val, s.miscues);
         else if (key == "camera.damping") ok = parseFloat(val, s.cameraDamping);
         else if (key == "camera.fov") ok = parseFloat(val, s.fieldOfView);
         else if (key == "camera.default_view") ok = parseInt(val, s.defaultCamera);

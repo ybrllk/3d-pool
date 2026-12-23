@@ -110,7 +110,8 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     // Only a deliberate jump stroke (the player's own elevation, not the automatic lift over a
     // rail) leaves the slate; ordinary elevated shots are unchanged.
     const double vUp = s.eSlateStrike * impulse * std::sin(theta) / m;
-    cue.vel.y = (shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed) ? vUp : 0.0;
+    const bool jumps = shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed && !isMiscue(shot, s.maxCueSpeed);
+    cue.vel.y = jumps ? vUp : 0.0;
 
     // Spin from the impulse's lever arm about the ball's centre. The tip offset lies in the plane
     // square to the cue, so it tilts with the cue: a centre hit passes through the centre at any

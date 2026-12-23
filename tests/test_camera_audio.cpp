@@ -19,6 +19,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/window_policy.hpp"
+#include "core/miscue.hpp"
 #include "core/ruleset.hpp"
 #include "core/table_geometry.hpp"
 
@@ -536,7 +537,101 @@ TEST_CASE("Shot carries aim, elevation and spin", "[stroke]") {
     CHECK(r.shot->tipOffsetX == Approx(0.3));
     CHECK(r.shot->tipOffsetY == Approx(-0.4));
     f.sc.setTipOffset(2.0, 0.0);
-    CHECK(f.sc.tipOffsetX() == Approx(0.75)); // Miscue limit
+    CHECK(f.sc.tipOffsetX() == Approx(0.75)); // As far as the tip can be aimed
+}
+
+TEST_CASE("The dial's safe circle shrinks as the cue is drawn back", "[stroke][miscue]") {
+    StrokeFixture f;
+    f.sc.setTipOffset(0.0, -0.55);
+    CHECK(f.sc.safeTip() == Approx(0.60));
+    CHECK(ui::tipRisk(0.0, -0.55, f.sc.safeTip()) != ui::TipRisk::Slips);
+    StrokeInput press{};
+    press.lmbPressed = press.lmbDown = true;
+    f.step(press);
+    StrokeInput drag{};
+    drag.lmbDown = true;
+    drag.mouseDy = 60;
+    double last = f.sc.safeTip();
+    for (int i = 0; i < 12; ++i) {
+        f.step(drag);
+        CHECK(f.sc.safeTip() <= last);
+        last = f.sc.safeTip();
+    }
+    REQUIRE(f.sc.powerPreview() == Approx(1.0));
+    CHECK(f.sc.safeTip() == Approx(0.50));
+    CHECK(ui::tipRisk(0.0, -0.55, f.sc.safeTip()) == ui::TipRisk::Slips);
+    // What the dial said is what the shot does
+    StrokeInput up{};
+    up.lmbReleased = true;
+    const auto r = f.step(up);
+    REQUIRE(r.shot);
+    CHECK(isMiscue(*r.shot, f.geom.spec().maxCueSpeed));
+}
+
+TEST_CASE("With miscues off no stroke can slip and the dial stops at the edge", "[stroke][miscue]") {
+    for (const auto style : {app::StrokeStyle::PullBackRelease, app::StrokeStyle::VelocityPushThrough}) {
+        StrokeFixture f;
+        f.settings.stroke = style;
+        f.sc.setTipOffset(0.0, -0.75);
+        f.step({});
+        CHECK(f.sc.tipOffsetY() == Approx(-0.75));
+        f.settings.miscues = false;
+        f.step({}); // Turned off mid-turn: the tip comes back inside
+        CHECK(f.sc.tipOffsetY() == Approx(-0.60));
+        const ShotInput shown = f.sc.previewShot();
+        CHECK(ui::tipRisk(shown.tipOffsetX, shown.tipOffsetY, f.sc.safeTip()) != ui::TipRisk::Slips);
+    }
+    StrokeFixture f;
+    f.settings.miscues = false;
+    f.sc.setTipOffset(0.5, -0.5);
+    for (const int pull : {60, 200, 380, 700}) {
+        const auto r = f.pullAndRelease(pull);
+        REQUIRE(r.shot);
+        CHECK_FALSE(isMiscue(*r.shot, f.geom.spec().maxCueSpeed));
+        CHECK(r.shot->tipOffsetX == Approx(-r.shot->tipOffsetY));
+        f.sc.setTipOffset(0.5, -0.5);
+    }
+}
+
+TEST_CASE("Pushing the cue through shows the circle that holds at any speed", "[stroke][miscue]") {
+    StrokeFixture f;
+    f.settings.stroke = app::StrokeStyle::VelocityPushThrough;
+    f.step({});
+    CHECK(f.sc.safeTip() == Approx(0.50));
+}
+
+TEST_CASE("A miscue says which way the tip was off and whether power was the reason", "[ui][miscue]") {
+    CHECK(ui::miscueReason(0.0, -0.55) == "Too low for that much power");
+    CHECK(ui::miscueReason(0.1, 0.55) == "Too high for that much power");
+    CHECK(ui::miscueReason(-0.55, 0.1) == "Too far left for that much power");
+    CHECK(ui::miscueReason(0.55, 0.0) == "Too far right for that much power");
+    CHECK(ui::miscueReason(0.0, -0.7) == "Too low on the ball"); // No power would have held
+    CHECK(ui::miscueReason(0.0, 0.7) == "Too high on the ball");
+    CHECK(ui::miscueReason(-0.7, 0.0) == "Too far left on the ball");
+    CHECK(ui::miscueReason(0.7, 0.0) == "Too far right on the ball");
+}
+
+TEST_CASE("The miscue note shows only after a miscue and fades by itself", "[ui][miscue]") {
+    ui::MiscueNote n;
+    const double dt = 1.0 / 60.0;
+    n.update(false, false, 0, 0, 0, dt);
+    CHECK_FALSE(n.visible());
+    n.update(true, false, 0.0, -0.3, 0.55, dt); // An ordinary shot, missed or not: nothing
+    CHECK_FALSE(n.visible());
+    n.update(false, false, 0.0, -0.3, 0.55, dt);
+    n.update(true, true, 0.0, -0.7, 0.55, dt);
+    CHECK(n.alpha() == 1.0f);
+    CHECK(n.tipY() == -0.7);
+    CHECK(n.safe() == 0.55);
+    for (int i = 0; i < 60 * 4; ++i) n.update(i < 100, true, 0.0, -0.7, 0.55, dt); // Balls stop part way through
+    CHECK(n.alpha() == 1.0f);
+    for (int i = 0; i < 90; ++i) n.update(false, true, 0.0, -0.7, 0.55, dt);
+    CHECK_FALSE(n.visible());
+    n.update(true, true, 0.7, 0.0, 0.5, dt); // The next one replaces it, and a good shot clears it
+    CHECK(n.visible());
+    n.update(false, true, 0.7, 0.0, 0.5, dt);
+    n.update(true, false, 0.0, 0.0, 0.5, dt);
+    CHECK_FALSE(n.visible());
 }
 
 TEST_CASE("The aim line predicts the shot the stroke would play now", "[stroke]") {
@@ -750,8 +845,10 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     s.fieldOfView = 55.0f;
     CHECK(s.shotOverview); // The after-shot camera and trails are on by default
     CHECK(s.ballTrails);
+    CHECK(s.miscues);
     s.shotOverview = false;
     s.ballTrails = false;
+    s.miscues = false;
     REQUIRE(app::saveSettings(s, path));
     bool existed = false;
     const auto r = app::loadSettings(path, &existed);
@@ -760,6 +857,7 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     CHECK(r.fieldOfView == Approx(55.0f));
     CHECK_FALSE(r.shotOverview);
     CHECK_FALSE(r.ballTrails);
+    CHECK_FALSE(r.miscues);
     REQUIRE(app::saveSettings(r, path)); // Overwrite works (Windows rename semantics)
     std::remove(path.c_str());
     std::remove((path + ".bak").c_str());

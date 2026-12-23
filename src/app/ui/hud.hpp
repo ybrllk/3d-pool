@@ -2,6 +2,7 @@
 
 #include "app/app_settings.hpp"
 #include "app/perf_stats.hpp"
+#include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "core/messages.hpp"
@@ -68,7 +69,9 @@ struct HudModel {
     bool strokeArmed = false;
     double power = 0.0;              // 0..1
     bool pushThrough = false;
-    double tipX = 0.0, tipY = 0.0;   // Normalised -0.75..0.75
+    double tipX = 0.0, tipY = 0.0;   // Ball radii from the centre
+    double safeTip = 0.6;            // ... inside which the tip holds
+    MiscueNote miscue{};             // After a tip that slipped
     double elevationDeg = 0.0;
     double minElevationDeg = 0.0;
     const char* cameraName = "";
@@ -115,8 +118,8 @@ struct HudActions {
 class Hud {
 public:
     HudActions draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRaylibBackend& gui);
-    // Spin dial with the 0.65-0.75 R miscue warning ring. Returns true while edited.
-    static bool spinDial(const char* id, double& tipX, double& tipY, float radius, bool interactive);
+    // Spin dial with the circle the tip holds in. Returns true while edited.
+    static bool spinDial(const char* id, double& tipX, double& tipY, double safe, float radius, bool interactive);
 
 private:
     // Top centre: a pill per player, the clock or ball on between them, the match line below.
@@ -126,6 +129,8 @@ private:
     // Bottom right: the cue ball (spin) inside a ring that fills with power.
     void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
     void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s);
+    // Left edge: what went wrong in a miscue, with a small cue ball.
+    void miscuePanel(const MiscueNote& note, const ImGuiRaylibBackend& gui, float top, float s);
     void perfPanel(const PerfReadout& p, float s);
 };
 

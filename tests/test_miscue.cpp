@@ -100,6 +100,32 @@ TEST_CASE("A miscue leaves the cue ball slow, off line and nearly without spin",
     CHECK(yawOf(lab.struck(tipShot(3.0, -0.7, 0.0))) > 0.15);
 }
 
+TEST_CASE("Every miscue leaves the line, wherever on the ball it is", "[miscue]") {
+    Lab lab;
+    for (double a = 0.0; a < 6.2832; a += 0.05)
+        for (const double r : {0.61, 0.68, 0.75})
+            for (const double speed : {0.8, 3.078, 6.0, 10.0}) {
+                const ShotInput s = tipShot(speed, r * std::cos(a), r * std::sin(a));
+                CAPTURE(a, r, speed);
+                REQUIRE(isMiscue(s, lab.top));
+                CHECK(std::abs(yawOf(lab.struck(s))) > 0.03);
+            }
+}
+
+TEST_CASE("A miscue with the cue raised does not jump", "[miscue]") {
+    Lab lab;
+    for (const double elevation : {25.0, 30.0, 45.0, 60.0})
+        for (const double speed : {3.0, 5.0, lab.top}) {
+            ShotInput s = tipShot(speed, 0.0, -0.7);
+            s.elevationDeg = elevation;
+            CAPTURE(elevation, speed);
+            CHECK(lab.struck(s).vel.y == 0.0);
+        }
+    ShotInput jump = tipShot(6.0, 0.0, 0.0); // A clean one still does
+    jump.elevationDeg = 45.0;
+    CHECK(lab.struck(jump).vel.y > 0.5);
+}
+
 TEST_CASE("A miscue is the same every time the same shot is played", "[miscue]") {
     Lab lab;
     int left = 0;

@@ -376,6 +376,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::SliderFloat(tr("Controller aim speed"), &st.padAimSpeed, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
     ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Micro-aim step"), &st.microAimStepDeg, 0.01f, 0.30f, "%.2f°")) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("Miscues: the tip can slip"), &st.miscues)) a.settingsChanged = true;
 
     heading(tr("Camera"), gui);
     ImGui::SetNextItemWidth(inner * 0.56f);
@@ -489,7 +490,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"", tr("Push forward through the ball (Velocity Push-Through)")},
             {tr("Space"), tr("Touchpad stroke: press, glide back, press again")},
             {tr("RMB  ·  Esc  ·  Cancel button"), tr("Cancel an armed stroke")},
-            {tr("W A S D  ·  Spin dial"), tr("Tip offset (spin); red ring = miscue risk")},
+            {tr("W A S D  ·  Spin dial"), tr("Tip offset (spin); outside the circle the tip slips")},
             {tr("RMB drag"), tr("Orbit (Free Orbit) / eye height (Cue view)")},
             {tr("Ctrl + Scroll"), tr("Zoom (Cue view); plain scroll zooms in Free Orbit")},
             {"1  2  3  4  ·  C", tr("Cue Aim · Free Orbit · Top-Down · Shot Follow")},
