@@ -275,6 +275,8 @@ TEST_CASE("Chinese reaches the menus, the career and the result panels", "[text]
 
 TEST_CASE("English results agree with 'You'", "[text][ui]") {
     CHECK(ui::winnerText("You", ui::WonWhat::Rack) == "You win the rack");
+    CHECK(text::trf("{0}, your choice:", {"You"}) == "Your choice:");
+    CHECK(text::trf("{0}, your choice:", {"Player 2"}) == "Player 2, your choice:");
     CHECK(ui::winnerText("Player 2", ui::WonWhat::Match) == "Player 2 wins the match");
     CHECK(ui::winnerText("Player 2", ui::WonWhat::Match, true) == "Player 2 wins the match on a foul point");
     CHECK(ui::breakChoiceLabel(BreakChoice::MakeBreakerPlay, "You") == "You play on");

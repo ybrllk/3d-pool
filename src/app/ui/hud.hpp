@@ -58,6 +58,7 @@ struct HudModel {
     float bannerAlpha = 1.0f;
     std::string hint;                // Bottom-left control hint
     float hintAlpha = 0.0f;
+    bool dial = true;                // Spin and power: not while a question or a result is up
     std::vector<TrayBall> tableTray;  // 9-Ball: balls left in order
     std::string calledPocket;        // Heyball 8-ball: the called pocket's name, "" when none
     bool callChangeable = false;

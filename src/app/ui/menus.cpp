@@ -904,8 +904,11 @@ void Menus::lagOver(const LagResult& r, MenuActions& a, float W, const ImGuiRayl
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
-    const float W = (d.stats.empty() ? 560.0f : 640.0f) * s, bh = 56.0f * s;
+    const bool question = d.phase != TurnPhase::FrameOver && d.phase != TurnPhase::MatchOver;
+    const float W = (question ? kQuestionWidth : d.stats.empty() ? 560.0f : 640.0f) * s, bh = 56.0f * s;
     centreNext(ImVec2(W, 0.0f));
+    if (question) // Beside the table: the answer depends on how the balls lie
+        ImGui::SetNextWindowPos(ImVec2(kQuestionLeft * s, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.0f, 0.5f));
     if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
         const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
@@ -920,7 +923,7 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
             case TurnPhase::FoulDecision: {
                 title(tr("Foul"), kRed, kWhite);
                 ImGui::TextWrapped("%s", d.foulReason.c_str());
-                if (d.penalty > 0) ImGui::TextUnformatted(trf("{0} points to the opponent.", {std::to_string(d.penalty)}).c_str());
+                if (d.penalty > 0) ImGui::TextUnformatted(text::sentence(foulPointsText(d.penalty, d.deciderName)).c_str());
                 if (d.freeBall) ImGui::TextColored(vec(kGreen), "%s", tr("Free ball available."));
                 if (d.secondMiss) ImGui::TextColored(vec(kRed), "%s", tr("WARNING: 2nd Miss!"));
                 ImGui::Spacing();

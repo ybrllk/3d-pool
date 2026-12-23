@@ -337,6 +337,44 @@ TEST_CASE("Top-down view frames the whole cabinet for the window aspect", "[came
     }
 }
 
+TEST_CASE("The view stays over the table for a question and a result, then goes back to aiming", "[camera]") {
+    for (const bool overview : {true, false}) {
+        CAPTURE(overview);
+        CameraRig rig;
+        rig.setShotOverview(overview);
+        CameraContext c = ctxAt();
+        rig.snap(c);
+        const double aiming = rig.pitch();
+        const auto run = [&](double seconds) {
+            for (int i = 0; i < static_cast<int>(seconds * 60.0); ++i) rig.update(c, {}, 1.0 / 60.0);
+        };
+        c.simulating = true;
+        run(4.0);
+        c.simulating = false;
+        c.question = true;
+        const double shotYaw = rig.yaw();
+        c.aimYaw += 1.0; // The next player's aim is another one: the view does not swing to it yet
+        run(4.0);
+        CHECK(rig.pitch() == Approx(CameraRig::kOverviewPitch));
+        CHECK(rig.yaw() == Approx(shotYaw));
+        c.question = false;
+        run(5.0);
+        CHECK(rig.pitch() == Approx(aiming).margin(1e-3));
+        CHECK(rig.yaw() == Approx(c.aimYaw).margin(1e-3));
+
+        c.simulating = true;
+        run(4.0);
+        const double after = rig.pitch();
+        c.simulating = false;
+        c.rackOver = true;
+        run(4.0);
+        CHECK(rig.pitch() == Approx(after).margin(1e-3));
+        c.rackOver = false;
+        run(5.0);
+        CHECK(rig.pitch() == Approx(aiming).margin(1e-3));
+    }
+}
+
 TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera][ui]") {
     struct Size {
         float w, h;
@@ -386,6 +424,30 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
             top.setMode(CameraMode::TopDown);
             top.snap(c);
             check(top.pose());
+            // A question about the balls: the table beside its panel, whichever way the shot went
+            for (const double yaw : {0.0, 0.7, 1.57, -2.0}) {
+                CAPTURE(yaw);
+                const ui::HudInsets beside = ui::hudInsets(sz.w, sz.h, false, true);
+                CHECK(beside.left * sz.w >= (ui::kQuestionLeft + ui::kQuestionWidth) * s);
+                CameraContext q = c;
+                q.aimYaw = yaw;
+                q.insets = {beside.left, beside.top, beside.right, beside.bottom};
+                CameraRig rig;
+                rig.snap(q);
+                q.question = true;
+                for (int i = 0; i < 240; ++i) rig.update(q, {}, 1.0 / 60.0);
+                const CamPose& p = rig.pose();
+                const Vec3 f = (p.target - p.position).normalized();
+                const Vec3 r = f.cross(p.up).normalized();
+                const double tanH = std::tan(p.fovyDeg * kPi / 360.0) * q.aspect;
+                for (double sx : {-1.0, 1.0})
+                    for (double sz2 : {-1.0, 1.0}) {
+                        const Vec3 v = Vec3{sx * q.tableHalfWidth, 0.0, sz2 * q.tableHalfLength} - p.position;
+                        const double x = 0.5 + 0.5 * v.dot(r) / (v.dot(f) * tanH);
+                        CHECK(x * sz.w >= (ui::kQuestionLeft + ui::kQuestionWidth) * s); // Nothing under the panel
+                        CHECK(x <= 1.0 - beside.right + 0.02);
+                    }
+            }
             // The pull-back after a shot, whichever way it was played
             for (const double yaw : {0.0, 0.7, 1.57, 2.6, -2.0}) {
                 CAPTURE(yaw);

@@ -724,6 +724,8 @@ input::CameraContext GameApp::cameraContext() const {
     c.simulating = mc_.phase() == TurnPhase::Simulating || replaying();
     c.opponentTurn = theirTurn();
     c.opponentCue = opponent && !c.simulating;
+    c.question = isDecision(mc_.phase()) && myTurn() && !exercise_ && !c.simulating;
+    c.rackOver = isFrameEndPhase(mc_.phase());
     double wsum = 0.0;
     Vec3 focus{};
     for (const auto& b : t.balls) {
@@ -738,7 +740,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.tableHalfLength = s.outerLength * 0.5;
     c.tableHalfWidth = s.outerWidth * 0.5;
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
-    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), cardAtSide());
+    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), cardAtSide(), c.question);
     c.insets = {hud.left, hud.top, hud.right, hud.bottom};
     return c;
 }
@@ -1660,6 +1662,7 @@ ui::HudModel GameApp::buildHud() const {
     }
     onlineHud(m);
     m.placingCueBall = humanPlacing();
+    m.dial = replaying() || exercise_ || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn()));
     if (hand_.active()) {
         m.moving = hand_.held() >= 0 ? (handRoom_ ? ui::Moving::Held : ui::Moving::NoRoom)
                    : hand_.over(mc_.table(), mc_.geometry().spec().ballRadius) >= 0 ? ui::Moving::Over : ui::Moving::Point;
@@ -2836,6 +2839,7 @@ private:
         for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
         frames(3);
         check(mode_, app_.mc_.phase() == TurnPhase::BreakDecision && app_.overlayOpen(), "Chinese 9-Ball: a short break asks the opponent");
+        check(mode_, app_.cameraContext().question && app_.cameraContext().insets.left > 0.25, "a question is asked beside the table, not over it");
         app_.mc_.applyBreakChoice(BreakChoice::MakeBreakerRebreak);
         frames(3);
         check(mode_, app_.mc_.phase() == TurnPhase::BallInHandBehindHeadString && app_.mc_.activePlayer() == 0,

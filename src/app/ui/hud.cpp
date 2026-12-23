@@ -507,7 +507,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     }
 
     // ---- Bottom right: spin and power in one gauge ----
-    cueGauge(m, act, gui, s);
+    if (m.dial) cueGauge(m, act, gui, s);
 
     // ---- Bottom left: the control hint, for the first few shots ----
     if (m.hintAlpha > 0.0f && !m.hint.empty())

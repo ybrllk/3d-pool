@@ -72,6 +72,8 @@ struct CameraContext {
     bool simulating = false;      // A shot is playing out
     bool opponentTurn = false;    // The computer is at the table...
     bool opponentCue = false;     // ... with its cue out, along aimYaw
+    bool question = false;        // The player has to decide something about the balls as they lie
+    bool rackOver = false;        // The result is up and nobody aims
     bool anyMoving = false;
     Vec3 motionFocus{0.0, 0.0, 0.0}; // Weighted centre of moving balls (ShotFollow)
     double tableHalfLength = 1.41;   // Outer cabinet half extents (TopDown framing)
@@ -165,6 +167,7 @@ private:
 
     // CueAim holds its pose while a shot runs (steady view of the outcome)
     bool cueFrozen_ = false;
+    bool asked_ = false;    // ... or over the whole table for a question
     bool watching_ = false; // ... or stands beside the opponent's cue
     Polar cueFrozenGoal_{};
     bool shotOverview_ = true;

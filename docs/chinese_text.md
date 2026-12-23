@@ -202,7 +202,6 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | English | Chinese |
 |---|---|
 | Foul | 犯规 |
-| {0} points to the opponent. | 对手得{0}分。 |
 | Free ball available. | 可以打自由球。 |
 | {0}, your choice: | {0}，请选择： |
 | Play from here | 从这里接着打 |

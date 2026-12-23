@@ -211,7 +211,7 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 - Then pot the colours in order: yellow 2, green 3, brown 4, blue 5, pink 6, black 7.
 - After a red, the game takes the colour you aim at as your choice.
 - A foul gives your opponent 4 to 7 points. They can play on, make you play again, or have the balls put back after a foul
-  and a miss.
+  and a miss. When the choice is yours, the whole table stays in view beside the question.
 - Jumping over a ball is a foul. You may hop into the ball you hit first, if you do not land beyond it, and it is no foul
   to jump over another ball after that.
 - If a foul leaves them snookered, they get a free ball.

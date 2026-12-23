@@ -244,14 +244,26 @@ void CameraRig::snap(const CameraContext& ctx) {
 void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double dt) {
     // CueAim keeps a steady view of the outcome while the shot runs: by default it rises
     // and pulls back over the whole table, then eases back to aiming once the balls stop.
+    // A question about the table is answered with the whole table in view, and a result is read
+    // from the same place.
+    const bool ask = ctx.question && !ctx.simulating && mode_ == CameraMode::CueAim;
+    if (ask && !asked_) {
+        CameraContext from = ctx;
+        if (cueFrozen_) from.aimYaw = cueFrozenGoal_.yaw; // Seen the way the shot was: no swing round the table
+        cueFrozenGoal_ = overviewGoal(from);
+        cueFrozen_ = true;
+        startTransition(kOverviewRise);
+    }
+    const bool glideBack = shotOverview_ || asked_;
+    asked_ = ask;
     if (ctx.simulating && !cueFrozen_ && mode_ == CameraMode::CueAim) {
         cueFrozenGoal_ = shotOverview_ ? overviewGoal(ctx) : goalFor(ctx);
         cueFrozen_ = true;
         if (shotOverview_) startTransition(kOverviewRise);
-    } else if (!ctx.simulating && cueFrozen_ && !(ctx.opponentTurn && !ctx.opponentCue)) {
+    } else if (!ctx.simulating && cueFrozen_ && !ctx.question && !ctx.rackOver && !(ctx.opponentTurn && !ctx.opponentCue)) {
         // An opponent studying the table is watched from where the last shot was
         cueFrozen_ = false;
-        if (mode_ == CameraMode::CueAim && !ctx.opponentCue && shotOverview_) startTransition(kOverviewReturn);
+        if (mode_ == CameraMode::CueAim && !ctx.opponentCue && glideBack) startTransition(kOverviewReturn);
     }
     if (ctx.opponentCue != watching_) {
         watching_ = ctx.opponentCue;

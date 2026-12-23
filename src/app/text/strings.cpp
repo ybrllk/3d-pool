@@ -9,7 +9,7 @@ void agree(std::string& s) {
     static constexpr std::string_view kVerbs[][2] = {{"You wins ", "You win "},     {"You is ", "You are "},
                                                      {"You has ", "You have "},     {"You plays ", "You play "},
                                                      {"You breaks ", "You break "}, {"You continues ", "You continue "},
-                                                     {"You chooses ", "You choose "}};
+                                                     {"You chooses ", "You choose "}, {"You, your ", "Your "}};
     for (const auto& v : kVerbs)
         if (const auto at = s.find(v[0]); at != std::string::npos) s.replace(at, v[0].size(), v[1]);
 }
