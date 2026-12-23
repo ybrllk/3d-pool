@@ -26,12 +26,14 @@ include(FetchContent)
 # ---------------------------------------------------------------------------
 add_library(pool_core STATIC
     src/core/table_geometry.cpp
+    src/core/det_math.cpp
     src/core/physics_solver.cpp
     src/core/cluster_impact.cpp
     src/core/miscue.cpp
     src/core/jump_watch.cpp
     src/core/snooker_rules.cpp
     src/core/match_controller.cpp
+    src/core/match_action.cpp
     src/core/ruleset.cpp
     src/core/heyball_rules.cpp
     src/core/nineball_rules.cpp
@@ -49,7 +51,8 @@ target_link_libraries(pool_core PUBLIC Threads::Threads) # AI plans on a worker 
 if(MSVC)
     target_compile_options(pool_core PRIVATE /W4 /fp:precise)
 else()
-    target_compile_options(pool_core PRIVATE -Wall -Wextra -Wpedantic)
+    # No fused multiply-add, which rounds once where the source rounds twice: see core/det_math.hpp
+    target_compile_options(pool_core PUBLIC -ffp-contract=off PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -99,6 +102,23 @@ if(MSVC)
     target_compile_options(pool_app_logic PUBLIC /utf-8 PRIVATE /W4) # Our sources hold Chinese characters
 else()
     target_compile_options(pool_app_logic PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# ---------------------------------------------------------------------------
+# pool_net: a match against a friend over a line (docs/superpowers/specs/2026-12-23-online-friend-design.md)
+# ---------------------------------------------------------------------------
+add_library(pool_net STATIC
+    src/net/codec.cpp
+    src/net/friend_match.cpp
+)
+target_link_libraries(pool_net PUBLIC pool_core)
+if(WIN32)
+    target_link_libraries(pool_net PUBLIC ws2_32) # Part of Windows
+endif()
+if(MSVC)
+    target_compile_options(pool_net PRIVATE /W4)
+else()
+    target_compile_options(pool_net PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -159,7 +179,7 @@ if(SNOOKER_BUILD_APP)
         src/app/input/pad_reader.cpp
         src/app/audio/audio_engine.cpp
     )
-    target_link_libraries(3d-pool PRIVATE pool_app_logic pool_core raylib imgui_lib)
+    target_link_libraries(3d-pool PRIVATE pool_app_logic pool_net pool_core raylib imgui_lib)
     target_include_directories(3d-pool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     # Third-party headers are system headers: our own code stays warning-clean on its own terms
     target_include_directories(3d-pool SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src ${raylib_SOURCE_DIR}/src/external/glfw/include ${imgui_SOURCE_DIR})
@@ -212,8 +232,10 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_training.cpp
         tests/test_training_app.cpp
         tests/test_match_moments.cpp
+        tests/test_same_everywhere.cpp
+        tests/test_online.cpp
     )
-    target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
+    target_link_libraries(pool_tests PRIVATE pool_app_logic pool_net pool_core Catch2::Catch2WithMain)
     include(CTest)
     include(Catch)
     catch_discover_tests(pool_tests)
@@ -222,6 +244,7 @@ if(SNOOKER_BUILD_TESTS)
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND)
         add_test(NAME branding_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_branding.py)
+        add_test(NAME core_math_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_core_math.py)
         add_test(NAME chinese_text_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_chinese_text.py)
     endif()
 endif()

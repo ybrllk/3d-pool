@@ -32,7 +32,7 @@ constexpr double kPoorSafety = 60.0;               // For one that leaves a midd
 
 double yawFromTo(const Vec2& from, const Vec2& to) {
     const Vec2 d = to - from;
-    return std::atan2(d.x, -d.z);
+    return dm::atan2(d.x, -d.z);
 }
 
 Vec2 xz(const Vec3& v) { return {v.x, v.z}; }
@@ -138,7 +138,7 @@ bool aimWithSpin(const PhysicsSolver& physics, const TableState& table, const Po
         s.aimYaw = yaw;
         const AimPreview p = physics.computeAimPreview(table, s);
         if (!p.hitBall || p.hitBallId != line.target) return false;
-        out = std::atan2(line.toPocket.x * p.objectTargetDir.z - line.toPocket.z * p.objectTargetDir.x,
+        out = dm::atan2(line.toPocket.x * p.objectTargetDir.z - line.toPocket.z * p.objectTargetDir.x,
                          line.toPocket.dot(p.objectTargetDir));
         return true;
     };
@@ -186,7 +186,7 @@ AIPlayer::Profile levelProfile(AIDifficulty difficulty) {
 AIPlayer::Profile blend(const AIPlayer::Profile& a, const AIPlayer::Profile& b, double t) {
     const auto whole = [t](int x, int y) { return static_cast<int>(std::lround(x + (y - x) * t)); };
     const auto mix = [t](double x, double y) { return x + (y - x) * t; };
-    const auto ratio = [t](double x, double y) { return x * std::pow(y / x, t); };
+    const auto ratio = [t](double x, double y) { return x * dm::pow(y / x, t); };
     AIPlayer::Profile p{};
     p.potCandidates = whole(a.potCandidates, b.potCandidates);
     p.potVariants = whole(a.potVariants, b.potVariants);
@@ -312,7 +312,7 @@ double AIPlayer::uniform01() {
 double AIPlayer::gaussian() {
     const double u1 = std::max(uniform01(), 1e-12);
     const double u2 = uniform01();
-    return std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * kPi * u2);
+    return std::sqrt(-2.0 * dm::log(u1)) * dm::cos(2.0 * kPi * u2);
 }
 
 double AIPlayer::bestPotOpportunity(const IRuleset& ruleset, const RulesState& rules,
@@ -562,7 +562,7 @@ AIPlayer::ShotPlan AIPlayer::search(const IRuleset& ruleset, const PhysicsSolver
             const Vec2 obj = xz(table.balls[byDist[i]].pos);
             const double d = (obj - cue).length();
             if (d < 1e-4) continue;
-            const double halfAngle = std::asin(std::min(1.0, 2.0 * spec.ballRadius / d));
+            const double halfAngle = dm::asin(std::min(1.0, 2.0 * spec.ballRadius / d));
             for (int k = 0; k < profile_.safetyOffsets; ++k) {
                 ShotInput s{};
                 s.aimYaw = yawFromTo(cue, obj) + kOffsets[k] * halfAngle;
@@ -711,7 +711,7 @@ Vec2 AIPlayer::planCuePlacement(const IRuleset& ruleset, const RulesState& rules
             if (inD) {
                 const double ang = kPi * u;
                 const double rad = spec.dRadius * (0.15 + 0.8 * v);
-                p = {rad * std::cos(ang), spec.baulkLineZ() + rad * std::sin(ang)};
+                p = {rad * dm::cos(ang), spec.baulkLineZ() + rad * dm::sin(ang)};
             } else if (kitchen) {
                 const double z0 = spec.headStringZ + R + 0.01;
                 const double z1 = spec.halfLength() - R - 0.02;
@@ -785,7 +785,7 @@ double AIPlayer::clearChance(const TableSpec& spec, int balls) const {
     // (fits a measured run of 80 scattered positions each: Pro clears 2 / 3 / 5 / 8 balls in
     // 68 / 46 / 24 / 11%, Medium 34 / 14 / 1 / 1%).
     const double pot = potChance(profile_.aimSigmaRad, 0.8, 0.8, 0.85, spec.cornerMouthWidth, spec.ballRadius);
-    return std::pow(0.8 * pot, balls);
+    return dm::pow(0.8 * pot, balls);
 }
 
 } // namespace snooker

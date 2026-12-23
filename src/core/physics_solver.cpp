@@ -94,8 +94,8 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const double squirtYaw = -s.squirtFactor * ox;
     const double launchYaw = shot.aimYaw + squirtYaw + slip.yaw;
 
-    const Vec3 aimDir{std::sin(launchYaw), 0.0, -std::cos(launchYaw)};
-    const Vec3 right{std::cos(launchYaw), 0.0, std::sin(launchYaw)};
+    const Vec3 aimDir{dm::sin(launchYaw), 0.0, -dm::cos(launchYaw)};
+    const Vec3 right{dm::cos(launchYaw), 0.0, dm::sin(launchYaw)};
     const Vec3 up{0.0, 1.0, 0.0};
 
     const double vCue = std::clamp(shot.cueSpeed, 0.05, s.maxCueSpeed);
@@ -105,12 +105,12 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const double impulse = slip.push * ((1.0 + kTipRestitution) * m * vCue) / denom;
 
     // Linear launch velocity on the horizontal slate
-    const double vHoriz = (impulse * std::cos(theta)) / m;
+    const double vHoriz = (impulse * dm::cos(theta)) / m;
     cue.vel = aimDir * vHoriz;
     // The downward part of the stroke goes into the slate, which throws the ball back up.
     // Only a deliberate jump stroke (the player's own elevation, not the automatic lift over a
     // rail) leaves the slate; ordinary elevated shots are unchanged.
-    const double vUp = s.eSlateStrike * impulse * std::sin(theta) / m;
+    const double vUp = s.eSlateStrike * impulse * dm::sin(theta) / m;
     const bool jumps = shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed && !isMiscue(shot, s.maxCueSpeed);
     cue.vel.y = jumps ? vUp : 0.0;
 
@@ -119,15 +119,15 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     // elevation and spins nothing, and the height offset b gives the same follow or draw.
     // The side offset a keeps a spin axis square to the cue; elevated, that axis leans along the
     // shot line, which is swerve (scaled by swerveFactor for a controllable masse).
-    const double effSinTheta = std::sin(theta) * (1.0 + s.swerveFactor);
-    const Vec3 strikeDir = aimDir * std::cos(theta) - up * effSinTheta;
+    const double effSinTheta = dm::sin(theta) * (1.0 + s.swerveFactor);
+    const Vec3 strikeDir = aimDir * dm::cos(theta) - up * effSinTheta;
 
     cue.angVel = (right.cross(strikeDir) * a + up.cross(aimDir) * b) * (impulse / I);
 
     // Jump: the slate's push-back during the strike, with Coulomb friction on the contact slip
     // (the same impulse the slate gives a landing ball), so the ball leaves steeper and slower.
     if (cue.vel.y > 0.0) {
-        const double pn = impulse * std::sin(theta) / m + cue.vel.y;
+        const double pn = impulse * dm::sin(theta) / m + cue.vel.y;
         const double ux = cue.vel.x + cue.angVel.z * R;
         const double uz = cue.vel.z - cue.angVel.x * R;
         const double uMag = std::sqrt(ux * ux + uz * uz);
@@ -1277,7 +1277,7 @@ void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
             if (b.pocketIndex >= 0 && b.pocketIndex < 6) {
                 const auto& p = geom_.pockets()[b.pocketIndex];
                 const Vec2& dc = p.dropCenter;
-                const double damp = std::exp(-10.0 * dt);
+                const double damp = dm::exp(-10.0 * dt);
                 b.vel.x = b.vel.x * damp + (dc.x - b.pos.x) * 6.0 * dt;
                 b.vel.z = b.vel.z * damp + (dc.z - b.pos.z) * 6.0 * dt;
                 b.pos.x += b.vel.x * dt;
@@ -1299,7 +1299,7 @@ void PhysicsSolver::updatePocketsAndBounds(TableState& state, double dt,
             }
 
             b.orientation.integrate(b.angVel, dt);
-            b.angVel *= std::exp(-6.0 * dt);
+            b.angVel *= dm::exp(-6.0 * dt);
 
             b.dropAnim = std::clamp((R - b.pos.y) / kDropDepth, 0.0, 1.0);
             if (b.dropAnim >= 1.0) {
@@ -1357,7 +1357,7 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, double aimY
     const TableSpec& s = geom_.spec();
     const double R = s.ballRadius;
     const Vec2 origin{cue.pos.x, cue.pos.z};
-    const Vec2 dir{std::sin(aimYaw), -std::cos(aimYaw)};
+    const Vec2 dir{dm::sin(aimYaw), -dm::cos(aimYaw)};
     preview.cueStart = origin;
 
     double bestT = 10.0;

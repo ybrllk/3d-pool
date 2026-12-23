@@ -34,6 +34,9 @@ struct MatchConfig {
     bool shotClockEnabled = false;
     double shotClockSeconds = 45.0;
     uint64_t rngSeed = 42;
+    int firstBreaker = 0;
+    // Online: a time foul is an action like a shot. The clock stops at zero and callTimeFoul() ends it.
+    bool clockIsCalled = false;
     std::optional<TableState> drill; // Training: starts from here, by the drill rules, with no rack
 };
 
@@ -46,6 +49,14 @@ struct AITurn {
     double gap = 0.0;       // Tip to ball (m)
     double power = 0.0;     // 0..1 of the top cue speed, as far as the cue is drawn
     ShotInput shot{};
+};
+
+// Everything a shot can change, to compare or hand over. The balls' names and the settings are not in it.
+struct MatchSnapshot {
+    TableState table{};
+    RulesState rules{};
+    std::array<int, 2> framesWon = {0, 0};
+    int matchWinner = -1;
 };
 
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
@@ -87,6 +98,13 @@ public:
     void applyFoulChoice(FoulChoice choice);
     void applyBreakChoice(BreakChoice choice);
     void requestShotClockExtension();
+    bool clockExpired() const;    // With clockIsCalled: the player at the table is out of time...
+    void callTimeFoul();          // ... and this is the foul. Nothing if there is no clock on it.
+    void holdShotClock(bool hold) { clockHeld_ = hold; }
+
+    MatchSnapshot snapshot() const { return {table_, rules_, framesWon_, matchWinner_}; }
+    // Goes on from there; the clock starts anew. Not while the balls run.
+    void adopt(const MatchSnapshot& s);
 
     // --- Free Practice ---
     bool moveBallInPractice(int ballId, const Vec2& pos);
@@ -172,6 +190,7 @@ private:
     int frameNumber_ = 1;
     std::array<int, 2> framesWon_ = {0, 0};
     int matchWinner_ = -1;
+    bool clockHeld_ = false;
     int frameBreaker_ = 0;                          // Who opens this rack (a re-break does not change it)
     std::array<int, 2> pointsBefore_ = {0, 0};      // Points and racks won before this rack
     std::array<int, 2> framesWonBefore_ = {0, 0};
@@ -192,6 +211,7 @@ private:
     void finishShot();
     void afterRulesChange();   // Practice auto-resolution, frame/match end, clock reset
     void resetShotClock();
+    bool shotIsTimed() const; // The clock is on, and there is something to do
     void tickShotClock(double dt);
     void tickAI(double dt);
     void takeAIPlan();

@@ -1,5 +1,7 @@
 #include "core/ai_stroke.hpp"
 
+#include "core/det_math.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -40,7 +42,7 @@ double AIStroke::gapAt(double t) const {
     u -= approach;
     if (u < practiceStrokes * practice) { // Out and back once each, a little short of the real one
         const double phase = std::fmod(u, practice) / practice;
-        return kAddress + 0.45 * depth * 0.5 * (1.0 - std::cos(2.0 * kPi * phase));
+        return kAddress + 0.45 * depth * 0.5 * (1.0 - dm::cos(2.0 * kPi * phase));
     }
     u -= practiceStrokes * practice;
     if (u < backswing) return kAddress + (depth - kAddress) * smooth(u / backswing);

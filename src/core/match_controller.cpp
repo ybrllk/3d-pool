@@ -32,7 +32,8 @@ void MatchController::startMatch(const MatchConfig& config) {
     else ai_.configure(config_.aiDifficulty, aiSeed);
     framesWon_ = framesWonBefore_ = pointsBefore_ = {0, 0};
     frameNumber_ = 1;
-    frameBreaker_ = 0;
+    frameBreaker_ = config_.firstBreaker == 1 ? 1 : 0;
+    clockHeld_ = false;
     beginFrame();
 }
 
@@ -352,19 +353,44 @@ void MatchController::requestShotClockExtension() {
     c.remainingSeconds += c.extensionSeconds;
 }
 
+bool MatchController::shotIsTimed() const {
+    return rules_.shotClock.enabled && (rules_.phase == TurnPhase::Aiming || isPlacementPhase(rules_.phase));
+}
+
 void MatchController::tickShotClock(double dt) {
     auto& c = rules_.shotClock;
-    if (!c.enabled || dt <= 0.0) return;
-    const TurnPhase p = rules_.phase;
-    if (p != TurnPhase::Aiming && !isPlacementPhase(p)) return;
+    if (!shotIsTimed() || clockHeld_ || dt <= 0.0) return;
     c.remainingSeconds -= dt;
-    if (c.remainingSeconds <= 1e-9) {
-        c.remainingSeconds = 0.0;
-        cancelAIPlan();
-        ruleset_->applyTimeFoul(rules_, table_);
-        afterRulesChange();
-        syncRenderToTable();
-    }
+    if (c.remainingSeconds > 1e-9) return;
+    c.remainingSeconds = 0.0;
+    if (!config_.clockIsCalled) callTimeFoul();
+}
+
+bool MatchController::clockExpired() const {
+    return config_.clockIsCalled && !clockHeld_ && shotIsTimed() && rules_.shotClock.remainingSeconds <= 0.0;
+}
+
+void MatchController::callTimeFoul() {
+    if (!shotIsTimed()) return;
+    cancelAIPlan();
+    ruleset_->applyTimeFoul(rules_, table_);
+    afterRulesChange();
+    syncRenderToTable();
+}
+
+void MatchController::adopt(const MatchSnapshot& s) {
+    if (rules_.phase == TurnPhase::Simulating) return;
+    cancelAIPlan();
+    table_ = s.table;
+    const ShotClockState clock = rules_.shotClock;
+    rules_ = s.rules;
+    rules_.shotClock = clock;
+    rules_.shotClock.extensionUsed = s.rules.shotClock.extensionUsed;
+    framesWon_ = s.framesWon;
+    matchWinner_ = s.matchWinner;
+    aiTimer_ = 0.0;
+    resetShotClock();
+    syncRenderToTable();
 }
 
 // -------------------------------------------------------------------------------------------

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/det_math.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -83,8 +85,8 @@ struct Quat {
     static Quat fromAxisAngle(const Vec3& axis, double angleRad) {
         Vec3 u = axis.normalized();
         double half = 0.5 * angleRad;
-        double s = std::sin(half);
-        Quat q{std::cos(half), u.x * s, u.y * s, u.z * s};
+        double s = dm::sin(half);
+        Quat q{dm::cos(half), u.x * s, u.y * s, u.z * s};
         q.normalize();
         return q;
     }
@@ -116,10 +118,10 @@ struct Quat {
             return res;
         }
 
-        double theta0 = std::acos(std::clamp(dot, -1.0, 1.0));
-        double sinTheta0 = std::sin(theta0);
-        double s0 = std::sin((1.0 - t) * theta0) / sinTheta0;
-        double s1 = std::sin(t * theta0) / sinTheta0;
+        double theta0 = dm::acos(std::clamp(dot, -1.0, 1.0));
+        double sinTheta0 = dm::sin(theta0);
+        double s0 = dm::sin((1.0 - t) * theta0) / sinTheta0;
+        double s1 = dm::sin(t * theta0) / sinTheta0;
         Quat res{
             s0 * qa.w + s1 * qb.w,
             s0 * qa.x + s1 * qb.x,
@@ -135,8 +137,8 @@ struct Quat {
         double speed = omega.length();
         if (speed < 1e-10 || dt <= 0.0) return;
         double halfAngle = 0.5 * speed * dt;
-        double s = std::sin(halfAngle) / speed;
-        Quat dq{std::cos(halfAngle), omega.x * s, omega.y * s, omega.z * s};
+        double s = dm::sin(halfAngle) / speed;
+        Quat dq{dm::cos(halfAngle), omega.x * s, omega.y * s, omega.z * s};
         // q_new = dq * q
         Quat res{
             dq.w * w - dq.x * x - dq.y * y - dq.z * z,
@@ -291,7 +293,7 @@ struct TableSpec {
     double muBBa = 9.951e-3;
     double muBBb = 0.108;
     double muBBc = 1.088;
-    double muBallBall(double slideSpeed) const { return muBBa + muBBb * std::exp(-muBBc * slideSpeed); }
+    double muBallBall(double slideSpeed) const { return muBBa + muBBb * dm::exp(-muBBc * slideSpeed); }
     // Cushion: energetic restitution and nose friction for the stepped nose-contact impact
     // (Mathavan et al. 2010). Calibrated so a rolling ball leaves the rail at ~0.89 of its speed
     // and, once its old topspin has dragged it back to rolling, keeps ~0.57; angled shots come

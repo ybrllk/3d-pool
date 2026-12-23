@@ -56,9 +56,9 @@ TipSlip slipOf(const ShotInput& shot, double maxCueSpeed) {
     // A tip that holds pushes along the cue. One that slides pushes nearly straight into the ball,
     // away from the side it hit; `lever` is what is left of the push's distance from the centre.
     const double lever = kSlidingGrip * tipLimit(shot.cueSpeed, maxCueSpeed);
-    const double turned = std::asin(std::min(d, kMaxTipOffset)) - std::asin(lever);
+    const double turned = dm::asin(std::min(d, kMaxTipOffset)) - dm::asin(lever);
     TipSlip s{};
-    s.push = kPushLeft * std::cos(turned); // The part into or off the slate is lost: the ball stays down
+    s.push = kPushLeft * dm::cos(turned); // The part into or off the slate is lost: the ball stays down
     s.yaw = -turned * sideways + wander(shot) * std::abs(upward);
     s.offsetX = lever * sideways;
     s.offsetY = lever * upward;

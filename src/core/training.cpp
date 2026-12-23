@@ -110,7 +110,7 @@ void put(TableState& t, const TableGeometry& g, int ball, const Vec2& at) {
 }
 
 Vec2 turned(const Vec2& v, double deg) {
-    const double c = std::cos(deg * kRad), s = std::sin(deg * kRad);
+    const double c = dm::cos(deg * kRad), s = dm::sin(deg * kRad);
     return {v.x * c - v.z * s, v.x * s + v.z * c};
 }
 

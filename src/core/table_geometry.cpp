@@ -147,17 +147,17 @@ void TableGeometry::buildGeometry() {
         } else {
             // ...but never so far forward that the angled throat walls (knuckle tangent at s0,
             // flared by phi) would run backwards: they need sD - s0 > v0 * tan(phi).
-            const double s0Wall = sK + rk * std::sin(phi);
-            const double v0Wall = wK - rk * std::cos(phi);
-            sD = std::max(kMiddleShelf + rDrop, s0Wall + v0Wall * std::tan(phi) + kMinThroatWall);
+            const double s0Wall = sK + rk * dm::sin(phi);
+            const double v0Wall = wK - rk * dm::cos(phi);
+            sD = std::max(kMiddleShelf + rDrop, s0Wall + v0Wall * dm::tan(phi) + kMinThroatWall);
         }
         const Vec2 dropCenter = toWorld(sD, 0.0);
 
         pockets_[p] = {p, mouthCenter, dropCenter, rDrop, f.isCorner, f.u};
 
         // C1-tangent angled jaw throat walls connecting knuckles to concave back-liner arc
-        const double sinPhi = std::sin(phi);
-        const double cosPhi = std::cos(phi);
+        const double sinPhi = dm::sin(phi);
+        const double cosPhi = dm::cos(phi);
 
         const double s0 = sK + rk * sinPhi;
         const double v0 = wK - rk * cosPhi;
@@ -179,7 +179,7 @@ void TableGeometry::buildGeometry() {
 
         // Concave curved pocket back-liner arc C1-tangent to both throat walls
         const double halfAngle = 0.5 * kPi + phi;
-        pocketBackArcs_[p] = {dropCenter, f.u, rArc, halfAngle, std::cos(halfAngle), p};
+        pocketBackArcs_[p] = {dropCenter, f.u, rArc, halfAngle, dm::cos(halfAngle), p};
     }
 }
 
@@ -317,7 +317,7 @@ Vec2 TableGeometry::findValidCueBallSpot(bool behindHeadString, bool inD,
         for (double rad = 0.0; rad <= dR + 1e-6; rad += 0.015) {
             for (int k = 0; k <= 16; ++k) {
                 double ang = (kPi * static_cast<double>(k)) / 16.0;
-                Vec2 p{rad * std::cos(ang), bz + rad * std::sin(ang)};
+                Vec2 p{rad * dm::cos(ang), bz + rad * dm::sin(ang)};
                 if (isInsideD(p) && isValidTablePosition(p) && isPositionFree(state, p, kCueBallId)) {
                     return p;
                 }
@@ -385,7 +385,7 @@ double TableGeometry::computeMinCueElevationDeg(const TableState& state, double 
     if (!cue.inTable || cue.pocketed) return 0.0;
 
     // Cue extends BACKWARD from cue ball along -aimDir
-    const Vec2 aimDir{std::sin(aimYaw), -std::cos(aimYaw)};
+    const Vec2 aimDir{dm::sin(aimYaw), -dm::cos(aimYaw)};
     const Vec2 backDir{-aimDir.x, -aimDir.z};
 
     const double R = spec_.ballRadius;
@@ -405,7 +405,7 @@ double TableGeometry::computeMinCueElevationDeg(const TableState& state, double 
         if (t > 0.005 && t < 0.38) {
             double clearanceY = (cushionTopHeight + shaftHalfRadius) - cueTipHeight;
             if (clearanceY > 0.0) {
-                double reqAngle = std::atan2(clearanceY, std::max(0.055, t));
+                double reqAngle = dm::atan2(clearanceY, std::max(0.055, t));
                 minElevRad = std::max(minElevRad, std::min(reqAngle, 18.0 * (kPi / 180.0)));
             }
         }
@@ -429,7 +429,7 @@ double TableGeometry::computeMinCueElevationDeg(const TableState& state, double 
             double ballTopAtLateral = R + std::sqrt(std::max(0.0, R * R - lateralDist * lateralDist));
             double neededY = (ballTopAtLateral + shaftHalfRadius + 0.003) - cueTipHeight;
             if (neededY > 0.0) {
-                double reqAngle = std::atan2(neededY, std::max(0.02, along - R * 0.5));
+                double reqAngle = dm::atan2(neededY, std::max(0.02, along - R * 0.5));
                 minElevRad = std::max(minElevRad, reqAngle);
             }
         }

@@ -202,12 +202,12 @@ bool SnookerRules::hasDirectExtremeEdgeSight(const TableState& table, const Ball
 
     // Extreme left and right ghost-ball centers for thin contact on both edges of `target`
     const double ratio = std::min(0.995, (twoR - 0.0005) / dist);
-    const double alpha = std::asin(ratio);
-    const double baseAngle = std::atan2(D.z, D.x);
+    const double alpha = dm::asin(ratio);
+    const double baseAngle = dm::atan2(D.z, D.x);
     const double segLen = std::sqrt(std::max(0.0, dist * dist - (twoR - 0.0005) * (twoR - 0.0005)));
 
     auto pathClear = [&](double angle) -> bool {
-        Vec2 ghost{C.x + std::cos(angle) * segLen, C.z + std::sin(angle) * segLen};
+        Vec2 ghost{C.x + dm::cos(angle) * segLen, C.z + dm::sin(angle) * segLen};
         for (const auto& other : table.balls) {
             if (!other.inTable || other.pocketed) continue;
             if (other.id == kCueBallId || other.id == target.id) continue;
@@ -258,7 +258,7 @@ void SnookerRules::updateAutoNomination(FrameState& frame, const TableState& tab
     if (!cue.inTable || cue.pocketed) return;
 
     const Vec2 origin{cue.pos.x, cue.pos.z};
-    const Vec2 dir{std::sin(aimYaw), -std::cos(aimYaw)};
+    const Vec2 dir{dm::sin(aimYaw), -dm::cos(aimYaw)};
 
     double bestPerp = std::numeric_limits<double>::max();
     BallColor bestColor = frame.nominatedColor;

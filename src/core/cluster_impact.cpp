@@ -50,7 +50,7 @@ void PhysicsSolver::resolveClusterImpact(TableState& state, int idxA, int idxB, 
     const double closing = ((first.vel.x - second.vel.x) * dx0 + (first.vel.z - second.vel.z) * dz0) / d0;
     if (closing <= 1e-9) return;
     // A neighbour takes part if the squash reaches it
-    const double reach = std::pow(0.625 * m * closing * closing / k, 0.4);
+    const double reach = dm::pow(0.625 * m * closing * closing / k, 0.4);
 
     // The group: everything linked to the pair by gaps smaller than that
     std::array<int, kMaxBalls> group{};
@@ -89,7 +89,7 @@ void PhysicsSolver::resolveClusterImpact(TableState& state, int idxA, int idxB, 
     for (int i = 0; i < n; ++i)
         for (int j = i + 1; j < n; ++j) pairs[static_cast<std::size_t>(nPairs++)] = {i, j};
 
-    const double lnE = std::log(s.eBallBall);
+    const double lnE = dm::log(s.eBallBall);
     const double damping = 2.0 * std::sqrt(5.0 / 6.0) * (-lnE / std::sqrt(kPi * kPi + lnE * lnE)) * std::sqrt(1.5 * k * 0.5 * m);
 
     for (int step = 0; step < kMaxSteps; ++step) {
