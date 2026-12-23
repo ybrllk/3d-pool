@@ -178,6 +178,21 @@ bool GameApp::initWindowAndRenderer() {
         }, 4000000);
         if (!found) TraceLog(LOG_WARNING, "No such turn came up");
     }
+    if (opts_.overlay == "jump_foul" && mc_.config().ruleset == GameRulesetType::Snooker) { // Over the brown, into the reds
+        const Vec2 brown = mc_.geometry().spotForColor(BallColor::Brown);
+        Vec2 red{}; // The one furthest to the right, clear of the blue and the pink
+        for (int id = kFirstRedId; id <= kLastRedId; ++id)
+            if (const Vec3& p = mc_.table().balls[static_cast<std::size_t>(id)].pos; p.x > red.x) red = {p.x, p.z};
+        const Vec2 way = (red - brown).normalized();
+        if (mc_.placeCueBall(brown - way * 0.15)) {
+            ShotInput s{};
+            s.aimYaw = std::atan2(way.x, -way.z);
+            s.elevationDeg = 50.0;
+            s.cueSpeed = 4.0;
+            mc_.executeShot(s);
+            for (int i = 0; i < 60 * 40 && mc_.phase() == TurnPhase::Simulating; ++i) mc_.update(1.0 / 60.0);
+        }
+    }
     if (!opts_.screenshot.empty() && opts_.overlay != "placing") autoPlaceCueBall();
     if (!exercise_) aimAtRack();
     cam_.snap(cameraContext());
@@ -2302,7 +2317,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|training|new_here|training_result]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul]\n"
             "               [--career-file file.ini] [--training-file file.ini] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

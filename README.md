@@ -26,7 +26,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   - **9-Ball:** American rules (push-out and three-foul loss) or Chinese tournament rules: first to
     20, 30, 50 or 100 points, with 大金 Big Gold (10), 小金 Small Gold (7) and 普胜 Win (4), a point
     to the opponent for each foul, and a break that must send enough balls back up the table.
-  - **Snooker:** free ball, foul and a miss, re-spotted black, and touching ball.
+  - **Snooker:** free ball, foul and a miss, re-spotted black, touching ball, and a foul for jumping over a ball.
 - **Career:** twenty rivals over four stages, each with a style and a strength of their own; beat one
   to meet the next. Up to three stars per rival, and every boss beaten opens a new cloth and cue.
   Progress is kept in `career.ini` next to the settings, with a backup.

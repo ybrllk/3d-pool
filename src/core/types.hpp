@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -416,6 +417,19 @@ struct TableState {
     const BallState& cueBall() const { return balls[kCueBallId]; }
 };
 
+// The cue ball in the air, as jump_watch.hpp follows it through one shot.
+struct JumpWatch {
+    int ballId = -1;           // The ball it jumped over, by the snooker definition; -1: none
+    // Working state
+    bool done = false;         // Nothing later in the shot can change the answer
+    bool contact = false;      // It has hit its first ball...
+    bool above = false;        // ...from above
+    uint32_t over = 0;         // Bit per ball it is over right now
+    Vec2 travel{};             // Its way when it hit its first ball
+    Vec3 vel{};                // Its velocity at the last look
+    std::size_t seenEvents = 0;
+};
+
 struct ShotTelemetry {
     std::vector<ImpactEvent> events;
     int firstHitBallId = -1;
@@ -431,6 +445,7 @@ struct ShotTelemetry {
     double simulatedSeconds = 0.0;
     bool timedOut = false;
     bool miscue = false;                      // The cue tip slipped
+    JumpWatch jump{};
 
     void reset() {
         events.clear();
@@ -447,6 +462,7 @@ struct ShotTelemetry {
         simulatedSeconds = 0.0;
         timedOut = false;
         miscue = false;
+        jump = {};
     }
 };
 

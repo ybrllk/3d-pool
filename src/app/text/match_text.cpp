@@ -63,6 +63,7 @@ std::string foulText(const FoulCause& cause) {
         case FoulCode::InOff: return tr("Cue ball potted (In-Off)");
         case FoulCode::MissedBallOn: return tr("Failed to hit a ball on");
         case FoulCode::WrongColourFirst: return trf("Hit {0} first", {colourName(static_cast<BallColor>(cause.arg))});
+        case FoulCode::JumpedBall: return trf("Jumped over {0}", {colourName(static_cast<BallColor>(cause.arg))});
         case FoulCode::WrongColourPotted: return trf("Potted {0} out of turn", {colourName(static_cast<BallColor>(cause.arg))});
     }
     return {};

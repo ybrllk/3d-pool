@@ -68,7 +68,8 @@ std::vector<FoulCause> everyFoul() {
         int arg = 0;
         if (code == FoulCode::WrongGroupFirst) arg = static_cast<int>(BallGroup::Solid);
         if (code == FoulCode::WrongBallFirst || code == FoulCode::BreakRailsShort) arg = 3;
-        if (code == FoulCode::WrongColourFirst || code == FoulCode::WrongColourPotted) arg = static_cast<int>(BallColor::Pink);
+        if (code == FoulCode::WrongColourFirst || code == FoulCode::WrongColourPotted || code == FoulCode::JumpedBall)
+            arg = static_cast<int>(BallColor::Pink);
         out.push_back({code, arg});
     }
     return out;

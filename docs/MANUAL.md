@@ -119,7 +119,7 @@ less forgiving. If the tip is outside it when you shoot, the tip slips and the w
 warns you first, and afterwards shows where the tip hit. You can turn miscues off in the pause menu; the dial then stops
 at the edge of the circle.
 
-**Jump shots:** raise the cue to 25° or more and hit firmly.
+**Jump shots:** raise the cue to 25° or more and hit firmly. In snooker, jumping over a ball is a foul.
 
 **Two ways to shoot**, chosen in the pause menu:
 
@@ -184,6 +184,8 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 - After a red, the game takes the colour you aim at as your choice.
 - A foul gives your opponent 4 to 7 points. They can play on, make you play again, or have the balls put back after a foul
   and a miss.
+- Jumping over a ball is a foul. You may hop into the ball you hit first, if you do not land beyond it, and it is no foul
+  to jump over another ball after that.
 - If a foul leaves them snookered, they get a free ball.
 - Missing three times in a row when you could have hit the ball loses the frame.
 - If the scores are level at the end, the black goes back on its spot to decide it.

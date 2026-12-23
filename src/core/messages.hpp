@@ -26,6 +26,7 @@ enum class FoulCode : uint8_t {
     MissedBallOn,
     WrongColourFirst,  // arg: BallColor
     WrongColourPotted, // arg: BallColor
+    JumpedBall,        // arg: BallColor
     SnookerClockExpired,
 };
 

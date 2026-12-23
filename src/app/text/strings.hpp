@@ -513,6 +513,7 @@ inline constexpr Entry kStrings[] = {
     {"Cue ball potted (In-Off)", "母球进袋"},
     {"Failed to hit a ball on", "没有碰到目标球"},
     {"Hit {0} first", "先碰到了{0}"},
+    {"Jumped over {0}", "母球跳过了{0}"},
     {"Potted {0} out of turn", "误将{0}打进袋"},
     {"Red", "红球"},
     {"Yellow", "黄球"},

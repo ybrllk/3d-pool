@@ -430,6 +430,12 @@ void SnookerRules::evaluateShot(FrameState& frame, TableState& table,
         }
     }
 
+    // 2b. Jump shot: over a ball before hitting one, or beyond the first one it hits
+    if (telemetry.jump.ballId >= 0) {
+        const BallColor jumped = table.balls[static_cast<std::size_t>(telemetry.jump.ballId)].color;
+        registerFoul(ballPointValue(jumped), {FoulCode::JumpedBall, static_cast<int>(jumped)}, false);
+    }
+
     // 3. Check Pocketed Object Balls
     int legalPottedCount = 0;
     int pointsScored = 0;

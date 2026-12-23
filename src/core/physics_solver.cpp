@@ -1,5 +1,6 @@
 #include "core/physics_solver.hpp"
 
+#include "core/jump_watch.hpp"
 #include "core/miscue.hpp"
 
 #include <algorithm>
@@ -673,6 +674,8 @@ void PhysicsSolver::stepInterval(TableState& state, double dt, ShotTelemetry* te
             if (b.id != kCueBallId && b.inTable && !b.pocketed && b.pos.z >= s.headStringZ)
                 telemetry->pastHeadStringMask |= uint32_t{1} << b.id;
     }
+
+    if (telemetry) watchJump(state, *telemetry, R);
 
     // Track touching-ball movement (WPBSA touching ball rule)
     if (telemetry && touchingBallId >= 0 && touchingBallId < kMaxBalls) {
