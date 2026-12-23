@@ -1,5 +1,7 @@
 #include "core/match_controller.hpp"
 
+#include "core/miscue.hpp"
+
 #include <algorithm>
 #include <initializer_list>
 #include <cmath>
@@ -160,6 +162,8 @@ bool MatchController::executeShot(const ShotInput& shot) {
                            : Vec2{};
 
     telemetry_.reset();
+    lastShot_ = shot;
+    telemetry_.miscue = isMiscue(shot, geometry_->spec().maxCueSpeed);
     replay_.beginShot(table_);
     physics_->applyCueStrike(table_, shot, &telemetry_.events);
     rules_.phase = TurnPhase::Simulating;

@@ -1,0 +1,66 @@
+#include "core/miscue.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+
+namespace snooker {
+
+namespace {
+constexpr double kEdge = 1e-9;        // A tip put exactly on the edge holds
+constexpr double kSlidingGrip = 0.4;  // A tip that slides grips less than one that holds
+constexpr double kPushLeft = 0.45;    // Share of the push that arrives before the tip is off the ball
+constexpr double kLeastWander = 0.05; // Radians, see wander()
+constexpr double kMostWander = 0.14;
+
+double tipDistance(const ShotInput& s) { return std::sqrt(s.tipOffsetX * s.tipOffsetX + s.tipOffsetY * s.tipOffsetY); }
+
+// A tip that slides off the top or bottom comes off to one side or the other. Which one is read
+// from the shot itself, so that a replay or a retry does the same again.
+double wander(const ShotInput& s) {
+    uint64_t h = 0x9E3779B97F4A7C15ull;
+    for (const double v : {s.aimYaw, s.cueSpeed, s.tipOffsetX, s.tipOffsetY}) {
+        h = (h ^ std::bit_cast<uint64_t>(v)) * 0xBF58476D1CE4E5B9ull;
+        h ^= h >> 31;
+    }
+    const double u = static_cast<double>(h >> 11) * 0x1.0p-53; // 0..1
+    const double size = kLeastWander + (kMostWander - kLeastWander) * std::abs(2.0 * u - 1.0);
+    return u < 0.5 ? -size : size;
+}
+} // namespace
+
+double tipLimit(double cueSpeed, double maxCueSpeed) {
+    const double power = maxCueSpeed > 0.0 ? std::clamp(cueSpeed / maxCueSpeed, 0.0, 1.0) : 0.0;
+    return kSoftTipLimit + (kHardTipLimit - kSoftTipLimit) * power;
+}
+
+bool isMiscue(const ShotInput& shot, double maxCueSpeed) {
+    return tipDistance(shot) > tipLimit(shot.cueSpeed, maxCueSpeed) + kEdge;
+}
+
+ShotInput withinTipLimit(ShotInput shot, double maxCueSpeed) {
+    if (!isMiscue(shot, maxCueSpeed)) return shot;
+    const double k = tipLimit(shot.cueSpeed, maxCueSpeed) / tipDistance(shot);
+    shot.tipOffsetX *= k;
+    shot.tipOffsetY *= k;
+    return shot;
+}
+
+TipSlip slipOf(const ShotInput& shot, double maxCueSpeed) {
+    if (!isMiscue(shot, maxCueSpeed)) return {1.0, 0.0, shot.tipOffsetX, shot.tipOffsetY};
+    const double d = tipDistance(shot);
+    const double sideways = shot.tipOffsetX / d, upward = shot.tipOffsetY / d;
+    // A tip that holds pushes along the cue. One that slides pushes nearly straight into the ball,
+    // away from the side it hit; `lever` is what is left of the push's distance from the centre.
+    const double lever = kSlidingGrip * tipLimit(shot.cueSpeed, maxCueSpeed);
+    const double turned = std::asin(std::min(d, kMaxTipOffset)) - std::asin(lever);
+    TipSlip s{};
+    s.push = kPushLeft * std::cos(turned); // The part into or off the slate is lost: the ball stays down
+    s.yaw = -turned * sideways + wander(shot) * std::abs(upward);
+    s.offsetX = lever * sideways;
+    s.offsetY = lever * upward;
+    return s;
+}
+
+} // namespace snooker

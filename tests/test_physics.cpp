@@ -126,7 +126,7 @@ TEST_CASE("Straight screw (backspin) shot reverses cue ball after head-on impact
     ShotInput shot{};
     shot.aimYaw = std::atan2(aim.x, -aim.z);
     shot.cueSpeed = 2.6;
-    shot.tipOffsetY = -0.65; // Strong screw / draw
+    shot.tipOffsetY = -0.50; // Strong screw / draw
 
     auto telemetry = solver.simulateShotToRest(state, shot);
     REQUIRE(telemetry.firstHitBallId == kFirstRedId);
@@ -154,7 +154,7 @@ TEST_CASE("Topspin (follow) shot carries cue ball forward past impact point", "[
     ShotInput shot{};
     shot.aimYaw = std::atan2(aim.x, -aim.z);
     shot.cueSpeed = 2.0;
-    shot.tipOffsetY = +0.65; // Strong follow / topspin
+    shot.tipOffsetY = +0.50; // Strong follow / topspin
 
     auto telemetry = solver.simulateShotToRest(state, shot);
     REQUIRE(telemetry.firstHitBallId == kFirstRedId);
@@ -173,7 +173,7 @@ TEST_CASE("Sidespin produces running/check side rebound off top cushion", "[phys
     ShotInput shotR{};
     shotR.aimYaw = 0.0;
     shotR.cueSpeed = 2.5;
-    shotR.tipOffsetX = +0.65;
+    shotR.tipOffsetX = +0.50;
     solver.simulateShotToRest(rightSide, shotR);
 
     // Hit top cushion straight-on with left-hand side (-tipOffsetX)
@@ -181,7 +181,7 @@ TEST_CASE("Sidespin produces running/check side rebound off top cushion", "[phys
     ShotInput shotL{};
     shotL.aimYaw = 0.0;
     shotL.cueSpeed = 2.5;
-    shotL.tipOffsetX = -0.65;
+    shotL.tipOffsetX = -0.50;
     solver.simulateShotToRest(leftSide, shotL);
 
     // Right side rebounds to the right (+X), left side rebounds to the left (-X)
@@ -218,7 +218,7 @@ TEST_CASE("Elevated cue with side spin swerves cue ball laterally", "[physics]")
     shot.aimYaw = 0.0;
     shot.elevationDeg = 35.0;
     shot.cueSpeed = 2.0;
-    shot.tipOffsetX = +0.60; // Right side + elevation curves ball back to the RIGHT (+X)
+    shot.tipOffsetX = +0.50; // Right side + elevation curves ball back to the RIGHT (+X)
 
     solver.simulateShotToRest(state, shot);
     REQUIRE(state.cueBall().pos.x > 0.03);
@@ -643,7 +643,7 @@ TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw,
         ShotInput shot{};
         shot.aimYaw = std::atan2(aim.x, -aim.z);
         shot.cueSpeed = 2.8;
-        shot.tipOffsetY = -0.65;
+        shot.tipOffsetY = -0.50;
         solver.simulateShotToRest(s, shot);
         REQUIRE(s.balls[1].pocketed);
         const Vec2 cueFinal{s.cueBall().pos.x, s.cueBall().pos.z};
@@ -662,7 +662,7 @@ TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw,
         ShotInput shot{};
         shot.aimYaw = std::atan2(aim.x, -aim.z);
         shot.cueSpeed = 2.0;
-        shot.tipOffsetY = +0.65;
+        shot.tipOffsetY = +0.50;
         solver.simulateShotToRest(s, shot);
         REQUIRE(s.balls[1].pocketed);
         const Vec2 cueFinal{s.cueBall().pos.x, s.cueBall().pos.z};
@@ -690,8 +690,8 @@ TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw,
             }
             return 0.0;
         };
-        REQUIRE(lateralAfterFirstRail(+0.65) > 0.08);
-        REQUIRE(lateralAfterFirstRail(-0.65) < -0.08);
+        REQUIRE(lateralAfterFirstRail(+0.50) > 0.08);
+        REQUIRE(lateralAfterFirstRail(-0.50) < -0.08);
 
         // Energy passivity on stun cushion rebound
         TableState sPass = emptyTableWithCue(geom, {0.0, -geom.spec().halfLength() + geom.spec().ballRadius + 0.02});
@@ -730,7 +730,7 @@ TEST_CASE("JOY Q8 full spin suite: follow, draw, rail English deflection, throw,
         shot.aimYaw = 0.0;
         shot.elevationDeg = 35.0;
         shot.cueSpeed = 2.0;
-        shot.tipOffsetX = +0.60;
+        shot.tipOffsetX = +0.50;
         solver.simulateShotToRest(s, shot);
         REQUIRE(s.cueBall().pos.x > 0.025);
     }
@@ -959,7 +959,7 @@ TEST_CASE("Shot-aware aim preview stays geometric for a bank shot", "[physics][a
     ShotInput shot{};
     shot.aimYaw = 3.14159265358979323846 / 2.0; // Toward +x, the right side rail
     shot.cueSpeed = 3.0;
-    shot.tipOffsetX = -0.6;
+    shot.tipOffsetX = -0.50;
     const AimPreview pv = solver.computeAimPreview(st, shot);
     CHECK_FALSE(pv.hitBall);
     CHECK(pv.hitCushion);

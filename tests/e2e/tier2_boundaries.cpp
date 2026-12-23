@@ -799,7 +799,7 @@ TEST_CASE("T2.3.5 9-Ball scratch while pocketing 9-ball respots 9-ball rather th
     ShotInput foulPot9{};
     foulPot9.aimYaw = aimYawFromTo(mouth + inward * 0.36, geom.pockets()[1].dropCenter);
     foulPot9.cueSpeed = 2.5;
-    foulPot9.tipOffsetY = 0.65; // follow into pocket
+    foulPot9.tipOffsetY = 0.50; // follow into pocket
 
     REQUIRE(mc.executeShot(foulPot9));
     stepMatchToRest(mc, TableSpec::joyQ8NineBall());

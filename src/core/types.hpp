@@ -384,8 +384,8 @@ struct ShotInput {
     double aimYaw = 0.0;        // Radians: 0 = straight along -Z (baulk -> foot), + = clockwise (right)
     double elevationDeg = 0.0;  // Degrees above horizontal (0..60)
     double cueSpeed = 1.5;      // Tip speed at impact (m/s), clamped to [0.05, maxCueSpeed]
-    double tipOffsetX = 0.0;    // Normalized [-0.75, +0.75] of ballRadius (+ = right side)
-    double tipOffsetY = 0.0;    // Normalized [-0.75, +0.75] of ballRadius (+ = top, - = screw)
+    double tipOffsetX = 0.0;    // In ball radii, up to 0.75 (+ = right side); too far out slips, see miscue.hpp
+    double tipOffsetY = 0.0;    // In ball radii, up to 0.75 (+ = top, - = screw)
 };
 
 // ---------------------------------------------------------------------------
@@ -430,6 +430,7 @@ struct ShotTelemetry {
     double duration = 0.0;                    // Synced with simulatedSeconds
     double simulatedSeconds = 0.0;
     bool timedOut = false;
+    bool miscue = false;                      // The cue tip slipped
 
     void reset() {
         events.clear();
@@ -445,6 +446,7 @@ struct ShotTelemetry {
         duration = 0.0;
         simulatedSeconds = 0.0;
         timedOut = false;
+        miscue = false;
     }
 };
 

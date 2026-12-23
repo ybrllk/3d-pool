@@ -692,9 +692,9 @@ TEST_CASE("T1.2.3 Topspin follow rolls cue ball forward and backspin draw pulls 
         return (rest - objPos).dot(aim); // + = past the object ball, - = drawn back
     };
 
-    const double follow = runSpinShot(+0.65);
+    const double follow = runSpinShot(+0.50);
     const double stun = runSpinShot(0.0);
-    const double draw = runSpinShot(-0.65);
+    const double draw = runSpinShot(-0.50);
 
     REQUIRE(follow > 0.10);
     REQUIRE(draw < -0.08);
@@ -738,8 +738,8 @@ TEST_CASE("T1.2.4 Side English alters cushion rebound angle symmetrically",
 
     // Slow and medium pace: side spin must survive the 1.24 m roll to the rail
     for (const double speed : {1.4, 3.2}) {
-        const double rightVx = lateralAfterFirstRail(+0.65, speed);
-        const double leftVx = lateralAfterFirstRail(-0.65, speed);
+        const double rightVx = lateralAfterFirstRail(+0.50, speed);
+        const double leftVx = lateralAfterFirstRail(-0.50, speed);
         const double centerVx = lateralAfterFirstRail(0.0, speed);
 
         REQUIRE(std::abs(centerVx) < 0.01);
@@ -772,8 +772,8 @@ TEST_CASE("T1.2.5 Elevated cue masse shot produces lateral swerve",
     };
 
     const double flatX = runShot(0.0, 0.0);
-    const double masseRightX = runShot(45.0, +0.65);
-    const double masseLeftX = runShot(45.0, -0.65);
+    const double masseRightX = runShot(45.0, +0.50);
+    const double masseLeftX = runShot(45.0, -0.50);
 
     REQUIRE(std::abs(flatX) < 1e-4);
     REQUIRE(std::abs(masseRightX - masseLeftX) > 0.03);

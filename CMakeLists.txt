@@ -28,6 +28,7 @@ add_library(pool_core STATIC
     src/core/table_geometry.cpp
     src/core/physics_solver.cpp
     src/core/cluster_impact.cpp
+    src/core/miscue.cpp
     src/core/snooker_rules.cpp
     src/core/match_controller.cpp
     src/core/ruleset.cpp
@@ -191,6 +192,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_text.cpp
         tests/test_gamepad.cpp
         tests/test_break_physics.cpp
+        tests/test_miscue.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)

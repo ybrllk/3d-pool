@@ -1,5 +1,7 @@
 #include "core/physics_solver.hpp"
 
+#include "core/miscue.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -74,14 +76,10 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const double M = s.cueMass;
     const double I = s.ballInertia();
 
-    // Clamp tip offset inside safe non-miscue circle (<= 0.75 R)
-    double ox = shot.tipOffsetX;
-    double oy = shot.tipOffsetY;
-    double offsetLen = std::sqrt(ox * ox + oy * oy);
-    if (offsetLen > 0.75) {
-        ox *= 0.75 / offsetLen;
-        oy *= 0.75 / offsetLen;
-    }
+    // Past the edge of what the chalk holds, the tip slips
+    const TipSlip slip = slipOf(shot, s.maxCueSpeed);
+    const double ox = slip.offsetX;
+    const double oy = slip.offsetY;
 
     const double a = ox * R; // + = right side
     const double b = oy * R; // + = topspin, - = screw/backspin
@@ -93,7 +91,7 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
 
     // Cue squirt (deflection opposite to horizontal tip offset)
     const double squirtYaw = -s.squirtFactor * ox;
-    const double launchYaw = shot.aimYaw + squirtYaw;
+    const double launchYaw = shot.aimYaw + squirtYaw + slip.yaw;
 
     const Vec3 aimDir{std::sin(launchYaw), 0.0, -std::cos(launchYaw)};
     const Vec3 right{std::cos(launchYaw), 0.0, std::sin(launchYaw)};
@@ -103,7 +101,7 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
 
     // Rigid-body cue-tip impulse (Alciatore / Marlow formulation)
     const double denom = 1.0 + (m / M) + (2.5 / (R * R)) * (a * a + b * b);
-    const double impulse = ((1.0 + kTipRestitution) * m * vCue) / denom;
+    const double impulse = slip.push * ((1.0 + kTipRestitution) * m * vCue) / denom;
 
     // Linear launch velocity on the horizontal slate
     const double vHoriz = (impulse * std::cos(theta)) / m;
@@ -1467,7 +1465,7 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, const ShotI
     // Strike the full table first so the minimum-elevation clamp sees every ball, then keep only
     // the cue ball and the target: the preview asks where that one contact sends them.
     TableState sim = state;
-    applyCueStrike(sim, shot);
+    applyCueStrike(sim, withinTipLimit(shot, geom_.spec().maxCueSpeed)); // A miscue is not given away
     const int target = preview.hitBallId;
     for (auto& b : sim.balls) {
         if (b.id != kCueBallId && b.id != target) b.inTable = false;

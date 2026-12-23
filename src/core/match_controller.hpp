@@ -97,6 +97,7 @@ public:
     const ShotClockState& shotClock() const { return rules_.shotClock; }
     double shotClockRemaining() const { return rules_.shotClock.remainingSeconds; }
     const ShotTelemetry& lastTelemetry() const { return telemetry_; }
+    const ShotInput& lastShot() const { return lastShot_; }
     const ReplayRecorder& replay() const { return replay_; }
     ReplayRecorder& replay() { return replay_; }
     const AIPlayer& ai() const { return ai_; }
@@ -140,6 +141,7 @@ private:
     TableState renderTable_{};
     RulesState rules_{};
     ShotTelemetry telemetry_{};
+    ShotInput lastShot_{};
 
     double accumulator_ = 0.0;
     double shotTime_ = 0.0;
