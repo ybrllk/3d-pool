@@ -34,6 +34,7 @@ struct MatchConfig {
     bool shotClockEnabled = false;
     double shotClockSeconds = 45.0;
     uint64_t rngSeed = 42;
+    std::optional<TableState> drill; // Training: starts from here, by the drill rules, with no rack
 };
 
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the

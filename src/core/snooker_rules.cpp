@@ -87,6 +87,21 @@ void SnookerRules::startPracticeDrill(FrameState& frame, TableState& table, Prac
     updatePreShotState(frame, table);
 }
 
+void SnookerRules::startFrom(FrameState& frame, const TableState& table) const {
+    frame = FrameState{};
+    frame.activePlayer = 0;
+    frame.phase = TurnPhase::Aiming;
+    frame.isBreakOffShot = false;
+    frame.threeMissRuleEnabled = false;
+    frame.ballOn = BallOnType::Red;
+    if (remainingReds(table) == 0) {
+        frame.ballOn = BallOnType::SpecificColor;
+        for (int id = kBlackId; id >= kYellowId; --id)
+            if (table.balls[id].inTable && !table.balls[id].pocketed) frame.specificColorOn = table.balls[id].color;
+    }
+    updatePreShotState(frame, table);
+}
+
 int SnookerRules::remainingReds(const TableState& table) const {
     int count = 0;
     for (int id = kFirstRedId; id <= kLastRedId; ++id) {

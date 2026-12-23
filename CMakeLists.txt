@@ -36,6 +36,8 @@ add_library(pool_core STATIC
     src/core/nineball_rules.cpp
     src/core/chinese_nineball_rules.cpp
     src/core/snooker_ruleset.cpp
+    src/core/drill_rules.cpp
+    src/core/training.cpp
     src/core/ai_player.cpp
     src/core/replay_recorder.cpp
 )
@@ -195,6 +197,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_gamepad.cpp
         tests/test_break_physics.cpp
         tests/test_miscue.cpp
+        tests/test_training.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)

@@ -19,7 +19,7 @@ void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) 
     physics_.reset();
     geometry_ = std::make_unique<TableGeometry>(spec);
     physics_ = std::make_unique<PhysicsSolver>(*geometry_);
-    ruleset_ = makeRuleset(type, *geometry_);
+    ruleset_ = config_.drill ? makeDrillRuleset(type, *geometry_) : makeRuleset(type, *geometry_);
 }
 
 void MatchController::startMatch(const MatchConfig& config) {
@@ -49,7 +49,12 @@ void MatchController::beginFrame() {
     rules_.shotClock.enabled = config_.shotClockEnabled && !isPractice();
     rules_.shotClock.limitSeconds = std::max(1.0, config_.shotClockSeconds);
     rules_.shotClock.remainingSeconds = rules_.shotClock.limitSeconds;
-    ruleset_->startFrame(rules_, table_, frameBreaker_, rackSeed(), isPractice());
+    if (config_.drill) {
+        table_ = *config_.drill;
+        ruleset_->startDrill(rules_, table_);
+    } else {
+        ruleset_->startFrame(rules_, table_, frameBreaker_, rackSeed(), isPractice());
+    }
     if (ruleset_->scoresPoints() && !isPractice()) {
         rules_.carriedPoints = pointsBefore_;
         rules_.targetPoints = config_.targetPoints;

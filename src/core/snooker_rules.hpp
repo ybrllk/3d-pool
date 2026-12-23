@@ -83,6 +83,8 @@ public:
     void startNewFrame(FrameState& frame, TableState& table, int breakerPlayer = 0) const;
 
     // Initializes a practice drill frame (Standard15Red, LineUpDrill, ColorsClearance)
+    // Carries on from any position, ready to shoot: a red is on while there is one, else the lowest colour.
+    void startFrom(FrameState& frame, const TableState& table) const;
     void startPracticeDrill(FrameState& frame, TableState& table, PracticeDrill drill) const;
 
     // Refreshes pre-shot touching ball status & snooker status

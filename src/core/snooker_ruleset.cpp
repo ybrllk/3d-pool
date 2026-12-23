@@ -37,6 +37,14 @@ void SnookerRuleset::startFrame(RulesState& rules, TableState& table, int breake
     sync(rules);
 }
 
+void SnookerRuleset::startDrill(RulesState& rules, const TableState& table) const {
+    rules = RulesState{};
+    rules.ruleset = GameRulesetType::Snooker;
+    rules.tableOpen = false;
+    engine_.startFrom(rules.snooker, table);
+    sync(rules);
+}
+
 void SnookerRuleset::prepareShot(RulesState& rules, const TableState& table) const {
     engine_.recordPreShotSnapshot(rules.snooker, table);
     rules.snooker.lastFoul = FoulInfo{};

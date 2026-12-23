@@ -1,6 +1,7 @@
 #include "core/ruleset.hpp"
 
 #include "core/chinese_nineball_rules.hpp"
+#include "core/drill_rules.hpp"
 #include "core/heyball_rules.hpp"
 #include "core/nineball_rules.hpp"
 #include "core/snooker_ruleset.hpp"
@@ -17,6 +18,18 @@ std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry&
         case GameRulesetType::ChineseNineBall: return std::make_unique<ChineseNineBallRules>(geometry);
     }
     return std::make_unique<HeyballRules>(geometry);
+}
+
+std::unique_ptr<IRuleset> makeDrillRuleset(GameRulesetType type, const TableGeometry& geometry) {
+    if (type == GameRulesetType::Snooker) return std::make_unique<SnookerRuleset>(geometry);
+    return std::make_unique<DrillRules>(type, geometry);
+}
+
+void IRuleset::startDrill(RulesState& rules, const TableState&) const {
+    rules = RulesState{};
+    rules.ruleset = type();
+    rules.phase = TurnPhase::Aiming;
+    rules.isBreakShot = false;
 }
 
 namespace {

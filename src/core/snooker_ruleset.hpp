@@ -15,6 +15,7 @@ public:
     const TableGeometry& geometry() const override { return geom_; }
     const SnookerRules& engine() const { return engine_; }
 
+    void startDrill(RulesState& rules, const TableState& table) const override;
     void startFrame(RulesState& rules, TableState& table, int breaker, uint64_t seed,
                     bool practice) const override;
     void prepareShot(RulesState& rules, const TableState& table) const override;

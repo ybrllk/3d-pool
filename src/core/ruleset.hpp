@@ -94,6 +94,9 @@ public:
     virtual void startFrame(RulesState& rules, TableState& table, int breaker, uint64_t seed,
                             bool practice) const = 0;
 
+    // Starts from a position set up for an exercise instead of a rack, with player 0 to shoot.
+    virtual void startDrill(RulesState& rules, const TableState& table) const;
+
     // Called right before the cue strike (snapshots, touching ball, ball on).
     virtual void prepareShot(RulesState& rules, const TableState& table) const = 0;
 
@@ -148,6 +151,9 @@ public:
 };
 
 std::unique_ptr<IRuleset> makeRuleset(GameRulesetType type, const TableGeometry& geometry);
+// The rules a training exercise is played by: snooker keeps its own, because the order of the balls is
+// the exercise; pool balls have none (DrillRules).
+std::unique_ptr<IRuleset> makeDrillRuleset(GameRulesetType type, const TableGeometry& geometry);
 TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size, PocketSize pockets = PocketSize::Pro);
 // Opens the spec's pocket mouths to the chosen size (Pro leaves them untouched).
 TableSpec withPocketSize(TableSpec spec, PocketSize pockets);
