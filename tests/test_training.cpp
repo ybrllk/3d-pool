@@ -220,12 +220,18 @@ TEST_CASE("A good shot needs everything the exercise asks for", "[training]") {
     CHECK_FALSE(isGood(2, back, shot, potted(back.target), after, false, top));
     ShotTelemetry rail{};
     rail.events.push_back(hit(ImpactType::BallCushion, kCueBallId, -1));
+    rail.events.back().position = {whiteOf(side.table).x, 0.0, -1.24};
     shot.tipOffsetX = 0.3;
     after = side.table;
     stopAt(whiteOf(side.table) + Vec2{0.26, 0.4}); // The player looks up the table: right is +x
     CHECK(isGood(4, side, shot, rail, after, false, top));
     stopAt(whiteOf(side.table) + Vec2{-0.26, 0.4});
     CHECK_FALSE(isGood(4, side, shot, rail, after, false, top));
+    // Rolled at the side cushion: right of where it started, but not by side spin
+    ShotTelemetry across = rail;
+    across.events.back().position = {0.60, 0.0, 0.1};
+    stopAt(whiteOf(side.table) + Vec2{0.4, 0.0});
+    CHECK_FALSE(isGood(4, side, shot, across, after, false, top));
     shot.tipOffsetX = 0.0;
 
     // The safe circle: low and with power
@@ -258,6 +264,8 @@ TEST_CASE("A good shot needs everything the exercise asks for", "[training]") {
     clean.firstHitBallId = jump.target; // Round it, off a cushion
     clean.events.push_back(hit(ImpactType::BallCushion, kCueBallId, -1));
     clean.events.push_back(hit(ImpactType::BallBall, kCueBallId, jump.target));
+    CHECK_FALSE(isGood(6, jump, {}, clean, jump.table, false, top));
+    clean.events.front().type = ImpactType::BallJaw; // ... or off the corner of a pocket
     CHECK_FALSE(isGood(6, jump, {}, clean, jump.table, false, top));
 }
 

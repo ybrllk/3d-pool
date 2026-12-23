@@ -724,7 +724,7 @@ def capture_previews(
             out_path.unlink()
 
         args = [
-            *(() if "career" in spec.args else ("--nomenu",)),
+            *(() if {"career", "training"} & set(spec.args) else ("--nomenu",)),
             "--no-audio",
             "--width",
             str(viewport[0]),

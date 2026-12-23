@@ -135,6 +135,7 @@ private:
     std::filesystem::path trainingPath_; // Empty: nothing is kept
     int trainingChoice_ = 0;             // Marked on the Training screen
     std::optional<training::Flow> exercise_; // The one being played
+    bool trainingNews_ = false;          // The exercise just finished set a new best
     std::optional<ui::TrainingResult> trainingResult_;
     renderer::SceneRenderer scene_;
     input::CameraRig cam_;

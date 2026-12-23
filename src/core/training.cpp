@@ -222,7 +222,7 @@ bool isGood(int id, const Layout& l, const ShotInput& shot, const ShotTelemetry&
         if (t.firstHitBallId != l.target) return false;
         for (const ImpactEvent& e : t.events) {
             if (e.type == ImpactType::BallBall) break;
-            if (e.type == ImpactType::BallCushion && e.ballA == kCueBallId) return false;
+            if ((e.type == ImpactType::BallCushion || e.type == ImpactType::BallJaw) && e.ballA == kCueBallId) return false;
         }
     }
     if (g.side > 0.0 && shot.tipOffsetX < g.side) return false;
@@ -240,7 +240,16 @@ bool isGood(int id, const Layout& l, const ShotInput& shot, const ShotTelemetry&
     const Vec2 white{after.cueBall().pos.x, after.cueBall().pos.z};
     const Vec2 way = (l.aimAt - whiteOf(l)).normalized();
     if (g.back > 0.0 && (l.aimAt - white).dot(way) < g.back) return false;
-    if (g.right > 0.0 && (white - whiteOf(l)).dot({-way.z, way.x}) < g.right) return false;
+    if (g.right > 0.0) {
+        const Vec2 side{-way.z, way.x};
+        const auto first = std::find_if(t.events.begin(), t.events.end(), [](const ImpactEvent& e) {
+            return e.type == ImpactType::BallCushion && e.ballA == kCueBallId;
+        });
+        if (first == t.events.end()) return false;
+        const Vec2 off{first->position.x, first->position.z};
+        // Aimed off to one side it would drift there with no spin at all
+        if (std::abs((off - whiteOf(l)).dot(side)) > g.right || (white - off).dot(side) < g.right) return false;
+    }
     return !g.circle || (l.circle && l.circle->holds(white));
 }
 

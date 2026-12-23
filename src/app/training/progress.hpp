@@ -23,7 +23,7 @@ struct Progress {
     bool operator==(const Progress&) const = default;
 };
 
-// Books a finished exercise. True when it beat the drill's best, or did a lesson for the first time.
+// Books a finished exercise, once: as soon as its last shot is judged, so that leaving early loses nothing. True when it beat the drill's best, or did a lesson for the first time.
 bool record(Progress& progress, const Session& session);
 
 std::string serializeProgress(const Progress& progress);

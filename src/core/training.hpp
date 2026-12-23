@@ -26,7 +26,7 @@ struct Goal {
     bool cushion = false;    // The white touches a cushion on the way (after its first ball, if there is one)
     bool target = false;     // Hits Layout::target before any other ball or cushion
     double back = 0.0;       // The white stops this far (m) behind the place it hit the ball
-    double right = 0.0;      // ... or this far to the right of the line it was sent along
+    double right = 0.0;      // ... or comes this far to the right off the first cushion, sent there straighter than that
     double side = 0.0;       // The tip at least this far to the right (ball radii); 0: anywhere
     double low = 0.0;        // ... or this far below the centre
     double power = 0.0;      // At least this share of the top cue speed

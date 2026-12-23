@@ -291,14 +291,16 @@ void GameApp::trackTraining(double dt) {
             } else if (inLesson() && !mc_.rulesState().lastFoul.occurred && !mc_.lastTelemetry().miscue) {
                 toast(tr("Try again"), ui::ToastKind::Info, 1.4);
             }
+            if (exercise_->session().finished()) { // Kept now: the player may move on before the result shows
+                trainingNews_ = training::record(trained_, exercise_->session());
+                if (trainingNews_ && !trainingPath_.empty() && !training::saveProgress(trained_, trainingPath_))
+                    toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
+            }
             break;
         case training::Flow::Event::SetUp: setUpTry(); break;
         case training::Flow::Event::Finished: {
             const training::Session& s = exercise_->session();
-            const bool news = training::record(trained_, s);
-            trainingResult_ = ui::TrainingResult{s.id(), s.score(), trained_.bestOf(s.id()), news};
-            if (news && !trainingPath_.empty() && !training::saveProgress(trained_, trainingPath_))
-                toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
+            trainingResult_ = ui::TrainingResult{s.id(), s.score(), trained_.bestOf(s.id()), trainingNews_};
             break;
         }
     }
@@ -1555,7 +1557,7 @@ private:
     void training() {
         const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "training: " + what); };
         // The aimed shot, run to rest and past the pause after it
-        const auto play = [&](double speed, double tipY, double offM) {
+        const auto play = [&](double speed, double tipY, double offM, bool wait = true) {
             const auto& w = app_.mc_.table().cueBall().pos;
             const Vec2 at = app_.exercise_->layout().aimAt;
             ShotInput s{};
@@ -1571,7 +1573,7 @@ private:
             }
             frames(1);
             if (!app_.exercise_->waiting() || app_.humanCanShoot()) return false;
-            frames(12, 0.25);
+            if (wait) frames(12, 0.25);
             return true;
         };
         app_.scriptedInput_ = true;
@@ -1592,6 +1594,13 @@ private:
         app_.skipLesson();
         frames(2);
         ok(app_.exercise_->session().id() == 2, "a lesson can be skipped");
+        app_.trained_ = {};
+        app_.startExercise(0);
+        frames(3);
+        ok(play(1.8, 0.0, 0.0, false) && !app_.trainingResult_, "a good shot, with the result still to come");
+        app_.skipLesson();
+        frames(2);
+        ok(app_.exercise_->session().id() == 1 && app_.trained_.lessonsDone() == 1, "moving on at once keeps the lesson done");
         app_.startExercise(training::kLessons);
         frames(3);
         for (int i = 0; i < training::kTries; ++i) ok(play(1.8, -0.1, i == 1 ? 0.5 : 0.0), "drill try " + std::to_string(i + 1));
