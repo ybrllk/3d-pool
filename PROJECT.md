@@ -46,6 +46,11 @@ src/core/
   ai_stroke.hpp/.cpp                 # Timing of the computer's visible stroke: study, practice strokes, backswing, hit
   replay_recorder.hpp/.cpp           # [M2] 60 Hz shot replay recorder & playback controller
   match_controller.hpp/.cpp          # [M2] Fixed-step accumulator, interpolation, active ruleset/AI/clock/replay coordinator
+src/net/                             # Online play; Raylib-free, target pool_net
+  codec.hpp/.cpp                     # Shots, choices, settings and results as checked bytes
+  friend_match.hpp/.cpp              # A match between two copies: the actions of both in order, compared after every shot; reconnecting
+  relay_rooms.*, relay_server.*      # Rooms by code with limits; the server around them (tools/pool_relay.cpp, docs/RELAY.md)
+  room_line.*, sockets.*             # HostLine and GuestLine: a code on this network or through a server; UDP
 src/app/
   app_settings.hpp                   # [M3/M4/M5] Settings struct (Low/Med/High/Ultra, StrokeStyle, DisplayMode, Audio, Camera)
   window_manager.hpp/.cpp            # [M4] Borderless Fullscreen, resize/FBO sync, minimize/focus-loss guards
@@ -91,6 +96,9 @@ src/app/
   ui/menus.hpp/.cpp                  # [M5] Mode/AI/Table selector, Push-Out/Foul modals, compact Pause/Settings drawer, Controls cheatsheet
   ui/spin_widget.hpp/.cpp            # [M5] Interactive Spin Dial w/ shrinking miscue circle, power bar & Cancel Shot button
   ui/toast_system.hpp/.cpp           # [M5] Animated foul-reason & alert toast banners
+  ui/online_model.hpp/.cpp           # Play a friend, the room and lost connections: layouts, typing, words
+  online_play.cpp                    # The half of GameApp that has a friend at the other end; online_server.hpp: the room server's address
+  friend_bot.hpp                     # A friend in the same process, for previews and the E2E suite
   main.cpp                           # [M5] Main loop integration + CLI flags (--e2e-suite, --screenshot, --mode, --quality, --view, --width, --height, --telemetry-out, --no-audio)
 tests/
   test_physics.cpp                   # [M1] Physics invariant & glitch regression Catch2 tests
@@ -99,6 +107,8 @@ tests/
   test_nineball_rules.cpp            # [M2] 9-Ball rules Catch2 tests
   test_chinese_nineball_rules.cpp    # Chinese 9-ball rules and points matches
   test_break_physics.cpp             # Racks and clusters: symmetric, conserving, spread like elastic contact
+  test_online.cpp, test_rooms.cpp    # A match between two copies over a bad line; rooms, codes and the relay
+  test_online_ui.cpp                 # The online screens without a window
   test_gamepad.cpp                   # Controllers: sticks, triggers, strokes, layout, menus, symbols
   test_text.cpp                      # English and Chinese wording: complete, drawable, right in every message
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests

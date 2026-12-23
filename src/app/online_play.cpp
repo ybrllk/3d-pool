@@ -353,7 +353,7 @@ bool GameApp::pumpOnline(const std::function<bool()>& done, double seconds) {
 bool GameApp::meetBot(const std::string& name) {
     makeRoom();
     if (!pumpOnline([&] { return !hostLine_->code().empty(); }, 5.0)) return false;
-    bot_ = std::make_unique<FriendBot>(std::make_unique<net::GuestLine>(hostLine_->code(), std::nullopt), name);
+    bot_ = std::make_unique<FriendBot>(std::make_unique<net::GuestLine>(hostLine_->code(), roomServer()), name);
     bot_->wantsMore = false;
     return pumpOnline([&] { return online_ && online_->stage() == FriendMatch::Stage::Room && bot_->line().stage() == FriendMatch::Stage::Room; }, 10.0);
 }

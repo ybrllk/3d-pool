@@ -156,13 +156,13 @@ void drawPadGlyphs(ImGuiIO& io, const PadGlyphs& g, ImFont* letters) {
     }
 }
 
-// Fonts that come with the computer, for a name in a script the game has no letters for
+// Fonts that come with the computer, bold ones first as names are, for scripts the game has no letters for
 std::vector<std::vector<char>> systemFonts() {
     std::vector<std::filesystem::path> files;
 #ifdef _WIN32
     const char* root = std::getenv("SystemRoot");
     const std::filesystem::path dir = std::filesystem::path(root != nullptr ? root : "C:\\Windows") / "Fonts";
-    for (const char* f : {"segoeui.ttf", "msyh.ttc", "simhei.ttf", "malgun.ttf"}) files.push_back(dir / f);
+    for (const char* f : {"segoeuib.ttf", "msyhbd.ttc", "msyh.ttc", "simhei.ttf", "malgunbd.ttf"}) files.push_back(dir / f);
 #else
     for (const char* f : {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
                           "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"})

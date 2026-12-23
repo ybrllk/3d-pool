@@ -9,8 +9,9 @@
 5. [The games and their rules](#5-the-games-and-their-rules)
 6. [Career](#6-career)
 7. [Training and practice](#7-training-and-practice)
-8. [Settings](#8-settings)
-9. [If something goes wrong](#9-if-something-goes-wrong)
+8. [Playing a friend online](#8-playing-a-friend-online)
+9. [Settings](#9-settings)
+10. [If something goes wrong](#10-if-something-goes-wrong)
 
 ## 1. Your first match
 
@@ -18,7 +19,7 @@
 
 1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
-   - **Opponent**: two players on this PC, the computer (Easy, Medium or Pro), or practice.
+   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#8-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
@@ -237,7 +238,35 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 - take a shot back with **Undo**, or try it again with **Retry**
 - move any ball by holding `Ctrl` and dragging it with the mouse
 
-## 8. Settings
+## 8. Playing a friend online
+
+![A room](manual/room-en.jpg)
+
+**Online** on the home screen opens **Play a friend**. For now you both have to be on the same Wi-Fi or network.
+
+1. Choose the game, the match, the pockets and the shot clock along the bottom, and write your name.
+2. One of you presses **Make a room** and tells the other the six-character code. **Copy code** puts it on the clipboard.
+3. The other types the code and presses **Join**. The options of whoever made the room count.
+4. Both press **Ready**, and the match starts.
+
+The first time you make a room, Windows may ask whether to let the game through its firewall. Say yes for private networks,
+or your friend can't find the room.
+
+**With a controller**, press `A` on the code or your name. Up and down on the D-pad change the letter, right goes on to the
+next, left goes back, and `A` finishes.
+
+**During the match**
+
+- You see your friend's cue, spin and power as they line up. The bars next to their name show how good the connection is.
+- The match does not stop when you open the menu.
+- If the connection is lost, the match and the shot clock wait up to two minutes. It goes on when you are both back.
+- Leaving ends the match for both of you, with no winner.
+- The next rack and a rematch start when you both ask for them.
+
+Matches against a friend do not count for your career or your records. You both need the same version of the game. What the
+two games send each other, your names and your shots, is not encrypted.
+
+## 9. Settings
 
 Press `Esc`, or the pause button on a controller.
 
@@ -251,7 +280,7 @@ Press `Esc`, or the pause button on a controller.
 Everything is saved by itself. On Windows, your settings, career, training and records are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
-## 9. If something goes wrong
+## 10. If something goes wrong
 
 | Problem | Try this |
 |---|---|
@@ -260,4 +289,5 @@ Everything is saved by itself. On Windows, your settings, career, training and r
 | The controller does nothing | Click the game window, then press a button. Unplug it and plug it in again |
 | "This controller was not recognised" | Try it by cable instead of wireless, or use another controller |
 | You aim too fast or too slowly | Pause, then change **Aim sensitivity** or **Controller aim speed** |
+| Your friend's room can't be found | Check the code, and that you are both on the same Wi-Fi or network. Guest Wi-Fi often keeps PCs apart. Whoever made the room has to let the game through the Windows firewall |
 | The cursor has disappeared | That is normal while you aim. Hold `Alt` to show it |

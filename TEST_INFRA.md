@@ -141,7 +141,7 @@ Zero external `pip` dependencies (pure Python 3 standard library `struct` + `zli
   - All 5 functional check groups (`viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) strictly evaluate to PASS.
 
 ### Visual Preview PNG Gallery (`--capture-previews <out_dir>`)
-Captures 18 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
+Captures 20 `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
 1. `01_hero_chinese8.png` (`--mode 8ball --table 9ft --quality high --view hero`)
 2. `02_gold_legs.png` (`--mode 8ball --table 9ft --quality high --view legs`)
 3. `03_rounded_pocket.png` (`--mode 8ball --table 9ft --quality high --view pocket`)
@@ -160,6 +160,10 @@ Captures 18 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir
 16. `16_opponent_turn.png` (`--overlay opponent --quality high`)
 17. `17_winning_shot.png` (`--mode 8ball --play ai --ai easy --quality high --overlay winning_shot`)
 18. `18_match_result.png` (`--mode 8ball --play ai --ai medium --quality high --overlay match_result`)
+19. `19_online_room.png` (`--overlay room`; its code differs each time)
+20. `20_friend_turn.png` (`--mode 8ball --quality high --overlay friend_turn`)
+
+The online pictures and the `online` stage of the E2E suite play against a friend in the same process, over real UDP on the loopback.
 
 Validates every PNG with the pure-stdlib decoder: valid PNG signature/CRC/IHDR/IDAT/IEND, exact `1280×720` dimensions, non-blank luminance (`3.0 < mean_luma < 252.0`), non-zero pixel variance (`stddev_luma > 5.0`), and color richness (`>= 12` distinct quantized RGB buckets). Also provides `--self-test` to validate the PNG decoder and telemetry validator deterministically without requiring a compiled app binary.
 
@@ -172,5 +176,5 @@ Single-command fail-fast Bash entrypoint (`set -euo pipefail`):
 2. **Unit & E2E C++ Suites:** `ctest --test-dir <build-dir> --output-on-failure`.
 3. **Headless AI Soak Verification:** Verifies `pool_soak_test` runs cleanly (if built).
 4. **Headless Mesa GL E2E:** `python3 scripts/run_e2e.py --bin <detected-bin>` at `1440×900` and `1280×720` (unless `--skip-gl-e2e`).
-5. **Optional `--previews <dir>`:** Captures and validates the full 12-shot preview gallery via `scripts/run_e2e.py --skip-e2e-suite --capture-previews <dir>`.
+5. **Optional `--previews <dir>`:** Captures and validates the full 20-shot preview gallery via `scripts/run_e2e.py --skip-e2e-suite --capture-previews <dir>`.
 6. **Optional `--windows`:** Cross-compiles standalone Windows x64 `3d-pool.exe` via `cmake/mingw-w64-x86_64.cmake`, verifies non-empty PE binary, and audits `x86_64-w64-mingw32-objdump -p` DLL imports against the standard Windows OS DLL allowlist while hard-failing on any MinGW/third-party runtime DLL (`libgcc*`, `libstdc++*`, `libwinpthread*`, `libraylib*`).

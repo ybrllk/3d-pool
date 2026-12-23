@@ -1,7 +1,7 @@
 # Online play against a friend
 
-**Status:** a proposal. The project owner chose both ways of connecting ("both", 2026-12-23) and is looking at the mock-up;
-nothing is approved to build yet.
+**Status:** approved ("Build online play", 2026-12-23, after "both" for the ways of connecting). Parts 1 to 4 are built; part 4
+has no server on the internet yet. Part 5, Steam, waits for the owner's Steamworks account.
 
 **Why:** a friend to play is the largest thing rivals have and this game does not.
 
@@ -21,7 +21,8 @@ nothing is approved to build yet.
   picture stutters when it is not.
 - *Both play the same shots and trust the result:* rejected alone; tiny rounding differences between processors grow.
 - *Both play the same shots, then compare (chosen):* only the players' actions travel, so a slow line is enough. After each shot
-  both sides compare a check number of table and rules; on a difference the shooter's table is taken and the event is logged.
+  both sides compare the table and rules; on a difference the shooter's are taken and counted (`FriendMatch::corrections`).
+  Built with the whole result sent instead of a check number: it is small, and nothing has to be asked for again.
 
 **How it is built, in order.** Each part is useful and tested by itself.
 1. **Same result on every PC.** `src/core` uses its own sine, cosine, arctangent and so on, in place of the ones each system

@@ -160,6 +160,16 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--mode", "8ball", "--play", "ai", "--ai", "medium", "--quality", "high", "--overlay", "match_result"),
         "Match result with both players' figures",
     ),
+    PreviewSpec(
+        "19_online_room.png",
+        ("--overlay", "room"),
+        "Online: a room with its code and both players",
+    ),
+    PreviewSpec(
+        "20_friend_turn.png",
+        ("--mode", "8ball", "--quality", "high", "--overlay", "friend_turn"),
+        "Online: a friend lining up, seen live",
+    ),
 )
 
 
