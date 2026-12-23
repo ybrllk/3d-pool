@@ -217,7 +217,7 @@ float Hud::trainingCard(const HudModel& m, HudActions& act, const ImGuiRaylibBac
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     const float x = 44.0f * s;
     if (t.lesson) {
-        const float w = 560.0f * s, in = 34.0f * s, room = w - in * 2.0f, top = 40.0f * s;
+        const float w = kTrainingCardEnd * s - x, in = 34.0f * s, room = w - in * 2.0f, top = 40.0f * s;
         const float textH = theme::paragraphHeight(gui.body(), 26.0f * s, room, t.text.c_str());
         const float h = 142.0f * s + textH;
         dl->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + h), kBlue, 30.0f * s);
@@ -354,7 +354,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
     ImGui::PopStyleVar();
 }
 
-void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s) {
+void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float leftEnd, float s) {
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     float y = top;
@@ -369,7 +369,8 @@ void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, f
         const bool moment = t.kind == ToastKind::Moment;
         if (moment) bg = kAmber;
         const float size = (moment ? 40.0f : 24.0f) * s, h = size * 1.9f;
-        chip(dl, moment ? gui.bold() : gui.body(), size, ImVec2(disp.x * 0.5f, y + h * 0.5f - (1.0f - slide) * 16.0f * s), 0.5f, withAlpha(bg, a),
+        ImFont* f = moment ? gui.bold() : gui.body();
+        chip(dl, f, size, ImVec2(centreClearOf(leftEnd, disp.x, chipWidth(f, size, t.text.c_str())), y + h * 0.5f - (1.0f - slide) * 16.0f * s), 0.5f, withAlpha(bg, a),
              withAlpha(fg, a), t.text.c_str());
         y += h + 8.0f * s;
     }
@@ -516,8 +517,9 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     // ---- Under the score bar: one prompt at a time, then messages ----
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
     const float ps = ScoreBarLayout::kPromptText * s, ph = ScoreBarLayout::kPromptHeight * s;
+    const float leftEnd = m.training ? (kTrainingCardEnd + 16.0f) * s : 0.0f; // Of the card, which is wide in a small window
     const auto prompt = [&](const char* str, ImU32 back, ImU32 fore, float alpha) {
-        chip(bg, gui.body(), ps, ImVec2(disp.x * 0.5f, top + ph * 0.5f), 0.5f, withAlpha(back, alpha), withAlpha(fore, alpha), str);
+        chip(bg, gui.body(), ps, ImVec2(centreClearOf(leftEnd, disp.x, chipWidth(gui.body(), ps, str)), top + ph * 0.5f), 0.5f, withAlpha(back, alpha), withAlpha(fore, alpha), str);
         top += ph + 8.0f * s;
     };
     if (m.replayPlaying) {
@@ -553,12 +555,12 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     } else if (!m.aiLine.empty()) {
         // The label's own pill fills up as it studies, then as it lines up
         const char* str = m.aiLine.c_str();
-        const float w = chipWidth(gui.body(), ps, str), x = (disp.x - w) * 0.5f;
+        const float w = chipWidth(gui.body(), ps, str), mid = centreClearOf(leftEnd, disp.x, w), x = mid - w * 0.5f;
         bg->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + ph), kInk, ph * 0.5f);
         bg->PushClipRect(ImVec2(x, top), ImVec2(x + w * std::clamp(static_cast<float>(m.aiProgress), 0.0f, 1.0f), top + ph), true);
         bg->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + ph), kBlue, ph * 0.5f);
         bg->PopClipRect();
-        theme::text(bg, gui.body(), ps, ImVec2(disp.x * 0.5f, top + ph * 0.5f), 0.5f, kWhite, str);
+        theme::text(bg, gui.body(), ps, ImVec2(mid, top + ph * 0.5f), 0.5f, kWhite, str);
         top += ph + 8.0f * s;
     } else if (m.moving != Moving::Off) {
         prompt(movingHint(m.moving, gui.pad()).c_str(), m.moving == Moving::NoRoom ? kRed : kGreen, kWhite, 1.0f);
@@ -581,7 +583,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     }
 
     miscuePanel(m.miscue, gui, cardEnd, s);
-    toastsPanel(toasts, gui, top, s);
+    toastsPanel(toasts, gui, top, leftEnd, s);
     return act;
 }
 

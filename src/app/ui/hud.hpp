@@ -142,7 +142,7 @@ private:
     void tipPointer(const HudModel& m, const ImGuiRaylibBackend& gui, ImVec2 dial, float ballRadius, float s);
     // Bottom right: the cue ball (spin) inside a ring that fills with power.
     void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
-    void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s);
+    void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float leftEnd, float s);
     // Left edge: what went wrong in a miscue, with a small cue ball.
     void miscuePanel(const MiscueNote& note, const ImGuiRaylibBackend& gui, float top, float s);
     void perfPanel(const PerfReadout& p, float s);

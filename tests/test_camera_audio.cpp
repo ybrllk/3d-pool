@@ -1656,6 +1656,48 @@ TEST_CASE("Opening aim finds a ball the cue ball can reach first", "[aim]") {
     CHECK_FALSE(openingAimPoint(empty, 0.028, {0.0, 0.0}, false).has_value());
 }
 
+TEST_CASE("A turn starts facing a ball that may be hit", "[aim]") {
+    using snooker::input::facingAim;
+    const TableGeometry g(TableSpec::joyQ8Heyball());
+    const double R = g.spec().ballRadius;
+    TableState t = g.createHeyballRack(7);
+    for (BallState& b : t.balls) b.pocketed = b.id != kCueBallId;
+    const auto put = [&](int id, double x, double z) {
+        BallState& b = t.balls[static_cast<std::size_t>(id)];
+        b.pos = {x, R, z};
+        b.inTable = true;
+        b.pocketed = false;
+    };
+    const auto isAt = [&](const std::optional<Vec2>& p, int id) {
+        REQUIRE(p);
+        CHECK(p->x == t.balls[static_cast<std::size_t>(id)].pos.x);
+        CHECK(p->z == t.balls[static_cast<std::size_t>(id)].pos.z);
+    };
+    constexpr double kPi = 3.14159265358979;
+    put(kCueBallId, 0.0, 0.0);
+    put(1, 0.0, 0.8);   // Behind a player who looks up the table (yaw 0, towards -z)
+    put(2, 0.1, -0.8);  // Nearly straight ahead
+    put(3, 0.5, 0.0);   // To the right
+    isAt(facingAim(t, R, {1}, 0.0), 1); // The only one allowed, wherever it is
+    isAt(facingAim(t, R, {1, 2, 3}, 0.0), 2);
+    isAt(facingAim(t, R, {1, 3}, 0.0), 3);
+    isAt(facingAim(t, R, {1, 2, 3}, kPi), 1); // Looking the other way
+    put(4, 0.05, -0.4); // In front of the 2
+    isAt(facingAim(t, R, {1, 2, 3}, 0.0), 3);
+    isAt(facingAim(t, R, {2}, 0.0), 2); // Snookered: at least it is in view
+    t.balls[1].pocketed = true;
+    CHECK_FALSE(facingAim(t, R, {1}, 0.0));
+    CHECK_FALSE(facingAim(t, R, {}, 0.0));
+    CHECK_FALSE(facingAim({}, R, {1}, 0.0));
+}
+
+TEST_CASE("Messages stay clear of the lesson card", "[ui]") {
+    using snooker::ui::centreClearOf;
+    CHECK(centreClearOf(0.0f, 1600.0f, 300.0f) == 800.0f);
+    CHECK(centreClearOf(500.0f, 1600.0f, 300.0f) == 800.0f);  // Fits in the middle
+    CHECK(centreClearOf(450.0f, 960.0f, 200.0f) == 550.0f);   // Small window: beside it
+}
+
 TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     using snooker::app::LaunchOptions;
     using snooker::app::parseLaunchOptions;

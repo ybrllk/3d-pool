@@ -494,6 +494,7 @@ void GameApp::resumeSavedMatch() {
     matchBegan(before);
     stats_ = saved_->stats;
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
+    faceBallOn();
     keeper_.begin(mc_, true);
 }
 
@@ -675,6 +676,13 @@ bool GameApp::playOn(const std::function<bool()>& wanted, int maxSteps, AIDiffic
         }
     }
     return false;
+}
+
+void GameApp::faceBallOn() {
+    if (lagging() || mc_.rulesState().isBreakShot) return aimAtRack();
+    const auto& cue = mc_.table().cueBall().pos;
+    if (const auto p = input::facingAim(mc_.table(), mc_.geometry().spec().ballRadius, mc_.ruleset().legalTargets(mc_.rulesState(), mc_.table()), stroke_.aimYaw()))
+        stroke_.setAimTowards({cue.x, cue.z}, *p);
 }
 
 void GameApp::aimAtRack() {
@@ -1368,7 +1376,7 @@ void GameApp::handleGameplayInput(double dt) {
         if (putDown) {
             if (act(MatchAction::place({cue.pos.x, cue.pos.z}))) {
                 audio_.play(audio::Sfx::UiTick, 0.6);
-                aimAtRack();
+                faceBallOn();
             }
         }
     }
@@ -1434,7 +1442,7 @@ void GameApp::playPosition(int place) {
     mc_.setUpPractice(p->at);
     prevPhase_ = mc_.phase();
     prevTableOpen_ = mc_.rulesState().tableOpen;
-    aimAtRack();
+    faceBallOn();
     showPositions_ = paused_ = false;
 }
 
@@ -1536,6 +1544,8 @@ void GameApp::postShotFeedback() {
               ui::ToastKind::Success, 3.0);
     }
     prevTableOpen_ = r.tableOpen;
+    // Practice keeps the aim, to try a shot again. With the balls in hand, the turn starts once the cue ball is down.
+    if (ph == TurnPhase::Aiming && prevPhase_ != ph && myTurn() && !mc_.isPractice() && !exercise_ && !lagging()) faceBallOn();
     if ((ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) && prevPhase_ != ph)
         audio_.play(audio::Sfx::UiConfirm, 0.8);
     prevPhase_ = ph;

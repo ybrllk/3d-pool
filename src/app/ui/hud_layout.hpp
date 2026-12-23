@@ -9,6 +9,7 @@
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
+#include <algorithm>
 #include <string>
 
 namespace snooker::ui {
@@ -167,5 +168,11 @@ private:
 
 // Power ring colour band: 0 = amber, 1 = orange (over 55%), 2 = red (over 85%).
 int powerBand(double power);
+
+// The lesson card, from the left edge, unscaled.
+inline constexpr float kTrainingCardEnd = 604.0f;
+// The middle of something `width` wide at the top of the screen: centred, or beside what ends at
+// `leftEnd` when it would lie on it.
+inline float centreClearOf(float leftEnd, float screenWidth, float width) { return std::max(screenWidth * 0.5f, leftEnd + width * 0.5f); }
 
 } // namespace snooker::ui

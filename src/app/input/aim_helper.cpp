@@ -60,6 +60,29 @@ std::optional<Vec2> openingAimPoint(const TableState& table, double R, Vec2 rack
     return std::nullopt;
 }
 
+std::optional<Vec2> facingAim(const TableState& table, double R, const std::vector<int>& targets, double yaw) {
+    if (table.balls.empty() || !live(table.balls[kCueBallId])) return std::nullopt;
+    const Vec3& c = table.balls[kCueBallId].pos;
+    const Vec2 look{std::sin(yaw), -std::cos(yaw)};
+    std::optional<Vec2> best;
+    bool bestOpen = false;
+    double bestTurn = 0.0;
+    for (const int id : targets) {
+        if (id <= 0 || static_cast<std::size_t>(id) >= table.balls.size() || !live(table.balls[static_cast<std::size_t>(id)])) continue;
+        const Vec3& b = table.balls[static_cast<std::size_t>(id)].pos;
+        const double dx = b.x - c.x, dz = b.z - c.z, d = std::hypot(dx, dz);
+        if (d < 1e-9) continue;
+        const Vec2 dir{dx / d, dz / d};
+        const bool open = firstContact(table, R, dir) == id;
+        const double turn = 1.0 - (dir.x * look.x + dir.z * look.z); // Grows with the angle
+        if (best && (open != bestOpen ? bestOpen : turn >= bestTurn)) continue;
+        best = Vec2{b.x, b.z};
+        bestOpen = open;
+        bestTurn = turn;
+    }
+    return best;
+}
+
 int pocketAlongLine(const TableGeometry& geom, Vec2 from, Vec2 dir, double maxAngleRad) {
     const double dl = dir.length();
     if (dl < 1e-9) return -1;

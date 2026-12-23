@@ -111,6 +111,8 @@ confirm on it, press left or right, then go back.
 
 ## 4. Aiming, spin and jump shots
 
+In a match, your turn starts facing a ball you may hit. In practice the aim stays where it was, so you can try a shot again.
+
 ![A match against the computer](manual/match-en.jpg)
 
 **The aim line** shows the cue ball's path, where it will meet the first ball, and where both balls go next. It allows

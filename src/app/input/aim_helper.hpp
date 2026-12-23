@@ -5,6 +5,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace snooker::input {
 
@@ -15,6 +16,10 @@ int firstContact(const TableState& table, double ballRadius, Vec2 dir);
 // ball (`redsOnly` limits snooker break-offs to the reds, so a thin cut on the end red is found
 // when pink and blue cover the pack). Returns a point on that line at the rack spot's distance.
 std::optional<Vec2> openingAimPoint(const TableState& table, double ballRadius, Vec2 rackSpot, bool redsOnly);
+
+// Where a turn starts looking: the ball that may be hit (`targets`) with the smallest turn from
+// `yaw`, those with a clear way to them first. Nothing when there is none.
+std::optional<Vec2> facingAim(const TableState& table, double ballRadius, const std::vector<int>& targets, double yaw);
 
 // The cue as drawn: straight, with this length and radius along it.
 inline constexpr double kDrawnCueLength = 1.47;
