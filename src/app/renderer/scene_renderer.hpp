@@ -37,6 +37,7 @@ struct SceneFrame {
     float boxHalfX = 0.0f, boxZ0 = 0.0f, boxZ1 = 0.0f;
     bool showRing = false;  // Placement / selection ring
     Vec3 ringPos{};
+    float ringScale = 1.0f;
     Color ringColor{255, 255, 255, 180};
     const app::BallTrails* trails = nullptr; // Shot trails on the cloth (null: off)
 };

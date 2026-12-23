@@ -12,7 +12,9 @@
 #include "core/snooker_ruleset.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <thread>
 #include <random>
 
 using namespace snooker;
@@ -386,4 +388,38 @@ TEST_CASE("The words of the computer's turn", "[ai][turn][text]") {
     CHECK(ui::opponentLine(t, "Mei Harrow") == "Mei Harrow calls a push-out");
     CHECK(ui::skipHint() == "Space: skip the wait");
     CHECK(ui::skipHint(input::PadStyle::Xbox).ends_with(": skip the wait"));
+}
+
+TEST_CASE("Live, no frame waits for the computer's plan, and it plays the same shot", "[ai][turn][match]") {
+    Watched still(AIStyle::Balanced);
+    while (still.mc.phase() == TurnPhase::Aiming) still.mc.update(1.0 / 60.0);
+
+    int early = 0;
+    for (int i = 0; i < 12; ++i) { // On a busy PC a plan may just be there in time
+        Watched w(AIStyle::Balanced);
+        w.mc.setLive(true);
+        w.mc.skipAIWait();
+        w.mc.update(1.0 / 60.0); // The plan has only just been asked for
+        early += w.mc.phase() == TurnPhase::Aiming && !w.mc.aiTurn().cueOut;
+        for (int k = 0; k < 60 * 60 && w.mc.phase() == TurnPhase::Aiming; ++k) {
+            w.mc.update(1.0 / 60.0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE(w.mc.phase() == TurnPhase::Simulating);
+        CHECK(w.mc.lastShot().aimYaw == still.mc.lastShot().aimYaw);
+        CHECK(w.mc.lastShot().cueSpeed == still.mc.lastShot().cueSpeed);
+    }
+    CHECK(early > 0);
+
+    // However long the plan took, the cue still comes out from the start
+    Watched late(AIStyle::Balanced);
+    late.mc.setLive(true);
+    late.mc.update(1.0 / 60.0);
+    for (int k = 0; k < 5000 && !late.mc.aiTurn().cueOut; ++k) {
+        late.mc.update(30.0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(late.mc.aiTurn().cueOut);
+    CHECK_FALSE(late.mc.aiTurn().hitting);
+    CHECK(late.mc.aiTurn().progress < 0.05);
 }

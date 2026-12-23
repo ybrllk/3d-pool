@@ -3,6 +3,7 @@
 #include "core/miscue.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <initializer_list>
 #include <cmath>
 
@@ -459,12 +460,14 @@ void MatchController::tickAI(double dt) {
         return;
     }
     if (p == TurnPhase::Aiming) {
-        // Planning runs on a worker thread while the AI studies the table; if it is still running
-        // when the shortest study is over we wait, so headless runs stay deterministic.
+        // Planning runs on a worker thread while the AI studies the table. Some positions take longer
+        // than the shortest study, or than a player who skips it.
         if (!aiStroke_ && !aiPlan_.valid()) startAIPlan();
         if (!aiStroke_) {
             if (!aiSkip_ && aiTimer_ < AIStroke::kMinStudy) return;
+            if (live_ && aiPlan_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
             takeAIPlan();
+            if (live_) aiTimer_ = std::min(aiTimer_, aiStroke_->study); // However late, the cue comes out from the start
         }
         if (aiSkip_) {
             aiTimer_ = std::max(aiTimer_, aiStroke_->backswingStart());
@@ -530,7 +533,8 @@ bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
     if (ballId < 0 || ballId >= kMaxBalls) return false;
     BallState& b = table_.balls[ballId];
     if (ballId != kCueBallId && b.id != ballId) return false;
-    if (!geometry_->isValidTablePosition(pos) || !geometry_->isPositionFree(table_, pos, ballId)) {
+    // Balls may touch here, as they do in the rack
+    if (!geometry_->isValidTablePosition(pos) || !geometry_->isPositionFree(table_, pos, ballId, 0.0)) {
         return false;
     }
     pool::restoreToSlate(b, pos, geometry_->spec().ballRadius);

@@ -477,7 +477,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
 }
 
 MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                             bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
+                             std::optional<bool> moveBalls, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -506,6 +506,10 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         ImGui::SameLine();
         if (training) { // Nobody to concede to: the way back to the list instead
             if (ImGui::Button(tr("Training"), ImVec2(half, 0))) a.training = true;
+        } else if (moveBalls) { // Practice: nobody there either
+            ImGui::BeginDisabled(!*moveBalls);
+            if (ImGui::Button(tr("Move balls"), ImVec2(half, 0))) a.moveBalls = true;
+            ImGui::EndDisabled();
         } else {
             ImGui::BeginDisabled(!canConcede);
             if (ImGui::Button(tr("Concede frame"), ImVec2(half, 0))) a.concede = true;
@@ -565,7 +569,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {key(PadSymbol::X), tr("Called pocket or push-out; practice: undo")},
             {key(PadSymbol::Y), tr("Change the camera view")},
             {key(PadSymbol::View), tr("Extra 30 s; practice: retry; lesson: skip; else replay")},
-            {key(PadSymbol::Menu), tr("Pause & settings")},
+            {key(PadSymbol::Menu), tr("Pause & settings; practice: Move balls")},
         };
         const std::vector<Row> keys = {
             {tr("Mouse move"), tr("Aim (Cue view) / point to aim (Top-Down, Orbit)")},
@@ -583,7 +587,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"1  2  3  4  ·  C", tr("Cue Aim · Free Orbit · Top-Down · Shot Follow")},
             {"Tab", tr("Aim assist: Full / Short / Pro")},
             {"R", tr("Instant replay (0.5x / 1x)")},
-            {tr("Ctrl + LMB drag"), tr("Practice: move any ball")},
+            {tr("Ctrl + LMB drag"), tr("Practice: move any ball (or Move balls in the pause menu)")},
             {"U  ·  T", tr("Practice: undo / retry shot")},
             {"E  ·  P", tr("Shot-clock extension  ·  9-Ball push-out")},
             {"Q  ·  Shift + Q", tr("Chinese 8-Ball: change the called pocket")},

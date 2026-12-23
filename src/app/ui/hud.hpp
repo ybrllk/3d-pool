@@ -88,6 +88,7 @@ struct HudModel {
     double aiProgress = 0.0;
     bool placingCueBall = false;
     bool placementValid = true;
+    Moving moving = Moving::Off; // Practice: arranging the balls
     bool simulating = false;
 
     bool replayAvailable = false;

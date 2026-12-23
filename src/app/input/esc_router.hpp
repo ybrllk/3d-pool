@@ -4,13 +4,14 @@
 
 namespace snooker::input {
 
-enum class EscAction { None, CloseControls, Resume, CancelStroke, Pause, GoHome };
+enum class EscAction { None, CloseControls, Resume, CancelStroke, StopMoving, Pause, GoHome };
 
 struct EscContext {
     bool playing = false;       // In a match (not the start screen)
     bool paused = false;        // Pause drawer open
     bool controlsOpen = false;  // Controls sheet open
     bool strokeArmed = false;   // A stroke is armed: Esc cancels it
+    bool movingBalls = false;   // Practice: arranging the balls
     bool career = false;        // On the career, training or online screen, or in a room
     bool typing = false;        // ... writing a name or a code: the screen ends that itself
 };

@@ -127,6 +127,10 @@ private:
 // Ball in hand: what moves the cue ball and what puts it down.
 std::string placeHint(const Pad& pad = {});
 
+// Practice, arranging the balls: what the pointer is on, and what the buttons do now.
+enum class Moving { Off, Point, Over, Held, NoRoom };
+std::string movingHint(Moving now, const Pad& pad = {});
+
 // Shows the control hint for the player's first few shots, then fades it out for good
 // (H still opens the full controls sheet).
 class HintFader {

@@ -68,6 +68,7 @@ add_library(pool_app_logic STATIC
     src/app/input/gamepad.cpp
     src/app/input/pad_play.cpp
     src/app/input/placement_drag.cpp
+    src/app/input/ball_hand.cpp
     src/app/settings_io.cpp
     src/app/user_files.cpp
     src/app/launch_options.cpp
@@ -241,6 +242,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_camera_audio.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
+        tests/test_ball_hand.cpp
         tests/test_break_physics.cpp
         tests/test_miscue.cpp
         tests/test_jump_foul.cpp

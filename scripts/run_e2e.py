@@ -170,6 +170,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--mode", "8ball", "--quality", "high", "--overlay", "friend_turn"),
         "Online: a friend lining up, seen live",
     ),
+    PreviewSpec(
+        "21_move_balls.png",
+        ("--mode", "8ball", "--play", "practice", "--quality", "high", "--overlay", "move_balls"),
+        "Practice: setting up a position, a ball in hand",
+    ),
 )
 
 

@@ -454,7 +454,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     }
 
     const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
-    const bool prompting = m.replayPlaying || !m.aiLine.empty() || m.placingCueBall || banner;
+    const bool prompting = m.replayPlaying || !m.aiLine.empty() || m.placingCueBall || m.moving != Moving::Off || banner;
     // An exercise has no score, and its card is at the side: prompts start at the top
     const float cardEnd = m.training ? trainingCard(m, act, gui, s) : 170.0f * s;
     float top = m.training ? 56.0f * s : scoreBar(m, gui, s, m.overhead && prompting);
@@ -559,6 +559,8 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         bg->PopClipRect();
         theme::text(bg, gui.body(), ps, ImVec2(disp.x * 0.5f, top + ph * 0.5f), 0.5f, kWhite, str);
         top += ph + 8.0f * s;
+    } else if (m.moving != Moving::Off) {
+        prompt(movingHint(m.moving, gui.pad()).c_str(), m.moving == Moving::NoRoom ? kRed : kGreen, kWhite, 1.0f);
     } else if (m.placingCueBall) {
         if (m.placementValid)
             prompt(placeHint(gui.pad()).c_str(), kGreen, kWhite, 1.0f);

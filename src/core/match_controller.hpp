@@ -78,6 +78,9 @@ public:
     void restartFrame();
     void concedeFrame(); // Against the AI it is always the player who concedes
 
+    // Live, with someone watching: a frame never waits for the computer's plan, the study just goes on
+    // until it is there. Otherwise update() waits for it, so a headless match is the same every time.
+    void setLive(bool live) { live_ = live; }
     // Real-time tick: physics accumulator, interpolation, shot clock and AI.
     void update(double frameDt);
 
@@ -166,6 +169,7 @@ private:
     std::future<AIPlanResult> aiPlan_;
     void startAIPlan();
     void cancelAIPlan();
+    bool live_ = false;
     ReplayRecorder replay_;
 
     TableState table_{};

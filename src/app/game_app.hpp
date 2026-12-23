@@ -8,6 +8,7 @@
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
 #include "app/input/gamepad.hpp"
+#include "app/input/ball_hand.hpp"
 #include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/ball_trails.hpp"
@@ -136,6 +137,11 @@ private:
     void cyclePocket(int dir);
     void cycleCamera();
     void toggleReplay();
+    bool canMoveBalls() const;
+    void startMovingBalls();
+    void stopMovingBalls(); // Puts down whatever is in hand
+    void ballHandBack();    // The ball in hand back where it was, or finished
+    void updateBallHand(const input::PlacementInput& in, bool press);
     void undoShot();
     void retryShot();
     void callPushOut();
@@ -245,6 +251,9 @@ private:
     bool suppressMouse_ = false;
     bool rmbCameraDrag_ = false;
     int dragBall_ = -1;
+    input::BallHand hand_;                                // Practice: arranging the balls...
+    std::optional<input::CameraMode> viewBeforeMoving_;   // ... seen from above, and back
+    bool handRoom_ = true;
     bool placeValid_ = true;
     input::PlacementDrag placeDrag_;
     bool wasPlacing_ = false;

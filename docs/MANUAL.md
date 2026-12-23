@@ -237,6 +237,9 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 
 - take a shot back with **Undo**, or try it again with **Retry**
 - move any ball by holding `Ctrl` and dragging it with the mouse
+- set up a whole position with mouse, arrow keys or controller: choose **Move balls** in the pause menu. The table is shown from
+  above. Move the pointer to a ball, click (`Enter`, or **A** / **✕**) to pick it up, move it and press again to put it down.
+  `Esc` (**B** / **○**) puts a ball in hand back, and pressed again it ends the arranging
 
 ## 8. Playing a friend online
 

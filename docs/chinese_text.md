@@ -136,6 +136,12 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Cue raised {0}° (min {1}°) | 杆尾抬高 {0}°（最低 {1}°） |
 | Menu (Esc) | 菜单 (Esc) |
 | Undo  (U) | 撤销  (U) |
+| Move balls | 摆球 |
+| Click | 单击 |
+| Move balls: point at one  ·  {0}: done | 摆球：指向一颗球  ·  {0}：完成 |
+| {0}: pick it up  ·  {1}: done | {0}：拿起  ·  {1}：完成 |
+| {0}: put it down  ·  {1}: put it back | {0}：放下  ·  {1}：放回原处 |
+| There is no room for the ball there | 这里放不下这颗球 |
 | Retry  (T) | 重打  (T) |
 | Push-out  (P) | 推球  (P) |
 | +30 s  (E) | 加30秒  (E) |
@@ -304,7 +310,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Aim assist: Full / Short / Pro | 瞄准辅助：完整 / 短线 / 职业 |
 | Instant replay (0.5x / 1x) | 即时回放（0.5倍 / 1倍） |
 | Ctrl + LMB drag | Ctrl + 左键拖动 |
-| Practice: move any ball | 练习：移动任意球 |
+| Practice: move any ball (or Move balls in the pause menu) | 练习：移动任意球（或用暂停菜单中的摆球） |
 | Practice: undo / retry shot | 练习：撤销 / 重打 |
 | Shot-clock extension  ·  9-Ball push-out | 延长计时  ·  九球推球 |
 | Chinese 8-Ball: change the called pocket | 中式八球：更换指定袋口 |
@@ -329,6 +335,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Ball in hand: move the cue ball (Shift = fine) | 自由球：移动母球（Shift 微调） |
 | Mute | 静音 |
 | Pause & settings | 暂停与设置 |
+| Pause & settings; practice: Move balls | 暂停与设置；练习：摆球 |
 
 ## Performance readout
 

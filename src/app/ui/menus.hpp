@@ -54,6 +54,7 @@ struct MenuActions {
     bool resume = false;
     bool restartFrame = false;
     bool concede = false;
+    bool moveBalls = false;    // Practice
     bool mainMenu = false;
     bool quit = false;
     bool settingsChanged = false;
@@ -111,7 +112,7 @@ public:
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
     MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                          bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
+                          std::optional<bool> moveBalls, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 

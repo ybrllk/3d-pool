@@ -93,6 +93,18 @@ std::string placeHint(const Pad& pad) {
                {padText(PadSymbol::RightStick, *pad), padText(PadSymbol::L1, *pad), padText(PadSymbol::A, *pad)});
 }
 
+std::string movingHint(Moving now, const Pad& pad) {
+    const std::string take = pad ? padText(PadSymbol::A, *pad) : tr("Click"), back = pad ? padText(PadSymbol::B, *pad) : "Esc";
+    switch (now) {
+        case Moving::Point: return trf("Move balls: point at one  ·  {0}: done", {back});
+        case Moving::Over: return trf("{0}: pick it up  ·  {1}: done", {take, back});
+        case Moving::Held: return trf("{0}: put it down  ·  {1}: put it back", {take, back});
+        case Moving::NoRoom: return tr("There is no room for the ball there");
+        case Moving::Off: break;
+    }
+    return {};
+}
+
 void HintFader::update(int shotsTaken, double dt) {
     if (shotsTaken < kShots) {
         alpha_ = 1.0;

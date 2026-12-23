@@ -40,7 +40,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Online:** play a friend with a six-character room code. For now both PCs have to be on one network; `pool-relay` is the
   small server that room codes need across the internet ([docs/RELAY.md](docs/RELAY.md)). The friend's cue is seen live, a
   lost connection waits two minutes, and both PCs work out every shot alike.
-- **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
+- **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (set up any position, undo, retry,
   Ctrl+drag any ball).
 - **Table and room:**
   - Gold-leg cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
