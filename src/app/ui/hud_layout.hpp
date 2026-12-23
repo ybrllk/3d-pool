@@ -4,6 +4,7 @@
 
 #include "app/ui/home_model.hpp"
 #include "app/ui/pad_symbols.hpp"
+#include "core/match_controller.hpp"
 #include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
@@ -90,6 +91,10 @@ std::string groupAssignedText(const std::string& name, bool solids);
 // The one control hint, bottom left. It reflects the stroke style and whether the cursor is
 // hidden for mouse-look aiming.
 std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad = {});
+// On the computer's turn: how to skip the wait, and what the computer is doing ("" once it draws
+// back for the hit).
+std::string skipHint(const Pad& pad = {});
+std::string opponentLine(const AITurn& turn, const std::string& name);
 // The cue's angle beside the power, or "" when it is level or nobody here has a shot to play.
 std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg);
 

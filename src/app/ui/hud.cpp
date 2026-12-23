@@ -302,7 +302,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
         ImGui::SetCursorScreenPos(ImVec2(c.x - R, c.y - R));
         double tx = m.tipX, ty = m.tipY;
-        if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating)) {
+        if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating && !m.opponentTurn)) {
             act.spinEdited = true;
             act.spinX = tx;
             act.spinY = ty;
@@ -415,7 +415,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     };
 
     const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
-    const bool prompting = m.replayPlaying || m.aiThinking || m.placingCueBall || banner;
+    const bool prompting = m.replayPlaying || !m.aiLine.empty() || m.placingCueBall || banner;
     // An exercise has no score, and its card is at the side: prompts start at the top
     const float cardEnd = m.training ? trainingCard(m, act, gui, s) : 170.0f * s;
     float top = m.training ? 56.0f * s : scoreBar(m, gui, s, m.overhead && prompting);
@@ -510,10 +510,9 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         }
         ImGui::End();
         ImGui::PopStyleVar();
-    } else if (m.aiThinking) {
-        // The label's own pill fills up as the search runs
-        const std::string label = trf("{0} is studying the table", {m.thinker});
-        const char* str = label.c_str();
+    } else if (!m.aiLine.empty()) {
+        // The label's own pill fills up as it studies, then as it lines up
+        const char* str = m.aiLine.c_str();
         const float w = chipWidth(gui.body(), ps, str), x = (disp.x - w) * 0.5f;
         bg->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + ph), kInk, ph * 0.5f);
         bg->PushClipRect(ImVec2(x, top), ImVec2(x + w * std::clamp(static_cast<float>(m.aiProgress), 0.0f, 1.0f), top + ph), true);

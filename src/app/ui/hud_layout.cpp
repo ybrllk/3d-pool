@@ -61,6 +61,16 @@ std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad) {
     return s;
 }
 
+std::string skipHint(const Pad& pad) {
+    return pad ? trf("{0}: skip the wait", {padText(PadSymbol::A, *pad)}) : tr("Space: skip the wait");
+}
+
+std::string opponentLine(const AITurn& turn, const std::string& name) {
+    if (turn.pushOut) return trf("{0} calls a push-out", {name});
+    if (!turn.cueOut) return trf("{0} is studying the table", {name});
+    return turn.hitting ? std::string{} : trf("{0} is lining up", {name});
+}
+
 std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg) {
     const bool overRail = minElevationDeg > 0.5;
     if (!canShoot || (elevationDeg < 0.5 && !overRail)) return {};

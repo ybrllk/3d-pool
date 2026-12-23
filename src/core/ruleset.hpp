@@ -143,6 +143,8 @@ public:
 
     // Pool modes open with a power break at the rack; snooker opens with a soft break-off.
     virtual bool usesPowerBreak() const { return true; }
+    // Hopping over a ball is fair play in the pool games and a foul in snooker.
+    virtual bool allowsJumpShots() const { return true; }
 
     // The controller edited shared fields (phase, activePlayer, isBreakShot, frameWinner),
     // e.g. after cue-ball placement, practice ball moves or undo. A ruleset with its own engine

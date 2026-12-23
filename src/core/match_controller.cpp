@@ -65,7 +65,7 @@ void MatchController::beginFrame() {
     hasRetry_ = false;
     accumulator_ = 0.0;
     shotTime_ = 0.0;
-    aiTimer_ = 0.0;
+    endAIAction();
     touchingBallId_ = -1;
     resetShotClock();
     syncRenderToTable();
@@ -369,51 +369,105 @@ bool MatchController::isAITurn() const {
            !isFrameEndPhase(rules_.phase);
 }
 
-double MatchController::aiThinkProgress() const {
-    if (!isAITurn() || rules_.phase == TurnPhase::Simulating) return 0.0;
-    return std::clamp(aiTimer_ / std::max(0.05, ai_.thinkSeconds()), 0.0, 1.0);
+AITurn MatchController::aiTurn() const {
+    AITurn t{};
+    if (!isAITurn() || rules_.phase == TurnPhase::Simulating) return t;
+    if (!aiStroke_) {
+        // How long this one takes is not known yet: fill at the pace of the longest
+        const double most = rules_.phase == TurnPhase::Aiming ? ai_.profile().manner.hardSeconds : ai_.thinkSeconds();
+        t.progress = std::clamp(aiTimer_ / std::max(0.05, most), 0.0, 1.0);
+        return t;
+    }
+    const AIStroke& k = *aiStroke_;
+    if (!k.cueOut(aiTimer_)) {
+        t.progress = std::clamp(aiTimer_ / std::max(0.05, k.study), 0.0, 1.0);
+        return t;
+    }
+    t.cueOut = true;
+    t.hitting = aiTimer_ >= k.backswingStart();
+    t.pushOut = rules_.pushOutDeclared;
+    t.progress = std::clamp((aiTimer_ - k.study) / std::max(0.05, k.backswingStart() - k.study), 0.0, 1.0);
+    t.gap = k.gapAt(aiTimer_);
+    t.power = k.drawnAt(aiTimer_) * aiPlanned_.shot.cueSpeed / geometry_->spec().maxCueSpeed;
+    t.shot = aiPlanned_.shot;
+    return t;
+}
+
+void MatchController::skipAIWait() {
+    if (isAITurn() && rules_.phase != TurnPhase::Simulating) aiSkip_ = true;
+}
+
+void MatchController::endAIAction() {
+    aiTimer_ = 0.0;
+    aiStroke_.reset();
+    aiCueOut_ = aiSkip_ = false;
 }
 
 void MatchController::tickAI(double dt) {
     if (!isAITurn()) {
         cancelAIPlan();
-        aiTimer_ = 0.0;
+        endAIAction();
         return;
     }
     aiTimer_ += dt;
     const TurnPhase p = rules_.phase;
+    if (p == TurnPhase::Simulating) return;
     if (p != TurnPhase::Aiming) cancelAIPlan(); // A plan is only valid for the position it saw
-    const double placementDelay = 0.5 * ai_.thinkSeconds();
 
     if (isPlacementPhase(p)) {
-        if (aiTimer_ < placementDelay) return;
+        if (!aiSkip_ && aiTimer_ < 0.5 * ai_.thinkSeconds()) return;
         const Vec2 spot = ai_.planCuePlacement(*ruleset_, rules_, table_);
         if (!placeCueBall(spot)) {
             placeCueBall(geometry_->findValidCueBallSpot(p == TurnPhase::BallInHandBehindHeadString,
                                                          p == TurnPhase::PlaceCueInD, table_));
         }
-        aiTimer_ = 0.0;
+        const bool hurry = aiSkip_; // One press covers placing the ball and the shot
+        endAIAction();
+        aiSkip_ = hurry;
         return;
     }
-    if (p == TurnPhase::Aiming && !aiPlan_.valid()) startAIPlan();
-    if (aiTimer_ < ai_.thinkSeconds()) return;
-
+    if (p == TurnPhase::Aiming) {
+        // Planning runs on a worker thread while the AI studies the table; if it is still running
+        // when the shortest study is over we wait, so headless runs stay deterministic.
+        if (!aiStroke_ && !aiPlan_.valid()) startAIPlan();
+        if (!aiStroke_) {
+            if (!aiSkip_ && aiTimer_ < AIStroke::kMinStudy) return;
+            takeAIPlan();
+        }
+        if (aiSkip_) {
+            aiTimer_ = std::max(aiTimer_, aiStroke_->backswingStart());
+            aiSkip_ = false;
+        }
+        if (!aiStroke_->cueOut(aiTimer_)) return;
+        if (!aiCueOut_) {
+            aiCueOut_ = true;
+            if (aiPlanned_.pushOut) declarePushOut();
+            setCalledPocket(aiPlanned_.calledPocket);
+        }
+        if (aiTimer_ < aiStroke_->total()) return;
+        const ShotInput shot = aiPlanned_.shot;
+        endAIAction();
+        executeShot(shot);
+        return;
+    }
+    if (!aiSkip_ && aiTimer_ < ai_.thinkSeconds()) return;
     if (p == TurnPhase::FoulDecision) {
         applyFoulChoice(ai_.chooseFoulChoice(*ruleset_, rules_, table_));
     } else if (p == TurnPhase::PushOutDecision) {
         applyPushOutChoice(ai_.choosePlayAfterPushOut(*ruleset_, rules_, table_));
     } else if (p == TurnPhase::BreakDecision) {
         applyBreakChoice(ai_.chooseBreakChoice(*ruleset_, rules_, table_));
-    } else if (p == TurnPhase::Aiming) {
-        // Planning started on a worker thread when the think pause began (see below); if it is
-        // still running when the pause ends we wait, so headless runs stay deterministic.
-        if (!aiPlan_.valid()) startAIPlan();
-        AIPlanResult plan = aiPlan_.get();
-        ai_ = plan.ai;
-        setCalledPocket(plan.calledPocket);
-        executeShot(plan.shot);
     }
-    aiTimer_ = 0.0;
+    endAIAction();
+}
+
+void MatchController::takeAIPlan() {
+    AIPlanResult r = aiPlan_.get();
+    ai_ = r.ai;
+    aiPlanned_ = r.plan;
+    const auto& clock = rules_.shotClock;
+    const double longest = clock.enabled ? 0.6 * (clock.remainingSeconds + aiTimer_) : 1e9;
+    aiStroke_ = AIStroke::plan(ai_.profile().manner, r.plan.ease, r.plan.shot.cueSpeed / geometry_->spec().maxCueSpeed, longest);
 }
 
 void MatchController::startAIPlan() {
@@ -423,8 +477,7 @@ void MatchController::startAIPlan() {
                          [ai = ai_, ruleset = ruleset_.get(), physics = physics_.get(),
                           rules = rules_, table = table_]() mutable {
                              AIPlanResult r;
-                             r.shot = ai.planShot(*ruleset, *physics, rules, table,
-                                                  &r.calledPocket);
+                             r.plan = ai.plan(*ruleset, *physics, rules, table);
                              r.ai = ai;
                              return r;
                          });
@@ -433,6 +486,8 @@ void MatchController::startAIPlan() {
 void MatchController::cancelAIPlan() {
     if (aiPlan_.valid()) aiPlan_.wait();
     aiPlan_ = {};
+    aiStroke_.reset(); // The shot it had in mind goes with it
+    aiCueOut_ = false;
 }
 
 // -------------------------------------------------------------------------------------------

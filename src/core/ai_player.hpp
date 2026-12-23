@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/ai_stroke.hpp"
 #include "core/physics_solver.hpp"
 #include "core/ruleset.hpp"
 #include "core/types.hpp"
@@ -12,7 +13,7 @@ namespace snooker {
 // Seeded, deterministic AI opponent shared by all modes.
 //
 // Planning: build candidate shots (ghost-ball pots into every pocket with clear lines, plus
-// safeties at the legal balls, plus kicks off the cushions when snookered), simulate each one headlessly with the real PhysicsSolver, judge the
+// safeties at the legal balls, plus jumps and kicks off the cushions when snookered), simulate each one headlessly with the real PhysicsSolver, judge the
 // result with the real IRuleset on copies of the state, and keep the best. Difficulty sets how many
 // candidates are simulated, how much the AI cares about position and safety, and how much aim and
 // pace error is added when the chosen shot is played.
@@ -32,7 +33,7 @@ public:
         double aimSigmaRad;     // Execution error (1 sigma)
         double speedSigmaFrac;
         double positionWeight;  // How much the next shot matters
-        double thinkSeconds;    // Visible "thinking" pause before acting
+        double thinkSeconds;    // Pause before placing the cue ball or making a choice
 
         double breakPace;       // Power break, as a fraction of the table's top cue speed
         int tactics;            // 0 none, 1 asks for replays after a foul & a miss, 2 also passes shots back
@@ -45,6 +46,8 @@ public:
         double wildChance = 0.0;    // Share of shots played with wildScale times the error;
         double wildScale = 1.0;     // the rest use steadyScale
         double steadyScale = 1.0;
+        bool tricks = false;        // Side spin, jump shots and push-outs: Medium and up, and rivals near it
+        StrokeManner manner{};      // How it looks at the table; no effect on the shot
     };
 
     AIPlayer() { configure(AIDifficulty::Medium, 1); }
@@ -57,7 +60,17 @@ public:
     const Profile& profile() const { return profile_; }
     double thinkSeconds() const { return profile_.thinkSeconds; }
 
-    // calledPocketOut (optional) receives the pocket the chosen shot plays the object ball into
+    struct ShotPlan {
+        ShotInput shot{};
+        int calledPocket = -1; // Where the ruleset needs one: the pocket the object ball is played into
+        bool pushOut = false;  // To be declared before the shot
+        double ease = 0.5;     // 1 a shot nobody misses, 0 the hardest, whoever plays it
+    };
+    ShotPlan plan(const IRuleset& ruleset, const PhysicsSolver& physics, const RulesState& rules,
+                  const TableState& table) {
+        return search(ruleset, physics, rules, table, true);
+    }
+    // plan() without push-outs, for callers that only want a shot. calledPocketOut (optional) receives the pocket the chosen shot plays the object ball into
     // when the ruleset needs a called pocket, else -1.
     ShotInput planShot(const IRuleset& ruleset, const PhysicsSolver& physics, const RulesState& rules,
                        const TableState& table, int* calledPocketOut = nullptr);
@@ -90,6 +103,9 @@ public:
                                      const TableState& table);
 
 private:
+    ShotPlan search(const IRuleset& ruleset, const PhysicsSolver& physics, const RulesState& rules,
+                    const TableState& table, bool mayPushOut);
+
     Profile profile_{};
     uint64_t rng_ = 1;
 

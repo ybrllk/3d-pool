@@ -70,6 +70,8 @@ struct CameraContext {
     double aimYaw = 0.0;          // Same convention as ShotInput: dir = (sin, 0, -cos)
     double elevationDeg = 0.0;
     bool simulating = false;      // A shot is playing out
+    bool opponentTurn = false;    // The computer is at the table...
+    bool opponentCue = false;     // ... with its cue out, along aimYaw
     bool anyMoving = false;
     Vec3 motionFocus{0.0, 0.0, 0.0}; // Weighted centre of moving balls (ShotFollow)
     double tableHalfLength = 1.41;   // Outer cabinet half extents (TopDown framing)
@@ -132,6 +134,8 @@ private:
     };
 
     Polar goalFor(const CameraContext& ctx) const;
+    // Beside and behind the cue of an opponent, so that its stroke can be watched.
+    Polar watchGoal(const CameraContext& ctx) const;
     // Raised view down the shot line, dollied out until the whole cabinet fits on screen.
     Polar overviewGoal(const CameraContext& ctx) const;
     // Picks g's distance and target (and a wider lens under a low ceiling) so that every cabinet
@@ -161,6 +165,7 @@ private:
 
     // CueAim holds its pose while a shot runs (steady view of the outcome)
     bool cueFrozen_ = false;
+    bool watching_ = false; // ... or stands beside the opponent's cue
     Polar cueFrozenGoal_{};
     bool shotOverview_ = true;
 

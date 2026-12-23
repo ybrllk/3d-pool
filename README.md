@@ -32,6 +32,9 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   Progress is kept in `career.ini` next to the settings, with a backup.
 - **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with
   up to three stars each. Progress is kept in `training.ini`, in the same way.
+- **Computer opponent:** its cue lines up, takes practice strokes and hits in view, quicker on easy shots and at each
+  rival's own pace. From Medium up it uses side spin, jumps over a ball in its way, and calls push-outs in American
+  9-ball. `Space` skips the wait.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
   Ctrl+drag any ball).
 - **Table and room:**
@@ -67,6 +70,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 | Tip offset (spin) | Drag the spin dial | `W` `A` `S` `D` |
 | Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
 | Replay · Undo · Retry | Esc menu · HUD (practice) | `R` · `U` · `T` |
+| Skip the wait on the computer's turn | — | `Space` |
 | Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
 | Change the called pocket (Chinese 8-Ball) | — | `Q` (`Shift`+`Q` goes back) |
 | Aim assist (Full / Short / Pro) | — | `Tab` |

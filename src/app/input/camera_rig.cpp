@@ -16,6 +16,8 @@ constexpr double kTransSpeed = 9.0;  // m/s of eye travel added per second of tr
 constexpr double kTransMax = 1.40;   // s
 constexpr double kOverviewRise = 1.6;   // s, gentle lift off the cue after the strike
 constexpr double kOverviewReturn = 1.1; // s, back down to aim once the balls stop
+constexpr double kWatchMove = 0.8;      // s, to the side of an opponent's cue: shorter than its quickest stroke
+constexpr double kWatchSide = 0.42;     // rad off the shot line
 
 Vec3 eyeDirection(double yaw, double pitch) {
     return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
@@ -59,6 +61,18 @@ CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
     g.pitch = kOverviewPitch;
     g.fov = baseFov_;
     frameTable(g, ctx);
+    return g;
+}
+
+CameraRig::Polar CameraRig::watchGoal(const CameraContext& ctx) const {
+    const Vec3 dir{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
+    Polar g{};
+    g.target = ctx.cueBall + dir * 0.55;
+    g.target.y = 0.0;
+    g.pitch = std::clamp(0.28 + ctx.elevationDeg * kDeg * 0.25 + cueEye_, 0.08, 1.25);
+    g.dist = 1.8 * cueDist_ / 1.05;
+    g.fov = baseFov_;
+    g.yaw = ctx.aimYaw - kWatchSide; // The cue comes in from the lower left, clear of the dial
     return g;
 }
 
@@ -156,6 +170,7 @@ CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
     switch (mode_) {
         case CameraMode::CueAim: {
             if (cueFrozen_) return cueFrozenGoal_;
+            if (watching_) return watchGoal(ctx);
             const Vec3 dir{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
             g.target = ctx.cueBall + dir * 0.32;
             g.target.y = 0.03;
@@ -233,9 +248,14 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
         cueFrozenGoal_ = shotOverview_ ? overviewGoal(ctx) : goalFor(ctx);
         cueFrozen_ = true;
         if (shotOverview_) startTransition(kOverviewRise);
-    } else if (!ctx.simulating && cueFrozen_) {
+    } else if (!ctx.simulating && cueFrozen_ && !(ctx.opponentTurn && !ctx.opponentCue)) {
+        // An opponent studying the table is watched from where the last shot was
         cueFrozen_ = false;
-        if (shotOverview_ && mode_ == CameraMode::CueAim) startTransition(kOverviewReturn);
+        if (mode_ == CameraMode::CueAim && !ctx.opponentCue && shotOverview_) startTransition(kOverviewReturn);
+    }
+    if (ctx.opponentCue != watching_) {
+        watching_ = ctx.opponentCue;
+        if (mode_ == CameraMode::CueAim && !cueFrozen_) startTransition(watching_ ? kWatchMove : kOverviewReturn);
     }
     applyInput(in, ctx);
     if (!initialised_) {

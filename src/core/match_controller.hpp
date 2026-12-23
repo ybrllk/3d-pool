@@ -37,6 +37,17 @@ struct MatchConfig {
     std::optional<TableState> drill; // Training: starts from here, by the drill rules, with no rack
 };
 
+// The computer's turn as it can be watched. Its shot is known, and its cue out, once `cueOut` is set.
+struct AITurn {
+    bool cueOut = false;
+    bool hitting = false;   // Past the practice strokes: drawing back for the hit
+    bool pushOut = false;   // It has declared one
+    double progress = 0.0;  // 0..1 of studying, then of lining up
+    double gap = 0.0;       // Tip to ball (m)
+    double power = 0.0;     // 0..1 of the top cue speed, as far as the cue is drawn
+    ShotInput shot{};
+};
+
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
 // shot clock. Real-time driven by update(frameDt), which runs physics on a fixed 1/240 s
 // accumulator (identical results at any frame rate) and exposes an interpolated renderTable().
@@ -107,7 +118,8 @@ public:
     bool isPractice() const { return config_.playMode == PlayMode::FreePractice; }
     bool isAITurn() const;
     bool isHumanTurn() const { return !isAITurn(); }
-    double aiThinkProgress() const; // 0..1 while the AI is "thinking"
+    AITurn aiTurn() const;
+    void skipAIWait(); // Straight to the backswing, or the decision, of the AI's current turn
     double shotElapsedSeconds() const { return shotTime_; }
     // Fixed 1/240 s physics steps run since construction (frame-pacing telemetry).
     uint64_t fixedStepsTotal() const { return fixedStepsTotal_; }
@@ -128,8 +140,7 @@ private:
     std::unique_ptr<IRuleset> ruleset_;
     AIPlayer ai_;
     struct AIPlanResult {
-        ShotInput shot{};
-        int calledPocket = -1;
+        AIPlayer::ShotPlan plan;
         AIPlayer ai;
     };
     std::future<AIPlanResult> aiPlan_;
@@ -150,7 +161,11 @@ private:
     int stepsSinceRecord_ = 0;
     int touchingBallId_ = -1;
     Vec2 touchingInitPos_{};
-    double aiTimer_ = 0.0;
+    double aiTimer_ = 0.0;                  // Since its turn, or its last action, began
+    std::optional<AIStroke> aiStroke_;      // Set once its shot is known...
+    AIPlayer::ShotPlan aiPlanned_{};
+    bool aiCueOut_ = false;                 // ... and announced, with the cue coming out
+    bool aiSkip_ = false;
 
     int frameNumber_ = 1;
     std::array<int, 2> framesWon_ = {0, 0};
@@ -177,6 +192,8 @@ private:
     void resetShotClock();
     void tickShotClock(double dt);
     void tickAI(double dt);
+    void takeAIPlan();
+    void endAIAction();
     void syncRenderToTable();
 };
 

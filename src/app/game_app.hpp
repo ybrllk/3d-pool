@@ -28,6 +28,7 @@
 #include "app/window_manager.hpp"
 #include "core/match_controller.hpp"
 
+#include <functional>
 #include <array>
 #include <filesystem>
 #include <optional>
@@ -104,11 +105,15 @@ private:
     Camera3D raylibCamera() const;
     std::optional<Vec2> mouseOnSlate() const;
     input::CameraContext cameraContext() const;
+    std::optional<ShotInput> opponentShot() const; // The one the computer is lining up or has just hit
     double drawnCueElevation() const;
     const TableState& displayTable() const;
     bool humanCanShoot() const;
     bool humanPlacing() const;
     void autoPlaceCueBall();
+    // For pictures and checks: plays on, with a second computer player on the player's side, until
+    // the opponent's turn is as asked. False if it never was.
+    bool playUntil(const std::function<bool(const AITurn&)>& wanted, int maxSteps);
     const AimPreview& aimPreview(); // Shot-aware preview for the current aim and spin, cached
     void aimAtRack();
     double panFor(const Vec3& p) const;

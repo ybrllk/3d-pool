@@ -157,6 +157,7 @@ Captures 12 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir
 13. `13_chinese_nineball.png` (`--mode 9ball-cn --view overhead --overlay rack_end`)
 14. `14_training_list.png` (`--overlay training`)
 15. `15_training_lesson.png` (`--exercise lesson3 --quality high --view cue`)
+16. `16_opponent_turn.png` (`--overlay opponent --quality high`)
 
 Validates every PNG with the pure-stdlib decoder: valid PNG signature/CRC/IHDR/IDAT/IEND, exact `1280×720` dimensions, non-blank luminance (`3.0 < mean_luma < 252.0`), non-zero pixel variance (`stddev_luma > 5.0`), and color richness (`>= 12` distinct quantized RGB buckets). Also provides `--self-test` to validate the PNG decoder and telemetry validator deterministically without requiring a compiled app binary.
 

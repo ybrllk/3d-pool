@@ -41,7 +41,8 @@ src/core/
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
   chinese_nineball_rules.hpp/.cpp    # Chinese tournament 9-ball for points (10 / 7 / 4), break choices
   snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (JOY Q8 9-ft default + 12-ft toggle)
-  ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner; kicks off the cushions when snookered
+  ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner; side spin, jumps, push-outs; kicks off the cushions when snookered
+  ai_stroke.hpp/.cpp                 # Timing of the computer's visible stroke: study, practice strokes, backswing, hit
   replay_recorder.hpp/.cpp           # [M2] 60 Hz shot replay recorder & playback controller
   match_controller.hpp/.cpp          # [M2] Fixed-step accumulator, interpolation, active ruleset/AI/clock/replay coordinator
 src/app/
@@ -210,7 +211,8 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 - `struct MatchConfig { GameRulesetType ruleset = GameRulesetType::Heyball; PlayMode playMode = PlayMode::Local2Player; AIDifficulty aiDifficulty = AIDifficulty::Medium; TableSizeOption tableSize = TableSizeOption::JoyQ8_9ft; int bestOfFrames = 3; bool shotClockEnabled = false; double shotClockSeconds = 45.0; uint64_t rngSeed = 42; };`
 - `MatchController`:
   - `void startMatch(const MatchConfig& cfg);`
-  - `void update(double frameDt);` (handles fixed-step physics accumulator, render interpolation, shot clock countdown, AI think/fire trigger, replay recording).
+  - `void update(double frameDt);` (handles fixed-step physics accumulator, render interpolation, shot clock countdown, the computer's turn, replay recording).
+  - `AITurn aiTurn() const; void skipAIWait();` (what the computer is doing with its cue right now, for the renderer and HUD)
   - `const TableState& renderTable() const;` (interpolated pose for rendering), `const TableState& table() const;` (authoritative physics pose).
   - `bool executeShot(const ShotInput& shot);`
   - `void requestShotClockExtension();`
@@ -234,6 +236,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--lang <en|zh>`: Language for this run. Automated runs are in English unless told otherwise.
 - `--pad <letters|shapes|swapped>`: Show the game as if that kind of controller were in use (for pictures).
 - `--exercise <lesson1..7|drill1..12>`: Start in that part of Training. `--training-file <path>`: use this progress file.
+- `--overlay opponent|opponent_hit|opponent_jump|opponent_pushout`: Play a career match on until the computer's turn is at that point (for pictures).
 - `--no-audio`: Do not initialize audio device (for headless CI).
-- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
+- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

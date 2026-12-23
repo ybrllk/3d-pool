@@ -14,6 +14,22 @@ constexpr double kKeepsTurn = 900.0;              // Above this the player shoot
 constexpr double kWinsFrame = 5e4;                // ...or has won
 constexpr double kDeclinedWin = 800.0;            // A win worth less than playing on: still better than any safety
 
+constexpr double kEaseSigma = 0.0035;              // The aim by which any player's shot is called easy or hard
+constexpr double kBreakEase = 0.6;
+constexpr double kSafetyEase = 0.4;
+constexpr double kTrickSkill = 0.4;                // From here on: side spin, jumps and push-outs
+constexpr double kSideSpin = 0.32;                 // In ball radii
+constexpr double kSideAimScale = 1.3;              // Side is harder to hit straight
+constexpr double kSideWorth = 25.0;                // What it must gain over the plain stroke...
+constexpr double kTurnWorth = 1000.0;              // ...besides paying for the pots it misses
+constexpr double kJumpSigmaDeg = 1.0;
+constexpr int kPushOutDirections = 16;
+constexpr double kPushOutLeave = 0.40;             // On bestPotOpportunity()'s scale, where 0.5 is worth taking on
+constexpr double kPushOutSpread = 0.25;
+constexpr double kPoorPotChance = 0.35;
+constexpr double kSafetyScore = 150.0;             // For one that leaves the opponent nothing
+constexpr double kPoorSafety = 60.0;               // For one that leaves a middling chance, to a player who minds
+
 double yawFromTo(const Vec2& from, const Vec2& to) {
     const Vec2 d = to - from;
     return std::atan2(d.x, -d.z);
@@ -45,6 +61,7 @@ struct PotLine {
     int target = -1;
     int pocket = -1;
     double yaw = 0.0;
+    Vec2 toPocket{}; // The object ball's way, unit
     double heuristic = -1e9;
     double cueDist = 0.0;
     double objDist = 0.0;
@@ -85,6 +102,7 @@ std::vector<PotLine> enumeratePots(const TableGeometry& geom, const TableState& 
             PotLine line;
             line.target = id;
             line.pocket = p.index;
+            line.toPocket = dirPocket;
             line.yaw = yawFromTo(cue, ghost);
             line.cueDist = cueDist;
             line.objDist = objDist;
@@ -110,6 +128,31 @@ int firstContact(const PhysicsSolver& physics, TableState table, const ShotInput
         if (!physics.stepFixed(table, &tel, touching, touchPos)) break;
     }
     return tel.firstHitBallId;
+}
+
+// Turns the aim until the object ball leaves for the pocket, with the squirt, swerve and throw that
+// this shot's spin brings. False when it does not get there.
+bool aimWithSpin(const PhysicsSolver& physics, const TableState& table, const PotLine& line, ShotInput& s) {
+    constexpr double kGood = 0.002; // rad
+    const auto miss = [&](double yaw, double& out) {
+        s.aimYaw = yaw;
+        const AimPreview p = physics.computeAimPreview(table, s);
+        if (!p.hitBall || p.hitBallId != line.target) return false;
+        out = std::atan2(line.toPocket.x * p.objectTargetDir.z - line.toPocket.z * p.objectTargetDir.x,
+                         line.toPocket.dot(p.objectTargetDir));
+        return true;
+    };
+    double y0 = s.aimYaw, m0 = 0.0, m1 = 0.0;
+    double y1 = y0 + 0.003;
+    if (!miss(y0, m0)) return false;
+    for (int i = 0; i < 6 && std::abs(m0) > kGood; ++i) {
+        if (!miss(y1, m1)) return false;
+        if (std::abs(m1 - m0) < 1e-9) return false;
+        const double y2 = y1 - std::clamp(m1 * (y1 - y0) / (m1 - m0), -0.05, 0.05);
+        y0 = y1, m0 = m1, y1 = y2;
+    }
+    s.aimYaw = y0;
+    return std::abs(m0) <= kGood;
 }
 
 double potPace(const PotLine& line, double maxSpeed) {
@@ -187,6 +230,7 @@ void applyStyle(AIPlayer::Profile& p, AIStyle style) {
             p.safetyWeight = 0.0;
             p.breakPace += 0.05;
             p.thinkSeconds *= 0.7;
+            p.manner = {2.0, 4.0, 1, 0.35};
             break;
         case AIStyle::SafetyPlayer:
             p.minPotChance = 0.7;
@@ -195,12 +239,14 @@ void applyStyle(AIPlayer::Profile& p, AIStyle style) {
             p.safetyOffsets = 5;
             p.breakPace -= 0.08;
             p.thinkSeconds *= 1.2;
+            p.manner = {4.0, 8.0, 3, 0.65};
             break;
         case AIStyle::BigBreaker:
             p.breakPace = 1.0;
             p.breakAimScale = 0.4;
             p.aimSigmaRad *= 1.2;
             p.positionWeight *= 0.7;
+            p.manner = {2.5, 5.0, 2, 0.4};
             break;
         case AIStyle::PositionPlayer:
             p.potVariants += 2;
@@ -208,12 +254,14 @@ void applyStyle(AIPlayer::Profile& p, AIStyle style) {
             p.positionWeight = std::max(0.6, 1.5 * p.positionWeight);
             p.speedSigmaFrac *= 0.7;
             p.thinkSeconds *= 1.3;
+            p.manner = {3.0, 7.0, 2, 0.55};
             break;
         case AIStyle::Gambler:
             p.wildChance = 0.3;
             p.wildScale = 2.6;
             p.steadyScale = 0.55;
             p.paceScale = 1.15;
+            p.manner = {2.2, 4.5, 1, 0.45};
             break;
     }
 }
@@ -222,6 +270,7 @@ void applyStyle(AIPlayer::Profile& p, AIStyle style) {
 
 void AIPlayer::configure(AIDifficulty difficulty, uint64_t seed) {
     profile_ = levelProfile(difficulty);
+    profile_.tricks = difficulty != AIDifficulty::Easy;
     rng_ = seed ? seed : 0x9E3779B97F4A7C15ULL;
 }
 
@@ -230,6 +279,7 @@ void AIPlayer::configure(double skill, AIStyle style, uint64_t seed) {
     configure(AIDifficulty::Medium, seed);
     profile_ = s < 0.5 ? blend(levelProfile(AIDifficulty::Easy), levelProfile(AIDifficulty::Medium), 2.0 * s)
                        : blend(levelProfile(AIDifficulty::Medium), levelProfile(AIDifficulty::Pro), 2.0 * s - 1.0);
+    profile_.tricks = s >= kTrickSkill;
     applyStyle(profile_, style);
 }
 
@@ -302,7 +352,7 @@ double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
         s += 1000.0 + 300.0 * profile_.positionWeight * opportunity;
     } else if (!fouled) {
         // Safety value: the less the opponent can pot, the better.
-        s += 150.0 - 250.0 * profile_.safetyWeight * opportunity;
+        s += kSafetyScore - 250.0 * profile_.safetyWeight * opportunity;
     }
     s += 25.0 * ((after.scores[me] - before.scores[me]) - (after.scores[opp] - before.scores[opp]));
     return s;
@@ -311,7 +361,13 @@ double AIPlayer::scoreOutcome(const IRuleset& ruleset, const RulesState& before,
 ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physics,
                              const RulesState& rules, const TableState& table,
                              int* calledPocketOut) {
-    if (calledPocketOut) *calledPocketOut = -1;
+    const ShotPlan p = search(ruleset, physics, rules, table, false);
+    if (calledPocketOut) *calledPocketOut = p.calledPocket;
+    return p.shot;
+}
+
+AIPlayer::ShotPlan AIPlayer::search(const IRuleset& ruleset, const PhysicsSolver& physics,
+                                    const RulesState& rules, const TableState& table, bool mayPushOut) {
     const bool mustCall = ruleset.needsCalledPocket(rules, table);
     const TableGeometry& geom = ruleset.geometry();
     const TableSpec& spec = geom.spec();
@@ -323,9 +379,11 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         double scale = 1.0;
         if (profile_.wildChance > 0.0)
             scale = uniform01() < profile_.wildChance ? profile_.wildScale : profile_.steadyScale;
+        if (s.tipOffsetX != 0.0) aimScale *= kSideAimScale;
         s.aimYaw += gaussian() * profile_.aimSigmaRad * scale * aimScale;
         s.cueSpeed = std::clamp(s.cueSpeed * (1.0 + gaussian() * profile_.speedSigmaFrac * scale), 0.3,
                                 spec.maxCueSpeed);
+        if (s.elevationDeg > 0.0) s.elevationDeg += gaussian() * kJumpSigmaDeg;
         return s;
     };
 
@@ -344,7 +402,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         brk.aimYaw = yawFromTo(cue, head);
         brk.cueSpeed = spec.maxCueSpeed * profile_.breakPace;
         brk.tipOffsetY = -0.12;
-        return applyNoise(brk, profile_.breakAimScale);
+        return {applyNoise(brk, profile_.breakAimScale), -1, false, kBreakEase};
     }
 
     struct Candidate {
@@ -352,19 +410,24 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         int pocket = -1;
         double score = -1e18;
         double chance = 1.0; // Of making the pot
+        double ease = kSafetyEase;
     };
     Candidate best;
     Candidate surePot; // Best one that keeps the turn and is safe enough for this player
+    ShotTelemetry probe{};
     const int touching = ruleset.touchingBallId(rules);
     const Vec2 touchPos = touching >= 0 ? xz(table.balls[touching].pos) : Vec2{};
 
     const auto pots = enumeratePots(geom, table, targets);
     const int nPots = std::min<int>(profile_.potCandidates, static_cast<int>(pots.size()));
-    const auto chanceOf = [&](const PotLine& p) {
+    const auto chanceFor = [&](const PotLine& p, double sigma) {
         const bool corner = geom.pockets()[static_cast<std::size_t>(p.pocket)].isCorner;
-        return potChance(profile_.aimSigmaRad, p.cueDist, p.objDist, p.cutCos,
+        return potChance(sigma, p.cueDist, p.objDist, p.cutCos,
                          corner ? spec.cornerMouthWidth : spec.middleMouthWidth, spec.ballRadius);
     };
+    const auto chanceOf = [&](const PotLine& p) { return chanceFor(p, profile_.aimSigmaRad); };
+    const auto easeOf = [&](const PotLine& p) { return chanceFor(p, kEaseSigma); };
+    int bestLine = -1;
     // Chance of clearing the table from here, for rule sets that pay for it
     double playOn = 0.0;
     if (ruleset.clearancePoints(rules) > 0) {
@@ -394,7 +457,9 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         ruleset.evaluateShot(r, sim, tel);
         return scoreOutcome(ruleset, rules, r, sim, me, playOn);
     };
-    auto evaluate = [&](const ShotInput& shot, int pocket, double chance = 1.0) {
+    // Plays the shot out in the mind; a score below `worth` changes nothing
+    auto evaluate = [&](const ShotInput& shot, int pocket, double chance = 1.0, double ease = kSafetyEase,
+                        double worth = -1e18) {
         double sc = outcome(shot, pocket);
         if (profile_.plansForError && pocket >= 0 && sc >= kKeepsTurn && sc < kWinsFrame) {
             for (const double e : {-1.0, 1.0}) {
@@ -405,10 +470,9 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             }
             sc /= 3.0;
         }
-        if (pocket >= 0 && chance >= profile_.minPotChance && sc > surePot.score) surePot = {shot, pocket, sc, chance};
-        if (sc > best.score) {
-            best = {shot, pocket, sc, chance};
-        }
+        if (sc < worth) return;
+        if (pocket >= 0 && chance >= profile_.minPotChance && sc > surePot.score) surePot = {shot, pocket, sc, chance, ease};
+        if (sc > best.score) best = {shot, pocket, sc, chance, ease};
     };
 
     // 1) Pots
@@ -417,13 +481,30 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
     static constexpr double kPaceScale[kVariants] = {1.0, 1.0, 0.85, 1.25, 1.5, 1.2, 0.85, 1.0};
     for (int i = 0; i < nPots; ++i) {
         const double pace = potPace(pots[i], spec.maxCueSpeed) * profile_.paceScale;
-        const double chance = chanceOf(pots[i]);
+        const double chance = chanceOf(pots[i]), ease = easeOf(pots[i]);
+        const double before = best.score;
         for (int v = 0; v < std::min(profile_.potVariants, kVariants); ++v) {
             ShotInput s{};
             s.aimYaw = pots[i].yaw;
             s.cueSpeed = pace * kPaceScale[v];
             s.tipOffsetY = kSpins[v];
-            evaluate(s, pots[i].pocket, chance);
+            evaluate(s, pots[i].pocket, chance, ease);
+        }
+        if (best.score > before) bestLine = i;
+    }
+
+    // 1a) The same pot with side spin, when that leaves the next ball clearly better
+    if (profile_.tricks && bestLine >= 0 && best.score >= kKeepsTurn && best.score < kWinsFrame) {
+        const Candidate plain = best;
+        const PotLine& line = pots[static_cast<std::size_t>(bestLine)];
+        const double chance = chanceFor(line, profile_.aimSigmaRad * kSideAimScale);
+        const double worth = plain.score + kSideWorth + kTurnWorth * (plain.chance - chance);
+        for (const double side : {-kSideSpin, kSideSpin}) {
+            ShotInput s = plain.shot;
+            s.tipOffsetX = side;
+            s.tipOffsetY = 0.7 * plain.shot.tipOffsetY; // Stays well inside what the chalk holds
+            if (aimWithSpin(physics, table, line, s))
+                evaluate(s, line.pocket, chance, line.cueDist > 1.2 ? 0.8 * plain.ease : plain.ease, worth);
         }
     }
 
@@ -458,7 +539,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
                 s.aimYaw = yawFromTo(cue, ghost);
                 s.cueSpeed = std::clamp(pace * (1.2 + 1.1 * (toGhost.length() + toMeet.length() + toPocket.length())) /
                                             std::sqrt(cut1 * cut2), 1.5, 0.6 * spec.maxCueSpeed);
-                evaluate(s, p.index, chance);
+                evaluate(s, p.index, chance, 0.2);
             }
         }
     }
@@ -493,7 +574,70 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
 
     if (tooRisky && potBeatsSafety(best.score)) best = riskyPot;
 
-    // 3) Snookered: every direct shot fouls. Send the cue ball round the cushions in a fan of
+    // 2b) American 9-ball, right after the break: rather than kick or leave an easy ball, roll the
+    // cue ball to a middling shot that the opponent may well hand back.
+    const bool poorPot = best.score >= kKeepsTurn && best.pocket >= 0 && best.chance < kPoorPotChance;
+    const bool poorSafety = best.score < kPoorSafety * profile_.safetyWeight + kSafetyScore * (1.0 - profile_.safetyWeight);
+    if (mayPushOut && profile_.tricks && (poorPot || poorSafety) && ruleset.canDeclarePushOut(rules)) {
+        ShotInput roll{};
+        double nearest = kPushOutSpread;
+        for (int i = 0; i < kPushOutDirections; ++i) {
+            for (const double speed : {0.6, 1.0, 1.6}) {
+                ShotInput s{};
+                s.aimYaw = i * 2.0 * kPi / kPushOutDirections;
+                s.cueSpeed = speed;
+                TableState sim = table;
+                RulesState r = rules;
+                r.pushOutDeclared = true;
+                ruleset.prepareShot(r, sim);
+                ruleset.evaluateShot(r, sim, physics.simulateShotToRest(sim, s, touching));
+                if (r.lastFoul.occurred || r.phase != TurnPhase::PushOutDecision) continue;
+                r.phase = TurnPhase::Aiming;
+                const double off = std::abs(bestPotOpportunity(ruleset, r, sim) - kPushOutLeave);
+                if (off < nearest) {
+                    nearest = off;
+                    roll = s;
+                }
+            }
+        }
+        if (nearest < kPushOutSpread) return {applyNoise(roll), -1, true, kSafetyEase};
+    }
+
+    // 3) Snookered: every direct shot fouls. Jump over what is in the way, if there is a line that
+    // still works when it is hit a little off.
+    if (best.score < kFouled && profile_.tricks && ruleset.allowsJumpShots()) {
+        const auto lands = [&](ShotInput s, double off) {
+            s.aimYaw += off;
+            const int hit = firstContact(physics, table, s, touching, touchPos, probe);
+            return std::find(targets.begin(), targets.end(), hit) != targets.end();
+        };
+        const double off = 1.5 * profile_.aimSigmaRad;
+        const auto tryJump = [&](const Vec2& at, int pocket) {
+            for (const double elevation : {35.0, 50.0}) {
+                for (const double speed : {3.0, 4.2, 5.4}) {
+                    ShotInput s{};
+                    s.aimYaw = yawFromTo(cue, at);
+                    s.elevationDeg = elevation;
+                    s.cueSpeed = std::min(speed, spec.maxCueSpeed);
+                    if (lands(s, 0.0) && lands(s, off) && lands(s, -off)) evaluate(s, pocket, 1.0, 0.0);
+                }
+            }
+        };
+        for (const int id : targets) {
+            const Vec2 obj = xz(table.balls[static_cast<std::size_t>(id)].pos);
+            for (const auto& p : geom.pockets()) { // Potting it, where the ball has a clear way in
+                const Vec2 way = p.mouthCenter - obj;
+                if (way.length() < spec.ballRadius || !pathClear(table, obj, p.mouthCenter, spec.ballRadius, kCueBallId, id)) continue;
+                const Vec2 ghost = obj - way * (2.0 * spec.ballRadius / way.length());
+                const Vec2 toGhost = ghost - cue;
+                if (toGhost.dot(way) > 0.5 * toGhost.length() * way.length()) tryJump(ghost, p.index);
+            }
+            if (best.score < kFouled) tryJump(obj, -1);
+            if (best.score >= kFouled) break;
+        }
+    }
+
+    // 4) Or send the cue ball round the cushions in a fan of
     // directions, stopping each probe at its first ball, and play the widest gaps that reach a
     // ball on first.
     if (best.score < kFouled && !targets.empty()) {
@@ -507,7 +651,6 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         const int n = std::max(8, profile_.kickProbes / 2);
         const double stepYaw = 2.0 * kPi / n;
         std::vector<char> good(static_cast<std::size_t>(n));
-        ShotTelemetry probe{};
         for (double speed : kKickSpeeds) {
             for (int i = 0; i < n; ++i) {
                 ShotInput s{};
@@ -531,7 +674,7 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
             ShotInput s{};
             s.aimYaw = kicks[static_cast<std::size_t>(i)].yaw;
             s.cueSpeed = kicks[static_cast<std::size_t>(i)].speed;
-            evaluate(s, -1);
+            evaluate(s, -1, 1.0, 0.0);
         }
     }
 
@@ -540,10 +683,9 @@ ShotInput AIPlayer::planShot(const IRuleset& ruleset, const PhysicsSolver& physi
         ShotInput s{};
         s.aimYaw = 0.0;
         s.cueSpeed = 1.5;
-        return s;
+        return {s, -1, false, kSafetyEase};
     }
-    if (calledPocketOut && mustCall) *calledPocketOut = best.pocket;
-    return applyNoise(best.shot);
+    return {applyNoise(best.shot), mustCall ? best.pocket : -1, false, best.ease};
 }
 
 Vec2 AIPlayer::planCuePlacement(const IRuleset& ruleset, const RulesState& rules,

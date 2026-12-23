@@ -39,6 +39,7 @@ add_library(pool_core STATIC
     src/core/drill_rules.cpp
     src/core/training.cpp
     src/core/ai_player.cpp
+    src/core/ai_stroke.cpp
     src/core/replay_recorder.cpp
 )
 target_include_directories(pool_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -194,6 +195,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_nineball_rules.cpp
         tests/test_chinese_nineball_rules.cpp
         tests/test_ai.cpp
+        tests/test_ai_turn.cpp
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_camera_audio.cpp

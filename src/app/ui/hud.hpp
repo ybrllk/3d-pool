@@ -81,8 +81,8 @@ struct HudModel {
     bool cursorLocked = false;   // Mouse-look aiming: hint that Alt frees the cursor
     app::AimAssistMode assist = app::AimAssistMode::Full;
 
-    bool aiThinking = false;
-    std::string thinker = "AI"; // Who is
+    bool opponentTurn = false;   // The computer is at the table, or its shot is playing out
+    std::string aiLine;          // What it is doing, "" when there is nothing to say
     double aiProgress = 0.0;
     bool placingCueBall = false;
     bool placementValid = true;

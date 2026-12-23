@@ -145,6 +145,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--exercise", "lesson3", "--quality", "high", "--view", "cue"),
         "Training: a lesson, with the spot for the tip marked on the dial",
     ),
+    PreviewSpec(
+        "16_opponent_turn.png",
+        ("--overlay", "opponent", "--quality", "high"),
+        "The computer's turn: its cue lining up, seen from beside it",
+    ),
 )
 
 

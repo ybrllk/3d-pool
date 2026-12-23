@@ -167,6 +167,17 @@ bool GameApp::initWindowAndRenderer() {
     else if (v == "0" || v == "cue") cam_.setMode(input::CameraMode::CueAim);
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
+    if (opts_.overlay.starts_with("opponent")) {
+        startCareerMatch(opts_.overlay == "opponent_pushout" ? 11 : 9); // Jet Moreno at 9-ball, Captain Sable at 8-ball
+        const double jump = mc_.geometry().spec().minJumpElevationDeg;
+        const bool found = playUntil([&](const AITurn& t) {
+            if (opts_.overlay == "opponent_jump") return t.cueOut && t.shot.elevationDeg >= jump && t.progress > 0.3;
+            if (opts_.overlay == "opponent_pushout") return t.pushOut && t.progress > 0.5;
+            if (opts_.overlay == "opponent_hit") return t.hitting && t.shot.tipOffsetX != 0.0 && t.gap > 0.08;
+            return t.cueOut && t.progress > 0.35 && !mc_.rulesState().isBreakShot;
+        }, 4000000);
+        if (!found) TraceLog(LOG_WARNING, "No such turn came up");
+    }
     if (!opts_.screenshot.empty() && opts_.overlay != "placing") autoPlaceCueBall();
     if (!exercise_) aimAtRack();
     cam_.snap(cameraContext());
@@ -374,6 +385,32 @@ void GameApp::autoPlaceCueBall() {
                                                          p == TurnPhase::PlaceCueInD, mc_.table()));
 }
 
+bool GameApp::playUntil(const std::function<bool(const AITurn&)>& wanted, int maxSteps) {
+    AIPlayer me;
+    me.configure(AIDifficulty::Medium, 5);
+    const auto& r = mc_.rulesState();
+    for (int i = 0; i < maxSteps; ++i) {
+        const TurnPhase p = mc_.phase();
+        if (p == TurnPhase::MatchOver) mc_.startMatch(mc_.config());
+        else if (p == TurnPhase::FrameOver) mc_.startNextFrame();
+        else if (p == TurnPhase::Simulating || mc_.isAITurn()) {
+            if (p == TurnPhase::Aiming && wanted(mc_.aiTurn())) return true;
+            mc_.update(1.0 / 60.0);
+        } else if (isPlacement(p)) {
+            if (!mc_.placeCueBall(me.planCuePlacement(mc_.ruleset(), r, mc_.table()))) autoPlaceCueBall();
+        } else if (p == TurnPhase::FoulDecision) mc_.applyFoulChoice(me.chooseFoulChoice(mc_.ruleset(), r, mc_.table()));
+        else if (p == TurnPhase::PushOutDecision) mc_.applyPushOutChoice(me.choosePlayAfterPushOut(mc_.ruleset(), r, mc_.table()));
+        else if (p == TurnPhase::BreakDecision) mc_.applyBreakChoice(me.chooseBreakChoice(mc_.ruleset(), r, mc_.table()));
+        else {
+            const AIPlayer::ShotPlan plan = me.plan(mc_.ruleset(), mc_.physics(), r, mc_.table());
+            if (plan.pushOut) mc_.declarePushOut();
+            mc_.setCalledPocket(plan.calledPocket);
+            if (!mc_.executeShot(plan.shot)) return false;
+        }
+    }
+    return false;
+}
+
 void GameApp::aimAtRack() {
     const auto& cue = mc_.table().cueBall().pos;
     const TableSpec& s = mc_.geometry().spec();
@@ -384,8 +421,18 @@ void GameApp::aimAtRack() {
     stroke_.setAimTowards({cue.x, cue.z}, target);
 }
 
+std::optional<ShotInput> GameApp::opponentShot() const {
+    if (!mc_.isAITurn() || mc_.replay().isPlaying()) return std::nullopt;
+    if (mc_.phase() == TurnPhase::Simulating) return mc_.lastShot();
+    const AITurn t = mc_.aiTurn();
+    return t.cueOut ? std::optional(t.shot) : std::nullopt;
+}
+
 double GameApp::drawnCueElevation() const {
     const Vec3& cue = displayTable().cueBall().pos;
+    if (const auto s = opponentShot())
+        return input::drawnCueElevationDeg(mc_.geometry().spec(), {cue.x, cue.z}, s->aimYaw, s->tipOffsetY,
+                                           std::max(s->elevationDeg, mc_.geometry().computeMinCueElevationDeg(mc_.table(), s->aimYaw)));
     return input::drawnCueElevationDeg(mc_.geometry().spec(), {cue.x, cue.z}, stroke_.aimYaw(), stroke_.tipOffsetY(),
                                        stroke_.effectiveElevationDeg());
 }
@@ -396,9 +443,12 @@ input::CameraContext GameApp::cameraContext() const {
     const TableSpec& s = mc_.geometry().spec();
     const auto& cue = t.cueBall();
     c.cueBall = isOnTable(cue) ? cue.pos : Vec3{0.0, s.ballRadius, s.headStringZ};
-    c.aimYaw = stroke_.aimYaw();
+    const auto opponent = opponentShot();
+    c.aimYaw = opponent ? opponent->aimYaw : stroke_.aimYaw();
     c.elevationDeg = drawnCueElevation();
     c.simulating = mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying();
+    c.opponentTurn = mc_.isAITurn();
+    c.opponentCue = opponent && !c.simulating;
     double wsum = 0.0;
     Vec3 focus{};
     for (const auto& b : t.balls) {
@@ -799,7 +849,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_R)) toggleReplay();
     if (IsKeyPressed(KEY_U)) undoShot();
     if (IsKeyPressed(KEY_T)) retryShot();
-    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
+    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled && mc_.isHumanTurn()) mc_.requestShotClockExtension();
     if (IsKeyPressed(KEY_P)) callPushOut();
     if (IsKeyPressed(KEY_N)) skipLesson();
     if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
@@ -877,6 +927,7 @@ void GameApp::handleGameplayInput(double dt) {
     si.rmbPressed = rmbPressed;
     si.escPressed = escAction_ == input::EscAction::CancelStroke;
     si.spacePressed = kb && IsKeyPressed(KEY_SPACE);
+    if (mc_.isAITurn() && (si.spacePressed || pad_.frame().wasPressed(input::PadButton::A))) mc_.skipAIWait();
     si.cancelButton = pendingCancel_;
     pendingCancel_ = false;
     si.shift = shift;
@@ -1185,9 +1236,19 @@ ui::HudModel GameApp::buildHud() const {
     m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : tr("Showcase");
     m.overhead = showcase_.empty() && cam_.mode() == input::CameraMode::TopDown;
     m.assist = settings_.aimAssist;
-    m.aiThinking = mc_.isAITurn() && mc_.phase() != TurnPhase::Simulating;
-    m.aiProgress = mc_.aiThinkProgress();
-    m.thinker = careerRival_ >= 0 ? names[1] : tr("AI");
+    if (const auto s = opponentShot()) { // The dial is the computer's while it plays
+        const double top = mc_.geometry().spec().maxCueSpeed;
+        m.power = mc_.aiTurn().power;
+        m.tipX = s->tipOffsetX;
+        m.tipY = s->tipOffsetY;
+        m.safeTip = tipLimit(m.power * top, top);
+    }
+    m.opponentTurn = mc_.isAITurn();
+    if (m.opponentTurn && mc_.phase() != TurnPhase::Simulating) {
+        const AITurn t = mc_.aiTurn();
+        m.aiLine = ui::opponentLine(t, careerRival_ >= 0 ? names[1] : tr("AI"));
+        m.aiProgress = t.progress;
+    }
     m.placingCueBall = humanPlacing();
     m.placementValid = placeValid_;
     m.simulating = mc_.phase() == TurnPhase::Simulating;
@@ -1273,13 +1334,18 @@ void GameApp::drawUi() {
         miscueNote_.update(mc_.phase() == TurnPhase::Simulating, mc_.lastTelemetry().miscue, last.tipOffsetX, last.tipOffsetY,
                            tipLimit(last.cueSpeed, mc_.geometry().spec().maxCueSpeed), uiDt);
         ui::HudModel m = buildHud();
-        const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.aiThinking && !m.placingCueBall;
+        const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.opponentTurn && !m.placingCueBall;
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
         m.bannerAlpha = banner_.alpha();
+        if (m.opponentTurn) m.banner.clear(); // It has its own line, and none while it hits
         hint_.update(humanShots_ - hintFrom_, uiDt);
         m.hint = gui_.pad() && overlayOpen() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
         m.hintAlpha = inLesson() ? 1.0f : hint_.alpha();
+        if (m.opponentTurn) {
+            m.hint = ui::skipHint(gui_.pad());
+            m.hintAlpha = m.simulating || m.replayPlaying ? 0.0f : 1.0f;
+        }
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
         if (h.cancelShot) pendingCancel_ = true;
@@ -1456,6 +1522,13 @@ void GameApp::renderScene() {
     f.showAim = aiming && settings_.aimAssist != AimAssistMode::Off;
     f.assist = settings_.aimAssist == AimAssistMode::Full ? renderer::AimAssist::Full : renderer::AimAssist::Short;
     if (f.showAim) f.preview = aimPreview();
+    if (const auto shot = opponentShot(); shot && mc_.phase() != TurnPhase::Simulating) {
+        f.showCue = true; // The computer's; no aim line, so where it goes is a surprise
+        f.cue.aimYaw = shot->aimYaw;
+        f.cue.tipOffsetX = shot->tipOffsetX;
+        f.cue.tipOffsetY = shot->tipOffsetY;
+        f.cue.pullBack = mc_.aiTurn().gap;
+    }
     if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying() &&
         (mc_.phase() == TurnPhase::Aiming || mc_.phase() == TurnPhase::Simulating)) {
         const auto& pk = mc_.geometry().pockets()[static_cast<std::size_t>(mc_.calledPocket())];
@@ -1522,6 +1595,8 @@ public:
         shot();
         stage("controller");
         controller();
+        stage("opponent");
+        opponent();
         stage("training");
         training();
         stage("fullscreen");
@@ -1552,6 +1627,51 @@ private:
             g.errors.push_back(what);
             std::printf("[e2e] FAIL: %s\n", what.c_str());
         }
+    }
+
+    // The computer's turn: seen, skipped with a controller, and over
+    void opponent() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "opponent: " + what); };
+        app_.scriptedInput_ = true;
+        app_.paused_ = false;
+        app_.screen_ = GameApp::Screen::Playing;
+        app_.cam_.setMode(input::CameraMode::CueAim);
+        app_.startCareerMatch(9);
+        ok(app_.playUntil([](const AITurn& t) { return !t.cueOut && t.progress > 0.0; }, 200000), "its turn comes");
+        frames(2);
+        ok(!app_.humanCanShoot() && !app_.opponentShot(), "it studies the table first");
+        int n = 0;
+        for (; n < 60 * 9 && !app_.opponentShot(); ++n) frames(1);
+        const auto shot = app_.opponentShot();
+        ok(shot.has_value(), "its cue comes out");
+        if (!shot) return;
+        frames(55);
+        const double beside = std::abs(input::CameraRig::angleDelta(app_.cam_.yaw(), shot->aimYaw));
+        ok(beside > 0.2 && beside < 0.8, "the camera stands beside it");
+        ok(app_.mc_.phase() == TurnPhase::Aiming && !app_.mc_.aiTurn().hitting, "it is still practising");
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto feed = [&](int count) {
+            input::PadRaws all{};
+            all[0] = raw;
+            app_.scriptedPad_ = all;
+            frames(count);
+        };
+        app_.scriptedInput_ = false;
+        feed(2);
+        raw.set(input::PadButton::A, true);
+        feed(2);
+        ok(app_.mc_.aiTurn().hitting, "A skips the wait");
+        raw.set(input::PadButton::A, false);
+        feed(60);
+        ok(app_.mc_.phase() != TurnPhase::Aiming || !app_.opponentShot(), "and it hits");
+        ok(app_.mc_.lastShot().aimYaw == shot->aimYaw, "along the line it showed");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        frames(2);
+        app_.startMatch(app_.choice_);
+        frames(2);
     }
 
     void training() {

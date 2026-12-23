@@ -126,6 +126,10 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Too far left on the ball | 击球点太偏左 |
 | Too far right on the ball | 击球点太偏右 |
 | {0} is studying the table | {0}正在思考 |
+| {0} is lining up | {0}正在瞄准 |
+| {0} calls a push-out | {0}宣布推球 |
+| Space: skip the wait | 空格键：跳过等待 |
+| {0}: skip the wait | {0}：跳过等待 |
 | Cancel shot  (RMB / Esc) | 取消出杆  (右键 / Esc) |
 | Spin: drag the tip; double-click to centre (W A S D) | 加塞：拖动击球点，双击回到中心 (W A S D) |
 | Cue raised {0}° | 杆尾抬高 {0}° |
@@ -287,7 +291,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Stroke: release to shoot (Pull-Back & Release) | 出杆：松开击球（后拉松开） |
 | Push forward through the ball (Velocity Push-Through) | 向前推过母球（前推出杆） |
 | Space | 空格 |
-| Touchpad stroke: press, glide back, press again | 触控板出杆：按一下，向后滑，再按一下 |
+| Touchpad stroke (press, glide back, press); skip the computer's wait | 触控板出杆（按、后滑、再按）；跳过电脑的等待 |
 | RMB  ·  Esc  ·  Cancel button | 右键  ·  Esc  ·  取消按钮 |
 | Cancel an armed stroke | 取消出杆 |
 | W A S D  ·  Spin dial | W A S D  ·  加塞盘 |
@@ -314,7 +318,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Pull the cue back: further is harder | 向后拉杆：拉得越深力量越大 |
 | Shoot with that power (Pull-Back & Release) | 以此力量出杆（后拉松开） |
 | Squeeze through: faster is harder (Velocity Push-Through) | 扣到底出杆：越快力量越大（前推出杆） |
-| Confirm; also shoots while the cue is pulled back | 确认；拉杆时也可出杆 |
+| Confirm; shoot while pulled back; skip the computer's wait | 确认；拉杆时出杆；跳过电脑的等待 |
 | Cancel the shot, or go back | 取消出杆，或返回 |
 | Slow, precise aim | 慢速精确瞄准 |
 | Spin; click the stick to centre it | 加塞；按下摇杆回到中心 |

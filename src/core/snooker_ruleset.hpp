@@ -27,6 +27,7 @@ public:
     int touchingBallId(const RulesState& rules) const override;
     BallOn ballOn(const RulesState& rules, const TableState& table) const override;
     bool usesPowerBreak() const override { return false; }
+    bool allowsJumpShots() const override { return false; }
     void onControllerEdit(RulesState& rules, const TableState& table) const override;
 
     // Mirrors the engine's FrameState into the shared RulesState fields.
