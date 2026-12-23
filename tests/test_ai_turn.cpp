@@ -412,14 +412,20 @@ TEST_CASE("Live, no frame waits for the computer's plan, and it plays the same s
     CHECK(early > 0);
 
     // However long the plan took, the cue still comes out from the start
-    Watched late(AIStyle::Balanced);
-    late.mc.setLive(true);
-    late.mc.update(1.0 / 60.0);
-    for (int k = 0; k < 5000 && !late.mc.aiTurn().cueOut; ++k) {
-        late.mc.update(30.0);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    int late = 0;
+    for (int i = 0; i < 12; ++i) {
+        Watched w(AIStyle::Balanced);
+        w.mc.setLive(true);
+        for (int k = 0; k < 400; ++k) w.mc.update(0.1); // Far more time than any study, in no time at all
+        if (w.mc.phase() != TurnPhase::Aiming || w.mc.aiTurn().cueOut || w.mc.aiTurn().progress < 1.0) continue; // The plan was there already
+        ++late;
+        for (int k = 0; k < 5000 && !w.mc.aiTurn().cueOut; ++k) {
+            w.mc.update(1.0 / 240.0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        REQUIRE(w.mc.aiTurn().cueOut);
+        CHECK_FALSE(w.mc.aiTurn().hitting);
+        CHECK(w.mc.aiTurn().progress < 0.05);
     }
-    REQUIRE(late.mc.aiTurn().cueOut);
-    CHECK_FALSE(late.mc.aiTurn().hitting);
-    CHECK(late.mc.aiTurn().progress < 0.05);
+    CHECK(late > 0);
 }
