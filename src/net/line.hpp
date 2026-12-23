@@ -12,6 +12,7 @@ class Line {
 public:
     enum class Trouble : uint8_t {
         None,
+        NoServer,   // It can not be reached
         NoRoom,     // No room with that code
         RoomFull,
         Refused,    // The server is full, or does not know this version

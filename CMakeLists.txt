@@ -110,6 +110,10 @@ endif()
 add_library(pool_net STATIC
     src/net/codec.cpp
     src/net/friend_match.cpp
+    src/net/relay_rooms.cpp
+    src/net/relay_server.cpp
+    src/net/room_line.cpp
+    src/net/sockets.cpp
 )
 target_link_libraries(pool_net PUBLIC pool_core)
 if(WIN32)
@@ -119,6 +123,13 @@ if(MSVC)
     target_compile_options(pool_net PRIVATE /W4)
 else()
     target_compile_options(pool_net PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# The server behind the room codes (docs/RELAY.md); needs no graphics
+add_executable(pool-relay tools/pool_relay.cpp)
+target_link_libraries(pool-relay PRIVATE pool_net)
+if(MINGW)
+    target_link_options(pool-relay PRIVATE -static)
 endif()
 
 # ---------------------------------------------------------------------------
@@ -234,6 +245,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_match_moments.cpp
         tests/test_same_everywhere.cpp
         tests/test_online.cpp
+        tests/test_rooms.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_net pool_core Catch2::Catch2WithMain)
     include(CTest)
