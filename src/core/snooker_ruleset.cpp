@@ -38,7 +38,9 @@ void SnookerRuleset::startFrame(RulesState& rules, TableState& table, int breake
 }
 
 void SnookerRuleset::startDrill(RulesState& rules, const TableState& table) const {
+    const ShotClockState clock = rules.shotClock;
     rules = RulesState{};
+    rules.shotClock = clock;
     rules.ruleset = GameRulesetType::Snooker;
     rules.tableOpen = false;
     engine_.startFrom(rules.snooker, table);

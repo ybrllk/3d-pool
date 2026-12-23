@@ -130,13 +130,37 @@ TEST_CASE("Every exercise starts from a legal position, the same each time", "[t
 
 TEST_CASE("Every lesson and every try of a drill can be done", "[training]") {
     for (int id = 0; id < kExercises; ++id) {
-        if (exercise(id).balls == GameRulesetType::Snooker) continue; // Its opening pot is in the clearance test
+        if (exercise(id).balls == GameRulesetType::Snooker) continue; // Played out below, by its own rules
         const Bench b(id);
         const int tries = isLesson(id) || exercise(id).run ? 1 : kTries;
         for (int k = 0; k < tries; ++k) {
             CAPTURE(id, k);
             CHECK(solvable(id, layoutOf(id, k, b.geom), b));
         }
+    }
+}
+
+TEST_CASE("The tip where a lesson points it works over a fair range of power", "[training]") {
+    for (int id = 0; id < kLessons; ++id) {
+        const Vec2 tip = exercise(id).tip;
+        if (tip.lengthSq() == 0.0) continue;
+        CAPTURE(id);
+        const Bench b(id);
+        const Layout l = layoutOf(id, 0, b.geom);
+        int run = 0, best = 0;
+        for (double v = 0.8; v < b.top(); v *= 1.05) {
+            ShotInput s{};
+            s.aimYaw = yawTo(whiteOf(l.table), l.aimAt);
+            s.cueSpeed = v;
+            s.tipOffsetX = tip.x;
+            s.tipOffsetY = tip.z;
+            s.elevationDeg = b.geom.computeMinCueElevationDeg(l.table, s.aimYaw);
+            TableState t = l.table;
+            const ShotTelemetry told = b.solver.simulateShotToRest(t, s);
+            run = isGood(id, l, s, told, t, false, b.top()) ? run + 1 : 0;
+            best = std::max(best, run);
+        }
+        CHECK(best >= 7); // The hardest that works is a third above the softest, or more
     }
 }
 
@@ -186,6 +210,24 @@ TEST_CASE("A good shot needs everything the exercise asks for", "[training]") {
     t.events.push_back(hit(ImpactType::BallCushion, kCueBallId, -1));
     CHECK(isGood(12, off, shot, t, after, false, top));
 
+    // Back towards the player, and off the cushion to the right
+    const Layout back = layoutOf(2, 0, b.geom), side = layoutOf(4, 0, b.geom);
+    const Vec2 toPlayer = (whiteOf(back.table) - back.aimAt).normalized();
+    after = back.table;
+    stopAt(back.aimAt + toPlayer * 0.16);
+    CHECK(isGood(2, back, shot, potted(back.target), after, false, top));
+    stopAt(back.aimAt + toPlayer * 0.14);
+    CHECK_FALSE(isGood(2, back, shot, potted(back.target), after, false, top));
+    ShotTelemetry rail{};
+    rail.events.push_back(hit(ImpactType::BallCushion, kCueBallId, -1));
+    shot.tipOffsetX = 0.3;
+    after = side.table;
+    stopAt(whiteOf(side.table) + Vec2{0.26, 0.4}); // The player looks up the table: right is +x
+    CHECK(isGood(4, side, shot, rail, after, false, top));
+    stopAt(whiteOf(side.table) + Vec2{-0.26, 0.4});
+    CHECK_FALSE(isGood(4, side, shot, rail, after, false, top));
+    shot.tipOffsetX = 0.0;
+
     // The safe circle: low and with power
     const Layout low = layoutOf(5, 0, b.geom);
     shot.tipOffsetY = -0.35;
@@ -197,12 +239,25 @@ TEST_CASE("A good shot needs everything the exercise asks for", "[training]") {
     shot.tipOffsetY = 0.35;
     CHECK_FALSE(isGood(5, low, shot, potted(low.target), low.table, false, top));
 
+    // Any spin will do where the exercise asks for none
+    shot = {};
+    shot.cueSpeed = 2.0;
+    for (const Vec2 tip : {Vec2{0.0, 0.3}, Vec2{-0.3, 0.0}, Vec2{0.3, -0.3}}) {
+        shot.tipOffsetX = tip.x;
+        shot.tipOffsetY = tip.z;
+        CHECK(isGood(0, pot, shot, potted(pot.target), pot.table, false, top));
+    }
+
     // The jump: the ball in the way must not be touched first
     const Layout jump = layoutOf(6, 0, b.geom);
     ShotTelemetry clean{};
     clean.firstHitBallId = jump.target;
     CHECK(isGood(6, jump, {}, clean, jump.table, false, top));
     clean.firstHitBallId = 8;
+    CHECK_FALSE(isGood(6, jump, {}, clean, jump.table, false, top));
+    clean.firstHitBallId = jump.target; // Round it, off a cushion
+    clean.events.push_back(hit(ImpactType::BallCushion, kCueBallId, -1));
+    clean.events.push_back(hit(ImpactType::BallBall, kCueBallId, jump.target));
     CHECK_FALSE(isGood(6, jump, {}, clean, jump.table, false, top));
 }
 
@@ -294,5 +349,65 @@ TEST_CASE("The snooker drills keep the order of the balls", "[training][snooker]
     for (MatchController* mc : {&lineUp, &colours}) {
         CHECK(mc->phase() == TurnPhase::Aiming);
         CHECK(mc->rulesState().ruleset == GameRulesetType::Snooker);
+    }
+}
+
+namespace {
+// Plays on by the drill's own rules until `goal` balls have been potted without a miss
+bool canRun(const IRuleset& rules, const RulesState& r0, const TableState& t0, const Bench& b, int potted, int goal, int& budget) {
+    if (potted >= goal) return true;
+    const Vec2 white = whiteOf(t0);
+    for (const int id : rules.legalTargets(r0, t0)) {
+        const Vec2 at{t0.balls[static_cast<std::size_t>(id)].pos.x, t0.balls[static_cast<std::size_t>(id)].pos.z};
+        for (const auto& pocket : b.geom.pockets()) {
+            const Vec2 line = (pocket.mouthCenter - at).normalized();
+            const Vec2 hit = at - line * (2.0 * b.geom.spec().ballRadius);
+            if ((hit - white).normalized().dot(line) < 0.4) continue;
+            for (const double tipY : {0.0, -0.3, 0.3})
+                for (const double v : {1.2, 1.8, 2.8}) {
+                    if (--budget < 0) return false;
+                    ShotInput s{};
+                    s.aimYaw = yawTo(white, hit);
+                    s.cueSpeed = v;
+                    s.tipOffsetY = tipY;
+                    s.elevationDeg = b.geom.computeMinCueElevationDeg(t0, s.aimYaw);
+                    TableState t = t0;
+                    RulesState r = r0;
+                    rules.prepareShot(r, t);
+                    const ShotTelemetry told = b.solver.simulateShotToRest(t, s);
+                    if (told.firstHitBallId != id || told.pocketedBallIds.empty() || told.cueBallPocketed || told.miscue) continue;
+                    rules.evaluateShot(r, t, told);
+                    if (r.lastFoul.occurred || r.activePlayer != 0) continue;
+                    const int now = potted + static_cast<int>(told.pocketedBallIds.size());
+                    if (now >= goal || (r.phase == TurnPhase::Aiming && canRun(rules, r, t, b, now, goal, budget))) return true;
+                }
+        }
+    }
+    return false;
+}
+} // namespace
+
+TEST_CASE("The snooker drills can be played for all three stars", "[training][snooker]") {
+    for (const int id : {17, 18}) {
+        CAPTURE(id);
+        const Bench b(id);
+        const auto rules = makeDrillRuleset(GameRulesetType::Snooker, b.geom);
+        const TableState start = layoutOf(id, 0, b.geom).table;
+        RulesState r{};
+        rules->startDrill(r, start);
+        int budget = 20000;
+        CHECK(canRun(*rules, r, start, b, 0, exercise(id).starsAt[2], budget));
+    }
+}
+
+TEST_CASE("An exercise keeps the shot clock it is given", "[training]") {
+    for (const int id : {8, 18}) {
+        MatchConfig c = matchFor(id, 0);
+        c.shotClockEnabled = true;
+        c.shotClockSeconds = 20.0;
+        MatchController mc;
+        mc.startMatch(c);
+        CHECK(mc.shotClock().enabled);
+        CHECK(mc.shotClock().limitSeconds == 20.0);
     }
 }

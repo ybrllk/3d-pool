@@ -26,7 +26,9 @@ std::unique_ptr<IRuleset> makeDrillRuleset(GameRulesetType type, const TableGeom
 }
 
 void IRuleset::startDrill(RulesState& rules, const TableState&) const {
+    const ShotClockState clock = rules.shotClock;
     rules = RulesState{};
+    rules.shotClock = clock;
     rules.ruleset = type();
     rules.phase = TurnPhase::Aiming;
     rules.isBreakShot = false;

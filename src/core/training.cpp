@@ -16,11 +16,11 @@ using enum GameRulesetType;
 constexpr std::array<Exercise, kExercises> kList{{
     // Lessons
     {Heyball, kPot, false, 1, {}, 5.0},
-    {Heyball, kPotAndStop, false, 1, {}, 0.0},
-    {Heyball, kPotAndStop, false, 1, {}, 0.0},
-    {Heyball, kPotAndStop, false, 1, {}, 0.0},
-    {Heyball, {.circle = true, .cushion = true, .side = 0.2}, false, 1, {}, 0.0},
-    {Heyball, {.pot = true, .low = 0.3, .power = 0.4}, false, 1, {}, 0.0},
+    {Heyball, kPotAndStop, false, 1, {}, 0.0, {0.0, -0.2}},
+    {Heyball, {.pot = true, .back = 0.15}, false, 1, {}, 0.0, {0.0, -0.4}},
+    {Heyball, kPotAndStop, false, 1, {}, 0.0, {0.0, 0.35}},
+    {Heyball, {.cushion = true, .right = 0.25, .side = 0.2}, false, 1, {}, 0.0, {0.4, 0.0}},
+    {Heyball, {.pot = true, .low = 0.3, .power = 0.4}, false, 1, {}, 0.0, {0.0, -0.4}},
     {Heyball, {.target = true}, false, 1, {}, 0.0},
     // Drills
     {Heyball, kPot, false, kTries, {3, 4, 5}, 5.0},
@@ -50,8 +50,9 @@ struct Pot {
     Circle circle{}; // Radius 0: none
 };
 
-// The three lessons after the first play the same easy straight ball.
-constexpr Pot kEasy{2, {0.20, -0.40}, FarRight, 0.0, 0.60};
+// Five lessons play the same easy straight ball. It is off the line from corner to corner, on which
+// a white drawn back hard would drop into the pocket behind.
+constexpr Pot kEasy{2, {0.35, -0.45}, FarRight, 0.0, 0.45};
 
 constexpr std::array<Pot, kTries> kStraight{{{1, {0.25, -0.55}, FarRight, 0.0, 0.45},
                                              {2, {-0.22, -0.40}, FarLeft, 0.0, 0.65},
@@ -152,14 +153,13 @@ Layout layoutOf(int id, int attempt, const TableGeometry& g) {
     switch (id) {
         case 0: return l;
         case 1: l.circle = Circle{hit, 0.12}; return l;
-        case 2: l.circle = Circle{hit - way * 0.35, 0.20}; return l;
+        case 2: return l;
         case 3: l.circle = Circle{hit + way * 0.38, 0.22}; return l;
         case 4:
             l = {};
             l.table = emptyTable(g);
             put(l.table, g, kCueBallId, {-0.25, -0.20});
             l.aimAt = {-0.25, -1.0};
-            l.circle = Circle{{0.15, -0.50}, 0.25};
             return l;
         case 5: return l;
         case 6:
@@ -192,6 +192,7 @@ Layout layoutOf(int id, int attempt, const TableGeometry& g) {
         case 18: {
             l = {};
             l.table = g.createPracticeDrill(id == 17 ? PracticeDrill::LineUpDrill : PracticeDrill::ColorsClearance);
+            if (id == 18) put(l.table, g, kCueBallId, {-0.05, 0.42}); // From the D the yellow has no easy pocket
             const Vec3 at = l.table.balls[id == 17 ? kFirstRedId : kYellowId].pos;
             l.aimAt = {at.x, at.z};
             return l;
@@ -217,8 +218,16 @@ bool isGood(int id, const Layout& l, const ShotInput& shot, const ShotTelemetry&
     const Goal& g = exercise(id).goal;
     if (foul || t.miscue || t.cueBallPocketed || t.ballOffTable || t.timedOut) return false;
     if (g.pot && t.pocketedBallIds.empty()) return false;
-    if (g.target && t.firstHitBallId != l.target) return false;
-    if (shot.tipOffsetX < g.side || -shot.tipOffsetY < g.low || shot.cueSpeed < g.power * maxCueSpeed) return false;
+    if (g.target) { // A way round off a cushion is not what is being taught
+        if (t.firstHitBallId != l.target) return false;
+        for (const ImpactEvent& e : t.events) {
+            if (e.type == ImpactType::BallBall) break;
+            if (e.type == ImpactType::BallCushion && e.ballA == kCueBallId) return false;
+        }
+    }
+    if (g.side > 0.0 && shot.tipOffsetX < g.side) return false;
+    if (g.low > 0.0 && -shot.tipOffsetY < g.low) return false;
+    if (shot.cueSpeed < g.power * maxCueSpeed) return false;
     if (g.cushion) {
         bool met = t.firstHitBallId < 0; // With no ball to hit, any cushion will do
         bool touched = false;
@@ -228,8 +237,11 @@ bool isGood(int id, const Layout& l, const ShotInput& shot, const ShotTelemetry&
         }
         if (!touched) return false;
     }
-    const Vec3& white = after.cueBall().pos;
-    return !g.circle || (l.circle && l.circle->holds({white.x, white.z}));
+    const Vec2 white{after.cueBall().pos.x, after.cueBall().pos.z};
+    const Vec2 way = (l.aimAt - whiteOf(l)).normalized();
+    if (g.back > 0.0 && (l.aimAt - white).dot(way) < g.back) return false;
+    if (g.right > 0.0 && (white - whiteOf(l)).dot({-way.z, way.x}) < g.right) return false;
+    return !g.circle || (l.circle && l.circle->holds(white));
 }
 
 int starsFor(int id, int score) {

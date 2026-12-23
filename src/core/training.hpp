@@ -24,10 +24,12 @@ struct Goal {
     bool pot = false;        // An object ball goes down
     bool circle = false;     // The white stops in the circle
     bool cushion = false;    // The white touches a cushion on the way (after its first ball, if there is one)
-    bool target = false;     // Hits Layout::target before any other ball
-    double side = 0.0;       // The tip at least this far to the right (ball radii)
-    double low = 0.0;        // ... or below the centre
-    double power = 0.0;      // Share of the top cue speed
+    bool target = false;     // Hits Layout::target before any other ball or cushion
+    double back = 0.0;       // The white stops this far (m) behind the place it hit the ball
+    double right = 0.0;      // ... or this far to the right of the line it was sent along
+    double side = 0.0;       // The tip at least this far to the right (ball radii); 0: anywhere
+    double low = 0.0;        // ... or this far below the centre
+    double power = 0.0;      // At least this share of the top cue speed
 };
 
 struct Exercise {
@@ -37,6 +39,7 @@ struct Exercise {
     int most = 0;                        // The best possible score
     std::array<int, 3> starsAt{0, 0, 0}; // Drills: the scores that earn one, two and three stars
     double aimOffDeg = 0.0;              // The cue starts this far off the line to the first ball, so aiming is part of it
+    Vec2 tip{};                          // Lessons in spin: where to hit the white, right and up in ball radii
 };
 
 const Exercise& exercise(int id);
