@@ -7,6 +7,7 @@
 #include "app/ui/moments_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/training_model.hpp"
+#include "core/cue_room.hpp"
 #include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
@@ -76,6 +77,9 @@ struct HudModel {
     bool pushThrough = false;
     double tipX = 0.0, tipY = 0.0;   // Ball radii from the centre
     double safeTip = 0.6;            // ... inside which the tip holds
+    CueRoom room{};                  // What stands behind the cue ball closes the dial from below...
+    double raisedDeg = 0.0;          // ...less so the higher the player has raised the cue
+    bool tipBlocked = false;         // The player set the tip lower than the cue can get
     MiscueNote miscue{};             // After a tip that slipped
     double elevationDeg = 0.0;
     double minElevationDeg = 0.0;
@@ -130,7 +134,8 @@ class Hud {
 public:
     HudActions draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRaylibBackend& gui);
     // Spin dial with the circle the tip holds in. Returns true while edited.
-    static bool spinDial(const char* id, double& tipX, double& tipY, double safe, float radius, bool interactive);
+    static bool spinDial(const char* id, double& tipX, double& tipY, double safe, float radius, bool interactive,
+                         const CueRoom& room, double raisedDeg);
 
 private:
     // Top centre: a pill per player, the clock or ball on between them, the match line below.

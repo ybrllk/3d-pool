@@ -1553,15 +1553,19 @@ TEST_CASE("A level and a raised cue give the same follow, draw and side for the 
 }
 
 TEST_CASE("Played near a rail, a soft centre-ball stop shot does not draw back", "[physics][spin][elevation]") {
-    // Cue ball frozen near the head rail: the cue must rise over it by itself.
+    // Near the head rail the cue must rise over it by itself.
     const TableGeometry geom(TableSpec::joyQ8Heyball());
     const PhysicsSolver solver(geom);
-    TableState s = emptyTableWithCue(geom, {0.0, geom.spec().halfLength() - geom.spec().ballRadius - 0.002});
-    REQUIRE(geom.computeMinCueElevationDeg(s, 0.0) > 5.0);
-    ShotInput shot{};
-    shot.cueSpeed = 2.0;
-    solver.applyCueStrike(s, shot);
-    CHECK(s.cueBall().angVel.length() < 1e-9);
+    const auto strike = [&](double gap) {
+        TableState s = emptyTableWithCue(geom, {0.0, geom.spec().halfLength() - geom.spec().ballRadius - gap});
+        REQUIRE(geom.computeMinCueElevationDeg(s, 0.0) > 15.0);
+        ShotInput shot{};
+        shot.cueSpeed = 2.0;
+        solver.applyCueStrike(s, shot);
+        return s.cueBall().angVel;
+    };
+    CHECK(strike(0.03).length() < 1e-9);
+    CHECK(strike(0.002).x < -1.0); // Against it the middle is out of reach: a little follow, never draw
 }
 
 TEST_CASE("A shot reports which balls got past the head string", "[physics][telemetry]") {

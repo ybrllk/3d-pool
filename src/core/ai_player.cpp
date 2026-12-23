@@ -172,10 +172,10 @@ AIPlayer::Profile levelProfile(AIDifficulty difficulty) {
             p = {3, 1, 2, 3, 48, 2, 12, 0.0110, 0.08, 0.15, 1.2, 0.72, 0};
             break;
         case AIDifficulty::Medium:
-            p = {6, 2, 3, 3, 144, 5, 30, 0.0045, 0.045, 0.45, 1.0, 0.85, 1};
+            p = {6, 2, 3, 3, 144, 5, 30, 0.0043, 0.045, 0.45, 1.0, 0.85, 1};
             break;
         case AIDifficulty::Pro:
-            p = {9, 4, 4, 5, 288, 10, 60, 0.0012, 0.015, 1.0, 0.8, 0.85, 2};
+            p = {9, 4, 4, 5, 288, 10, 60, 0.00114, 0.015, 1.0, 0.8, 0.85, 2};
             break;
     }
     p.safetyWeight = p.positionWeight;

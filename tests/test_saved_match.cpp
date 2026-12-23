@@ -185,9 +185,13 @@ TEST_CASE("The computer goes on as strong as it was, and the same however often 
     c.aiDifficulty = AIDifficulty::Pro;
     c.firstBreaker = MatchController::kAIPlayer;
     MatchController mc;
-    mc.startMatch(c);
-    while (mc.phase() != TurnPhase::Simulating) mc.update(1.0 / 60.0);
-    while (mc.phase() == TurnPhase::Simulating) mc.update(1.0 / 60.0);
+    for (c.rngSeed = 77; c.rngSeed < 107; ++c.rngSeed) { // A rack where it pots on the break and stays at the table
+        mc.startMatch(c);
+        while (mc.phase() != TurnPhase::Simulating) mc.update(1.0 / 60.0);
+        while (mc.phase() == TurnPhase::Simulating) mc.update(1.0 / 60.0);
+        if (mc.isAITurn()) break;
+    }
+    REQUIRE(mc.isAITurn());
     const std::string file = packMatch({mc.config(), -1, mc.standing(), {}});
     std::optional<ShotInput> first;
     for (int i = 0; i < 2; ++i) {
@@ -198,7 +202,7 @@ TEST_CASE("The computer goes on as strong as it was, and the same however often 
         CHECK_FALSE(saved->config.clockIsCalled);
         MatchController on;
         on.resumeMatch(saved->config, saved->at);
-        if (!on.isAITurn()) break;
+        REQUIRE(on.isAITurn());
         for (int k = 0; k < 60 * 60 && on.phase() != TurnPhase::Simulating; ++k) on.update(1.0 / 60.0);
         REQUIRE(on.phase() == TurnPhase::Simulating);
         if (!first) first = on.lastShot();

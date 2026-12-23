@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/cue_room.hpp"
 #include "core/table_geometry.hpp"
 #include "core/types.hpp"
 
@@ -21,19 +22,14 @@ std::optional<Vec2> openingAimPoint(const TableState& table, double ballRadius, 
 // `yaw`, those with a clear way to them first. Nothing when there is none.
 std::optional<Vec2> facingAim(const TableState& table, double ballRadius, const std::vector<int>& targets, double yaw);
 
-// The cue as drawn: straight, with this length and radius along it.
-inline constexpr double kDrawnCueLength = 1.47;
-inline constexpr double drawnCueRadius(double fromTip) { return 0.0065 + 0.0080 * fromTip / kDrawnCueLength; }
-// Tip-to-ball height at the contact point, above the slate.
-double drawnTipHeight(double ballRadius, double tipOffsetY, double elevationDeg);
-
+// The cue as drawn is the one the shot is played with.
+inline constexpr double kDrawnCueLength = kCueLength;
+inline constexpr double drawnCueRadius(double fromTip) { return cueRadiusAt(fromTip); }
 // How steeply to draw the cue: at least `playedDeg` (the shot's own elevation), and enough to pass
-// over the rails behind the cue ball instead of through them. For the eye only; the shot is
-// unchanged. Stops at 32 degrees, where a ball frozen to a cushion would ask for more.
-double drawnCueElevationDeg(const TableSpec& spec, Vec2 cueBall, double aimYaw, double tipOffsetY, double playedDeg);
-// The same for the balls behind the cue ball: `deg`, or as much more as the whole cue needs to pass
-// over them, also while it is drawn back. For the eye only. Stops at 60 degrees.
-double drawnCueOverBallsDeg(const TableState& table, double ballRadius, double aimYaw, double tipOffsetX, double tipOffsetY, double deg);
+// over the rails and balls behind the cue ball as they are drawn, also while it is drawn back. The
+// drawn cushion is as high as the rail right from its edge, a real one slopes up to it, so close to
+// a cushion the drawn cue can be a little steeper than the shot. Stops at 60 degrees.
+double drawnCueElevationDeg(const TableSpec& spec, const TableState& table, double aimYaw, double tipOffsetX, double tipOffsetY, double playedDeg);
 
 // --- Called pocket (Heyball 8-ball) ------------------------------------------------------------
 

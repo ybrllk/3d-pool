@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/cue_room.hpp"
 #include "core/table_geometry.hpp"
 #include "core/types.hpp"
 
@@ -30,8 +31,12 @@ public:
 
     const TableGeometry& geometry() const { return geom_; }
 
-    // Applies an instantaneous cue-tip strike to the cue ball in `state`.
-    // Automatically enforces minimum legal elevation clearance if ShotInput.elevationDeg is below it.
+    // The shot as what stands behind the cue ball lets it be played. Playing either is the same.
+    CueRoom::Held held(const TableState& state, const ShotInput& shot) const;
+    // Does the tip slip?
+    bool slips(const TableState& state, const ShotInput& shot) const;
+
+    // Applies an instantaneous cue-tip strike to the cue ball in `state`, as held() has it.
     void applyCueStrike(TableState& state, const ShotInput& shot,
                         std::vector<ImpactEvent>* eventsOut = nullptr) const;
 

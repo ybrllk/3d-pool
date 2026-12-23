@@ -247,8 +247,8 @@ TEST_CASE("Online: a lost line stops the match and it goes on after", "[online]"
     p.run(10.0);
     CHECK(p.match[who].shotClockRemaining() == clock);
     p.wire->cut = false;
+    REQUIRE(p.until([&] { return !p.side[0]->lost() && !p.side[1]->lost(); }));
     REQUIRE(p.settled());
-    CHECK_FALSE(p.side[0]->lost());
     playSome(p, 6, 50, dice);
     CHECK(p.side[0]->corrections() + p.side[1]->corrections() == 0);
 }
@@ -318,6 +318,11 @@ TEST_CASE("Online: where the tables differ the shooter's is taken", "[online]") 
     std::minstd_rand dice(4);
     playSome(p, 4, 50, dice);
     for (int left = 3; left > 0;) {
+        if (isFrameEndPhase(p.match[0].phase())) { // Lost on misses: on to the next frame
+            REQUIRE(p.match[0].phase() == TurnPhase::FrameOver);
+            playSome(p, 1, 50, dice);
+            continue;
+        }
         const int who = p.side[0]->myTurn(p.match[0]) ? 0 : 1;
         const MatchAction a = someAction(p.match[who], dice);
         if (a.kind == Kind::Shot) { // The other one has the cue ball a millimetre off
@@ -482,7 +487,9 @@ TEST_CASE("Online: a friend who leaves the room makes way for another", "[online
 
 TEST_CASE("Online: both screens see the end of every shot, also on a PC that runs behind", "[online]") {
     // The figures and the sounds of a match come from watching it frame by frame
-    Pair p(settingsFor(GameRulesetType::Snooker));
+    MatchConfig c = settingsFor(GameRulesetType::Snooker);
+    c.bestOfFrames = 15; // Random shots lose frames on misses: enough of them for all the shots
+    Pair p(c);
     REQUIRE(p.begin());
     std::minstd_rand dice{5};
     int shots = 0, ends[2] = {0, 0}, inARow = 0, last = -1;
@@ -497,6 +504,7 @@ TEST_CASE("Online: both screens see the end of every shot, also on a PC that run
     for (int i = 0; i < 60 * 1200 && (shots < 40 || !resting()); ++i) {
         move(0);
         if (i % 2 == 0) move(1); // Half as fast: the next shot is there before the last one has ended
+        for (int k = 0; k < 2 && p.match[k].phase() == TurnPhase::FrameOver; ++k) p.side[k]->askNextRack(p.match[k]);
         for (int k = 0; k < 2 && shots < 40; ++k) {
             if (!p.side[k]->myTurn(p.match[k]) || p.match[k].phase() == TurnPhase::Simulating) continue;
             if (!p.side[k]->act(p.match[k], someAction(p.match[k], dice))) continue;

@@ -1,5 +1,7 @@
 #include "core/table_geometry.hpp"
 
+#include "core/cue_room.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -381,63 +383,7 @@ Vec2 TableGeometry::findValidCueBallSpot(bool behindHeadString, bool inD,
 }
 
 double TableGeometry::computeMinCueElevationDeg(const TableState& state, double aimYaw) const {
-    const auto& cue = state.cueBall();
-    if (!cue.inTable || cue.pocketed) return 0.0;
-
-    // Cue extends BACKWARD from cue ball along -aimDir
-    const Vec2 aimDir{dm::sin(aimYaw), -dm::cos(aimYaw)};
-    const Vec2 backDir{-aimDir.x, -aimDir.z};
-
-    const double R = spec_.ballRadius;
-    const double hw = spec_.halfWidth();
-    const double hl = spec_.halfLength();
-    // Cushion nose sits above ball equator; player bridges over rail only when within ~0.38 m
-    const double cushionTopHeight = spec_.cushionHeight + 0.004;
-    const double cueTipHeight = R;
-    const double shaftHalfRadius = 0.0050;
-
-    double minElevRad = 0.0;
-
-    // 1. Check distance backward along shaft to table cushion rail surround
-    auto checkRail = [&](double coord, double dirComp, double bound) {
-        if (std::abs(dirComp) < 1e-6) return;
-        double t = (bound - coord) / dirComp;
-        if (t > 0.005 && t < 0.38) {
-            double clearanceY = (cushionTopHeight + shaftHalfRadius) - cueTipHeight;
-            if (clearanceY > 0.0) {
-                double reqAngle = dm::atan2(clearanceY, std::max(0.055, t));
-                minElevRad = std::max(minElevRad, std::min(reqAngle, 18.0 * (kPi / 180.0)));
-            }
-        }
-    };
-    checkRail(cue.pos.x, backDir.x, +hw);
-    checkRail(cue.pos.x, backDir.x, -hw);
-    checkRail(cue.pos.z, backDir.z, +hl);
-    checkRail(cue.pos.z, backDir.z, -hl);
-
-    // 2. Check blocking balls located behind the cue ball along backDir
-    for (const auto& b : state.balls) {
-        if (!b.inTable || b.pocketed || b.id == kCueBallId) continue;
-        Vec2 rel{b.pos.x - cue.pos.x, b.pos.z - cue.pos.z};
-        double along = rel.dot(backDir);
-        if (along <= 0.01 || along > 0.90) continue; // Only check balls directly behind cue ball
-        Vec2 perp = rel - backDir * along;
-        double lateralDist = perp.length();
-        double lateralClearance = R + shaftHalfRadius + 0.004;
-        if (lateralDist < lateralClearance) {
-            // Vertical profile of spherical blocking ball at lateral offset
-            double ballTopAtLateral = R + std::sqrt(std::max(0.0, R * R - lateralDist * lateralDist));
-            double neededY = (ballTopAtLateral + shaftHalfRadius + 0.003) - cueTipHeight;
-            if (neededY > 0.0) {
-                double reqAngle = dm::atan2(neededY, std::max(0.02, along - R * 0.5));
-                minElevRad = std::max(minElevRad, reqAngle);
-            }
-        }
-    }
-
-    double deg = minElevRad * (180.0 / kPi);
-    // Clamp to a practical elevation ceiling (max 60 deg)
-    return std::clamp(deg, 0.0, 60.0);
+    return CueRoom(spec_, state, aimYaw).autoDeg(0.0, 0.0);
 }
 
 Vec2 TableGeometry::findRespotPosition(const TableState& state, BallColor color,

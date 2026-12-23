@@ -88,9 +88,10 @@ ShotInput StrokeController::previewShot() const {
 }
 
 double StrokeController::safeTip() const {
-    if (!miscues_) return tipLimit(previewShot().cueSpeed, maxCueSpeed_);
-    if (style_ == app::StrokeStyle::VelocityPushThrough) return kHardTipLimit;
-    return tipLimit(powerPreview() * maxCueSpeed_, maxCueSpeed_);
+    const double steep = room_.hold(previewShot()).steepDeg;
+    if (!miscues_) return tipLimit(previewShot().cueSpeed, maxCueSpeed_, steep);
+    if (style_ == app::StrokeStyle::VelocityPushThrough) return tipLimit(maxCueSpeed_, maxCueSpeed_, steep);
+    return tipLimit(powerPreview() * maxCueSpeed_, maxCueSpeed_, steep);
 }
 
 void StrokeController::pushVelocitySample(double v) {
@@ -115,11 +116,11 @@ double StrokeController::recentForwardSpeed() const {
 ShotInput StrokeController::makeShot(double speed) const {
     ShotInput s{};
     s.aimYaw = aimYaw_;
-    s.elevationDeg = effectiveElevationDeg_;
+    s.elevationDeg = manualElevationDeg_; // The rest it rises by itself, which is no jump shot
     s.cueSpeed = std::clamp(speed, 0.05, maxCueSpeed_);
     s.tipOffsetX = tipOffsetX_;
-    s.tipOffsetY = tipOffsetY_;
-    return miscues_ ? s : withinTipLimit(s, maxCueSpeed_);
+    s.tipOffsetY = tipOffsetY();
+    return miscues_ ? s : room_.holdFirm(s, maxCueSpeed_).shot;
 }
 
 StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSettings& settings,
@@ -136,7 +137,8 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     pushPrev_ = in.push;
 
     auto refreshElevation = [&]() {
-        minAutoElevationDeg_ = geom.computeMinCueElevationDeg(state, aimYaw_);
+        room_ = CueRoom(geom.spec(), state, aimYaw_);
+        minAutoElevationDeg_ = room_.autoDeg(tipOffsetX_, tipOffsetY_);
         effectiveElevationDeg_ = std::max(manualElevationDeg_, minAutoElevationDeg_);
     };
 
@@ -158,20 +160,22 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     }
 
     // ---- Live micro-adjustments (also while the cue is drawn back) ----
+    // Raising a cue that has risen by itself starts from where it is
+    const auto raiseFrom = [&](double by) { return by > 0.0 ? std::max(manualElevationDeg_, effectiveElevationDeg_) : manualElevationDeg_; };
     const double precision = in.shift || in.precise ? static_cast<double>(settings.precisionFactor) : 1.0;
     if (std::abs(in.scroll) > 1e-9) {
-        if (in.shift) setManualElevationDeg(manualElevationDeg_ + in.scroll * kScrollElevDeg);
+        if (in.shift) setManualElevationDeg(raiseFrom(in.scroll) + in.scroll * kScrollElevDeg);
         else if (in.scrollAims) setAimYaw(aimYaw_ + in.scroll * static_cast<double>(settings.microAimStepDeg) * kDeg);
     }
     const double arrow = (in.right ? 1.0 : 0.0) - (in.left ? 1.0 : 0.0);
     if (arrow != 0.0) setAimYaw(aimYaw_ + arrow * kArrowAimDegPerSec * kDeg * precision * step);
     const double elev = (in.up ? 1.0 : 0.0) - (in.down ? 1.0 : 0.0);
-    if (elev != 0.0) setManualElevationDeg(manualElevationDeg_ + elev * kArrowElevDegPerSec * step);
+    if (elev != 0.0) setManualElevationDeg(raiseFrom(elev) + elev * kArrowElevDegPerSec * step);
     const double sx = (in.spinRight ? 1.0 : 0.0) - (in.spinLeft ? 1.0 : 0.0);
     const double sy = (in.spinUp ? 1.0 : 0.0) - (in.spinDown ? 1.0 : 0.0);
-    if (sx != 0.0 || sy != 0.0) setTipOffset(tipOffsetX_ + sx * kSpinPerSec * step, tipOffsetY_ + sy * kSpinPerSec * step);
+    if (sx != 0.0 || sy != 0.0) setTipOffset(tipOffsetX_ + sx * kSpinPerSec * step, (sy != 0.0 ? tipOffsetY() : tipOffsetY_) + sy * kSpinPerSec * step);
     if (in.spinStickX != 0.0 || in.spinStickY != 0.0)
-        setTipOffset(tipOffsetX_ + in.spinStickX * kSpinPerSec * step, tipOffsetY_ + in.spinStickY * kSpinPerSec * step);
+        setTipOffset(tipOffsetX_ + in.spinStickX * kSpinPerSec * step, (in.spinStickY != 0.0 ? tipOffsetY() : tipOffsetY_) + in.spinStickY * kSpinPerSec * step);
     if (in.spinCentre) setTipOffset(0.0, 0.0);
     if (in.aimStick != 0.0)
         setAimYaw(aimYaw_ + in.aimStick * kStickAimDegPerSec * kDeg * static_cast<double>(settings.padAimSpeed) *

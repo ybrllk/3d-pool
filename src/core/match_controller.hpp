@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/ai_player.hpp"
+#include "core/miscue.hpp"
 #include "core/physics_solver.hpp"
 #include "core/replay_recorder.hpp"
 #include "core/ruleset.hpp"
@@ -148,6 +149,8 @@ public:
     double shotClockRemaining() const { return rules_.shotClock.remainingSeconds; }
     const ShotTelemetry& lastTelemetry() const { return telemetry_; }
     const ShotInput& lastShot() const { return lastShot_; }
+    double lastTipLimit() const { return lastTipLimit_; }       // How far out the tip held for it
+    const CueRoom& lastRoom() const { return lastRoom_; }       // What stood behind the cue ball
     const ReplayRecorder& replay() const { return replay_; }
     ReplayRecorder& replay() { return replay_; }
     const AIPlayer& ai() const { return ai_; }
@@ -195,6 +198,8 @@ private:
     RulesState rules_{};
     ShotTelemetry telemetry_{};
     ShotInput lastShot_{};
+    double lastTipLimit_ = kSoftTipLimit;
+    CueRoom lastRoom_{};
 
     double accumulator_ = 0.0;
     double shotTime_ = 0.0;

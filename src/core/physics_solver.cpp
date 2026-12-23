@@ -66,7 +66,16 @@ bool isFiniteQuat(const Quat& q) {
 
 PhysicsSolver::PhysicsSolver(const TableGeometry& geometry) : geom_(geometry) {}
 
-void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
+CueRoom::Held PhysicsSolver::held(const TableState& state, const ShotInput& shot) const {
+    return CueRoom(geom_.spec(), state, shot.aimYaw).hold(shot);
+}
+
+bool PhysicsSolver::slips(const TableState& state, const ShotInput& shot) const {
+    const CueRoom::Held h = held(state, shot);
+    return isMiscue(h.shot, geom_.spec().maxCueSpeed, h.steepDeg);
+}
+
+void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& asked,
                                    std::vector<ImpactEvent>* eventsOut) const {
     BallState& cue = state.cueBall();
     if (!cue.inTable || cue.pocketed) return;
@@ -77,18 +86,19 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     const double M = s.cueMass;
     const double I = s.ballInertia();
 
+    // What stands behind the cue ball raises the cue and closes the lower part of the ball
+    const CueRoom::Held cueHeld = held(state, asked);
+    const ShotInput& shot = cueHeld.shot;
+
     // Past the edge of what the chalk holds, the tip slips
-    const TipSlip slip = slipOf(shot, s.maxCueSpeed);
+    const TipSlip slip = slipOf(shot, s.maxCueSpeed, cueHeld.steepDeg);
     const double ox = slip.offsetX;
     const double oy = slip.offsetY;
 
     const double a = ox * R; // + = right side
     const double b = oy * R; // + = topspin, - = screw/backspin
 
-    // Enforce minimum legal cue elevation over cushions / blocking balls
-    const double minElev = geom_.computeMinCueElevationDeg(state, shot.aimYaw);
-    const double elevDeg = std::clamp(std::max(shot.elevationDeg, minElev), 0.0, 60.0);
-    const double theta = elevDeg * (kPi / 180.0);
+    const double theta = cueHeld.elevationDeg * (kPi / 180.0);
 
     // Cue squirt (deflection opposite to horizontal tip offset)
     const double squirtYaw = -s.squirtFactor * ox;
@@ -111,7 +121,7 @@ void PhysicsSolver::applyCueStrike(TableState& state, const ShotInput& shot,
     // Only a deliberate jump stroke (the player's own elevation, not the automatic lift over a
     // rail) leaves the slate; ordinary elevated shots are unchanged.
     const double vUp = s.eSlateStrike * impulse * dm::sin(theta) / m;
-    const bool jumps = shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed && !isMiscue(shot, s.maxCueSpeed);
+    const bool jumps = shot.elevationDeg >= s.minJumpElevationDeg && vUp >= s.minHopSpeed && !isMiscue(shot, s.maxCueSpeed, cueHeld.steepDeg);
     cue.vel.y = jumps ? vUp : 0.0;
 
     // Spin from the impulse's lever arm about the ball's centre. The tip offset lies in the plane
@@ -1469,7 +1479,7 @@ AimPreview PhysicsSolver::computeAimPreview(const TableState& state, const ShotI
     // Strike the full table first so the minimum-elevation clamp sees every ball, then keep only
     // the cue ball and the target: the preview asks where that one contact sends them.
     TableState sim = state;
-    applyCueStrike(sim, withinTipLimit(shot, geom_.spec().maxCueSpeed)); // A miscue is not given away
+    applyCueStrike(sim, CueRoom(geom_.spec(), state, shot.aimYaw).holdFirm(shot, geom_.spec().maxCueSpeed).shot); // A miscue is not given away
     const int target = preview.hitBallId;
     for (auto& b : sim.balls) {
         if (b.id != kCueBallId && b.id != target) b.inTable = false;

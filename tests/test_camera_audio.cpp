@@ -1982,12 +1982,25 @@ TEST_CASE("VSync uses adaptive swap when the driver supports tearing", "[perf]")
     CHECK(snooker::app::vsyncSwapInterval(false) == 1);
 }
 
+static TableState tableWithCueOnly(const TableGeometry& geom) {
+    TableState t{};
+    for (std::size_t i = 0; i < t.balls.size(); ++i) {
+        t.balls[i].id = static_cast<int>(i);
+        t.balls[i].inTable = false;
+    }
+    t.cueBall().inTable = true;
+    t.cueBall().pocketed = false;
+    t.cueBall().pos = {0.0, geom.spec().ballRadius, 0.0};
+    return t;
+}
+
 TEST_CASE("The drawn cue passes over the rails, never through them", "[aim][cue]") {
     using namespace snooker::input;
     constexpr double kPi = 3.14159265358979323846;
     for (const auto mode : {GameRulesetType::Heyball, GameRulesetType::Snooker}) {
         for (const auto size : {TableSizeOption::JoyQ8_9ft, TableSizeOption::WPBSA_12ft}) {
             const TableSpec spec = tableSpecFor(mode, size, PocketSize::Standard);
+            TableState t = tableWithCueOnly(TableGeometry(spec));
             const double hw = spec.halfWidth(), hl = spec.halfLength();
             int raised = 0, checked = 0;
             for (double x = -0.95; x <= 0.96; x += 0.19) {
@@ -1996,19 +2009,21 @@ TEST_CASE("The drawn cue passes over the rails, never through them", "[aim][cue]
                         for (const double oy : {-0.5, 0.0, 0.5}) {
                             const Vec2 ball{x * (hw - 0.05), z * (hl - 0.05)};
                             const double yaw = a * kPi / 12.0 + 0.01, played = a % 3 == 0 ? 4.0 : 0.0;
-                            const double deg = drawnCueElevationDeg(spec, ball, yaw, oy, played);
+                            t.cueBall().pos.x = ball.x, t.cueBall().pos.z = ball.z;
+                            const double deg = drawnCueElevationDeg(spec, t, yaw, 0.0, oy, played);
                             CHECK(deg >= played);
-                            CHECK(deg <= 32.0);
+                            CHECK(deg <= 60.0);
                             ++checked;
                             if (deg > 1.5) ++raised;
-                            if (deg > 31.9) continue; // As steep as it goes: the ball is all but frozen
+                            if (deg > 59.9) continue; // As steep as it goes: the ball is all but frozen
                             // Walk along the cue: over the wood and cushions its underside stays clear
                             const double e = deg * kPi / 180.0;
+                            const double depth = spec.ballRadius * std::sqrt(1.0 - oy * oy);
                             for (double s = 0.0; s <= kDrawnCueLength; s += 0.01) {
-                                const double flat = s * std::cos(e);
+                                const double flat = (depth + s) * std::cos(e) - oy * spec.ballRadius * std::sin(e);
                                 const double px = ball.x - std::sin(yaw) * flat, pz = ball.z + std::cos(yaw) * flat;
                                 if (std::abs(px) <= hw && std::abs(pz) <= hl) continue;
-                                const double under = drawnTipHeight(spec.ballRadius, oy, deg) + s * std::sin(e) - drawnCueRadius(s) / std::cos(e);
+                                const double under = spec.ballRadius * (1.0 + oy * std::cos(e)) + (depth + s) * std::sin(e) - drawnCueRadius(s) / std::cos(e);
                                 if (under < spec.railTopY) {
                                     CAPTURE(ball.x, ball.z, yaw, oy, deg, s, under);
                                     FAIL("the cue is inside the rail");
@@ -2023,20 +2038,9 @@ TEST_CASE("The drawn cue passes over the rails, never through them", "[aim][cue]
     }
     // In the middle of a big table, pointing down its length, nothing is in the way
     const TableSpec big = tableSpecFor(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft, PocketSize::Standard);
-    CHECK(drawnCueElevationDeg(big, {0.0, 0.0}, 0.0, 0.0, 0.0) == Approx(1.5));
-    CHECK(drawnCueElevationDeg(big, {0.0, 0.0}, 0.0, 0.0, 45.0) == Approx(45.0)); // A jump shot is drawn as played
-}
-
-static TableState tableWithCueOnly(const TableGeometry& geom) {
-    TableState t{};
-    for (std::size_t i = 0; i < t.balls.size(); ++i) {
-        t.balls[i].id = static_cast<int>(i);
-        t.balls[i].inTable = false;
-    }
-    t.cueBall().inTable = true;
-    t.cueBall().pocketed = false;
-    t.cueBall().pos = {0.0, geom.spec().ballRadius, 0.0};
-    return t;
+    const TableState middle = tableWithCueOnly(TableGeometry(big));
+    CHECK(drawnCueElevationDeg(big, middle, 0.0, 0.0, 0.0, 0.0) == Approx(1.5));
+    CHECK(drawnCueElevationDeg(big, middle, 0.0, 0.0, 0.0, 45.0) == Approx(45.0)); // A jump shot is drawn as played
 }
 
 TEST_CASE("The drawn cue passes over the balls behind the cue ball, never through them", "[aim][cue]") {
@@ -2055,7 +2059,7 @@ TEST_CASE("The drawn cue passes over the balls behind the cue ball, never throug
                     t.balls[1].pocketed = false;
                     t.balls[1].pos = from - aim * behind + right * side;
                     const double played = geom.computeMinCueElevationDeg(t, yaw);
-                    const double deg = drawnCueOverBallsDeg(t, R, yaw, ox, oy, std::max(played, 1.5));
+                    const double deg = drawnCueElevationDeg(geom.spec(), t, yaw, ox, oy, played);
                     CHECK(deg >= played);
                     if (deg > played + 0.01 && deg > 1.6) ++raised;
                     if (deg >= 59.9) { // All but touching, and struck low: no cue gets in there
@@ -2080,13 +2084,14 @@ TEST_CASE("The drawn cue passes over the balls behind the cue ball, never throug
     CHECK(low < 40);
     // Nothing behind, a ball ahead or one well to the side: left alone
     TableState t = tableWithCueOnly(geom);
-    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+    const double bare = drawnCueElevationDeg(geom.spec(), t, 0.0, 0.0, 0.0, 0.0);
+    CHECK(bare < 2.0); // Over the far rail, just
     t.balls[1].inTable = true;
     t.balls[1].pocketed = false;
     t.balls[1].pos = {0.0, R, -0.3};
-    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+    CHECK(drawnCueElevationDeg(geom.spec(), t, 0.0, 0.0, 0.0, 0.0) == bare);
     t.balls[1].pos = {0.06, R, 0.3};
-    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+    CHECK(drawnCueElevationDeg(geom.spec(), t, 0.0, 0.0, 0.0, 0.0) == bare);
 }
 
 TEST_CASE("Esc has exactly one owner each press", "[esc]") {

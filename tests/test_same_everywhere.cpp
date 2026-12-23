@@ -161,9 +161,9 @@ TEST_CASE("Own maths: the edges", "[same]") {
 // A change to the physics changes these, and that is fine: write the new ones down. What must never
 // happen is one build passing and another failing.
 TEST_CASE("Shots end the same on every PC and compiler", "[same][physics]") {
-    CHECK(played(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft) == 0xa7c0607aee3d2a3fULL);
-    CHECK(played(GameRulesetType::NineBall, TableSizeOption::JoyQ8_9ft) == 0x3d97dd456613363eULL);
+    CHECK(played(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft) == 0x7be3525d09142b4eULL);
+    CHECK(played(GameRulesetType::NineBall, TableSizeOption::JoyQ8_9ft) == 0x86a932b700d7c4dbULL);
     CHECK(played(GameRulesetType::ChineseNineBall, TableSizeOption::JoyQ8_9ft) == 0x11187234c31cf8c9ULL);
-    CHECK(played(GameRulesetType::Snooker, TableSizeOption::JoyQ8_9ft) == 0x8214fc27c841dd64ULL);
-    CHECK(played(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft) == 0xd63a91b990effaecULL);
+    CHECK(played(GameRulesetType::Snooker, TableSizeOption::JoyQ8_9ft) == 0x89752a6f140ce21bULL);
+    CHECK(played(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft) == 0xe8327ffeec8c0b8bULL);
 }

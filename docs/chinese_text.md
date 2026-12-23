@@ -116,6 +116,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Ball in hand: move with {0} (hold {1}: fine), {2} to place | 摆放母球：用 {0} 移动（按住 {1} 微调），按 {2} 确认 |
 | Ball in hand: that spot is not allowed | 摆放母球：这里不能放 |
 | The tip will slip | 会滑杆 |
+| Raise the cue to hit lower | 抬高杆尾才能打得更低 |
 | Miscue | 滑杆 |
 | Too low for that much power | 这个力量下，击球点太低 |
 | Too high for that much power | 这个力量下，击球点太高 |

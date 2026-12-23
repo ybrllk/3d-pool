@@ -30,6 +30,7 @@ add_library(pool_core STATIC
     src/core/physics_solver.cpp
     src/core/cluster_impact.cpp
     src/core/miscue.cpp
+    src/core/cue_room.cpp
     src/core/lag_rules.cpp
     src/core/jump_watch.cpp
     src/core/snooker_rules.cpp
@@ -256,6 +257,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_ball_hand.cpp
         tests/test_break_physics.cpp
         tests/test_miscue.cpp
+        tests/test_cue_room.cpp
         tests/test_jump_foul.cpp
         tests/test_training.cpp
         tests/test_training_app.cpp

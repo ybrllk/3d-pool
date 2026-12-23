@@ -11,10 +11,14 @@ inline constexpr double kSoftTipLimit = 0.60; // In ball radii, at no speed
 inline constexpr double kHardTipLimit = 0.50; // ... at the table's top cue speed
 inline constexpr double kMaxTipOffset = 0.75; // As far out as the tip can be aimed at all
 
-double tipLimit(double cueSpeed, double maxCueSpeed);
-bool isMiscue(const ShotInput& shot, double maxCueSpeed);
+// A cue that has to come in steeply over a ball or a cushion holds less well (`steepDeg`, see
+// CueRoom::Held): up to this share less at 40 degrees. A jump shot in the open is not affected.
+inline constexpr double kSteepLoss = 0.30;
+
+double tipLimit(double cueSpeed, double maxCueSpeed, double steepDeg = 0.0);
+bool isMiscue(const ShotInput& shot, double maxCueSpeed, double steepDeg = 0.0);
 // The same shot with its tip moved in to the edge of what holds, if it was outside.
-ShotInput withinTipLimit(ShotInput shot, double maxCueSpeed);
+ShotInput withinTipLimit(ShotInput shot, double maxCueSpeed, double steepDeg = 0.0);
 
 // What a slipping tip does to the cue ball.
 struct TipSlip {
@@ -23,6 +27,6 @@ struct TipSlip {
     double offsetX = 0.0; // Where the push acts, for the little spin that is left
     double offsetY = 0.0;
 };
-TipSlip slipOf(const ShotInput& shot, double maxCueSpeed);
+TipSlip slipOf(const ShotInput& shot, double maxCueSpeed, double steepDeg = 0.0);
 
 } // namespace snooker

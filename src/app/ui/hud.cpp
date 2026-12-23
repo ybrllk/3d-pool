@@ -40,8 +40,33 @@ void drawTray(ImDrawList* dl, ImFont* font, const std::vector<TrayBall>& tray, I
     }
 }
 
-// The cue ball seen from the cue: the circle the tip holds in, and the tip
-void tipBall(ImDrawList* dl, ImVec2 c, float R, double tipX, double tipY, double safe, float alpha = 1.0f) {
+// The part of the ball the cue cannot get down to, dark
+void blockedPart(ImDrawList* dl, ImVec2 c, float R, const CueRoom& room, double raisedDeg, float alpha) {
+    constexpr int kSteps = 48;
+    float x[kSteps + 1], top[kSteps + 1];
+    float highest = -1.0f;
+    for (int i = 0; i <= kSteps; ++i) {
+        x[i] = -std::cos(3.14159265f * static_cast<float>(i) / kSteps); // Closer together where the rim is steep
+        const float edge = std::sqrt(std::max(0.0f, 1.0f - x[i] * x[i]));
+        top[i] = std::clamp(static_cast<float>(room.reach(x[i], raisedDeg)), -edge, edge);
+        if (std::abs(x[i]) < 0.7f) highest = std::max(highest, top[i]);
+    }
+    if (highest < -static_cast<float>(kMaxTipOffset)) return; // Lower than any tip goes
+    const ImU32 dark = withAlpha(rgb(72, 78, 98), alpha);
+    const ImDrawListFlags was = dl->Flags;
+    dl->Flags &= ~ImDrawListFlags_AntiAliasedFill; // No seams between the strips
+    for (int i = 0; i < kSteps; ++i) {
+        const float e0 = std::sqrt(std::max(0.0f, 1.0f - x[i] * x[i])), e1 = std::sqrt(std::max(0.0f, 1.0f - x[i + 1] * x[i + 1]));
+        if (top[i] <= -e0 && top[i + 1] <= -e1) continue;
+        dl->AddQuadFilled(ImVec2(c.x + x[i] * R, c.y - top[i] * R), ImVec2(c.x + x[i + 1] * R, c.y - top[i + 1] * R),
+                          ImVec2(c.x + x[i + 1] * R, c.y + e1 * R), ImVec2(c.x + x[i] * R, c.y + e0 * R), dark);
+    }
+    dl->Flags = was;
+}
+
+// The cue ball seen from the cue: the circle the tip holds in, what is out of reach, and the tip
+void tipBall(ImDrawList* dl, ImVec2 c, float R, double tipX, double tipY, double safe, float alpha = 1.0f, const CueRoom& room = {},
+             double raisedDeg = 0.0) {
     const ImU32 cols[] = {kGreen, kAmber, kRed};
     const ImU32 col = withAlpha(cols[static_cast<int>(tipRisk(tipX, tipY, safe))], alpha);
     const ImU32 line = withAlpha(rgb(195, 199, 211), alpha);
@@ -50,6 +75,7 @@ void tipBall(ImDrawList* dl, ImVec2 c, float R, double tipX, double tipY, double
     dl->AddCircleFilled(c, hold, withAlpha(rgb(217, 239, 223), alpha));
     dl->AddLine(ImVec2(c.x - reach, c.y), ImVec2(c.x + reach, c.y), line, R * 0.025f);
     dl->AddLine(ImVec2(c.x, c.y - reach), ImVec2(c.x, c.y + reach), line, R * 0.025f);
+    blockedPart(dl, c, R, room, raisedDeg, alpha);
     dl->AddCircle(c, hold, col, 0, R * 0.05f);
     dl->AddCircleFilled(ImVec2(c.x + static_cast<float>(tipX) * R, c.y - static_cast<float>(tipY) * R), R * 0.115f, col);
 }
@@ -64,7 +90,7 @@ void signalBars(ImDrawList* dl, ImVec2 p, int bars, float s) {
 
 } // namespace
 
-bool Hud::spinDial(const char* id, double& tipX, double& tipY, double safe, float R, bool interactive) {
+bool Hud::spinDial(const char* id, double& tipX, double& tipY, double safe, float R, bool interactive, const CueRoom& room, double raisedDeg) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p0 = ImGui::GetCursorScreenPos();
     const ImVec2 c(p0.x + R, p0.y + R);
@@ -82,7 +108,7 @@ bool Hud::spinDial(const char* id, double& tipX, double& tipY, double safe, floa
         edited = true;
     }
     const double r = std::hypot(tipX, tipY), k = r > kMaxTipOffset ? kMaxTipOffset / r : 1.0;
-    tipBall(dl, c, R, tipX * k, tipY * k, safe);
+    tipBall(dl, c, R, tipX * k, tipY * k, safe, 1.0f, room, raisedDeg);
     return edited;
 }
 
@@ -322,7 +348,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
         ImGui::SetCursorScreenPos(ImVec2(c.x - R, c.y - R));
         double tx = m.tipX, ty = m.tipY;
-        if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating && !m.opponentTurn)) {
+        if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating && !m.opponentTurn, m.room, m.raisedDeg)) {
             act.spinEdited = true;
             act.spinX = tx;
             act.spinY = ty;
@@ -344,6 +370,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         const std::string raised = cueRaisedText(m.canShoot, m.elevationDeg, m.minElevationDeg);
         if (m.canShoot && tipRisk(m.tipX, m.tipY, m.safeTip) == TipRisk::Slips)
             chip(dl, gui.body(), 19.0f * s, ImVec2(c.x, wp.y - 24.0f * s), 0.5f, kRed, kWhite, tr("The tip will slip"));
+        else if (m.canShoot && m.tipBlocked)
+            chip(dl, gui.body(), 19.0f * s, ImVec2(c.x, wp.y - 24.0f * s), 0.5f, kAmber, kInk, tr("Raise the cue to hit lower"));
         else if (m.training && m.training->tip && m.canShoot)
             tipPointer(m, gui, c, R, s);
         if (!raised.empty())

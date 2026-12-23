@@ -90,7 +90,8 @@ public:
     // Finds a valid, unoccupied cue-ball spot honoring kitchen / D constraints
     Vec2 findValidCueBallSpot(bool behindHeadString, bool inD, const TableState& state) const;
 
-    // Computes minimum legal cue elevation (degrees) so the cue shaft clears cushions & blocking balls
+    // How far the cue rises by itself for a centre hit, over the cushion and the balls behind the cue
+    // ball (degrees). Other hits: CueRoom.
     double computeMinCueElevationDeg(const TableState& state, double aimYaw) const;
 
     // WPBSA official color respotting algorithm:

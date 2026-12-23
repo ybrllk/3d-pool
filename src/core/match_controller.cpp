@@ -195,8 +195,11 @@ bool MatchController::executeShot(const ShotInput& shot) {
                            : Vec2{};
 
     telemetry_.reset();
-    lastShot_ = shot;
-    telemetry_.miscue = isMiscue(shot, geometry_->spec().maxCueSpeed);
+    lastRoom_ = CueRoom(geometry_->spec(), table_, shot.aimYaw);
+    const CueRoom::Held held = lastRoom_.hold(shot);
+    lastShot_ = held.shot;
+    lastTipLimit_ = tipLimit(shot.cueSpeed, geometry_->spec().maxCueSpeed, held.steepDeg);
+    telemetry_.miscue = physics_->slips(table_, shot);
     replay_.beginShot(table_);
     physics_->applyCueStrike(table_, shot, &telemetry_.events);
     rules_.phase = TurnPhase::Simulating;
@@ -526,6 +529,7 @@ void MatchController::takeAIPlan() {
     AIPlanResult r = aiPlan_.get();
     ai_ = r.ai;
     aiPlanned_ = r.plan;
+    aiPlanned_.shot = physics_->held(table_, r.plan.shot).shot; // Seen as it will be played
     const auto& clock = rules_.shotClock;
     const double longest = clock.enabled ? 0.6 * (clock.remainingSeconds + aiTimer_) : 1e9;
     aiStroke_ = AIStroke::plan(ai_.profile().manner, r.plan.ease, r.plan.shot.cueSpeed / geometry_->spec().maxCueSpeed, longest);

@@ -131,6 +131,11 @@ less forgiving. If the tip is outside it when you shoot, the tip slips and the w
 warns you first, and afterwards shows where the tip hit. You can turn miscues off in the pause menu; the dial then stops
 at the edge of the circle.
 
+**A ball or cushion right behind the white** is in the way of the cue. The cue rises over it by itself, and the lower part
+of the dial goes dark: the tip cannot get down there. Raise the cue (`↑`, or up on the D-pad) to open more of it. A steep
+cue has its price: less backspin, a smaller safe circle, and from 25° a firm shot makes the white hop. The computer has to
+follow the same rule.
+
 **Jump shots:** raise the cue to 25° or more and hit firmly. In snooker, jumping over a ball is a foul.
 
 **Two ways to shoot**, chosen in the pause menu:

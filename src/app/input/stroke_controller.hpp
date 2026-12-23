@@ -17,8 +17,10 @@
 
 #include "app/app_settings.hpp"
 #include "core/table_geometry.hpp"
+#include "core/cue_room.hpp"
 #include "core/types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <optional>
 
@@ -90,9 +92,13 @@ public:
     double effectiveElevationDeg() const { return effectiveElevationDeg_; }
     double minAutoElevationDeg() const { return minAutoElevationDeg_; }
 
+    // Where the tip hits: as set, but no lower than what stands behind the cue ball lets it.
     double tipOffsetX() const { return tipOffsetX_; }
-    double tipOffsetY() const { return tipOffsetY_; }
+    double tipOffsetY() const { return std::max(tipOffsetY_, room_.reach(tipOffsetX_, manualElevationDeg_)); }
     void setTipOffset(double ox, double oy);
+    // The player wants to hit lower than the cue can get.
+    bool tipBlocked() const { return tipOffsetY() > tipOffsetY_ + 1e-6; }
+    const CueRoom& room() const { return room_; }
 
     bool strokeArmed() const { return armed_; }
     bool viaSpaceToggle() const { return viaSpace_; }
@@ -129,7 +135,8 @@ private:
     double manualElevationDeg_ = 0.0;
     double minAutoElevationDeg_ = 0.0;
     double effectiveElevationDeg_ = 0.0;
-    double tipOffsetX_ = 0.0;
+    CueRoom room_{};
+    double tipOffsetX_ = 0.0; // As set by the player
     double tipOffsetY_ = 0.0;
     double maxCueSpeed_ = 7.5;
     bool miscues_ = true;

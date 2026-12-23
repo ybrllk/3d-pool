@@ -13,6 +13,8 @@ constexpr double kSlidingGrip = 0.4;  // A tip that slides grips less than one t
 constexpr double kPushLeft = 0.45;    // Share of the push that arrives before the tip is off the ball
 constexpr double kLeastWander = 0.05; // Radians, see wander()
 constexpr double kMostWander = 0.14;
+constexpr double kSteepFrom = 10.0;   // Degrees over an obstacle: a normal bridge up to here...
+constexpr double kSteepTo = 40.0;     // ...and on the fingertips from here
 
 double tipDistance(const ShotInput& s) { return std::sqrt(s.tipOffsetX * s.tipOffsetX + s.tipOffsetY * s.tipOffsetY); }
 
@@ -32,30 +34,31 @@ double wander(const ShotInput& s) {
 }
 } // namespace
 
-double tipLimit(double cueSpeed, double maxCueSpeed) {
+double tipLimit(double cueSpeed, double maxCueSpeed, double steepDeg) {
     const double power = maxCueSpeed > 0.0 ? std::clamp(cueSpeed / maxCueSpeed, 0.0, 1.0) : 0.0;
-    return kSoftTipLimit + (kHardTipLimit - kSoftTipLimit) * power;
+    const double steep = std::clamp((steepDeg - kSteepFrom) / (kSteepTo - kSteepFrom), 0.0, 1.0);
+    return (kSoftTipLimit + (kHardTipLimit - kSoftTipLimit) * power) * (1.0 - kSteepLoss * steep);
 }
 
-bool isMiscue(const ShotInput& shot, double maxCueSpeed) {
-    return tipDistance(shot) > tipLimit(shot.cueSpeed, maxCueSpeed) + kEdge;
+bool isMiscue(const ShotInput& shot, double maxCueSpeed, double steepDeg) {
+    return tipDistance(shot) > tipLimit(shot.cueSpeed, maxCueSpeed, steepDeg) + kEdge;
 }
 
-ShotInput withinTipLimit(ShotInput shot, double maxCueSpeed) {
-    if (!isMiscue(shot, maxCueSpeed)) return shot;
-    const double k = tipLimit(shot.cueSpeed, maxCueSpeed) / tipDistance(shot);
+ShotInput withinTipLimit(ShotInput shot, double maxCueSpeed, double steepDeg) {
+    if (!isMiscue(shot, maxCueSpeed, steepDeg)) return shot;
+    const double k = tipLimit(shot.cueSpeed, maxCueSpeed, steepDeg) / tipDistance(shot);
     shot.tipOffsetX *= k;
     shot.tipOffsetY *= k;
     return shot;
 }
 
-TipSlip slipOf(const ShotInput& shot, double maxCueSpeed) {
-    if (!isMiscue(shot, maxCueSpeed)) return {1.0, 0.0, shot.tipOffsetX, shot.tipOffsetY};
+TipSlip slipOf(const ShotInput& shot, double maxCueSpeed, double steepDeg) {
+    if (!isMiscue(shot, maxCueSpeed, steepDeg)) return {1.0, 0.0, shot.tipOffsetX, shot.tipOffsetY};
     const double d = tipDistance(shot);
     const double sideways = shot.tipOffsetX / d, upward = shot.tipOffsetY / d;
     // A tip that holds pushes along the cue. One that slides pushes nearly straight into the ball,
     // away from the side it hit; `lever` is what is left of the push's distance from the centre.
-    const double lever = kSlidingGrip * tipLimit(shot.cueSpeed, maxCueSpeed);
+    const double lever = kSlidingGrip * tipLimit(shot.cueSpeed, maxCueSpeed, steepDeg);
     const double turned = dm::asin(std::min(d, kMaxTipOffset)) - dm::asin(lever);
     TipSlip s{};
     s.push = kPushLeft * dm::cos(turned); // The part into or off the slate is lost: the ball stays down

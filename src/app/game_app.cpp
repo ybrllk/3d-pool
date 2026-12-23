@@ -704,17 +704,12 @@ std::optional<ShotInput> GameApp::opponentShot() const {
 }
 
 double GameApp::drawnCueElevation() const {
-    const TableState& t = displayTable();
     const TableSpec& spec = mc_.geometry().spec();
-    const Vec3& cue = t.cueBall().pos;
-    const auto drawn = [&](double yaw, double tipX, double tipY, double played) {
-        return input::drawnCueOverBallsDeg(t, spec.ballRadius, yaw, tipX, tipY,
-                                           input::drawnCueElevationDeg(spec, {cue.x, cue.z}, yaw, tipY, played));
-    };
     if (const auto s = opponentShot())
-        return drawn(s->aimYaw, s->tipOffsetX, s->tipOffsetY,
-                     std::max(s->elevationDeg, mc_.geometry().computeMinCueElevationDeg(mc_.table(), s->aimYaw)));
-    return drawn(stroke_.aimYaw(), stroke_.tipOffsetX(), stroke_.tipOffsetY(), stroke_.effectiveElevationDeg());
+        return input::drawnCueElevationDeg(spec, displayTable(), s->aimYaw, s->tipOffsetX, s->tipOffsetY,
+                                           mc_.physics().held(mc_.table(), *s).elevationDeg);
+    return input::drawnCueElevationDeg(spec, displayTable(), stroke_.aimYaw(), stroke_.tipOffsetX(), stroke_.tipOffsetY(),
+                                       stroke_.effectiveElevationDeg());
 }
 
 input::CameraContext GameApp::cameraContext() const {
@@ -1649,16 +1644,30 @@ ui::HudModel GameApp::buildHud() const {
     m.miscue = miscueNote_;
     m.elevationDeg = stroke_.effectiveElevationDeg();
     m.minElevationDeg = stroke_.minAutoElevationDeg();
+    m.room = stroke_.room();
+    m.raisedDeg = stroke_.manualElevationDeg();
+    m.tipBlocked = stroke_.tipBlocked();
     m.cameraName = showcase_.empty() ? input::cameraModeName(cam_.mode()) : tr("Showcase");
     m.overhead = showcase_.empty() && cam_.mode() == input::CameraMode::TopDown;
     m.assist = settings_.aimAssist;
+    const bool rolling = mc_.phase() == TurnPhase::Simulating;
+    if (rolling) { // The shot being played, not the one the tip would find now
+        m.tipX = mc_.lastShot().tipOffsetX;
+        m.tipY = mc_.lastShot().tipOffsetY;
+        m.safeTip = mc_.lastTipLimit();
+        m.tipBlocked = false;
+    }
     if (const auto s = opponentShot()) { // The dial is the computer's while it plays
         const double top = mc_.geometry().spec().maxCueSpeed;
         m.power = theirCue().power;
         m.tipX = s->tipOffsetX;
         m.tipY = s->tipOffsetY;
-        m.safeTip = tipLimit(m.power * top, top);
+        if (!rolling) m.safeTip = tipLimit(m.power * top, top, mc_.physics().held(mc_.table(), *s).steepDeg);
+        m.room = CueRoom(mc_.geometry().spec(), mc_.table(), s->aimYaw);
+        m.raisedDeg = s->elevationDeg;
+        m.tipBlocked = false;
     }
+    if (rolling) m.room = mc_.lastRoom(), m.raisedDeg = mc_.lastShot().elevationDeg;
     m.opponentTurn = theirTurn();
     if (m.opponentTurn && mc_.phase() != TurnPhase::Simulating) {
         const AITurn turn = theirCue();
@@ -1767,7 +1776,7 @@ void GameApp::drawUi() {
         const double uiDt = GetFrameTime();
         const ShotInput& last = mc_.lastShot();
         miscueNote_.update(mc_.phase() == TurnPhase::Simulating, mc_.lastTelemetry().miscue, last.tipOffsetX, last.tipOffsetY,
-                           tipLimit(last.cueSpeed, mc_.geometry().spec().maxCueSpeed), uiDt);
+                           mc_.lastTipLimit(), uiDt);
         ui::HudModel m = buildHud();
         const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.opponentTurn && !m.placingCueBall;
         banner_.update(m.banner, bannerShowable, uiDt);
