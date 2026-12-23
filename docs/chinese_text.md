@@ -139,6 +139,19 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Menu (Esc) | 菜单 (Esc) |
 | Undo  (U) | 撤销  (U) |
 | Move balls | 摆球 |
+| Saved positions | 保存的球形 |
+| Save this position | 保存当前球形 |
+| Empty | 空 |
+| Delete | 删除 |
+| Press again to delete | 再按一次删除 |
+| 1 ball left | 剩1颗球 |
+| {0} balls left | 剩{0}颗球 |
+| An empty place keeps the balls as they lie now. A picture puts them back, to practise. | 点空位保存当前球形；点图片可重新摆好，进行练习。 |
+| A picture puts the balls back, to practise. To save a position, break first and let the balls stop. | 点图片可重新摆好，进行练习。开球后，等球停下才能保存球形。 |
+| A picture puts the balls back, to practise. To save a position, break or move some balls first. | 点图片可重新摆好，进行练习。先开球或摆球，才能保存球形。 |
+| Your match waits on the home screen. | 你的比赛会保留在主页。 |
+| Position saved | 球形已保存 |
+| The position could not be saved | 球形无法保存 |
 | Click | 单击 |
 | Move balls: point at one  ·  {0}: done | 摆球：指向一颗球  ·  {0}：完成 |
 | {0}: pick it up  ·  {1}: done | {0}：拿起  ·  {1}：完成 |

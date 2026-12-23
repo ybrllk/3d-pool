@@ -583,6 +583,41 @@ bool MatchController::moveBallInPractice(int ballId, const Vec2& pos) {
     return true;
 }
 
+bool MatchController::setUpPractice(const MatchSnapshot& from) {
+    if (!isPractice() || rules_.phase == TurnPhase::Simulating || from.rules.ruleset != rules_.ruleset) return false;
+    if (from.rules.phase != TurnPhase::Aiming && !isPlacementPhase(from.rules.phase)) return false;
+    const auto me = static_cast<std::size_t>(rules_.activePlayer), them = static_cast<std::size_t>(from.rules.activePlayer);
+    RulesState r = rules_;
+    r.phase = from.rules.phase;
+    r.isBreakShot = from.rules.isBreakShot;
+    r.tableOpen = from.rules.tableOpen;
+    r.playerGroup[me] = from.rules.playerGroup[them];
+    r.playerGroup[1 - me] = from.rules.playerGroup[1 - them];
+    r.ballOnId = from.rules.ballOnId;
+    r.goldRun = r.fullTableVisit = false;
+    r.lastFoul = {};
+    r.notice = {};
+    r.frameWinner = -1;
+    r.rackResult = RackResult::None;
+    const FrameState& f = from.rules.snooker;
+    r.snooker.ballOn = f.ballOn;
+    r.snooker.specificColorOn = f.specificColorOn;
+    r.snooker.nominatedColor = f.nominatedColor;
+    r.snooker.freeBallActive = f.freeBallActive;
+    r.snooker.freeBallNominatedId = f.freeBallNominatedId;
+    r.snooker.isRespottedBlack = f.isRespottedBlack;
+    replay_.clear(); // Of another layout
+    telemetry_.reset();
+    lastShot_ = {};
+    undoStack_.clear();
+    hasRetry_ = lastShotUndone_ = false;
+    table_ = from.table;
+    rules_ = r;
+    ruleset_->onControllerEdit(rules_, table_);
+    syncRenderToTable();
+    return true;
+}
+
 bool MatchController::undoPracticeShot() {
     if (!canUndo() || rules_.phase == TurnPhase::Simulating) return false;
     const PracticeSnapshot snap = undoStack_.back();

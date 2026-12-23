@@ -59,6 +59,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Replay the last shot | `R` |
 | Skip a lesson (Training), or toss a coin instead of the lag | `N` |
 | Aim help: Full, Short or Pro | `Tab` |
+| Keep a position, or practise a kept one | Pause, then **Saved positions** |
 | Fullscreen | `F` |
 | Sound on or off | `M` |
 | Pause and settings | `Esc` |
@@ -106,7 +107,7 @@ confirm on it, press left or right, then go back.
 - **If your controller has its letters the other way round**, go by position: the bottom button confirms and the right one
   cancels. The screen shows the right letters.
 - **If your triggers only click**, the power grows for as long as you hold the left one.
-- Moving any ball in practice still needs the mouse.
+- **In practice**, choose **Move balls** in the pause menu to move any ball: **A** / **✕** picks it up and puts it down.
 
 ## 4. Aiming, spin and jump shots
 
@@ -253,6 +254,12 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 - set up a whole position with mouse, arrow keys or controller: choose **Move balls** in the pause menu. The table is shown from
   above. Move the pointer to a ball, click (`Enter`, or **A** / **✕**) to pick it up, move it and press again to put it down.
   `Esc` (**B** / **○**) puts a ball in hand back, and pressed again it ends the arranging
+- keep a position and practise it as often as you like: choose **Saved positions** in the pause menu and press an empty place.
+  There are six. Press a picture to put its balls back; after a shot, **Undo** puts them back too
+
+**Saved positions** also opens in a match, once the break is over and the balls have stopped: keep a shot you want to learn. If
+you press a picture there, your match waits on the home screen, as when you leave it for the main menu. It does not open in
+training, the lag or an online match.
 
 ## 8. Playing a friend online
 

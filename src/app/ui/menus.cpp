@@ -494,7 +494,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
 }
 
 MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                             std::optional<bool> moveBalls, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
+                             std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -544,6 +544,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         if (ImGui::Button(named((std::string(cameraName) + "  (C)").c_str(), "###camera").c_str(), ImVec2(third, 0))) a.cycleCamera = true;
         ImGui::SameLine();
         if (ImGui::Button(named(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)"), "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
+        if (positions && ImGui::Button(tr("Saved positions"), ImVec2(inner, 0))) a.positions = true;
         ImGui::PopStyleVar(2);
         if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, progress, records, fullscreen, a, gui);
         ImGui::EndChild();
@@ -552,6 +553,105 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
     ImGui::End();
     ImGui::PopStyleVar();
     gui.padLegend(true);
+    return a;
+}
+
+namespace {
+// The table from above, turned on its side to fit a card.
+void tablePicture(ImDrawList* dl, const moments::Position& p, ImVec2 at, ImVec2 size) {
+    const TableGeometry g(tableSpecFor(p.table.ruleset, p.table.tableSize, p.table.pockets));
+    const TableSpec& spec = g.spec();
+    const float rail = size.y * 0.07f;
+    const float k = std::min((size.x - rail * 2.0f) / static_cast<float>(spec.halfLength() * 2.0), (size.y - rail * 2.0f) / static_cast<float>(spec.halfWidth() * 2.0));
+    const ImVec2 mid(at.x + size.x * 0.5f, at.y + size.y * 0.5f);
+    const ImVec2 half(static_cast<float>(spec.halfLength()) * k, static_cast<float>(spec.halfWidth()) * k);
+    dl->AddRectFilled(ImVec2(mid.x - half.x - rail, mid.y - half.y - rail), ImVec2(mid.x + half.x + rail, mid.y + half.y + rail), kInk, rail * 1.4f);
+    dl->AddRectFilled(ImVec2(mid.x - half.x, mid.y - half.y), ImVec2(mid.x + half.x, mid.y + half.y), rgb(142, 204, 172)); // Pale, so that the green balls show
+    // As the player stands at the head end: that end on the left, their left at the top
+    const auto spot = [&](double x, double z) { return ImVec2(mid.x - static_cast<float>(z) * k, mid.y + static_cast<float>(x) * k); };
+    for (const auto& pocket : g.pockets()) dl->AddCircleFilled(spot(pocket.mouthCenter.x, pocket.mouthCenter.z), rail * 0.95f, kInk);
+    const float r = std::max(static_cast<float>(spec.ballRadius) * k * 1.6f, 4.0f); // Large, to be told apart
+    const bool snooker = p.table.ruleset == GameRulesetType::Snooker;
+    for (const BallState& b : p.at.table.balls) {
+        if (!b.inTable || b.pocketed) continue;
+        const ImVec2 c = spot(b.pos.x, b.pos.z);
+        const bool cue = b.id == kCueBallId, stripe = !snooker && b.number > 8;
+        const ImU32 col = cue ? kWhite : snooker ? theme::snookerBallColor(b.color) : theme::poolBallColor(b.number);
+        dl->AddCircleFilled(c, r + 1.0f, kInk);
+        dl->AddCircleFilled(c, r, stripe ? kWhite : col);
+        if (stripe) { // Too small for a number
+            dl->PushClipRect(ImVec2(c.x - r, c.y - r * 0.5f), ImVec2(c.x + r, c.y + r * 0.5f), true);
+            dl->AddCircleFilled(c, r, col);
+            dl->PopClipRect();
+        }
+    }
+}
+} // namespace
+
+MenuActions Menus::drawPositions(bool* open, const moments::PositionBook& book, bool canKeep, bool practice, bool matchWaits, const ImGuiRaylibBackend& gui) {
+    MenuActions a{};
+    const float s = gui.scale();
+    const ImVec2 d = ImGui::GetIO().DisplaySize;
+    const float W = std::min(1040.0f * s, d.x * 0.94f);
+    centreNext(ImVec2(W, 0.0f));
+    if (ImGui::Begin("##positions", open, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
+        if (ImGui::IsWindowAppearing()) forgetAsked_ = -1;
+        titleBlock(tr("Saved positions"), kAmber, kInk, 84.0f * s, ImDrawFlags_RoundCornersTop, gui);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(positionsHelp(canKeep, practice, matchWaits).c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Dummy(ImVec2(0.0f, 4.0f * s));
+        const float inner = ImGui::GetContentRegionAvail().x, gap = 14.0f * s;
+        constexpr int kAcross = 3;
+        const float w = (inner - gap * (kAcross - 1)) / kAcross, picture = w * 0.52f, words = 64.0f * s;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, 8.0f * s));
+        for (int i = 0; i < moments::PositionBook::kPlaces; ++i) {
+            if (i % kAcross != 0) ImGui::SameLine();
+            const auto& p = book.at(i);
+            ImGui::PushID(i);
+            ImGui::BeginGroup();
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            ImGui::BeginDisabled(!p && !canKeep);
+            if (ImGui::Button("##place", ImVec2(w, picture + words))) (p ? a.playPosition : a.keepPosition) = i;
+            ImGui::EndDisabled();
+            const float m = 8.0f * s, x = at.x + m * 1.5f, y = at.y + picture + words * 0.5f;
+            if (p) {
+                tablePicture(dl, *p, ImVec2(at.x + m, at.y + m), ImVec2(w - m * 2.0f, picture - m));
+                const std::string game = positionGame(*p), balls = positionBalls(*p);
+                const float room = w - m * 3.0f;
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 23.0f * s, room, game.c_str()), ImVec2(x, y - 13.0f * s), 0.0f, kInk, game.c_str());
+                theme::text(dl, gui.body(), fitSize(gui.body(), 20.0f * s, room, balls.c_str()), ImVec2(x, y + 13.0f * s), 0.0f, kMuted, balls.c_str());
+            } else {
+                const ImVec2 c(at.x + w * 0.5f, at.y + picture * 0.5f + m);
+                const float arm = 22.0f * s;
+                const ImU32 col = canKeep ? kBlue : withAlpha(kMuted, 0.4f);
+                if (canKeep) {
+                    dl->AddRectFilled(ImVec2(c.x - arm, c.y - 3.0f * s), ImVec2(c.x + arm, c.y + 3.0f * s), col, 3.0f * s);
+                    dl->AddRectFilled(ImVec2(c.x - 3.0f * s, c.y - arm), ImVec2(c.x + 3.0f * s, c.y + arm), col, 3.0f * s);
+                }
+                const char* words2 = canKeep ? tr("Save this position") : tr("Empty");
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 23.0f * s, w - m * 3.0f, words2), ImVec2(at.x + w * 0.5f, y), 0.5f, col, words2);
+            }
+            ImGui::BeginDisabled(!p);
+            const bool asked = forgetAsked_ == i && p;
+            const std::string label = std::string(asked ? tr("Press again to delete") : p ? tr("Delete") : " ") + "###delete";
+            if (asked ? theme::button(label.c_str(), ImVec2(w, 0.0f), kRed, rgb(222, 48, 60), kWhite) : ImGui::Button(label.c_str(), ImVec2(w, 0.0f))) {
+                if (asked) a.forgetPosition = i;
+                forgetAsked_ = asked ? -1 : i;
+            }
+            ImGui::EndDisabled();
+            ImGui::EndGroup();
+            ImGui::PopID();
+        }
+        ImGui::PopStyleVar();
+        ImGui::Dummy(ImVec2(0.0f, 4.0f * s));
+        const Pad& pad = gui.pad();
+        const std::string close = pad ? keyLabel(tr("Close"), true, padText(PadSymbol::B, *pad)) + "###close" : std::string(tr("Close"));
+        if (theme::button(close.c_str(), ImVec2(-1.0f, 44.0f * s), kInk, kInkHover, kWhite)) *open = false;
+        ImGui::SetItemDefaultFocus();
+    }
+    ImGui::End();
     return a;
 }
 

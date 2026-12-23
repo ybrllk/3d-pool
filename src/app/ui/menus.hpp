@@ -6,6 +6,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
+#include "app/ui/positions_model.hpp"
 #include "app/ui/online_model.hpp"
 #include "app/ui/lag_model.hpp"
 #include "app/ui/training_model.hpp"
@@ -58,6 +59,8 @@ struct MenuActions {
     bool restartFrame = false;
     bool concede = false;
     bool moveBalls = false;    // Practice
+    bool positions = false;    // The saved ones
+    std::optional<int> keepPosition, playPosition, forgetPosition; // Which place
     bool mainMenu = false;
     bool quit = false;
     bool settingsChanged = false;
@@ -116,7 +119,9 @@ public:
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
     MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                          std::optional<bool> moveBalls, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
+                          std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
+    // The places, `canKeep` when the balls on the table can go into an empty one.
+    MenuActions drawPositions(bool* open, const moments::PositionBook& book, bool canKeep, bool practice, bool matchWaits, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 
@@ -141,6 +146,7 @@ private:
     std::string onlineNews_, nameBefore_;
 
     bool covered_ = false;
+    int forgetAsked_ = -1;        // The place whose Delete was pressed once
     int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller
     std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet
     int focus_ = kFocusNone;      // Home screen, for keys and controllers (home_model.hpp)

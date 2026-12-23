@@ -45,7 +45,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   small server that room codes need across the internet ([docs/RELAY.md](docs/RELAY.md)). The friend's cue is seen live, a
   lost connection waits two minutes, and both PCs work out every shot alike.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (set up any position, undo, retry,
-  Ctrl+drag any ball).
+  Ctrl+drag any ball, and six saved positions, also from the middle of a match).
 - **Table and room:**
   - Gold-leg cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
     with 18 sights, cream leather pocket hoods, braided nets.
@@ -87,7 +87,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
 
-**Controller:** everything can be played without a mouse, except moving a ball in practice. Right stick aims, left stick
+**Controller:** everything can be played without a mouse. Right stick aims, left stick
 moves the camera, the left trigger pulls the cue back and the right trigger shoots. The hints and menus show the buttons
 of the controller in use; the full layout is in the player's guide and under Controls → Controller.
 Your own shots are felt as a light tap, and a power break as a strong one (Windows; there is an off switch).

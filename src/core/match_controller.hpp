@@ -125,6 +125,9 @@ public:
 
     // --- Free Practice ---
     bool moveBallInPractice(int ballId, const Vec2& pos);
+    // The balls as they lay in `from`, a match or practice of the same game, for its player at the table
+    // to play on alone. Not between racks, nor from the middle of a shot.
+    bool setUpPractice(const MatchSnapshot& from);
     bool undoPracticeShot();
     bool retryPracticeShot();
     bool canUndo() const { return isPractice() && !undoStack_.empty(); }

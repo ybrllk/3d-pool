@@ -25,6 +25,7 @@
 #include "app/career/progress.hpp"
 #include "app/moments/match_stats.hpp"
 #include "app/moments/records.hpp"
+#include "app/moments/positions.hpp"
 #include "app/moments/saved_match.hpp"
 #include "app/moments/winning_shot.hpp"
 #include "app/training/flow.hpp"
@@ -163,6 +164,11 @@ private:
     void updatePocketCall();
     void updateCamera(double dt);
     void updateVibration(double dt);
+    bool canOpenPositions() const;
+    bool matchWaits() const; // Leaving the table keeps this match
+    void keepPosition(int place);
+    void playPosition(int place);
+    void closeSheet(); // The controls or the saved positions
     void processAudio();
     void postShotFeedback();
     ui::HudModel buildHud() const;
@@ -213,6 +219,8 @@ private:
     moments::Records records_{};
     std::filesystem::path recordsPath_; // Empty: nothing is kept
     std::string recordNews_;
+    moments::PositionBook positions_;
+    bool showPositions_ = false;
     bool keepMatches_ = true;          // Off in automated runs unless they ask for it
     std::optional<moments::SavedMatch> saved_; // The unfinished one
     moments::MatchKeeper keeper_;
