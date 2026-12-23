@@ -45,6 +45,30 @@ bool GamepadInput::touched(int pad, const PadRaw& now) const {
            deadZone(now.rightX, now.rightY).length() > 0.3;
 }
 
+PadId padIdOf(std::string_view guid) {
+    if (guid.starts_with("78696e707574")) return {PadLink::Xbox, 0}; // "xinput"
+    if (guid.size() < 20 || !guid.starts_with("03")) return {};
+    const auto number = [&](std::size_t at) { // Two bytes, the low one first
+        unsigned v = 0;
+        for (const std::size_t i : {at + 2, at + 3, at, at + 1}) {
+            const char h = guid[i];
+            const int digit = h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : -1;
+            if (digit < 0) return uint16_t{0};
+            v = v * 16 + static_cast<unsigned>(digit);
+        }
+        return static_cast<uint16_t>(v);
+    };
+    if (number(8) != kSonyVendor) return {};
+    const uint16_t product = number(16);
+    switch (product) {
+        case 0x05C4:
+        case 0x09CC: return {PadLink::DualShock4, product};
+        case 0x0CE6:
+        case 0x0DF2: return {PadLink::DualSense, product};
+        default: return {};
+    }
+}
+
 const PadFrame& GamepadInput::update(const PadRaws& read, double dt) {
     PadFrame f{};
     PadRaws raws = read;
@@ -74,6 +98,7 @@ const PadFrame& GamepadInput::update(const PadRaws& read, double dt) {
         f.connected = true;
         f.active = touched(current_, r);
         f.style = r.style;
+        f.raw = r;
         f.left = deadZone(r.leftX, r.leftY);
         f.right = deadZone(r.rightX, r.rightY);
         f.pull = pull_[c].update(r.l2, dt);

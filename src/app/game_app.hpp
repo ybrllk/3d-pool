@@ -8,6 +8,7 @@
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
 #include "app/input/gamepad.hpp"
+#include "app/input/pad_motor.hpp"
 #include "app/input/ball_hand.hpp"
 #include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
@@ -160,6 +161,7 @@ private:
     void callPushOut();
     void updatePocketCall();
     void updateCamera(double dt);
+    void updateVibration(double dt);
     void processAudio();
     void postShotFeedback();
     ui::HudModel buildHud() const;
@@ -306,6 +308,11 @@ private:
     input::CursorPolicy cursor_;
     input::GamepadInput pad_;
     input::DeviceTracker device_;
+    input::Vibration vibration_;
+    input::PadMotor motor_;
+    input::Motors motorsNow_{};             // What the controller was last told
+    bool ownShot_ = false;             // The shot being played is the player's, not the computer's or a friend's
+    bool motorsPaused_ = false;
     input::PadMenuGate padMenu_;
     std::optional<input::PadRaws> scriptedPad_; // E2E: stands in for the hardware
     bool pointerHidden_ = false;

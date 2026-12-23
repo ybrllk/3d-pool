@@ -124,6 +124,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "stroke_sensitivity=" << fmtFloat(s.strokeSensitivity, b) << "\n";
     o << "aim_sensitivity=" << fmtFloat(s.aimSensitivity, b) << "\n";
     o << "pad_aim_speed=" << fmtFloat(s.padAimSpeed, b) << "\n";
+    o << "vibration=" << (s.vibration ? 1 : 0) << "\n";
     o << "micro_aim_step_deg=" << fmtFloat(s.microAimStepDeg, b) << "\n";
     o << "precision_factor=" << fmtFloat(s.precisionFactor, b) << "\n";
     o << "miscues=" << (s.miscues ? 1 : 0) << "\n";
@@ -187,6 +188,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "controls.stroke_sensitivity") ok = parseFloat(val, s.strokeSensitivity);
         else if (key == "controls.aim_sensitivity") ok = parseFloat(val, s.aimSensitivity);
         else if (key == "controls.pad_aim_speed") ok = parseFloat(val, s.padAimSpeed);
+        else if (key == "controls.vibration") ok = parseBool(val, s.vibration);
         else if (key == "controls.micro_aim_step_deg") ok = parseFloat(val, s.microAimStepDeg);
         else if (key == "controls.precision_factor") ok = parseFloat(val, s.precisionFactor);
         else if (key == "controls.miscues") ok = parseBool(val, s.miscues);

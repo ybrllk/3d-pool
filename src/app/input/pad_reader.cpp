@@ -22,6 +22,10 @@ PadRaws readPads(bool* unknown) {
         r.connected = true;
         const char* name = glfwGetGamepadName(id);
         r.style = padStyleOf(name ? name : "");
+        const char* guid = glfwGetJoystickGUID(id);
+        const PadId known = padIdOf(guid ? guid : "");
+        r.link = known.link;
+        r.product = known.product;
         r.leftX = st.axes[GLFW_GAMEPAD_AXIS_LEFT_X];
         r.leftY = st.axes[GLFW_GAMEPAD_AXIS_LEFT_Y];
         r.rightX = st.axes[GLFW_GAMEPAD_AXIS_RIGHT_X];

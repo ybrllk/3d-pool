@@ -17,9 +17,20 @@ inline constexpr std::size_t kPadButtons = static_cast<std::size_t>(PadButton::C
 enum class PadStyle : uint8_t { Xbox, PlayStation, Nintendo };
 PadStyle padStyleOf(std::string_view name);
 
+// How a pad can be made to vibrate, from the id the system gives it.
+enum class PadLink : uint8_t { None, Xbox, DualShock4, DualSense };
+inline constexpr uint16_t kSonyVendor = 0x054C;
+struct PadId {
+    PadLink link = PadLink::None;
+    uint16_t product = 0;
+};
+PadId padIdOf(std::string_view guid);
+
 struct PadRaw {
     bool connected = false;
     PadStyle style = PadStyle::Xbox;
+    PadLink link = PadLink::None;
+    uint16_t product = 0;
     float leftX = 0.0f, leftY = 0.0f;   // -1..1, + is right / down, as the hardware reports it
     float rightX = 0.0f, rightY = 0.0f;
     float l2 = 0.0f, r2 = 0.0f;         // 0..1
@@ -64,6 +75,7 @@ struct PadFrame {
     double push = 0.0;          // R2, 0..1
     bool pushIsSwitch = true;   // R2 has no speed to measure
     std::array<bool, kPadButtons> down{}, pressed{};
+    PadRaw raw{};               // As it was read
     // Menus: the D-pad or the left stick as four keys
     bool menuUp = false, menuDown = false, menuLeft = false, menuRight = false;
 

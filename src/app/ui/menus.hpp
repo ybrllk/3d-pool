@@ -61,6 +61,7 @@ struct MenuActions {
     bool mainMenu = false;
     bool quit = false;
     bool settingsChanged = false;
+    bool vibrationChanged = false;
     std::optional<text::Language> language; // Picked
     bool qualityChanged = false;
     bool lookChanged = false; // Cloth or cue

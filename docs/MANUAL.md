@@ -99,6 +99,9 @@ confirm on it, press left or right, then go back.
 - **Two players** can share one controller, or use one each.
 - **If it comes unplugged**, the match pauses. Plug it back in, or carry on with the mouse.
 - **Controller aim speed** is in the pause menu.
+- **Vibration**: a light tap when your cue hits the ball, and a strong one on a power break. Only your own shots are felt,
+  not your opponent's. Turn it off with **Controller vibration** in the pause menu. It works on Windows with Xbox-type
+  controllers, with PlayStation 4 and 5 controllers on a cable, and with others when Steam runs them for you.
 - **If your controller has its letters the other way round**, go by position: the bottom button confirms and the right one
   cancels. The screen shows the right letters.
 - **If your triggers only click**, the power grows for as long as you hold the left one.

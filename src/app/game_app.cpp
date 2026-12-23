@@ -274,6 +274,7 @@ bool GameApp::initWindowAndRenderer() {
 
 void GameApp::shutdown() {
     leaveOnline();
+    motor_.stop();
     if (!IsWindowReady()) return;
     scene_.shutdown();
     gpuTimer_.shutdown();
@@ -853,6 +854,7 @@ void GameApp::frame(double dt, bool deterministic) {
     }
     if (!matchFile_.settled(false) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
+    updateVibration(dt);
     updateCamera(dt);
     toasts_.update(dt);
     trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
@@ -923,6 +925,8 @@ void GameApp::readPad(double dt, bool deterministic) {
                 input::PadRaw rest{};
                 rest.connected = r.connected;
                 rest.style = r.style;
+                rest.link = r.link;
+                rest.product = r.product;
                 r = rest;
             }
     }
@@ -1371,6 +1375,17 @@ void GameApp::updateCamera(double dt) {
     cam_.update(cameraContext(), in, dt);
 }
 
+void GameApp::updateVibration(double dt) {
+    const bool away = paused_ || screen_ != Screen::Playing;
+    if (away && !motorsPaused_) vibration_.stop(); // A sample from the settings comes after this
+    motorsPaused_ = away;
+    const input::PadFrame& pad = pad_.frame();
+    const bool wanted = settings_.vibration && device_.pad() && pad.connected && (scriptedPad_ || IsWindowFocused());
+    motorsNow_ = wanted ? vibration_.now() : input::Motors{};
+    vibration_.update(dt);
+    if (!scriptedPad_) motor_.set(settings_.vibration && pad.connected ? pad.raw : input::PadRaw{}, motorsNow_);
+}
+
 void GameApp::processAudio() {
     const bool simulating = mc_.phase() == TurnPhase::Simulating;
     audio::RollingGain rolling{};
@@ -1398,9 +1413,15 @@ void GameApp::processAudio() {
                 audio::addRolling(rolling, {std::hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) / kStep * speed, panFor(b.pos)});
         }
     } else {
-        if (simulating && !wasSimulating_) eventsSeen_ = 0; // A new shot
+        if (simulating && !wasSimulating_) { // A new shot
+            eventsSeen_ = 0;
+            ownShot_ = !theirTurn();
+            vibration_.shotBegins();
+        }
         const auto& ev = mc_.lastTelemetry().events;
         if (ev.size() < eventsSeen_) eventsSeen_ = 0;
+        if (ownShot_)
+            for (std::size_t i = eventsSeen_; i < ev.size(); ++i) vibration_.feel(ev[i]);
         playFrom(ev, eventsSeen_, 1e9, 1.0);
         soundTime_ = mc_.table().simTime;
         if (simulating && !paused_)
@@ -1831,6 +1852,7 @@ void GameApp::drawUi() {
                 settingsDirty_ = true;
                 audio_.setVolume(settings_.masterVolume);
             }
+            if (a.vibrationChanged && settings_.vibration) vibration_.add(input::contactPulse(1.6)); // What it is like
             if (a.lookChanged) applyLooks();
             if (a.qualityChanged) applyQuality();
             if (a.displayToggle) hudFullscreenRequest_ = true;
@@ -2956,6 +2978,7 @@ private:
         pad(app_.paused_, "Menu pauses");
         std::vector<ImGuiID> seen;
         const float speed = app_.settings_.padAimSpeed;
+        bool shaken = false;
         for (int i = 0; i < 40; ++i) {
             press(PadButton::Down);
             const ImGuiContext& g = *ImGui::GetCurrentContext();
@@ -2966,10 +2989,18 @@ private:
                 press(PadButton::B);
                 pad(app_.settings_.padAimSpeed > speed && app_.paused_, "a slider moves, and B only lets go of it");
             }
+            if (g.NavWindow != nullptr && id == g.NavWindow->GetID(tr("Controller vibration")) && !shaken) {
+                shaken = true;
+                press(PadButton::A);
+                pad(!app_.settings_.vibration && !app_.motorsNow_.on(), "vibration can be switched off");
+                press(PadButton::A);
+                pad(app_.settings_.vibration && app_.motorsNow_.on(), "switching it on gives a sample");
+            }
             if (id != 0 && std::find(seen.begin(), seen.end(), id) == seen.end()) seen.push_back(id);
         }
         pad(app_.settings_.padAimSpeed != speed, "the settings sliders can be reached");
         app_.settings_.padAimSpeed = speed;
+        pad(shaken, "the vibration switch can be reached");
         pad(seen.size() >= 20, "every row of the pause menu can be reached");
         press(PadButton::B);
         pad(!app_.paused_, "B resumes");
@@ -2983,6 +3014,7 @@ private:
         raw.r2 = 1.0f;
         feed(1);
         pad(app_.mc_.phase() == TurnPhase::Simulating, "R2 plays the shot");
+        pad(app_.motorsNow_.on(), "the controller feels the hit");
         raw.set(PadButton::A, true); // Held while the balls run, so it must not answer anything
         for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
         feed(4);

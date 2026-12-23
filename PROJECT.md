@@ -86,6 +86,8 @@ src/app/
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
   ui/imgui_raylib.hpp/.cpp           # [M5] ImGui v1.91.6 backend (fixed lifecycle order, focus, DPI, dual fonts, broadcast theme)
   ui/theme.hpp/.cpp                  # Colours, shared shapes and ImGui style ("Ball colours", chosen by the user 2026-12-22)
+  input/vibration.hpp/.cpp           # What the player's own shot feels like on a controller, and the message to the pad
+  input/pad_motor.hpp/.cpp           # Sends it, on Windows, from a thread of its own (app only)
   ui/pad_symbols.hpp/.cpp            # Controller buttons as characters, for three kinds of pad
   text/strings.hpp/.cpp              # Every label in English and Chinese; a missing one does not compile
   text/language.hpp/.cpp             # The language in use, the player's choice and the system's
@@ -109,6 +111,7 @@ tests/
   test_break_physics.cpp             # Racks and clusters: symmetric, conserving, spread like elastic contact
   test_online.cpp, test_rooms.cpp    # A match between two copies over a bad line; rooms, codes and the relay
   test_online_ui.cpp                 # The online screens without a window
+  test_vibration.cpp                 # Vibration: strengths, fading, which pad, the message, the switch
   test_gamepad.cpp                   # Controllers: sticks, triggers, strokes, layout, menus, symbols
   test_text.cpp                      # English and Chinese wording: complete, drawable, right in every message
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests

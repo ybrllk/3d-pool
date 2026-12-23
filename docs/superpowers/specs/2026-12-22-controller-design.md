@@ -39,7 +39,20 @@ used so far; the feel still needs a person with a real one.
 
 ## Left out
 
-Vibration (raylib has none on PC) and changing buttons in the game (Steam does it).
+Changing buttons in the game (Steam does it).
+
+## Vibration (added 2026-12-23, "Build vibration")
+
+- A light tap when the cue hits the ball; a stronger, longer one when the cue ball meets the first ball as hard as in a
+  break (`kHardHit`, 1.1 N·s; a firm pot is about 0.6, a full break 2 or more). No rule about modes: a soft snooker
+  break stays a light tap. Only the player's own shots; never replays, menus, or while the window is in the background.
+- An off switch in the pause menu, on by default; switching it on gives a sample.
+- `vibration.*` is pure and tested. `pad_motor.*` sends it, on Windows only and on its own thread: Xbox-type pads through
+  XInput, looked up while running, and PlayStation 4 and 5 pads on a cable with a message that sets only the motors.
+- Not over Bluetooth for PlayStation pads: the first such message changes how the pad reports its buttons until it is
+  switched off, and the game could no longer read it. Steam handles that case.
+- Two PlayStation pads of the same model on cables: neither vibrates, since they cannot be told apart.
+- Never tried on a real controller; the strengths are a first guess.
 
 ## Approaches
 

@@ -67,6 +67,7 @@ add_library(pool_app_logic STATIC
     src/app/input/cursor_policy.cpp
     src/app/input/esc_router.cpp
     src/app/input/gamepad.cpp
+    src/app/input/vibration.cpp
     src/app/input/pad_play.cpp
     src/app/input/placement_drag.cpp
     src/app/input/ball_hand.cpp
@@ -195,6 +196,7 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/trail_renderer.cpp
         src/app/window_manager.cpp
         src/app/input/pad_reader.cpp
+        src/app/input/pad_motor.cpp
         src/app/audio/audio_engine.cpp
     )
     target_link_libraries(3d-pool PRIVATE pool_app_logic pool_net pool_core raylib imgui_lib)
@@ -212,9 +214,10 @@ if(SNOOKER_BUILD_APP)
         if(MINGW)
             # Standalone single-file Windows .exe with zero external runtime DLLs
             target_link_options(3d-pool PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
-            target_link_libraries(3d-pool PRIVATE opengl32 gdi32 winmm)
+            target_link_libraries(3d-pool PRIVATE opengl32 gdi32 winmm hid setupapi)
         elseif(MSVC)
             target_link_options(3d-pool PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+            target_link_libraries(3d-pool PRIVATE hid setupapi)
         endif()
     endif()
 endif()
@@ -245,6 +248,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_camera_audio.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
+        tests/test_vibration.cpp
         tests/test_ball_hand.cpp
         tests/test_break_physics.cpp
         tests/test_miscue.cpp

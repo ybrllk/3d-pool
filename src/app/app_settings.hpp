@@ -69,6 +69,7 @@ struct AppSettings {
     float strokeSensitivity = 1.0f;  // 0.4 .. 2.5 (raise for short touchpads)
     float aimSensitivity = 1.0f;     // 0.3 .. 2.0
     float padAimSpeed = 1.0f;        // 0.3 .. 2.0, controller stick
+    bool vibration = true;           // The controller is felt on the player's own shots
     float microAimStepDeg = 0.05f;   // Scroll / arrow micro-aim step
     float precisionFactor = 0.15f;   // Shift-held aim multiplier
     bool miscues = true;             // The tip can slip; off keeps it inside the safe circle

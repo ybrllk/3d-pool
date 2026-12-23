@@ -89,6 +89,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 **Controller:** everything can be played without a mouse, except moving a ball in practice. Right stick aims, left stick
 moves the camera, the left trigger pulls the cue back and the right trigger shoots. The hints and menus show the buttons
 of the controller in use; the full layout is in the player's guide and under Controls → Controller.
+Your own shots are felt as a light tap, and a power break as a strong one (Windows; there is an off switch).
 
 The aim line plays the stroke you have set up to the first contact: the ghost ball, the object
 ball's line and the cue ball's line include throw, squirt and swerve for the current spin at

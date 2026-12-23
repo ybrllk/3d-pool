@@ -256,6 +256,7 @@ inline constexpr Entry kStrings[] = {
     {"Aim sensitivity", "瞄准灵敏度"},
     {"Micro-aim step", "微调幅度"},
     {"Controller aim speed", "手柄瞄准速度"},
+    {"Controller vibration", "手柄振动"},
     {"Miscues: the tip can slip", "滑杆：皮头可能打滑"},
     {"Camera", "镜头"},
     {"Smoothing", "平滑度"},

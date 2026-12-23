@@ -456,6 +456,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::SliderFloat(tr("Aim sensitivity"), &st.aimSensitivity, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
     ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Controller aim speed"), &st.padAimSpeed, 0.3f, 2.0f, "%.2f")) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("Controller vibration"), &st.vibration)) a.settingsChanged = a.vibrationChanged = true;
     ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Micro-aim step"), &st.microAimStepDeg, 0.01f, 0.30f, "%.2f°")) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Miscues: the tip can slip"), &st.miscues)) a.settingsChanged = true;
