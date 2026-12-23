@@ -1367,7 +1367,17 @@ TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") 
                 CHECK(l.tiles[i].bottom() <= sz.h);
                 CHECK(l.tiles[i].right() < (i + 1 < l.tiles.size() ? l.tiles[i + 1].x : l.play.x));
             }
-            CHECK(l.tiles.back().right() < l.career.x);
+            CHECK(l.tiles.back().right() < l.training.x);
+            CHECK(l.training.w >= 150.0f * s);
+            CHECK(l.training.right() < l.career.x);
+            if (chosen == 0) { // "New here?" stands in the first column, clear of its title
+                CHECK(l.offer.x >= l.columns[0].x + 300.0f * s);
+                CHECK(l.offer.right() < l.columns[0].right());
+                CHECK(l.offer.bottom() < l.bar.y);
+                CHECK(l.offerStart.right() < l.offerSkip.x);
+                CHECK(l.offerSkip.right() < l.offer.right());
+                CHECK(l.offerSkip.bottom() < l.offer.bottom());
+            }
             CHECK(l.career.right() < l.play.x);
             CHECK(l.career.w >= 150.0f * s);
             CHECK(l.play.right() < sz.w);
@@ -1469,7 +1479,7 @@ TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a sc
     c.play = PlayMode::FreePractice;
     CHECK_FALSE(ui::homeOption(c, 1).enabled);
 
-    // Five tiles still fit beside Career and Play
+    // Five tiles still fit beside Training, Career and Play
     for (const auto& [w, h] : {std::pair{1024.0f, 768.0f}, {1280.0f, 720.0f}, {1600.0f, 900.0f}, {1920.0f, 1080.0f}, {3840.0f, 2160.0f}}) {
         CAPTURE(w, h);
         const float s = ui::uiScale(w, h);
@@ -1477,7 +1487,7 @@ TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a sc
         REQUIRE(l.tiles.size() == 5);
         for (std::size_t i = 0; i < 5; ++i) {
             CHECK(l.tiles[i].w >= 120.0f * s);
-            CHECK(l.tiles[i].right() < (i < 4 ? l.tiles[i + 1].x : l.career.x));
+            CHECK(l.tiles[i].right() < (i < 4 ? l.tiles[i + 1].x : l.training.x));
         }
     }
 }

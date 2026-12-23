@@ -61,15 +61,22 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
     }
     l.ball = std::min(470.0f * s, l.bar.y * 0.67f);
 
-    const float pad = 44.0f * s, gap = 16.0f * s;
-    const float playW = std::min(260.0f * s, width * 0.19f), careerW = std::min(250.0f * s, width * 0.18f);
+    const float pad = 44.0f * s, gap = 12.0f * s;
+    const float playW = 210.0f * s, careerW = 190.0f * s, trainingW = 220.0f * s;
     const float playH = std::min(124.0f * s, barH * 0.7f);
     l.play = {width - pad - playW, l.bar.y + (barH - playH) * 0.5f, playW, playH};
     l.career = {l.play.x - gap - careerW, l.play.y, careerW, playH};
+    l.training = {l.career.x - gap - trainingW, l.play.y, trainingW, playH};
     const float tileH = std::min(112.0f * s, barH * 0.62f);
-    const float tileW = (l.career.x - pad - gap * static_cast<float>(tiles)) / static_cast<float>(tiles);
+    const float tileW = (l.training.x - pad - gap * static_cast<float>(tiles)) / static_cast<float>(tiles);
     for (int i = 0; i < tiles; ++i)
         l.tiles.push_back({pad + (tileW + gap) * static_cast<float>(i), l.bar.y + (barH - tileH) * 0.5f, tileW, tileH});
+
+    const float offerW = 350.0f * s, offerH = 218.0f * s, in = 26.0f * s;
+    l.offer = {l.columns[0].right() - 28.0f * s - offerW, l.bar.y - 20.0f * s - offerH, offerW, offerH};
+    const float buttonH = 52.0f * s, y = l.offer.bottom() - 22.0f * s - buttonH;
+    l.offerStart = {l.offer.x + in, y, 118.0f * s, buttonH};
+    l.offerSkip = {l.offerStart.right() + gap, y, 104.0f * s, buttonH};
     return l;
 }
 
@@ -108,7 +115,8 @@ HomeOption homeOption(const StartChoice& c, int tile) {
             // Corner opening for pool balls; snooker's pockets scale down with its smaller balls
             const std::array<const char*, 3> mm{"85", "100", "114"};
             const int i = static_cast<int>(c.pockets);
-            const std::string label = c.mode == GameRulesetType::Snooker ? tr("Pockets") : trf("Pockets, {0} mm", {mm[static_cast<std::size_t>(i)]});
+            const bool narrow = c.mode == GameRulesetType::NineBall; // Its fifth tile leaves no room for the size
+            const std::string label = narrow || c.mode == GameRulesetType::Snooker ? tr("Pockets") : trf("Pockets, {0} mm", {mm[static_cast<std::size_t>(i)]});
             return {label, text::pocketsName(c.pockets), i, static_cast<int>(mm.size()), true};
         }
         case 3: {
@@ -153,14 +161,19 @@ void stepHomeMode(StartChoice& c, int dir) {
     c.mode = kHomeModes[static_cast<std::size_t>(wrap(i + dir, 3))];
 }
 
-int stepHomeFocus(int focus, int down, int tiles) {
+int stepHomeFocus(int focus, int down, int tiles, bool offer) {
     if (down == 0) return focus;
-    if (focus == kFocusNone) return kFocusGames; // The first press only shows where it is
-    if (focus < kFocusNone) return down > 0 ? kFocusGames : focus;
-    if (focus == kFocusGames && down < 0) return kFocusControls;
-    return std::clamp(focus + down, 0, tiles + 2);
+    const int top = offer ? kFocusOfferStart : kFocusGames;
+    if (focus == kFocusNone) return top; // The first press only shows where it is
+    if (focus <= kFocusOfferSkip) return down > 0 ? kFocusGames : kFocusControls;
+    if (focus < kFocusNone) return down > 0 ? top : focus;
+    if (focus == kFocusGames && down < 0) return offer ? kFocusOfferStart : kFocusControls;
+    return std::clamp(focus + down, 0, tiles + 3);
 }
 
-int stepHomeChip(int focus, int right) { return std::clamp(focus + right, kFocusLanguage, kFocusQuit); }
+int stepHomeChip(int focus, int right) {
+    if (focus <= kFocusOfferSkip) return std::clamp(focus + right, kFocusOfferStart, kFocusOfferSkip);
+    return std::clamp(focus + right, kFocusLanguage, kFocusQuit);
+}
 
 } // namespace snooker::ui

@@ -5,11 +5,13 @@
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/toast_queue.hpp"
+#include "app/ui/training_model.hpp"
 #include "core/messages.hpp"
 #include "core/ruleset_types.hpp"
 #include "core/types.hpp"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -99,6 +101,8 @@ struct HudModel {
     bool showFps = false;
     int fps = 0;
     PerfReadout perf{};
+
+    std::optional<TrainingCard> training; // An exercise: its card stands where the score bar would
 };
 
 struct HudActions {
@@ -111,6 +115,7 @@ struct HudActions {
     bool retry = false;
     bool pushOut = false;
     bool extension = false;
+    bool skipLesson = false;
     bool spinEdited = false;
     double spinX = 0.0, spinY = 0.0;
 };
@@ -126,6 +131,10 @@ private:
     // Returns where the space below it starts.
     // hideFacts leaves the line under the bar to a prompt. Returns where that prompt starts.
     float scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, bool hideFacts);
+    // Top left: the exercise, how it is going and what to do. Returns where it ends.
+    float trainingCard(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
+    // Points at the place on the dial where the lesson wants the tip.
+    void tipPointer(const HudModel& m, const ImGuiRaylibBackend& gui, ImVec2 dial, float ballRadius, float s);
     // Bottom right: the cue ball (spin) inside a ring that fills with power.
     void cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s);
     void toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, float top, float s);

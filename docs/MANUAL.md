@@ -8,7 +8,7 @@
 4. [Aiming, spin and jump shots](#4-aiming-spin-and-jump-shots)
 5. [The games and their rules](#5-the-games-and-their-rules)
 6. [Career](#6-career)
-7. [Practice](#7-practice)
+7. [Training and practice](#7-training-and-practice)
 8. [Settings](#8-settings)
 9. [If something goes wrong](#9-if-something-goes-wrong)
 
@@ -24,6 +24,8 @@
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
    - 9-Ball adds **Rules** (American or Chinese). Snooker offers a 9-foot or 12-foot **Table**.
 3. Press **Play**.
+
+New to the game? Press **Start** on the "New here?" card, or **Training** at any time, for seven short lessons.
 
 The button at the top right switches between English and 中文. **Controls** shows every key and button at any time.
 
@@ -48,6 +50,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Push-out (American 9-Ball) | `P` |
 | 30 more seconds on the shot clock | `E` |
 | Replay the last shot | `R` |
+| Skip a lesson (Training) | `N` |
 | Aim help: Full, Short or Pro | `Tab` |
 | Fullscreen | `F` |
 | Sound on or off | `M` |
@@ -81,7 +84,7 @@ The table names the buttons for the two most common layouts.
 | D-pad up and down | Raise or lower the cue |
 | `□` / `X` | Change the called pocket, or call a push-out. In practice: undo |
 | `△` / `Y` | Change the camera |
-| The small button left of centre | 30 more seconds when offered. In practice: retry. Otherwise: replay |
+| The small button left of centre | 30 more seconds when offered. In practice: retry. In a lesson: skip it. Otherwise: replay |
 | The small button right of centre | Pause and settings |
 
 **In menus**, move with the D-pad or left stick, confirm with `✕` / `A` and go back with `○` / `B`. To change a slider,
@@ -187,9 +190,30 @@ Twenty rivals in four stages, each with a style of their own. Beat one to open t
 one for winning, one for winning with no fouls, and one for four balls in a row. Beat the fifth rival of a stage for a
 new cloth and a new cue, which you can choose in the pause menu. You can replay anyone you have beaten.
 
-## 7. Practice
+## 7. Training and practice
 
-Choose **Practice** as the opponent. There is no score to lose, and you can:
+![The Training screen](manual/training-en.jpg)
+
+**Training** on the home screen has two parts.
+
+**Seven lessons** teach one shot each: aim and power, stopping the white, bringing it back, following through, side spin, the
+safe circle on the dial, and jump shots. The card tells you what to do. In the lessons about spin, a ring on the dial shows
+where to put the tip. If a shot goes wrong, the balls are put back and you try again, as often as you like.
+
+**Twelve drills** give up to three stars each, and your best score is kept.
+
+| Drills | What you do |
+|---|---|
+| Straight, Angles, Long pots | Pot the ball, five times from five slightly different places |
+| Stay put, Into the circle, Off a cushion | Pot the ball and stop the white in the circle, five times |
+| The break | Break and pot a ball, with the white still on the table, five times |
+| Run three, Run five, Run seven | Clear all the balls without a miss, in any order |
+| Line-up | Snooker: pot a red, then a colour, then a red again, until you miss |
+| The colours | Snooker: pot the six colours in order |
+
+The rules of the match do not apply in between: a foul counts as a miss, and there is no undo.
+
+**Practice** is free play: choose **Practice** as the opponent. There is no score to lose, and you can:
 
 - take a shot back with **Undo**, or try it again with **Retry**
 - move any ball by holding `Ctrl` and dragging it with the mouse
@@ -204,7 +228,7 @@ Press `Esc`, or the pause button on a controller.
 - **Camera**: smoothing, field of view, the pull-back after a shot, and ball trails.
 - **Language**, **cloth and cue**, and **sound**.
 
-Everything is saved by itself. On Windows, your settings and career are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career and training are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
 ## 9. If something goes wrong

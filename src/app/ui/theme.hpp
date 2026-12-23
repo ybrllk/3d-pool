@@ -32,6 +32,9 @@ ImVec4 vec(ImU32 c);
 // Text by its middle: alignX 0 = starts at x, 0.5 = centred on x, 1 = ends at x.
 void text(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float alignX, ImU32 col, const char* str);
 float textWidth(ImFont* font, float size, const char* str);
+// Wrapped at maxW, from its top left corner. Returns the height it takes.
+float paragraph(ImDrawList* dl, ImFont* font, float size, ImVec2 topLeft, float maxW, ImU32 col, const char* str);
+float paragraphHeight(ImFont* font, float size, float maxW, const char* str);
 // The largest size up to `size` at which the text fits in maxW.
 float fitSize(ImFont* font, float size, float maxW, const char* str);
 

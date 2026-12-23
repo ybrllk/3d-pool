@@ -77,6 +77,15 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         if (unreadable) toast(tr("Your career file could not be read. It was kept, and a new career started."), ui::ToastKind::Warning, 8.0);
     }
     careerChoice_ = ui::careerStart(progress_);
+    if (!opts_.trainingPath.empty()) trainingPath_ = opts_.trainingPath;
+    else if (!automated) trainingPath_ = training::progressFile(userDataDir());
+    if (!trainingPath_.empty()) {
+        bool unreadable = false;
+        trained_ = training::loadProgress(trainingPath_, &unreadable);
+        if (unreadable) toast(tr("Your training file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
+    }
+    trainingChoice_ = ui::trainingOpensAt(trained_);
+    if (automated) settings_.trainingOffered = opts_.overlay != "new_here"; // Not in the way of other pictures
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
         settings_.quality = q == "low" ? GraphicsQuality::Low
@@ -101,7 +110,10 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
                             : opts_.pockets == "club" ? PocketSize::Club
                                                       : PocketSize::Standard;
     choice_.pockets = settings_.pockets;
-    screen_ = opts_.noMenu || opts_.e2eSuite ? Screen::Playing : (opts_.overlay == "career" ? Screen::Career : Screen::Start);
+    screen_ = opts_.noMenu || opts_.e2eSuite || opts_.exercise >= 0 ? Screen::Playing
+              : opts_.overlay == "career"                            ? Screen::Career
+              : opts_.overlay == "training"                          ? Screen::Training
+                                                                     : Screen::Start;
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
     showControls_ = opts_.overlay == "controls";
     perfOverlay_ = opts_.overlay == "perf";
@@ -139,7 +151,8 @@ bool GameApp::initWindowAndRenderer() {
     cam_.setDampingRate(settings_.cameraDamping);
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
-    startMatch(choice_);
+    if (opts_.exercise >= 0) startExercise(opts_.exercise);
+    else startMatch(choice_);
     if (!sceneReady_) {
         showFatalError(std::string(tr("The graphics driver rejected the game's shaders.")) + "\n\n" +
                        tr("Updating the graphics driver often fixes this."));
@@ -155,7 +168,7 @@ bool GameApp::initWindowAndRenderer() {
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
     if (!opts_.screenshot.empty() && opts_.overlay != "placing") autoPlaceCueBall();
-    aimAtRack();
+    if (!exercise_) aimAtRack();
     cam_.snap(cameraContext());
     lastViewportW_ = GetRenderWidth();
     lastViewportH_ = GetRenderHeight();
@@ -241,7 +254,70 @@ void GameApp::openCareer() {
     cam_.setMode(input::CameraMode::FreeOrbit);
 }
 
+void GameApp::openTraining() {
+    screen_ = Screen::Training;
+    cam_.setMode(input::CameraMode::FreeOrbit);
+    if (!settings_.trainingOffered) {
+        settings_.trainingOffered = true;
+        settingsDirty_ = true;
+        saveSettingsIfDirty();
+    }
+}
+
+void GameApp::startExercise(int id) {
+    exercise_.emplace(id);
+    trainingChoice_ = id;
+    trainingResult_.reset();
+    setUpTry();
+}
+
+void GameApp::setUpTry() {
+    careerRival_ = -1;
+    beginMatch(exercise_->match());
+    exercise_->begun(mc_);
+    const auto& cue = mc_.table().cueBall().pos;
+    stroke_.setAimTowards({cue.x, cue.z}, exercise_->layout().aimAt);
+    stroke_.setAimYaw(stroke_.aimYaw() + training::exercise(exercise_->session().id()).aimOffDeg * 3.14159265358979 / 180.0);
+}
+
+void GameApp::trackTraining(double dt) {
+    if (!exercise_ || trainingResult_) return;
+    switch (exercise_->observe(mc_, dt, mc_.replay().isPlaying())) {
+        case training::Flow::Event::None: break;
+        case training::Flow::Event::Judged:
+            if (exercise_->good()) {
+                toast(tr("Good shot"), ui::ToastKind::Success, 1.4);
+                audio_.play(audio::Sfx::UiConfirm, 0.6);
+            } else if (inLesson() && !mc_.rulesState().lastFoul.occurred && !mc_.lastTelemetry().miscue) {
+                toast(tr("Try again"), ui::ToastKind::Info, 1.4);
+            }
+            break;
+        case training::Flow::Event::SetUp: setUpTry(); break;
+        case training::Flow::Event::Finished: {
+            const training::Session& s = exercise_->session();
+            const bool news = training::record(trained_, s);
+            trainingResult_ = ui::TrainingResult{s.id(), s.score(), trained_.bestOf(s.id()), news};
+            if (news && !trainingPath_.empty() && !training::saveProgress(trained_, trainingPath_))
+                toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
+            break;
+        }
+    }
+}
+
+void GameApp::skipLesson() {
+    if (!inLesson() || trainingResult_) return;
+    const int next = ui::nextExercise(exercise_->session().id());
+    if (next >= 0) {
+        startExercise(next);
+        return;
+    }
+    openTraining();
+    trainingChoice_ = training::kLessons; // On to the drills
+}
+
 void GameApp::beginMatch(const MatchConfig& cfg) {
+    if (!cfg.drill) exercise_.reset();
+    trainingResult_.reset();
     const bool geometryChanged = !sceneReady_ || mc_.config().ruleset != cfg.ruleset ||
                                  mc_.config().tableSize != cfg.tableSize || mc_.config().pockets != cfg.pockets;
     mc_.startMatch(cfg);
@@ -282,11 +358,11 @@ const TableState& GameApp::displayTable() const {
 
 bool GameApp::humanCanShoot() const {
     return screen_ == Screen::Playing && mc_.phase() == TurnPhase::Aiming && mc_.isHumanTurn() &&
-           !mc_.replay().isPlaying();
+           !mc_.replay().isPlaying() && !(exercise_ && exercise_->waiting());
 }
 
 bool GameApp::humanPlacing() const {
-    return screen_ == Screen::Playing && isPlacement(mc_.phase()) && mc_.isHumanTurn() && !mc_.replay().isPlaying();
+    return screen_ == Screen::Playing && !exercise_ && isPlacement(mc_.phase()) && mc_.isHumanTurn() && !mc_.replay().isPlaying();
 }
 
 void GameApp::autoPlaceCueBall() {
@@ -335,7 +411,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.tableHalfLength = s.outerLength * 0.5;
     c.tableHalfWidth = s.outerWidth * 0.5;
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
-    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
+    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), inLesson());
     c.insets = {hud.left, hud.top, hud.right, hud.bottom};
     return c;
 }
@@ -476,7 +552,8 @@ void GameApp::frame(double dt, bool deterministic) {
         else mc_.update(dt);
         postShotFeedback();
         trackCareer();
-        processAudio();
+        processAudio(); // Before the next try clears the last shot's sounds
+        trackTraining(dt);
     }
     updateCamera(dt);
     toasts_.update(dt);
@@ -523,6 +600,7 @@ void GameApp::frame(double dt, bool deterministic) {
 
 bool GameApp::overlayOpen() const {
     if (paused_ || showControls_) return true;
+    if (exercise_) return trainingResult_ && !mc_.replay().isPlaying();
     const TurnPhase ph = mc_.phase();
     if (ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) return true;
     return isDecision(ph) && mc_.isHumanTurn();
@@ -560,7 +638,7 @@ void GameApp::handlePadButtons() {
     c.playing = screen_ == Screen::Playing;
     c.paused = paused_;
     c.controlsOpen = showControls_;
-    c.career = screen_ == Screen::Career;
+    c.career = screen_ == Screen::Career || screen_ == Screen::Training;
     c.replay = replay;
     c.editing = padEditing_;
     switch (input::routePadBack(c, p.wasPressed(input::PadButton::B), p.wasPressed(input::PadButton::Menu))) {
@@ -589,7 +667,9 @@ void GameApp::handlePadButtons() {
             case input::PadX::None: break;
         }
     }
-    if (p.wasPressed(input::PadButton::View)) {
+    if (p.wasPressed(input::PadButton::View) && inLesson()) {
+        skipLesson();
+    } else if (p.wasPressed(input::PadButton::View)) {
         const auto& clock = mc_.shotClock();
         const bool more = clock.enabled && mc_.isHumanTurn() &&
                           !clock.extensionUsed[static_cast<std::size_t>(mc_.rulesState().activePlayer)];
@@ -677,7 +757,7 @@ void GameApp::routeEscapeKey() {
     c.paused = paused_;
     c.controlsOpen = showControls_;
     c.strokeArmed = stroke_.strokeArmed();
-    c.career = screen_ == Screen::Career;
+    c.career = screen_ == Screen::Career || screen_ == Screen::Training;
     escAction_ = input::routeEscape(c);
     switch (escAction_) {
         case input::EscAction::CloseControls: showControls_ = false; break;
@@ -719,6 +799,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_T)) retryShot();
     if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled) mc_.requestShotClockExtension();
     if (IsKeyPressed(KEY_P)) callPushOut();
+    if (IsKeyPressed(KEY_N)) skipLesson();
     if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
 }
 
@@ -1122,6 +1203,10 @@ ui::HudModel GameApp::buildHud() const {
     m.showFps = settings_.showFps;
     m.cursorLocked = cursor_.locked();
     m.fps = fps_;
+    if (exercise_) {
+        m.training = ui::trainingCard(*exercise_, gui_.pad());
+        m.banner.clear(); // Nobody else's turn to announce
+    }
     m.perf.show = perfOverlay_;
     if (perfOverlay_) {
         const PerfSummary ps = perf_.summary();
@@ -1139,7 +1224,7 @@ ui::HudModel GameApp::buildHud() const {
 void GameApp::drawUi() {
     menus_.setCovered(showControls_);
     if (screen_ == Screen::Start) {
-        const auto a = menus_.drawStart(choice_, gui_);
+        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, gui_);
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
@@ -1147,14 +1232,32 @@ void GameApp::drawUi() {
             settings_.pockets = choice_.pockets;
             settings_.chineseNine = choice_.chineseNine;
             settings_.targetPoints = choice_.target;
+            settings_.trainingOffered = true; // Knows the way
             settingsDirty_ = true;
             startMatch(choice_);
             enterTable();
         }
         if (a.language) newLanguage_ = a.language;
         if (a.career) openCareer();
+        if (a.training || a.offerStart) openTraining();
+        if (a.offerStart) {
+            startExercise(0);
+            enterTable();
+        }
+        if (a.offerSkip) {
+            settings_.trainingOffered = true;
+            settingsDirty_ = true;
+            saveSettingsIfDirty();
+        }
         if (a.showControls) showControls_ = true;
         if (a.quit) quit_ = true;
+    } else if (screen_ == Screen::Training) {
+        const auto a = menus_.drawTraining(trained_, trainingChoice_, gui_);
+        if (a.startMatch) {
+            startExercise(trainingChoice_);
+            enterTable();
+        }
+        if (a.mainMenu) screen_ = Screen::Start;
     } else if (screen_ == Screen::Career) {
         const auto a = menus_.drawCareer(progress_, careerChoice_, gui_);
         if (a.startMatch) {
@@ -1174,7 +1277,7 @@ void GameApp::drawUi() {
         m.bannerAlpha = banner_.alpha();
         hint_.update(humanShots_ - hintFrom_, uiDt);
         m.hint = gui_.pad() && overlayOpen() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
-        m.hintAlpha = hint_.alpha();
+        m.hintAlpha = inLesson() ? 1.0f : hint_.alpha();
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
         if (h.cancelShot) pendingCancel_ = true;
@@ -1185,12 +1288,24 @@ void GameApp::drawUi() {
         if (h.retry) retryShot();
         if (h.pushOut) callPushOut();
         if (h.extension) mc_.requestShotClockExtension();
+        if (h.skipLesson) skipLesson();
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
+
+        if (trainingResult_ && !paused_ && !mc_.replay().isPlaying()) {
+            const int id = trainingResult_->id;
+            const auto a = menus_.drawTrainingResult(*trainingResult_, gui_);
+            if (a.exerciseAgain) startExercise(id);
+            else if (a.exerciseNext) startExercise(ui::nextExercise(id));
+            else if (a.training) {
+                openTraining();
+                if (training::isLesson(id) && ui::nextExercise(id) < 0) trainingChoice_ = training::kLessons;
+            }
+        }
 
         // Decisions that belong to a human
         const TurnPhase ph = mc_.phase();
         const bool humanDecision = isDecision(ph) && mc_.isHumanTurn();
-        if (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) {
+        if (!exercise_ && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
             const auto& r = mc_.rulesState();
             const auto names = playerNames();
             ui::DecisionModel d{};
@@ -1240,7 +1355,7 @@ void GameApp::drawUi() {
             const auto a = menus_.drawPause(settings_, progress_, window_.display() == DisplayMode::BorderlessFullscreen,
                                             careerRival_ < 0,
                                             !mc_.isPractice() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating,
-                                            mc_.replay().hasRecording() && ph != TurnPhase::Simulating, m.cameraName, gui_);
+                                            mc_.replay().hasRecording() && ph != TurnPhase::Simulating, exercise_.has_value(), m.cameraName, gui_);
             if (a.resume) paused_ = false;
             if (a.replay && mc_.replay().hasRecording()) {
                 paused_ = false;
@@ -1257,10 +1372,18 @@ void GameApp::drawUi() {
                 settingsDirty_ = true;
             }
             if (a.restartFrame) {
-                mc_.restartFrame();
-                stroke_.resetForNewTurn(0.0);
-                aimAtRack();
+                if (exercise_) {
+                    startExercise(exercise_->session().id());
+                } else {
+                    mc_.restartFrame();
+                    stroke_.resetForNewTurn(0.0);
+                    aimAtRack();
+                }
                 paused_ = false;
+            }
+            if (a.training) {
+                paused_ = false;
+                openTraining();
             }
             if (a.concede) {
                 mc_.concedeFrame();
@@ -1299,6 +1422,7 @@ void GameApp::drawUi() {
         d.frames[1] = 14;
         menus_.drawDecision(d, gui_);
     }
+    if (opts_.overlay == "training_result") menus_.drawTrainingResult({training::kLessons + 4, 4, 4, true}, gui_);
     if (showControls_) menus_.drawControls(&showControls_, gui_);
 }
 
@@ -1336,6 +1460,19 @@ void GameApp::renderScene() {
         f.showCall = true;
         f.callPos = {pk.dropCenter.x, 0.0, pk.dropCenter.z};
         f.callRadius = static_cast<float>(pk.dropRadius * 1.35);
+    }
+    if (exercise_) {
+        const training::Layout& l = exercise_->layout();
+        const bool ball = training::exercise(exercise_->session().id()).goal.target; // The one to hit first
+        if (l.circle) {
+            f.showTarget = true;
+            f.targetPos = {l.circle->centre.x, 0.0, l.circle->centre.z};
+            f.targetRadius = static_cast<float>(l.circle->radius);
+        } else if (ball && mc_.phase() == TurnPhase::Aiming) {
+            f.showTarget = true;
+            f.targetPos = l.table.balls[static_cast<std::size_t>(l.target)].pos;
+            f.targetRadius = 0.07f;
+        }
     }
     if (humanPlacing()) {
         const TableSpec& sp = mc_.geometry().spec();
@@ -1383,6 +1520,8 @@ public:
         shot();
         stage("controller");
         controller();
+        stage("training");
+        training();
         stage("fullscreen");
         fullscreen();
         app_.scriptedInput_ = false;
@@ -1411,6 +1550,103 @@ private:
             g.errors.push_back(what);
             std::printf("[e2e] FAIL: %s\n", what.c_str());
         }
+    }
+
+    void training() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "training: " + what); };
+        // The aimed shot, run to rest and past the pause after it
+        const auto play = [&](double speed, double tipY, double offM) {
+            const auto& w = app_.mc_.table().cueBall().pos;
+            const Vec2 at = app_.exercise_->layout().aimAt;
+            ShotInput s{};
+            s.aimYaw = std::atan2(at.x + offM - w.x, -(at.z - w.z));
+            s.cueSpeed = speed;
+            s.tipOffsetY = tipY;
+            s.elevationDeg = app_.mc_.geometry().computeMinCueElevationDeg(app_.mc_.table(), s.aimYaw);
+            if (!app_.mc_.executeShot(s)) return false;
+            frames(2);
+            for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) {
+                app_.mc_.update(1.0 / 60.0);
+                if (i % 60 == 0) frames(1);
+            }
+            frames(1);
+            if (!app_.exercise_->waiting() || app_.humanCanShoot()) return false;
+            frames(12, 0.25);
+            return true;
+        };
+        app_.scriptedInput_ = true;
+        app_.paused_ = false;
+        app_.openTraining();
+        frames(3);
+        ok(app_.screen_ == GameApp::Screen::Training && app_.settings_.trainingOffered, "the list opens, and the home screen's card is answered");
+        app_.startExercise(0);
+        app_.enterTable();
+        frames(3);
+        ok(app_.humanCanShoot() && app_.mc_.phase() == TurnPhase::Aiming, "a lesson starts at the table");
+        ok(play(1.5, 0.0, 0.6) && !app_.trainingResult_ && app_.humanCanShoot(), "a miss puts the balls back");
+        ok(play(1.8, 0.0, 0.0) && app_.trainingResult_ && app_.trained_.lessonsDone() == 1, "a good shot finishes the lesson");
+        ok(app_.overlayOpen(), "the result is on the screen");
+        app_.startExercise(ui::nextExercise(0));
+        frames(3);
+        ok(app_.inLesson() && !app_.trainingResult_ && app_.humanCanShoot(), "on to the next lesson");
+        app_.skipLesson();
+        frames(2);
+        ok(app_.exercise_->session().id() == 2, "a lesson can be skipped");
+        app_.startExercise(training::kLessons);
+        frames(3);
+        for (int i = 0; i < training::kTries; ++i) ok(play(1.8, -0.1, i == 1 ? 0.5 : 0.0), "drill try " + std::to_string(i + 1));
+        ok(app_.trainingResult_ && app_.trainingResult_->score == 4 && app_.trainingResult_->news, "the drill counts four of five");
+        ok(app_.trained_.stars() == 2, "and is worth two stars");
+
+        // The same way round with a controller alone
+        using input::PadButton;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto feed = [&](int n) {
+            input::PadRaws all{};
+            all[0] = raw;
+            app_.scriptedPad_ = all;
+            frames(n);
+        };
+        const auto press = [&](PadButton b) {
+            raw.set(b, true);
+            feed(2);
+            raw.set(b, false);
+            feed(2);
+        };
+        app_.scriptedInput_ = false;
+        app_.screen_ = GameApp::Screen::Start;
+        app_.choice_ = ui::StartChoice{};
+        app_.settings_.trainingOffered = false;
+        feed(3);
+        for (int i = 0; i < 10; ++i) press(PadButton::Up); // Up to the chips from wherever it was
+        press(PadButton::Down);
+        press(PadButton::A);
+        ok(app_.inLesson() && app_.exercise_->session().id() == 0 && app_.settings_.trainingOffered, "A on the new player's card starts lesson 1");
+        press(PadButton::View);
+        ok(app_.inLesson() && app_.exercise_->session().id() == 1, "the View button skips a lesson");
+        app_.openTraining();
+        feed(3);
+        press(PadButton::Up);
+        press(PadButton::Right);
+        press(PadButton::A);
+        ok(app_.exercise_ && app_.exercise_->session().id() == training::kLessons, "the list is walked and started");
+        app_.startExercise(0);
+        feed(3);
+        ok(play(1.8, 0.0, 0.0) && app_.trainingResult_, "a lesson done again");
+        press(PadButton::A);
+        ok(app_.inLesson() && app_.exercise_->session().id() == 1 && !app_.trainingResult_, "A goes on to the next lesson");
+        app_.openTraining();
+        feed(3);
+        press(PadButton::B);
+        ok(app_.screen_ == GameApp::Screen::Start, "B goes back home");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        frames(2);
+        app_.startMatch(app_.choice_);
+        frames(3);
+        ok(!app_.exercise_ && !app_.trainingResult_ && app_.mc_.phase() != TurnPhase::Aiming, "a match afterwards is a match");
     }
 
     // Flushed at once, so a run that is cut off says how far it got
@@ -1937,7 +2173,8 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing] [--career-file file.ini]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|training|new_here|training_result]\n"
+            "               [--career-file file.ini] [--training-file file.ini] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

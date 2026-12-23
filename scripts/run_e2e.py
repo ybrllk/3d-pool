@@ -135,6 +135,16 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--mode", "9ball-cn", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "overhead", "--overlay", "rack_end"),
         "Chinese 9-ball: rack with the 9 on the spot, score to 30, Big Gold panel",
     ),
+    PreviewSpec(
+        "14_training_list.png",
+        ("--overlay", "training"),
+        "Training: 7 lessons and 12 drills",
+    ),
+    PreviewSpec(
+        "15_training_lesson.png",
+        ("--exercise", "lesson3", "--quality", "high", "--view", "cue"),
+        "Training: a lesson, with the spot for the tip marked on the dial",
+    ),
 )
 
 

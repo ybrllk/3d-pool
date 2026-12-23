@@ -160,9 +160,9 @@ ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool dis
     return l;
 }
 
-HudInsets hudInsets(float displayW, float displayH) {
+HudInsets hudInsets(float displayW, float displayH, bool lesson) {
     const float s = uiScale(displayW, displayH);
-    const float top = scoreBarLayout(displayW, s, 2, true).bottom + (ScoreBarLayout::kInfoHeight + 10.0f) * s;
+    const float top = lesson ? 280.0f * s : scoreBarLayout(displayW, s, 2, true).bottom + (ScoreBarLayout::kInfoHeight + 10.0f) * s;
     const float right = (kGaugeSize + kGaugeEdge + 14.0f) * s;
     const float side = 24.0f * s;
     const float bottom = 80.0f * s; // The control hint and the power number

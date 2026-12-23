@@ -53,6 +53,9 @@ src/app/
   career/progress.hpp/.cpp           # MatchTracker (stars, runs, pots), unlocking, career.ini
   career/looks.hpp/.cpp              # Cloths and cues opened by beating the bosses (looks only)
   ui/career_model.* / career_screen.cpp # The ladder screen
+  training/flow.hpp/.cpp             # One go at a lesson or drill (core/training.*): judge, pause, next balls
+  training/progress.hpp/.cpp         # Lessons done, best scores, training.ini
+  ui/training_model.* / training_screen.cpp # The Training screen, the card over the table, the result
   match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
   gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
   audio/sfx_synth, dsp, mixer        # [M4] Synthesised sounds, echo and limiter, mixing (no Raylib)
@@ -230,6 +233,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--screenshot <path.png>`: Render deterministic frames and save PNG screenshot, then exit 0.
 - `--lang <en|zh>`: Language for this run. Automated runs are in English unless told otherwise.
 - `--pad <letters|shapes|swapped>`: Show the game as if that kind of controller were in use (for pictures).
+- `--exercise <lesson1..7|drill1..12>`: Start in that part of Training. `--training-file <path>`: use this progress file.
 - `--no-audio`: Do not initialize audio device (for headless CI).
-- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
+- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

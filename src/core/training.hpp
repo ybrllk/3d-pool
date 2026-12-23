@@ -1,7 +1,7 @@
 #pragma once
 
 // Training: seven lessons and twelve drills. Where the balls start, what counts as a good shot, and
-// how many stars a result earns. The words are the app's (src/app/training/words.hpp).
+// how many stars a result earns. The words are the app's (src/app/ui/training_model.cpp).
 
 #include "core/match_controller.hpp"
 #include "core/table_geometry.hpp"

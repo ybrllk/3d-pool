@@ -50,7 +50,8 @@ inline constexpr float kGaugeSize = 240.0f, kGaugeEdge = 36.0f;
 struct HudInsets {
     double left = 0.0, top = 0.0, right = 0.0, bottom = 0.0;
 };
-HudInsets hudInsets(float displayW, float displayH);
+// `lesson`: the card of a lesson hangs lower than the score bar.
+HudInsets hudInsets(float displayW, float displayH, bool lesson = false);
 
 // Where the prompt ("Ball in hand ...") starts. Normally that is under the info line; in the
 // overhead view it takes the info line's place, or it would sit on the top middle pocket.

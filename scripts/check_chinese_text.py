@@ -13,7 +13,7 @@ LIST = ROOT / "docs/chinese_text.md"
 ENTRY = re.compile(r'^    \{"((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\},$|^    // (.+)$')
 SCREENS = ["src/app/ui/menus.cpp", "src/app/ui/hud.cpp", "src/app/ui/career_screen.cpp", "src/app/ui/home_model.cpp",
            "src/app/ui/hud_layout.cpp", "src/app/ui/career_model.cpp", "src/app/career/rivals.cpp", "src/app/text/names.cpp",
-           "src/app/text/match_text.cpp"]
+           "src/app/text/match_text.cpp", "src/app/ui/training_model.cpp", "src/app/ui/training_screen.cpp"]
 STRING = re.compile(r'(\w+\(\s*)?"((?:[^"\\\n]|\\.)*)"')
 # Keys on the keyboard, and the English name the code compares with
 SAME = {"You", "Tab", "Esc", "Shift", "F  ·  F11  ·  Alt+Enter", "Q  ·  Shift + Q"}
@@ -26,6 +26,7 @@ def bare_labels() -> list[str]:
         text = re.sub(r'^#include.*$', "", text, flags=re.M)
         if name.endswith("rivals.cpp"):  # Its table holds Keys, checked by the compiler
             text = text[text.index("const char* styleName"):]
+        text = re.sub(r"constexpr std::array<text::Key,[^;]*;", "", text)  # The compiler checks these too
         for m in STRING.finditer(text):
             call, label = m.group(1) or "", m.group(2)
             if re.match(r"(tr|trf)\(", call) or label in SAME or not re.search(r"[A-Z][a-z]|[a-z] [a-z]", label):

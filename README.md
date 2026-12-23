@@ -30,6 +30,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Career:** twenty rivals over four stages, each with a style and a strength of their own; beat one
   to meet the next. Up to three stars per rival, and every boss beaten opens a new cloth and cue.
   Progress is kept in `career.ini` next to the settings, with a backup.
+- **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with
+  up to three stars each. Progress is kept in `training.ini`, in the same way.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
   Ctrl+drag any ball).
 - **Table and room:**
@@ -128,7 +130,7 @@ and exits non-zero on any failure.
 ## Verification
 - `scripts/run_all_tests.sh`: build, Catch2 (physics, rules, camera, stroke, audio, UI), E2E
   tiers 1–4, AI soak, and headless GL E2E at 1440×900 and 1280×720.
-  - `--previews DIR` also captures the 13-shot PNG gallery.
+  - `--previews DIR` also captures the 15-shot PNG gallery.
   - `--windows` also cross-compiles `3d-pool.exe` and audits its DLL imports.
 - `python3 scripts/run_e2e.py --capture-previews DIR`: the GL E2E and preview gallery on their own.
 

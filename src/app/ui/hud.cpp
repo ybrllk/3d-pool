@@ -193,6 +193,90 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
     return promptTop(L, s, false);
 }
 
+float Hud::trainingCard(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s) {
+    const TrainingCard& t = *m.training;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const float x = 44.0f * s;
+    if (t.lesson) {
+        const float w = 560.0f * s, in = 34.0f * s, room = w - in * 2.0f, top = 40.0f * s;
+        const float textH = theme::paragraphHeight(gui.body(), 26.0f * s, room, t.text.c_str());
+        const float h = 142.0f * s + textH;
+        dl->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + h), kBlue, 30.0f * s);
+        theme::text(dl, gui.body(), 21.0f * s, ImVec2(x + in, top + 40.0f * s), 0.0f, withAlpha(kWhite, 0.8f), t.counter.c_str());
+        ImFont* f = gui.display(48.0f * s);
+        theme::text(dl, f, theme::fitSize(f, 48.0f * s, room, t.title.c_str()), ImVec2(x + in, top + 82.0f * s), 0.0f, kWhite, t.title.c_str());
+        theme::paragraph(dl, gui.body(), 26.0f * s, ImVec2(x + in, top + 114.0f * s), room, kWhite, t.text.c_str());
+
+        // Under it, the way past this lesson
+        const std::string skip = gui.pad() ? keyLabel(tr("Skip lesson"), true, padText(PadSymbol::View, *gui.pad())) : std::string(tr("Skip lesson")) + "  (N)";
+        const float bh = 46.0f * s, y = top + h + 18.0f * s;
+        ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, bh * 0.5f);
+        if (ImGui::Begin("##skip", nullptr,
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
+                             ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBackground))
+            if (theme::button((skip + "###skip").c_str(), ImVec2(0.0f, bh), kWhite, kPaperHover, kInk)) act.skipLesson = true;
+        ImGui::End();
+        ImGui::PopStyleVar(2);
+        return y + bh + 16.0f * s;
+    }
+
+    // A drill: its ball, its name and how the tries went, in one dark pill
+    const float h = 82.0f * s, y = 40.0f * s, cy = y + h * 0.5f, R = 28.0f * s;
+    ImFont* f = gui.display(36.0f * s);
+    const float nameW = textWidth(f, 36.0f * s, t.title.c_str()), step = 36.0f * s, dot = 13.0f * s;
+    const float right = t.run.empty() ? step * static_cast<float>(t.tries.size()) - (step - dot * 2.0f) : textWidth(gui.bold(), 34.0f * s, t.run.c_str());
+    const float on = t.snooker ? 58.0f * s : 0.0f;
+    const float nx = x + 14.0f * s + R * 2.0f + 20.0f * s, tx = nx + nameW + 32.0f * s + on, w = tx + right + 34.0f * s - x;
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), withAlpha(kInk, 0.94f), h * 0.5f);
+    const ImVec2 bc(x + 14.0f * s + R, cy);
+    if (t.number == 8) dl->AddCircle(bc, R + 1.0f * s, withAlpha(kWhite, 0.5f), 0, 2.0f * s); // The black on a dark pill
+    theme::ball(dl, gui.bold(), bc, R, t.number, kWhite);
+    theme::text(dl, f, 36.0f * s, ImVec2(nx, cy), 0.0f, kWhite, t.title.c_str());
+    if (t.snooker) {
+        const ImVec2 c(tx - on + 20.0f * s, cy);
+        if (m.ballOn.kind == BallOnKind::AnyColour) colourWheel(dl, c, 20.0f * s);
+        else if (m.ballOn.kind == BallOnKind::Colour) {
+            dl->AddCircleFilled(c, 22.0f * s, kWhite);
+            theme::ball(dl, gui.bold(), c, 20.0f * s, 0, snookerBallColor(static_cast<BallColor>(m.ballOn.value)));
+        }
+    }
+    if (!t.run.empty()) theme::text(dl, gui.bold(), 34.0f * s, ImVec2(tx, cy), 0.0f, kWhite, t.run.c_str());
+    for (std::size_t i = 0; i < t.tries.size(); ++i) {
+        const ImVec2 c(tx + dot + step * static_cast<float>(i), cy);
+        if (t.tries[i] == TrainingCard::Dot::Left) dl->AddCircle(c, dot - 1.5f * s, withAlpha(kWhite, 0.6f), 0, 3.0f * s);
+        else dl->AddCircleFilled(c, dot, t.tries[i] == TrainingCard::Dot::Good ? rgb(44, 184, 114) : rgb(120, 124, 140));
+    }
+    const float ts = 22.0f * s, ty = y + h + 12.0f * s;
+    chip(dl, gui.body(), ts, ImVec2(x, ty + ts * 0.95f), 0.0f, withAlpha(kInk, 0.94f), kWhite, t.text.c_str());
+    return ty + ts * 1.9f + 14.0f * s;
+}
+
+void Hud::tipPointer(const HudModel& m, const ImGuiRaylibBackend& gui, ImVec2 dial, float ballRadius, float s) {
+    const TrainingCard& t = *m.training;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 at(dial.x + static_cast<float>(t.tip->x) * ballRadius, dial.y - static_cast<float>(t.tip->z) * ballRadius);
+    const bool there = std::hypot(m.tipX - t.tip->x, m.tipY - t.tip->z) < 0.09;
+    dl->AddCircle(at, 17.0f * s, there ? kGreen : kAmber, 0, 5.0f * s);
+    if (there) return;
+    const char* label = tr("Aim the tip here");
+    const float size = 26.0f * s, h = 78.0f * s, w = std::max(textWidth(gui.bold(), size, label), textWidth(gui.body(), 20.0f * s, t.tipKeys.c_str())) + 56.0f * s;
+    const ImVec2 c(dial.x - 150.0f * s, dial.y - 196.0f * s);
+    dl->AddRectFilled(ImVec2(c.x - w * 0.5f, c.y - h * 0.5f), ImVec2(c.x + w * 0.5f, c.y + h * 0.5f), kAmber, 26.0f * s);
+    theme::text(dl, gui.bold(), size, ImVec2(c.x, c.y - 13.0f * s), 0.5f, kInk, label);
+    theme::text(dl, gui.body(), 20.0f * s, ImVec2(c.x, c.y + 18.0f * s), 0.5f, kInk, t.tipKeys.c_str());
+    // From the label round to the ring
+    const ImVec2 from(c.x, c.y + h * 0.5f), to(at.x - 22.0f * s, at.y), bend(c.x + 6.0f * s, at.y - 4.0f * s);
+    dl->AddBezierQuadratic(from, bend, to, kAmber, 5.0f * s);
+    const float ex = to.x - bend.x, ey = to.y - bend.y, len = std::max(1.0f, std::hypot(ex, ey));
+    const ImVec2 u(ex / len, ey / len), n(-u.y, u.x);
+    const float a = 15.0f * s;
+    const ImVec2 head[3] = {ImVec2(to.x - u.x * a + n.x * a * 0.7f, to.y - u.y * a + n.y * a * 0.7f), to,
+                            ImVec2(to.x - u.x * a - n.x * a * 0.7f, to.y - u.y * a - n.y * a * 0.7f)};
+    dl->AddPolyline(head, 3, kAmber, 0, 5.0f * s);
+}
+
 void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend& gui, float s) {
     const ImVec2 disp = ImGui::GetIO().DisplaySize;
     const float D = kGaugeSize * s, ringW = 32.0f * s;
@@ -230,7 +314,7 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         }
 
         // Read-outs over the ring's lower left: power, and the cue's angle above it
-        dl->PushClipRect(ImVec2(wp.x - left - 200.0f * s, wp.y - 60.0f * s), ImVec2(wp.x + D + kGaugeEdge * s, wp.y + D), false);
+        dl->PushClipRect(ImVec2(wp.x - left - 200.0f * s, wp.y - 160.0f * s), ImVec2(wp.x + D + kGaugeEdge * s, wp.y + D), false);
         char line[64];
         std::snprintf(line, sizeof(line), "%.0f%%", m.power * 100.0);
         const ImVec2 pr(wp.x + 56.0f * s, wp.y + D - 30.0f * s);
@@ -240,6 +324,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
         const std::string raised = cueRaisedText(m.canShoot, m.elevationDeg, m.minElevationDeg);
         if (m.canShoot && tipRisk(m.tipX, m.tipY, m.safeTip) == TipRisk::Slips)
             chip(dl, gui.body(), 19.0f * s, ImVec2(c.x, wp.y - 24.0f * s), 0.5f, kRed, kWhite, tr("The tip will slip"));
+        else if (m.training && m.training->tip && m.canShoot)
+            tipPointer(m, gui, c, R, s);
         if (!raised.empty())
             chip(dl, gui.body(), 19.0f * s, ImVec2(wp.x - pw + 44.0f * s, pr.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, raised.c_str());
         dl->PopClipRect();
@@ -330,7 +416,9 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
 
     const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
     const bool prompting = m.replayPlaying || m.aiThinking || m.placingCueBall || banner;
-    float top = scoreBar(m, gui, s, m.overhead && prompting);
+    // An exercise has no score, and its card is at the side: prompts start at the top
+    const float cardEnd = m.training ? trainingCard(m, act, gui, s) : 170.0f * s;
+    float top = m.training ? 56.0f * s : scoreBar(m, gui, s, m.overhead && prompting);
     if (m.perf.show) perfPanel(m.perf, s);
 
     // ---- Top right: the menu button, and under it buttons that only exist right now ----
@@ -373,7 +461,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     ImGui::PopStyleVar(2);
     if (m.showFps && !m.perf.show) {
         const std::string t = trf("{0} FPS", {std::to_string(m.fps)});
-        chip(ImGui::GetBackgroundDrawList(), gui.body(), 19.0f * s, ImVec2(36.0f * s, 80.0f * s), 0.0f, withAlpha(kInk, 0.88f),
+        chip(ImGui::GetBackgroundDrawList(), gui.body(), 19.0f * s, ImVec2(36.0f * s, m.training ? disp.y - 104.0f * s : 80.0f * s), 0.0f, withAlpha(kInk, 0.88f),
              kWhite, t.c_str());
     }
 
@@ -451,7 +539,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
         ImGui::PopStyleVar(2);
     }
 
-    miscuePanel(m.miscue, gui, 170.0f * s, s);
+    miscuePanel(m.miscue, gui, cardEnd, s);
     toastsPanel(toasts, gui, top, s);
     return act;
 }

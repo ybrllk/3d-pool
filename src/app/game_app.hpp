@@ -20,7 +20,10 @@
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/menus.hpp"
 #include "app/career/progress.hpp"
+#include "app/training/flow.hpp"
+#include "app/training/progress.hpp"
 #include "app/ui/career_model.hpp"
+#include "app/ui/training_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/window_manager.hpp"
 #include "core/match_controller.hpp"
@@ -45,7 +48,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Career, Playing };
+    enum class Screen { Start, Career, Training, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -58,6 +61,12 @@ private:
     void applyLanguage(); // A change waits for the next frame, so none is half and half
     void enterTable();   // From a menu to the match
     void openCareer();
+    void openTraining();
+    void startExercise(int id);
+    void setUpTry(); // The balls of the present try
+    void trackTraining(double dt);
+    void skipLesson();
+    bool inLesson() const { return exercise_ && training::isLesson(exercise_->session().id()); }
     void trackCareer();  // Stars and figures, shot by shot; books the match when it ends
     void rebuildScene();
     void applyQuality();
@@ -121,6 +130,12 @@ private:
     int careerRival_ = -1;             // Rival being played, -1 in any other match
     career::MatchTracker careerMatch_;
     std::optional<ui::CareerResult> careerResult_;
+
+    training::Progress trained_{};
+    std::filesystem::path trainingPath_; // Empty: nothing is kept
+    int trainingChoice_ = 0;             // Marked on the Training screen
+    std::optional<training::Flow> exercise_; // The one being played
+    std::optional<ui::TrainingResult> trainingResult_;
     renderer::SceneRenderer scene_;
     input::CameraRig cam_;
     input::StrokeController stroke_;

@@ -20,6 +20,13 @@ void text(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float alignX, ImU3
 
 float textWidth(ImFont* font, float size, const char* str) { return font->CalcTextSizeA(size, 1e9f, 0.0f, str).x; }
 
+float paragraph(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float maxW, ImU32 col, const char* str) {
+    dl->AddText(font, size, p, col, str, nullptr, maxW);
+    return paragraphHeight(font, size, maxW, str);
+}
+
+float paragraphHeight(ImFont* font, float size, float maxW, const char* str) { return font->CalcTextSizeA(size, 1e9f, maxW, str).y; }
+
 float fitSize(ImFont* font, float size, float maxW, const char* str) {
     const float w = textWidth(font, size, str);
     return w > maxW && w > 0.0f ? size * std::max(maxW, 1.0f) / w : size;

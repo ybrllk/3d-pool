@@ -80,6 +80,7 @@ struct AppSettings {
     // Looks (career/looks.hpp); one that is not open yet shows as the first
     int cloth = 0;
     int cue = 0;
+    bool trainingOffered = false;    // The home screen's "New here?" card has had its answer
     // Audio
     bool muted = false;
     float masterVolume = 0.8f;

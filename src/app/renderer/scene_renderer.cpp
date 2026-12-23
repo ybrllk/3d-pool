@@ -119,6 +119,7 @@ void SceneRenderer::render(const SceneFrame& f) {
     table_.draw(pbr_);
     club_.draw(pbr_, light_, f.hideCanopy);
     if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);
+    if (f.showTarget) CueRenderer::drawTargetCircle(f.targetPos, f.targetRadius);
     if (f.showBox) CueRenderer::drawBreakBox(f.boxHalfX, f.boxZ0, f.boxZ1);
     if (f.showRing) CueRenderer::drawGroundRing(f.ringPos, ballRadius_, f.ringColor);
     if (f.showCall) CueRenderer::drawPocketCall(f.callPos, f.callRadius, static_cast<float>(GetTime()));

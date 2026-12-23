@@ -201,15 +201,7 @@ bool saveProgress(const Progress& progress, const std::filesystem::path& path) {
 }
 
 Progress loadProgress(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrBackup(path, [](const std::string& t) { return parseProgress(t).has_value(); });
-    std::error_code ec;
-    const bool lost = !text && std::filesystem::exists(path, ec);
-    if (lost) {
-        std::filesystem::path aside = path;
-        aside += ".damaged";
-        std::filesystem::rename(path, aside, ec);
-    }
-    if (unreadable) *unreadable = lost;
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseProgress(t).has_value(); }, unreadable);
     return text ? *parseProgress(*text) : Progress{};
 }
 

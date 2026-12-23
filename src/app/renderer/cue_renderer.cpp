@@ -175,6 +175,28 @@ void CueRenderer::drawBreakBox(float halfX, float z0, float z1) {
     rlEnableDepthMask();
 }
 
+void CueRenderer::drawTargetCircle(const Vec3& centre, float radius) {
+    constexpr int kSides = 72;
+    constexpr float kStep = 6.2831853f / static_cast<float>(kSides);
+    const float x = static_cast<float>(centre.x), z = static_cast<float>(centre.z), y = 0.0010f;
+    const auto ring = [&](float inner, float outer, float h, Color col) {
+        for (int i = 0; i < kSides; ++i) {
+            const float a = kStep * static_cast<float>(i), b = kStep * static_cast<float>(i + 1);
+            const Vector3 ia{x + inner * std::sin(a), h, z + inner * std::cos(a)}, ib{x + inner * std::sin(b), h, z + inner * std::cos(b)};
+            const Vector3 oa{x + outer * std::sin(a), h, z + outer * std::cos(a)}, ob{x + outer * std::sin(b), h, z + outer * std::cos(b)};
+            DrawTriangle3D(ia, oa, ob, col);
+            DrawTriangle3D(ia, ob, ib, col);
+        }
+    };
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    ring(0.0f, radius, y, Color{248, 165, 27, 62});
+    ring(radius - 0.004f, radius + 0.003f, y + 0.0003f, Color{248, 165, 27, 235});
+    ring(0.0f, 0.006f, y + 0.0003f, Color{248, 165, 27, 235});
+    rlDrawRenderBatchActive();
+    rlEnableDepthMask();
+}
+
 void CueRenderer::drawPocketCall(const Vec3& mouth, float radius, float t) {
     const float pulse = 0.5f + 0.5f * std::sin(t * 4.0f);
     const Vector3 c{static_cast<float>(mouth.x), static_cast<float>(mouth.y) + 0.0015f, static_cast<float>(mouth.z)};

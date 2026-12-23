@@ -35,6 +35,8 @@ public:
     static void drawGroundRing(const Vec3& pos, double radius, Color color);
     // Chinese 9-ball: the area behind the head string the break is played from.
     static void drawBreakBox(float halfX, float z0, float z1);
+    // Training: the circle the white should stop in.
+    static void drawTargetCircle(const Vec3& centre, float radius);
     // Called pocket: a pulsing gold ring on the mouth and a marker hovering over it.
     static void drawPocketCall(const Vec3& mouth, float radius, float timeSeconds);
 

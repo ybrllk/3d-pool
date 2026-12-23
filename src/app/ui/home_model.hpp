@@ -46,13 +46,16 @@ inline constexpr int kRulesTile = 4;         // 9-Ball only: American or Chinese
 std::vector<int> homeTiles(const StartChoice& c);
 inline constexpr float kColumnWide = 2.2f;   // The chosen game's column against the others' 1.0
 
-// Three game columns over a bar of options, CAREER and PLAY.
+// Three game columns over a bar of options, TRAINING, CAREER and PLAY.
 struct HomeLayout {
     std::array<UiRect, 3> columns{};
     UiRect bar;
     std::vector<UiRect> tiles;
+    UiRect training;
     UiRect career;
     UiRect play;
+    // "New here?", once, in the first column
+    UiRect offer, offerStart, offerSkip;
     float ball = 0.0f; // Diameter of the big ball in each column
 };
 HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles = kHomeOptions);
@@ -75,9 +78,11 @@ void stepHomeOption(StartChoice& c, int tile, int dir);
 void stepHomeMode(StartChoice& c, int dir);
 
 // Where the arrow keys or the controller stand on the home screen: 0 the games, 1..tiles the
-// options, then Career and Play; below zero the chips along the top.
+// options, then Training, Career and Play; below zero the chips along the top, and under them the
+// two buttons of the "New here?" card while it shows.
+inline constexpr int kFocusOfferStart = -6, kFocusOfferSkip = -5;
 inline constexpr int kFocusLanguage = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;
-int stepHomeFocus(int focus, int down, int tiles);
+int stepHomeFocus(int focus, int down, int tiles, bool offer = false);
 int stepHomeChip(int focus, int right);
 
 } // namespace snooker::ui

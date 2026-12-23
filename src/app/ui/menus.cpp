@@ -133,7 +133,7 @@ ColumnLook columnLook(GameRulesetType mode) {
 
 } // namespace
 
-MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
+MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const ImGuiIO& io = ImGui::GetIO();
     const float s = gui.scale();
@@ -142,29 +142,34 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
     std::vector<int> tiles = homeTiles(c);
     int nTiles = static_cast<int>(tiles.size());
     const text::Language otherLanguage = text::chinese() ? text::Language::English : text::Language::Chinese;
-    if (gui.pad() && focus_ == kFocusNone) focus_ = kFocusGames;
+    offer = offer && c.mode == GameRulesetType::Heyball; // It sits in that column
+    if (!offer && focus_ <= kFocusOfferSkip) focus_ = gui.pad() ? kFocusGames : kFocusNone;
+    if (gui.pad() && focus_ == kFocusNone) focus_ = offer ? kFocusOfferStart : kFocusGames;
     if (!io.WantTextInput && !covered_) {
         const MenuKeys k = menuKeys();
-        focus_ = stepHomeFocus(focus_, k.down, nTiles);
+        focus_ = stepHomeFocus(focus_, k.down, nTiles, offer);
         if (k.right != 0) {
             if (focus_ == kFocusNone) focus_ = kFocusGames;
             if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right);
             else if (focus_ == kFocusGames) stepHomeMode(c, k.right);
             else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], k.right);
-            else focus_ = nTiles + (k.right > 0 ? 2 : 1);
+            else focus_ = std::clamp(focus_ + k.right, nTiles + 1, nTiles + 3);
         }
         if (k.ok) {
             if (focus_ == kFocusLanguage) a.language = otherLanguage;
             else if (focus_ == kFocusControls) a.showControls = true;
             else if (focus_ == kFocusQuit) a.quit = true;
-            else if (focus_ == nTiles + 1) a.career = true;
+            else if (focus_ == kFocusOfferStart) a.offerStart = true;
+            else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
+            else if (focus_ == nTiles + 1) a.training = true;
+            else if (focus_ == nTiles + 2) a.career = true;
             else a.startMatch = true;
         }
     }
     tiles = homeTiles(c); // The game may have changed
     nTiles = static_cast<int>(tiles.size());
     if (!gui.pad() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)) focus_ = kFocusNone;
-    focus_ = std::min(focus_, nTiles + 2);
+    focus_ = std::min(focus_, nTiles + 3);
 
     // The chosen game's column eases open
     for (std::size_t i = 0; i < 3; ++i) {
@@ -206,6 +211,13 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
+        const bool card = offer && grow_[0] >= kColumnWide;
+        if (card && hit("offer_start", L.offerStart)) a.offerStart = true;
+        const bool startHot = card && ImGui::IsItemHovered();
+        if (card && hit("offer_skip", L.offerSkip)) a.offerSkip = true;
+        const bool skipHot = card && ImGui::IsItemHovered();
+        if (card) hit("offer", L.offer); // Clicks on the card itself choose nothing
+
         // Three games
         for (std::size_t i = 0; i < 3; ++i) {
             const UiRect& r = L.columns[i];
@@ -230,7 +242,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
 
             // Name (two lines when it has two words) and, for the chosen game, one line about it
             const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
-            const float x = r.x + 44.0f * s, room = r.w - 88.0f * s;
+            const float x = r.x + 44.0f * s, room = (offer && i == 0 ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
             std::string first = text::modeName(mode), second;
             if (const auto sp = first.find(' '); sp != std::string::npos) {
                 second = first.substr(sp + 1);
@@ -256,6 +268,19 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
                             look.fg, 18.0f * s, 0, 5.0f * s);
             dl->PopClipRect();
         }
+        if (card) {
+            fill(L.offer, kWhite, 26.0f * s);
+            const float x = L.offerStart.x, w = L.offer.right() - 26.0f * s - x;
+            theme::text(dl, gui.display(36.0f * s), fitSize(gui.display(36.0f * s), 36.0f * s, w, tr("New here?")), ImVec2(x, L.offer.y + 44.0f * s), 0.0f, kInk, tr("New here?"));
+            theme::paragraph(dl, gui.body(), 22.0f * s, ImVec2(x, L.offer.y + 74.0f * s), w, kMuted, tr("Learn the shots in 7 short lessons."));
+            const auto pill = [&](const UiRect& r, bool hot, bool marked, ImU32 bg, ImU32 hover, ImU32 fg, const char* label) {
+                fill(r, hot ? hover : bg, r.h * 0.5f);
+                if (marked) dl->AddRect(ImVec2(r.x - 5.0f * s, r.y - 5.0f * s), ImVec2(r.right() + 5.0f * s, r.bottom() + 5.0f * s), kBlue, r.h * 0.5f + 5.0f * s, 0, 4.0f * s);
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, r.w - 24.0f * s, label), ImVec2(r.x + r.w * 0.5f, r.y + r.h * 0.5f), 0.5f, fg, label);
+            };
+            pill(L.offerStart, startHot, focus_ == kFocusOfferStart, kGreen, rgb(20, 146, 87), kWhite, tr("Start"));
+            pill(L.offerSkip, skipHot, focus_ == kFocusOfferSkip, kPaper, kPaperHover, kInk, tr("Skip"));
+        }
         // The name sits on the first column's ball once that column narrows, so it gets a dark plate there
         const float ns = 66.0f * s;
         ImFont* nf = gui.display(ns);
@@ -272,7 +297,7 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
 
         if (gui.pad() && !covered_) {
             const auto key = [&](PadSymbol p) { return padText(p, *gui.pad()); };
-            const bool plays = focus_ >= kFocusGames && focus_ != nTiles + 1;
+            const bool plays = focus_ >= kFocusGames && focus_ != nTiles + 1 && focus_ != nTiles + 2;
             std::string keys = key(PadSymbol::A) + " " + (plays ? tr("Play") : tr("Choose"));
             if (plays && focus_ <= nTiles) keys += "    " + key(PadSymbol::DpadSides) + " " + tr("Change");
             chip(dl, gui.body(), 20.0f * s, ImVec2(quit.right(), quit.bottom() + 32.0f * s), 1.0f, withAlpha(kInk, 0.88f), kWhite, keys.c_str());
@@ -305,16 +330,20 @@ MenuActions Menus::drawStart(StartChoice& c, const ImGuiRaylibBackend& gui) {
                                         3.2f * s, k == o.index ? kBlue : rgb(187, 193, 210));
         }
 
-        if (hit("career", L.career)) a.career = true;
-        fill(L.career, ImGui::IsItemHovered() ? kBlueHover : kBlue, L.career.h * 0.5f);
-        if (focus_ == nTiles + 1)
-            dl->AddRect(ImVec2(L.career.x - 7.0f * s, L.career.y - 7.0f * s),
-                        ImVec2(L.career.right() + 7.0f * s, L.career.bottom() + 7.0f * s), kBlue, L.career.h * 0.5f + 7.0f * s, 0, 4.0f * s);
-        theme::text(dl, gui.display(58.0f * s), fitSize(gui.display(58.0f * s), 58.0f * s, L.career.w - 60.0f * s, tr("Career")),
-                    ImVec2(L.career.x + L.career.w * 0.5f, L.career.y + L.career.h * 0.5f), 0.5f, kWhite, tr("Career"));
+        const auto wide = [&](const char* id, const UiRect& r, int focus, ImU32 bg, ImU32 hover, const char* label) {
+            const bool clicked = hit(id, r);
+            fill(r, ImGui::IsItemHovered() ? hover : bg, r.h * 0.5f);
+            if (focus_ == focus)
+                dl->AddRect(ImVec2(r.x - 5.0f * s, r.y - 7.0f * s), ImVec2(r.right() + 5.0f * s, r.bottom() + 7.0f * s), bg, r.h * 0.5f + 7.0f * s, 0, 4.0f * s);
+            const float size = fitSize(gui.display(50.0f * s), 50.0f * s, r.w - 52.0f * s, label);
+            theme::text(dl, gui.display(50.0f * s), size, ImVec2(r.x + r.w * 0.5f, r.y + r.h * 0.5f), 0.5f, kWhite, label);
+            return clicked;
+        };
+        if (wide("training", L.training, nTiles + 1, kGreen, rgb(20, 146, 87), tr("Training"))) a.training = true;
+        if (wide("career", L.career, nTiles + 2, kBlue, kBlueHover, tr("Career"))) a.career = true;
 
         if (hit("play", L.play)) a.startMatch = true;
-        fill(L.play, ImGui::IsItemHovered() || focus_ == nTiles + 2 ? kOrange : kInk, L.play.h * 0.5f);
+        fill(L.play, ImGui::IsItemHovered() || focus_ == nTiles + 3 ? kOrange : kInk, L.play.h * 0.5f);
         const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 60.0f * s, tr("Play"));
         theme::text(dl, gui.display(80.0f * s), ps, ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f,
                     kWhite, tr("Play"));
@@ -395,7 +424,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
 }
 
 MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                             const char* cameraName, const ImGuiRaylibBackend& gui) {
+                             bool training, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -418,12 +447,16 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         ImGui::PopFont();
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
         ImGui::BeginDisabled(!canRestart);
-        if (ImGui::Button(tr("Restart rack"), ImVec2(half, 0))) a.restartFrame = true;
+        if (ImGui::Button(training ? tr("Again") : tr("Restart rack"), ImVec2(half, 0))) a.restartFrame = true;
         ImGui::EndDisabled();
         ImGui::SameLine();
-        ImGui::BeginDisabled(!canConcede);
-        if (ImGui::Button(tr("Concede frame"), ImVec2(half, 0))) a.concede = true;
-        ImGui::EndDisabled();
+        if (training) { // Nobody to concede to: the way back to the list instead
+            if (ImGui::Button(tr("Training"), ImVec2(half, 0))) a.training = true;
+        } else {
+            ImGui::BeginDisabled(!canConcede);
+            if (ImGui::Button(tr("Concede frame"), ImVec2(half, 0))) a.concede = true;
+            ImGui::EndDisabled();
+        }
         if (ImGui::Button(named(tr("Controls  (H)"), "###controls").c_str(), ImVec2(half, 0))) a.showControls = true;
         ImGui::SameLine();
         if (ImGui::Button(tr("Main menu"), ImVec2(half, 0))) a.mainMenu = true;
@@ -477,7 +510,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {key(PadSymbol::DpadUpDown), tr("Cue elevation")},
             {key(PadSymbol::X), tr("Called pocket or push-out; practice: undo")},
             {key(PadSymbol::Y), tr("Change the camera view")},
-            {key(PadSymbol::View), tr("Extra 30 s; practice: retry; otherwise the replay")},
+            {key(PadSymbol::View), tr("Extra 30 s; practice: retry; lesson: skip; else replay")},
             {key(PadSymbol::Menu), tr("Pause & settings")},
         };
         const std::vector<Row> keys = {
@@ -500,6 +533,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"U  ·  T", tr("Practice: undo / retry shot")},
             {"E  ·  P", tr("Shot-clock extension  ·  9-Ball push-out")},
             {"Q  ·  Shift + Q", tr("Chinese 8-Ball: change the called pocket")},
+            {"N", tr("Training: skip the lesson")},
             {"F  ·  F11  ·  Alt+Enter", tr("Borderless fullscreen")},
             {"F3", tr("Performance readout (GPU, frame times)")},
             {tr("Mouse  ·  arrows  ·  Shift"), tr("Ball in hand: move the cue ball (Shift = fine)")},

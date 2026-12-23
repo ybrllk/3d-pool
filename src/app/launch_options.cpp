@@ -1,5 +1,7 @@
 #include "app/launch_options.hpp"
 
+#include "core/training.hpp"
+
 #include <cctype>
 #include <charconv>
 #include <cstdlib>
@@ -82,7 +84,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing", "training", "new_here", "training_result"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--pad") {
             if (!value(v)) return "--pad needs a value";
@@ -111,6 +113,18 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(o.settingsPath)) return "--settings needs a path";
         } else if (a == "--career-file") {
             if (!value(o.careerPath)) return "--career-file needs a path";
+        } else if (a == "--training-file") {
+            if (!value(o.trainingPath)) return "--training-file needs a path";
+        } else if (a == "--exercise") { // lesson1..lesson7, drill1..drill12
+            if (!value(v)) return "--exercise needs a name";
+            v = lower(v);
+            const bool lesson = v.rfind("lesson", 0) == 0;
+            const std::string digits = lesson ? v.substr(6) : (v.rfind("drill", 0) == 0 ? v.substr(5) : "");
+            int n = 0;
+            const auto [end, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), n);
+            if (ec != std::errc{} || end != digits.data() + digits.size() || n < 1 || n > (lesson ? training::kLessons : training::kDrills))
+                return "unknown --exercise '" + v + "'";
+            o.exercise = n - 1 + (lesson ? 0 : training::kLessons);
         } else if (a == "--seed") {
             if (!value(v)) return "--seed needs a number";
             const auto [end, ec] = std::from_chars(v.data(), v.data() + v.size(), o.seed);

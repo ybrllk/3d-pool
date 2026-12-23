@@ -321,7 +321,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Tiny aim steps, live even while pulled back | 微调瞄准，拉杆时也有效 |
 | Called pocket or push-out; practice: undo | 更换指定袋口或推球；练习：撤销 |
 | Change the camera view | 切换视角 |
-| Extra 30 s; practice: retry; otherwise the replay | 加30秒；练习：重打；其他时候：回放 |
+| Extra 30 s; practice: retry; lesson: skip; else replay | 加30秒；练习：重打；课程：跳过；其他时候：回放 |
 | Ball in hand: move the cue ball (Shift = fine) | 自由球：移动母球（Shift 微调） |
 | Mute | 静音 |
 | Pause & settings | 暂停与设置 |
@@ -436,6 +436,71 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Genius on most shots, chaos on the rest. | 大多数时候是天才，其余时候是灾难。 |
 | Grandmaster Yun | 云宗师 |
 | The champion. Undefeated at this table. | 冠军，在这张球台上从未输过。 |
+
+## Training
+
+| English | Chinese |
+|---|---|
+| Training | 训练 |
+| Lessons | 课程 |
+| Drills | 练习 |
+| {0} of {1} done | 已完成 {0} / {1} |
+| {0} of {1} stars | {0} / {1} 颗星 |
+| Start | 开始 |
+| Skip | 跳过 |
+| New here? | 第一次玩？ |
+| Learn the shots in 7 short lessons. | 7节短课，学会各种打法。 |
+| Lesson {0} of {1} | 第{0}课，共{1}课 |
+| Skip lesson | 跳过本课 |
+| Aim the tip here | 皮头对准这里 |
+| {0} to move it | 用 {0} 移动 |
+| the Up key | 上方向键 |
+| Potting | 进球 |
+| Position | 走位 |
+| Break and clear | 开球与清台 |
+| Long runs | 长串 |
+| Aim and power | 瞄准与力量 |
+| Stop the white | 定杆 |
+| Bring it back | 拉杆 |
+| Follow through | 跟杆 |
+| Side spin | 左右塞 |
+| The safe circle | 安全圈 |
+| Jump shots | 跳球 |
+| Straight | 直球 |
+| Pot the ball. All five shots are dead straight. | 把球打进。五杆都是直球。 |
+| Angles | 角度球 |
+| Pot the ball, from five different angles. | 从五个不同的角度把球打进。 |
+| Long pots | 长台球 |
+| Pot the ball from far away. | 从远处把球打进。 |
+| Stay put | 定杆停球 |
+| Pot the ball and stop the white in the circle. | 打进目标球，让母球定在圈内。 |
+| Into the circle | 走进圈内 |
+| Pot the ball and leave the white in the circle. | 打进目标球，让母球停在圈内。 |
+| Off a cushion | 一库走位 |
+| Pot the ball and bring the white off a cushion into the circle. | 打进目标球，母球碰库后停在圈内。 |
+| The break | 开球 |
+| Break and pot a ball. The white must stay on the table. | 开球并打进至少一颗球，母球不能进袋。 |
+| Run three | 连清三颗 |
+| Run five | 连清五颗 |
+| Run seven | 连清七颗 |
+| Clear all {0} balls without a miss, in any order. | 不失误，连续清掉全部{0}颗球，顺序不限。 |
+| Line-up | 一字球 |
+| Pot a red, then a colour, then a red again, until you miss. | 先打红球，再打彩球，轮流打，直到失误。 |
+| The colours | 清彩球 |
+| Pot the six colours in order, from yellow to black. | 从黄球到黑球，依次打进六颗彩球。 |
+| Best: {0} of {1} | 最好成绩：{1}次中{0}次 |
+| Again | 再来一次 |
+| Next drill | 下一个练习 |
+| Next lesson | 下一课 |
+| You have done this lesson. | 本课已完成。 |
+| That was the last lesson. The drills are next. | 课程全部完成，接下来试试练习。 |
+| New best. | 新的最好成绩。 |
+| {0} more for the next star. | 离下一颗星还差{0}。 |
+| All three stars. | 三颗星全部拿到。 |
+| Good shot | 好球 |
+| Your training file could not be read. It was kept, and a new one started. | 无法读取训练记录。旧文件已保留，并重新开始。 |
+| Your training could not be saved | 训练记录保存失败 |
+| Training: skip the lesson | 训练：跳过本课 |
 
 ## Fouls
 

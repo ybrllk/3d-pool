@@ -5,6 +5,7 @@
 #include "app/ui/career_model.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
+#include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
 #include <array>
@@ -39,6 +40,9 @@ struct DecisionModel {
 struct MenuActions {
     bool startMatch = false;
     bool career = false;
+    bool training = false;     // The Training screen
+    bool offerStart = false, offerSkip = false; // "New here?"
+    bool exerciseAgain = false, exerciseNext = false;
     bool resume = false;
     bool restartFrame = false;
     bool concede = false;
@@ -67,11 +71,16 @@ class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
     void setCovered(bool covered) { covered_ = covered; }
-    MenuActions drawStart(StartChoice& choice, const ImGuiRaylibBackend& gui);
+    // offer: show the "New here?" card
+    MenuActions drawStart(StartChoice& choice, bool offer, const ImGuiRaylibBackend& gui);
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
+    // Lessons and drills. `chosen` is the one with the marker; startMatch or mainMenu may come back.
+    MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
+    MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
+    // training: an exercise is being played
     MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                          const char* cameraName, const ImGuiRaylibBackend& gui);
+                          bool training, const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 

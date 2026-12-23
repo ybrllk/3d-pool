@@ -27,4 +27,10 @@ bool writeFileSafely(const std::filesystem::path& path, const std::string& text)
 std::optional<std::string> readFileOrBackup(const std::filesystem::path& path,
                                             const std::function<bool(const std::string&)>& valid);
 
+// The same for a file that cannot be made again. `unreadable` reports that one was there but neither
+// it nor its backup could be used; it is then renamed "<name>.damaged", so that the next save does
+// not destroy it (it may come from a newer version of the game).
+std::optional<std::string> readFileOrSetAside(const std::filesystem::path& path,
+                                              const std::function<bool(const std::string&)>& valid, bool* unreadable);
+
 } // namespace snooker::app

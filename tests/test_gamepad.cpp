@@ -569,11 +569,23 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeFocus(kFocusNone, -1, 4) == kFocusGames);
     int f = kFocusGames;
     for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, 1, 4);
-    CHECK(f == 6); // Four tiles, Career, Play
+    CHECK(f == 7); // Four tiles, Training, Career, Play
     for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, -1, 4);
     CHECK(f == kFocusControls);
     CHECK(stepHomeChip(f, 1) == kFocusQuit);
     CHECK(stepHomeChip(kFocusQuit, 1) == kFocusQuit);
     CHECK(stepHomeChip(stepHomeChip(f, -1), -1) == kFocusLanguage);
     CHECK(stepHomeFocus(f, 1, 4) == kFocusGames);
+
+    // The "New here?" card sits between the chips and the games, and is what a new player lands on
+    f = stepHomeFocus(kFocusNone, 1, 4, true);
+    CHECK(f == kFocusOfferStart);
+    CHECK(stepHomeChip(f, 1) == kFocusOfferSkip);
+    CHECK(stepHomeChip(kFocusOfferSkip, 1) == kFocusOfferSkip);
+    CHECK(stepHomeChip(kFocusOfferSkip, -1) == kFocusOfferStart);
+    CHECK(stepHomeFocus(kFocusOfferSkip, 1, 4, true) == kFocusGames);
+    CHECK(stepHomeFocus(kFocusGames, -1, 4, true) == kFocusOfferStart);
+    CHECK(stepHomeFocus(kFocusOfferStart, -1, 4, true) == kFocusControls);
+    CHECK(stepHomeFocus(kFocusControls, 1, 4, true) == kFocusOfferStart);
+    CHECK(stepHomeChip(kFocusLanguage, -1) == kFocusLanguage);
 }
