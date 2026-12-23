@@ -96,8 +96,9 @@ add_library(pool_app_logic STATIC
     src/app/training/progress.cpp
     src/app/training/flow.cpp
     src/app/ui/training_model.cpp
+    src/app/ui/online_model.cpp
 )
-target_link_libraries(pool_app_logic PUBLIC pool_core)
+target_link_libraries(pool_app_logic PUBLIC pool_net pool_core)
 if(MSVC)
     target_compile_options(pool_app_logic PUBLIC /utf-8 PRIVATE /W4) # Our sources hold Chinese characters
 else()
@@ -172,6 +173,8 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/menus.cpp
         src/app/ui/career_screen.cpp
         src/app/ui/training_screen.cpp
+        src/app/ui/online_screen.cpp
+        src/app/online_play.cpp
         src/app/ui/theme.cpp
         src/app/ui/fonts_data.cpp
         src/app/renderer/pbr_shader.cpp
@@ -246,6 +249,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_same_everywhere.cpp
         tests/test_online.cpp
         tests/test_rooms.cpp
+        tests/test_online_ui.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_net pool_core Catch2::Catch2WithMain)
     include(CTest)

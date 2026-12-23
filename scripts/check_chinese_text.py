@@ -13,10 +13,12 @@ LIST = ROOT / "docs/chinese_text.md"
 ENTRY = re.compile(r'^    \{"((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\},$|^    // (.+)$')
 SCREENS = ["src/app/ui/menus.cpp", "src/app/ui/hud.cpp", "src/app/ui/career_screen.cpp", "src/app/ui/home_model.cpp",
            "src/app/ui/hud_layout.cpp", "src/app/ui/career_model.cpp", "src/app/career/rivals.cpp", "src/app/text/names.cpp",
-           "src/app/text/match_text.cpp", "src/app/ui/training_model.cpp", "src/app/ui/training_screen.cpp"]
+           "src/app/text/match_text.cpp", "src/app/ui/training_model.cpp", "src/app/ui/training_screen.cpp", "src/app/ui/online_model.cpp",
+           "src/app/ui/online_screen.cpp"]
 STRING = re.compile(r'(\w+\(\s*)?"((?:[^"\\\n]|\\.)*)"')
 # Keys on the keyboard, and the English name the code compares with
-SAME = {"You", "Tab", "Esc", "Shift", "F  ·  F11  ·  Alt+Enter", "Q  ·  Shift + Q"}
+SAME = {"You", "Tab", "Esc", "Shift", "F  ·  F11  ·  Alt+Enter", "Q  ·  Shift + Q",
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-"}  # What a controller can write a name with
 
 
 def bare_labels() -> list[str]:
@@ -32,8 +34,9 @@ def bare_labels() -> list[str]:
             if re.match(r"(tr|trf)\(", call) or label in SAME or not re.search(r"[A-Z][a-z]|[a-z] [a-z]", label):
                 continue
             hits.append(f'{name}: "{label}"')
-    app = (ROOT / "src/app/game_app.cpp").read_text(encoding="utf-8")
-    hits += [f"src/app/game_app.cpp: {m.group(0)}" for m in re.finditer(r'(?:toast|showFatalError)\((?:std::string\()?"[^"]*"', app)]
+    for name in ("src/app/game_app.cpp", "src/app/online_play.cpp"):
+        app = (ROOT / name).read_text(encoding="utf-8")
+        hits += [f"{name}: {m.group(0)}" for m in re.finditer(r'(?:(?:toast|showFatalError)\((?:std::string\()?|n\.\w+ = )"[^"]*"', app)]
     return hits
 
 

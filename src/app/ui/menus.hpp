@@ -6,6 +6,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
+#include "app/ui/online_model.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -41,6 +42,7 @@ struct DecisionModel {
     std::array<std::string, 2> names;
     std::vector<StatRow> stats;         // Match over: what both did
     std::string record;                 // A record this match has beaten
+    std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
 };
 
 struct MenuActions {
@@ -71,6 +73,29 @@ struct MenuActions {
     std::optional<BreakChoice> breakChoice;
     bool nextFrame = false;
     bool newMatch = false;
+    bool online = false;       // The "Play a friend" screen
+    bool makeRoom = false, joinRoom = false;
+    bool ready = false;        // In the room: the button was pressed
+    bool copyCode = false;
+};
+
+// What the player picks on "Play a friend".
+struct OnlineChoice {
+    StartChoice match{};
+    std::string name;
+    std::string code;    // Typed so far
+    bool server = false; // A room server is set up, so the friend can be anywhere
+};
+
+struct RoomModel {
+    bool hosting = false;
+    std::string code;     // Empty until there is a room
+    bool nearOnly = false; // Only a friend on the same network can come
+    bool copied = false;
+    bool together = false; // The friend is here
+    std::string name, friendName;
+    bool ready = false, friendReady = false;
+    std::string game, settings;
 };
 
 class Menus {
@@ -86,14 +111,28 @@ public:
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
     MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                          bool training, const char* cameraName, const ImGuiRaylibBackend& gui);
+                          bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
 
+    // Play a friend. news: why the last room came to nothing
+    void openOnline(const std::string& news = {});
+    MenuActions drawOnline(OnlineChoice& choice, const ImGuiRaylibBackend& gui);
+    MenuActions drawRoom(const RoomModel& m, const ImGuiRaylibBackend& gui);
+    int drawNotice(const Notice& n, const ImGuiRaylibBackend& gui); // The button pressed: 1, 2, or 0
+    bool typing() const { return typing_ != Typing::None; } // A code or a name is being written
+    void stopTyping();
+
 private:
     void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
+    void onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void settingsBody(app::AppSettings& s, const career::Progress& progress, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+
+    enum class Typing : uint8_t { None, Code, Name };
+    Typing typing_ = Typing::None;
+    int onlineFocus_ = kFocusNone;
+    std::string onlineNews_, nameBefore_;
 
     bool covered_ = false;
     int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller

@@ -54,6 +54,8 @@ public:
     void askNextRack(const MatchController& match) { wantRack_ = match.frameNumber() + 1; }
     bool askedNextRack(const MatchController& match) const { return wantRack_ == match.frameNumber() + 1; }
 
+    bool friendAskedNextRack(const MatchController& match) const { return friendWantRack_ == match.frameNumber() + 1; }
+
     bool myTurn(const MatchController& match) const; // To shoot, place or choose, with nothing in the way
     bool act(MatchController& match, const MatchAction& action); // False if it is not the time for it
     void show(const AimView& aim) { aim_ = aim; }     // Each frame of the player's own turn
@@ -119,12 +121,13 @@ private:
 
     void send(Type type, const Bytes& body);
     void finish(End end);
+    void freeSeat();
     void beginMatch(MatchController& match);
     void append(bool result, Bytes body);
     void sendEntry(Entry& e);
     void take(const Bytes& message, MatchController& match);
     void takeStatus(const Status& s);
-    void playWaiting(MatchController& match);
+    void playWaiting(MatchController& match, bool resting);
     void watchFriend(double dt);
     void talk(MatchController& match);
     void easeAim(double dt, MatchController& match);

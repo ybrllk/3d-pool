@@ -625,3 +625,76 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | {0} on the re-spotted black - {1} wins the frame | {0}（重置黑球），{1}赢得本局 |
 | Foul & a Miss - Positions restored; {0} to replay | 解球失败，球已复位，由{0}重打 |
 | {0} - FREE BALL (select any ball or play ball on) | {0}打自由球，可选任意球 |
+
+## Online
+
+| English | Chinese |
+|---|---|
+| Online | 联机 |
+| Play a friend | 和好友对战 |
+| Steam friends | Steam 好友 |
+| Not here yet | 暂未开放 |
+| Inviting friends comes with the Steam version of the game. Until then, use a room code. | 邀请好友功能将随 Steam 版推出。在此之前，请使用房间码。 |
+| Room code | 房间码 |
+| One of you makes a room, the other types its code. | 一人创建房间，另一人输入房间码。 |
+| One of you makes a room, the other types its code. For now you both have to be on the same Wi-Fi or network. | 一人创建房间，另一人输入房间码。目前双方需要连接同一个 Wi-Fi 或网络。 |
+| Make a room | 创建房间 |
+| Got a code? | 已有房间码？ |
+| Join | 加入 |
+| {0}: change the letter    {1}: next, back    {2}: done | {0} 更换字符    {1} 下一个、退回    {2} 完成 |
+| Letters and numbers, 6 in all. Ctrl+V pastes a code. | 共6位字母和数字，可用 Ctrl+V 粘贴。 |
+| Your name | 你的名字 |
+| Player | 玩家 |
+| Friend | 好友 |
+| Your friend | 你的好友 |
+| Your room | 你的房间 |
+| Room | 房间 |
+| {0}'s room | {0}的房间 |
+| Making the room | 正在创建房间 |
+| Tell your friend this code | 把这个房间码告诉好友 |
+| Copy code | 复制房间码 |
+| Copied | 已复制 |
+| Works for a friend on the same Wi-Fi or network. | 好友需要和你连接同一个 Wi-Fi 或网络。 |
+| Looking for the room | 正在查找房间 |
+| Waiting for your friend | 等待好友加入 |
+| Ready | 准备 |
+| Ready | 已准备 |
+| Not ready yet | 未准备 |
+| vs | 对 |
+| Starts when you are both ready | 双方都准备好后开始 |
+| Leave | 离开 |
+| {0} pockets | {0}袋口 |
+| 9-ft table | 9尺球台 |
+| 12-ft table | 12尺球台 |
+| {0} s a shot | 每杆{0}秒 |
+| You two have different versions of the game. Both need the newest one. | 双方的游戏版本不同，请都更新到最新版本。 |
+| The two games no longer agree. Please make a new room. | 双方的比赛状态不一致，请重新创建房间。 |
+| The room server does not answer. Check your internet connection, or try again later. | 房间服务器没有响应。请检查网络连接，或稍后再试。 |
+| There is no room with that code. Check it with your friend. | 没有这个房间，请和好友核对房间码。 |
+| No room with that code on this network. You both have to be on the same Wi-Fi or network. | 当前网络中没有这个房间。双方需要连接同一个 Wi-Fi 或网络。 |
+| Two players are in that room already. | 这个房间已有两位玩家。 |
+| The room server is busy. Try again in a minute. | 房间服务器繁忙，请一分钟后再试。 |
+| The room has closed. | 房间已关闭。 |
+| {0} has left. | {0}已离开。 |
+| {0} did not come back. | {0}没有回来。 |
+| {0} is placing the cue ball | {0}正在摆放母球 |
+| {0} is choosing | {0}正在选择 |
+| R: replay the last shot | R：回放上一杆 |
+| {0}: replay the last shot | {0}：回放上一杆 |
+| Waiting for {0} | 等待{0} |
+| {0} wants a rematch | {0}想再来一场 |
+| {0} is ready | {0}已准备好 |
+| Match ended | 比赛中止 |
+| The match has no winner. | 本场比赛不分胜负。 |
+| Leave the match? | 要离开比赛吗？ |
+| It ends for {0} too, with no winner. | {0}的比赛也会结束，不分胜负。 |
+| Keep playing | 继续比赛 |
+| Leave match | 离开比赛 |
+| Connection lost | 连接中断 |
+| {0} lost connection | {0}已断线 |
+| The game keeps trying. The match goes on when you are back. | 游戏正在重新连接，连上后比赛继续。 |
+| The match goes on when {0} is back. | {0}回来后比赛继续。 |
+| Leaving now ends the match with no winner. | 现在离开，比赛就会结束，不分胜负。 |
+| Keep waiting | 继续等待 |
+| Menu | 菜单 |
+| The match goes on while this is open. | 打开菜单时，比赛仍在进行。 |

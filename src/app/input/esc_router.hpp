@@ -11,7 +11,8 @@ struct EscContext {
     bool paused = false;        // Pause drawer open
     bool controlsOpen = false;  // Controls sheet open
     bool strokeArmed = false;   // A stroke is armed: Esc cancels it
-    bool career = false;        // On the career or training screen
+    bool career = false;        // On the career, training or online screen, or in a room
+    bool typing = false;        // ... writing a name or a code: the screen ends that itself
 };
 
 EscAction routeEscape(const EscContext& c);

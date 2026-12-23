@@ -23,13 +23,15 @@ struct LaunchOptions {
     std::string settingsPath;       // Empty: the per-user folder (user_files.hpp)
     int seed = 0;                   // Racks and AI errors; 0: a new one every match
     std::string overlay;            // Screenshot aid: pause | controls | perf | career | training | new_here | training_result
-                                    // | opponent[_hit|_jump|_pushout] (a rival's turn in a real match), jump_foul (snooker) ...
+                                    // | opponent[_hit|_jump|_pushout] (a rival's turn in a real match), jump_foul (snooker)
+                                    // | online | room | friend_turn | friend_lost | friend_result ...
     std::string pad;                // Screenshot aid: as if a controller were in use, by its symbols: letters | shapes | swapped (A and B)
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string trainingPath;       // The same for training.ini
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)
     std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
+    std::string server;             // Room server, host:port (empty: settings file, then online_server.hpp)
     std::string pockets;            // pro | club | standard (empty: settings file)
 };
 

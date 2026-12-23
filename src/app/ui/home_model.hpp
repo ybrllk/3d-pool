@@ -2,9 +2,11 @@
 
 // Raylib/ImGui-free half of the home screen: what the options say and where everything goes.
 
+#include "core/match_controller.hpp"
 #include "core/ruleset_types.hpp"
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -24,6 +26,8 @@ struct StartChoice {
 
 // The rule set to play: the column's, or the one picked inside it.
 GameRulesetType playedMode(const StartChoice& c);
+// The match it asks for.
+MatchConfig matchConfig(const StartChoice& c, uint64_t seed);
 
 // UI scale for a window: 1.0 at 1600x900, limited by whichever side is tighter.
 float uiScale(float width, float height);
@@ -46,13 +50,14 @@ inline constexpr int kRulesTile = 4;         // 9-Ball only: American or Chinese
 std::vector<int> homeTiles(const StartChoice& c);
 inline constexpr float kColumnWide = 2.2f;   // The chosen game's column against the others' 1.0
 
-// Three game columns over a bar of options, TRAINING, CAREER and PLAY.
+// Three game columns over a bar of options, TRAINING, CAREER, ONLINE and PLAY.
 struct HomeLayout {
     std::array<UiRect, 3> columns{};
     UiRect bar;
     std::vector<UiRect> tiles;
     UiRect training;
     UiRect career;
+    UiRect online;
     UiRect play;
     // "New here?", once, in the first column
     UiRect offer, offerStart, offerSkip;
@@ -78,7 +83,7 @@ void stepHomeOption(StartChoice& c, int tile, int dir);
 void stepHomeMode(StartChoice& c, int dir);
 
 // Where the arrow keys or the controller stand on the home screen: 0 the games, 1..tiles the
-// options, then Training, Career and Play; below zero the chips along the top, and under them the
+// options, then Training, Career, Online and Play; below zero the chips along the top, and under them the
 // two buttons of the "New here?" card while it shows.
 inline constexpr int kFocusOfferStart = -6, kFocusOfferSkip = -5;
 inline constexpr int kFocusLanguage = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;

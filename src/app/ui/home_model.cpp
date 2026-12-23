@@ -37,6 +37,20 @@ GameRulesetType playedMode(const StartChoice& c) {
     return c.mode == GameRulesetType::NineBall && c.chineseNine ? GameRulesetType::ChineseNineBall : c.mode;
 }
 
+MatchConfig matchConfig(const StartChoice& c, uint64_t seed) {
+    MatchConfig cfg{};
+    cfg.ruleset = playedMode(c);
+    cfg.targetPoints = c.target;
+    cfg.playMode = c.play;
+    cfg.aiDifficulty = c.ai;
+    cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
+    cfg.pockets = c.pockets;
+    cfg.rngSeed = seed;
+    cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
+    cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
+    return cfg;
+}
+
 std::vector<int> homeTiles(const StartChoice& c) {
     if (c.mode == GameRulesetType::NineBall) return {kRulesTile, 0, 1, 2, 3};
     return {0, 1, 2, 3};
@@ -62,10 +76,13 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
     l.ball = std::min(470.0f * s, l.bar.y * 0.67f);
 
     const float pad = 44.0f * s, gap = 12.0f * s;
-    const float playW = 210.0f * s, careerW = 190.0f * s, trainingW = 220.0f * s;
+    const float roomy = std::clamp((width / s - 1400.0f) / 200.0f, 0.0f, 1.0f); // A squarer window: narrower buttons, so the tiles keep theirs
+    const auto wide = [&](float least, float most) { return (least + (most - least) * roomy) * s; };
+    const float playW = wide(162.0f, 198.0f), onlineW = wide(150.0f, 168.0f), careerW = onlineW, trainingW = wide(150.0f, 188.0f);
     const float playH = std::min(124.0f * s, barH * 0.7f);
     l.play = {width - pad - playW, l.bar.y + (barH - playH) * 0.5f, playW, playH};
-    l.career = {l.play.x - gap - careerW, l.play.y, careerW, playH};
+    l.online = {l.play.x - gap - onlineW, l.play.y, onlineW, playH};
+    l.career = {l.online.x - gap - careerW, l.play.y, careerW, playH};
     l.training = {l.career.x - gap - trainingW, l.play.y, trainingW, playH};
     const float tileH = std::min(112.0f * s, barH * 0.62f);
     const float tileW = (l.training.x - pad - gap * static_cast<float>(tiles)) / static_cast<float>(tiles);
@@ -168,7 +185,7 @@ int stepHomeFocus(int focus, int down, int tiles, bool offer) {
     if (focus <= kFocusOfferSkip) return down > 0 ? kFocusGames : kFocusControls;
     if (focus < kFocusNone) return down > 0 ? top : focus;
     if (focus == kFocusGames && down < 0) return offer ? kFocusOfferStart : kFocusControls;
-    return std::clamp(focus + down, 0, tiles + 3);
+    return std::clamp(focus + down, 0, tiles + 4);
 }
 
 int stepHomeChip(int focus, int right) {

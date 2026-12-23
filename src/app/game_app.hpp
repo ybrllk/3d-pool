@@ -29,16 +29,22 @@
 #include "app/ui/training_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/window_manager.hpp"
+#include "core/match_action.hpp"
 #include "core/match_controller.hpp"
+#include "net/friend_match.hpp"
+#include "net/room_line.hpp"
 
 #include <functional>
 #include <array>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace snooker::app {
+
+class FriendBot;
 
 class GameApp {
 public:
@@ -52,7 +58,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Career, Training, Playing };
+    enum class Screen { Start, Career, Training, Online, Room, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -60,6 +66,7 @@ private:
     void startMatch(const ui::StartChoice& c);
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
+    void matchBegan(const MatchConfig& before); // Everything but the match itself, which has been started
     uint64_t matchSeed() const;
     std::array<std::string, 2> playerNames() const;
     void applyLanguage(); // A change waits for the next frame, so none is half and half
@@ -78,13 +85,45 @@ private:
     void playWinningShot(double dt);
     bool replaying() const { return winShot_ || mc_.replay().isPlaying(); }
     // From the pause menu. A finished match has been booked; a career match is played as it falls.
-    bool canRestart() const { return exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver); }
+    bool canRestart() const { return !online_ && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
     void skipReplay();
     const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
     void applyQuality();
     void applyLooks();
     void saveSettingsIfDirty();
+
+    // ---- online (online_play.cpp) ----
+    std::optional<net::ServerName> roomServer() const;
+    std::string onlineName() const;
+    std::string friendName() const;
+    void openOnline(const std::string& news = {});
+    void keepOnlineChoice();
+    void makeRoom();
+    void joinRoom(const std::string& code);
+    void enterRoom(std::unique_ptr<net::FriendMatch> match);
+    void leaveOnline();
+    void updateOnline(double dt); // On every screen: the line lives on under a menu
+    void showMyCue();             // To the friend
+    void goBack();                // One screen up from the career, the training or an online screen
+    void toMainMenu();            // From a match
+    void drawOnlineScreens();
+    bool onlinePanelOpen() const;
+    void drawOnlinePanel();
+    void onlineHud(ui::HudModel& m) const;
+    ui::FriendWait friendWait() const;
+    // For pictures and checks: a friend from this same process
+    bool pumpOnline(const std::function<bool()>& done, double seconds);
+    bool meetBot(const std::string& name);
+    void setUpOnlinePicture();
+
+    // The player here, or the other one (the computer, or a friend online) at the table. Neither
+    // between racks; while a line is down it is nobody's turn to act.
+    bool myTurn() const;
+    bool theirTurn() const;
+    AITurn theirCue() const;
+    std::string theirName() const;
+    bool act(const MatchAction& action); // Everything the player here does to the match
 
     // ---- per frame ----
     void frame(double dt, bool deterministic);
@@ -157,6 +196,15 @@ private:
     bool skipReplay_ = false;             // Over with the next frame, so that the key does not answer the result too
     bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
+
+    std::unique_ptr<net::FriendMatch> online_; // A room or a match with a friend
+    net::HostLine* hostLine_ = nullptr;        // Its line, in a room made here
+    std::unique_ptr<FriendBot> bot_;
+    ui::OnlineChoice onlineChoice_{};
+    std::string joinedCode_, friendWas_;
+    int onlineMatches_ = 0;
+    double roomFor_ = 0.0, copiedFor_ = 0.0;
+    bool keepWaiting_ = false, askLeave_ = false;
 
     training::Progress trained_{};
     std::filesystem::path trainingPath_; // Empty: nothing is kept

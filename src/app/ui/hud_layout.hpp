@@ -94,6 +94,7 @@ std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad = {})
 // On the computer's turn: how to skip the wait, and what the computer is doing ("" once it draws
 // back for the hit).
 std::string skipHint(const Pad& pad = {});
+std::string replayHint(const Pad& pad = {}); // While a friend is at the table
 std::string opponentLine(const AITurn& turn, const std::string& name);
 // The cue's angle beside the power, or "" when it is level or nobody here has a shot to play.
 std::string cueRaisedText(bool canShoot, double elevationDeg, double minElevationDeg);

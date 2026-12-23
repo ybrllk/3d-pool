@@ -54,6 +54,14 @@ void tipBall(ImDrawList* dl, ImVec2 c, float R, double tipX, double tipY, double
     dl->AddCircleFilled(ImVec2(c.x + static_cast<float>(tipX) * R, c.y - static_cast<float>(tipY) * R), R * 0.115f, col);
 }
 
+// How good the line to a friend is, as on a phone. p: bottom left
+void signalBars(ImDrawList* dl, ImVec2 p, int bars, float s) {
+    for (int k = 0; k < 4; ++k) {
+        const float x = p.x + static_cast<float>(k) * 6.0f * s, h = (5.0f + 4.0f * static_cast<float>(k)) * s;
+        dl->AddRectFilled(ImVec2(x, p.y - h), ImVec2(x + 4.0f * s, p.y), k < bars ? (bars > 1 ? kWhite : kAmber) : withAlpha(kWhite, 0.3f), 1.5f * s);
+    }
+}
+
 } // namespace
 
 bool Hud::spinDial(const char* id, double& tipX, double& tipY, double safe, float R, bool interactive) {
@@ -120,8 +128,11 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
         const float room = mirror ? edge - (r.x + inner) : (r.right() - inner) - edge;
         const float align = mirror ? 1.0f : 0.0f;
         const FramePips pips = snooker ? framePips(m.play, m.bestOf, p.frames) : FramePips{};
-        const bool tag = p.tray.empty() && !p.tag.empty();
+        const bool online = p.bars >= 0;
+        const std::string under = online && p.tag.empty() ? std::string(tr("Online")) : p.tag;
+        const bool tag = (p.tray.empty() || online) && !under.empty();
         const bool second = tag || pips.total > 0;
+        const float barsW = online ? 30.0f * s : 0.0f;
         const float ny = second ? cy - 13.0f * s : cy;
         const float ns = fitSize(gui.bold(), 38.0f * s, room, p.name.c_str());
         theme::text(dl, gui.bold(), ns, ImVec2(edge, ny), align, kWhite, p.name.c_str());
@@ -133,9 +144,13 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
                 if (k < pips.filled) dl->AddCircleFilled(c, 7.0f * s, kAmber);
                 else dl->AddCircle(c, 6.0f * s, withAlpha(kWhite, 0.55f), 0, 2.0f * s);
             }
+            const float w = static_cast<float>(pips.total) * 20.0f * s + 6.0f * s;
+            if (online) signalBars(dl, ImVec2(mirror ? edge - w - barsW : edge + w, y2 + 9.0f * s), p.bars, s);
         } else if (tag) {
-            theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room, p.tag.c_str()), ImVec2(edge, y2), align,
-                        withAlpha(kWhite, 0.85f), p.tag.c_str());
+            const float mark = barsW, ts = fitSize(gui.body(), 22.0f * s, room - mark, under.c_str());
+            const float tw = textWidth(gui.body(), ts, under.c_str());
+            theme::text(dl, gui.body(), ts, ImVec2(mirror ? edge : edge + mark, y2), align, withAlpha(kWhite, 0.85f), under.c_str());
+            if (online) signalBars(dl, ImVec2(mirror ? edge - tw - mark : edge, y2 + 9.0f * s), p.bars, s);
         }
         if (m.matchPoint.player[i] && !m.matchPoint.both()) // Hangs off the pill's outer end
             chip(dl, gui.bold(), 21.0f * s, ImVec2(mirror ? r.right() - 30.0f * s : r.x + 30.0f * s, r.bottom() + 16.0f * s), mirror ? 1.0f : 0.0f,

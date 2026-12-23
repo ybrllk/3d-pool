@@ -4,6 +4,7 @@
 #include "core/ruleset_types.hpp"
 
 #include <cstdint>
+#include <string>
 
 namespace snooker::app {
 
@@ -92,6 +93,10 @@ struct AppSettings {
     PocketSize pockets = PocketSize::Standard; // Pro is the tight 85 mm tournament cut
     bool chineseNine = false;        // 9-Ball by the Chinese tournament rules
     int targetPoints = 30;           // ... first to 20, 30, 50 or 100
+    // Online
+    std::string onlineName;          // Shown to a friend; empty: "Player"
+    std::string onlineServer;        // host:port of a room server of one's own (online_server.hpp)
+    bool onlineClock = true;         // A shot clock in the rooms the player makes
 };
 
 } // namespace snooker::app

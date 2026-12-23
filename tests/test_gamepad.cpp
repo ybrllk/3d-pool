@@ -569,7 +569,7 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeFocus(kFocusNone, -1, 4) == kFocusGames);
     int f = kFocusGames;
     for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, 1, 4);
-    CHECK(f == 7); // Four tiles, Training, Career, Play
+    CHECK(f == 8); // Four tiles, Training, Career, Online, Play
     for (int i = 0; i < 10; ++i) f = stepHomeFocus(f, -1, 4);
     CHECK(f == kFocusControls);
     CHECK(stepHomeChip(f, 1) == kFocusQuit);

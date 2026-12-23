@@ -464,3 +464,51 @@ TEST_CASE("Online: names are made fit to show", "[online]") {
     CHECK(net::cleanName("\xC0\xAF").empty());
     CHECK(net::cleanName("").empty());
 }
+
+TEST_CASE("Online: a friend who leaves the room makes way for another", "[online]") {
+    Pair p(settingsFor(GameRulesetType::Heyball));
+    REQUIRE(p.until([&] { return p.side[0]->stage() == FriendMatch::Stage::Room && p.side[1]->stage() == FriendMatch::Stage::Room; }));
+    p.side[0]->setReady(true);
+    p.side[1]->leave();
+    REQUIRE(p.until([&] { return p.side[0]->stage() == FriendMatch::Stage::Waiting; }, 3.0));
+    CHECK(p.side[0]->friendName().empty());
+    CHECK_FALSE(p.side[0]->ready());
+    p.wire->to[0].clear();
+    p.side[1] = FriendMatch::guest(std::make_unique<WireEnd>(p.wire, 1), "Bo");
+    REQUIRE(p.until([&] { return p.side[0]->stage() == FriendMatch::Stage::Room; }));
+    CHECK(p.side[0]->friendName() == "Bo");
+    CHECK(p.begin());
+}
+
+TEST_CASE("Online: both screens see the end of every shot, also on a PC that runs behind", "[online]") {
+    // The figures and the sounds of a match come from watching it frame by frame
+    Pair p(settingsFor(GameRulesetType::Snooker));
+    REQUIRE(p.begin());
+    std::minstd_rand dice{5};
+    int shots = 0, ends[2] = {0, 0}, inARow = 0, last = -1;
+    TurnPhase before[2] = {p.match[0].phase(), p.match[1].phase()};
+    const auto move = [&](int i) {
+        p.side[i]->update(p.step[i], p.match[i]);
+        const TurnPhase now = p.match[i].phase();
+        if (before[i] == TurnPhase::Simulating && now != TurnPhase::Simulating) ++ends[i];
+        before[i] = now;
+    };
+    const auto resting = [&] { return p.level() && p.match[0].phase() != TurnPhase::Simulating && p.match[1].phase() != TurnPhase::Simulating; };
+    for (int i = 0; i < 60 * 1200 && (shots < 40 || !resting()); ++i) {
+        move(0);
+        if (i % 2 == 0) move(1); // Half as fast: the next shot is there before the last one has ended
+        for (int k = 0; k < 2 && shots < 40; ++k) {
+            if (!p.side[k]->myTurn(p.match[k]) || p.match[k].phase() == TurnPhase::Simulating) continue;
+            if (!p.side[k]->act(p.match[k], someAction(p.match[k], dice))) continue;
+            before[k] = p.match[k].phase();
+            if (before[k] != TurnPhase::Simulating) continue;
+            ++shots;
+            inARow += k == 0 && last == 0;
+            last = k;
+        }
+    }
+    CHECK(shots == 40);
+    CHECK(inARow > 0); // Else nothing was ever waiting
+    CHECK(ends[0] == shots);
+    CHECK(ends[1] == shots);
+}

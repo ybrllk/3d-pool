@@ -1378,7 +1378,9 @@ TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") 
                 CHECK(l.offerSkip.right() < l.offer.right());
                 CHECK(l.offerSkip.bottom() < l.offer.bottom());
             }
-            CHECK(l.career.right() < l.play.x);
+            CHECK(l.career.right() < l.online.x);
+            CHECK(l.online.right() < l.play.x);
+            CHECK(l.online.w >= 150.0f * s);
             CHECK(l.career.w >= 150.0f * s);
             CHECK(l.play.right() < sz.w);
             CHECK(l.play.bottom() <= sz.h);
@@ -1479,7 +1481,7 @@ TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a sc
     c.play = PlayMode::FreePractice;
     CHECK_FALSE(ui::homeOption(c, 1).enabled);
 
-    // Five tiles still fit beside Training, Career and Play
+    // Five tiles still fit beside Training, Career, Online and Play
     for (const auto& [w, h] : {std::pair{1024.0f, 768.0f}, {1280.0f, 720.0f}, {1600.0f, 900.0f}, {1920.0f, 1080.0f}, {3840.0f, 2160.0f}}) {
         CAPTURE(w, h);
         const float s = ui::uiScale(w, h);

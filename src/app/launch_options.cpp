@@ -1,6 +1,7 @@
 #include "app/launch_options.hpp"
 
 #include "core/training.hpp"
+#include "net/room_line.hpp"
 
 #include <cctype>
 #include <charconv>
@@ -84,7 +85,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--pad") {
             if (!value(v)) return "--pad needs a value";
@@ -105,6 +106,9 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!number(o.width)) return "--width needs a number";
         } else if (a == "--height") {
             if (!number(o.height)) return "--height needs a number";
+        } else if (a == "--server") {
+            if (!value(o.server)) return "--server needs host:port";
+            if (!net::parseServer(o.server)) return "--server needs host:port, not '" + o.server + "'";
         } else if (a == "--screenshot") {
             if (!value(o.screenshot)) return "--screenshot needs a path";
         } else if (a == "--telemetry-out") {

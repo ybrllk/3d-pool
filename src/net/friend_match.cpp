@@ -91,12 +91,12 @@ void FriendMatch::update(double dt, MatchController& match) {
         myShot_ = false;
         append(true, pack(match.snapshot()));
     }
-    playWaiting(match);
+    playWaiting(match, simulating);
     matchDone_ = match.phase() == TurnPhase::MatchOver && !theirShot_;
     if (stage_ != Stage::Playing) return;
     if (myTurn(match) && match.clockExpired()) act(match, MatchAction::of(MatchAction::Kind::TimeFoul));
     if (host_ && match.phase() == TurnPhase::FrameOver && !theirShot_ && waiting_.empty() && askedNextRack(match) &&
-        friendWantRack_ == match.frameNumber() + 1) {
+        friendAskedNextRack(match)) {
         const MatchAction next = MatchAction::of(MatchAction::Kind::NextRack);
         if (apply(match, next)) append(false, pack(next));
     }
@@ -116,17 +116,20 @@ void FriendMatch::watchFriend(double dt) {
         if (stage_ == Stage::Waiting && !friendName_.empty() && settings_) stage_ = Stage::Room;
         return;
     }
-    if (stage_ == Stage::Room) { // Nothing has begun, so the seat is free again
-        stage_ = Stage::Waiting;
-        friendName_.clear();
-        want_ = friendWant_ = 0;
-        friendTime_ = 0; // Somebody else may come, with another clock
-        delayMs_ = -1;
-        if (!host_) settings_.reset();
-    }
+    if (stage_ == Stage::Room) freeSeat(); // Nothing has begun
     if (stage_ != Stage::Playing) return;
     lostFor_ += dt;
     if (lostFor_ >= kWaitForFriend || (matchDone_ && lostFor_ > kSilence)) finish(End::FriendGone);
+}
+
+void FriendMatch::freeSeat() {
+    stage_ = Stage::Waiting;
+    friendName_.clear();
+    want_ = friendWant_ = 0;
+    friendTime_ = 0; // Somebody else may come, with another clock
+    delayMs_ = -1;
+    there_ = false;
+    if (!host_) settings_.reset();
 }
 
 void FriendMatch::talk(MatchController& match) {
@@ -211,8 +214,10 @@ void FriendMatch::sendEntry(Entry& e) {
     send(Type::Entry, w.out);
 }
 
-void FriendMatch::playWaiting(MatchController& match) {
-    while (!waiting_.empty() && match.phase() != TurnPhase::Simulating) {
+// One action at a time, and none as the balls come to rest: the screen has to see every shot's end.
+void FriendMatch::playWaiting(MatchController& match, bool resting) {
+    bool played = resting;
+    while (!waiting_.empty() && match.phase() != TurnPhase::Simulating && (waiting_.front().result || !played)) {
         const Entry e = std::move(waiting_.front());
         waiting_.pop_front();
         aimSeen_.reset(), shown_.reset();
@@ -226,6 +231,7 @@ void FriendMatch::playWaiting(MatchController& match) {
             match.adopt(*theirs);
             continue;
         }
+        played = true;
         const auto action = unpackAction(e.body);
         if (!action) return finish(End::OutOfStep);
         const bool next = action->kind == MatchAction::Kind::NextRack;
@@ -305,7 +311,9 @@ void FriendMatch::take(const Bytes& message, MatchController& match) {
             return;
         }
         case Type::Leave:
-            if (r.done()) finish(End::FriendLeft);
+            if (!r.done()) return;
+            if (host_ && matchNo_ == 0) return freeSeat(); // The room stays open for another try
+            finish(End::FriendLeft);
             return;
     }
 }

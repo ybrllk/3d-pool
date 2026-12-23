@@ -68,7 +68,7 @@ WindowActions WindowManager::update(bool hudToggle, bool keyboardFree) {
     ev.minimized = IsWindowMinimized();
     ev.resized = IsWindowResized();
     const bool alt = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
-    const bool hotkey = keyboardFree && (IsKeyPressed(KEY_F) || IsKeyPressed(KEY_F11) || (alt && IsKeyPressed(KEY_ENTER)));
+    const bool hotkey = (keyboardFree && IsKeyPressed(KEY_F)) || IsKeyPressed(KEY_F11) || (keyboardFree && alt && IsKeyPressed(KEY_ENTER));
     ev.toggleRequested = hudToggle || hotkey;
 
     WindowActions a = policy_.update(ev, display_ == DisplayMode::BorderlessFullscreen);

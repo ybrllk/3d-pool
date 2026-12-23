@@ -6,6 +6,8 @@
 #include <imgui.h>
 #include <raylib.h>
 
+#include <string>
+
 namespace snooker::ui {
 
 // Lightweight, self-contained Dear ImGui <-> Raylib 5.5 (OpenGL 3.3 / rlgl) backend
@@ -31,6 +33,11 @@ public:
     bool wantsTextInput() const;
     bool ready() const { return initialized_; }
 
+    // Names a friend may have written in any script. What the game's own fonts lack comes from the
+    // computer's; canShow says whether every character of one was found.
+    void setNames(const std::string& names);
+    bool canShow(const std::string& name) const;
+
     ImFont* body() const { return body_; }   // Rubik Medium: labels and sentences
     ImFont* bold() const { return bold_; }   // Rubik Black: names and values
     // Bowlby One: titles, scores, PLAY. Two sizes are drawn, so ask for the one nearest to px.
@@ -50,6 +57,7 @@ private:
     ImFont* displayBig_ = nullptr;
     ImFont* ballDigits_ = nullptr;
     ImFont* hanzi_ = nullptr;
+    std::string names_, fontNames_; // Their characters beyond plain letters, and those the glyphs were drawn with
     float scale_ = 1.0f;
     float fontScale_ = 0.0f;    // Scale the glyphs were drawn for
     bool fontChinese_ = false;  // Whether they hold the Chinese characters

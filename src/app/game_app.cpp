@@ -1,5 +1,7 @@
 #include "app/game_app.hpp"
 
+#include "app/friend_bot.hpp"
+
 #include "app/branding.hpp"
 #include "app/gl_probe.hpp"
 #include "app/match_seed.hpp"
@@ -37,10 +39,7 @@ using pool::isOnTable;
 using text::tr;
 using text::trf;
 
-bool isPlacement(TurnPhase p) {
-    return p == TurnPhase::PlaceCueInD || p == TurnPhase::BallInHandBehindHeadString ||
-           p == TurnPhase::BallInHandAnywhere;
-}
+bool isPlacement(TurnPhase p) { return ui::isPlacing(p); }
 
 bool isDecision(TurnPhase p) {
     return p == TurnPhase::FoulDecision || p == TurnPhase::PushOutDecision || p == TurnPhase::BreakDecision;
@@ -119,6 +118,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
                             : opts_.pockets == "club" ? PocketSize::Club
                                                       : PocketSize::Standard;
     choice_.pockets = settings_.pockets;
+    onlineChoice_.match.shotClock = settings_.onlineClock;
     screen_ = opts_.noMenu || opts_.e2eSuite || opts_.exercise >= 0 ? Screen::Playing
               : opts_.overlay == "career"                            ? Screen::Career
               : opts_.overlay == "training"                          ? Screen::Training
@@ -176,6 +176,7 @@ bool GameApp::initWindowAndRenderer() {
     else if (v == "0" || v == "cue") cam_.setMode(input::CameraMode::CueAim);
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
+    if (opts_.overlay == "online" || opts_.overlay == "room" || opts_.overlay.starts_with("friend_")) setUpOnlinePicture();
     if (opts_.overlay.starts_with("opponent")) {
         startCareerMatch(opts_.overlay == "opponent_pushout" ? 11 : 9); // Jet Moreno at 9-ball, Captain Sable at 8-ball
         const double jump = mc_.geometry().spec().minJumpElevationDeg;
@@ -222,7 +223,7 @@ bool GameApp::initWindowAndRenderer() {
             mc_.replay().startPlayback(moments::kSlowMotion, std::max(winShot_->from, winShot_->to - moments::kAfter - 0.25));
         }
     }
-    if (!opts_.screenshot.empty() && opts_.overlay != "placing") autoPlaceCueBall();
+    if (!opts_.screenshot.empty() && opts_.overlay != "placing" && !online_) autoPlaceCueBall();
     if (!exercise_) aimAtRack();
     cam_.snap(cameraContext());
     lastViewportW_ = GetRenderWidth();
@@ -231,6 +232,7 @@ bool GameApp::initWindowAndRenderer() {
 }
 
 void GameApp::shutdown() {
+    leaveOnline();
     if (!IsWindowReady()) return;
     scene_.shutdown();
     gpuTimer_.shutdown();
@@ -256,22 +258,17 @@ void GameApp::applyQuality() {
 }
 
 void GameApp::startMatch(const ui::StartChoice& c) {
-    MatchConfig cfg{};
-    cfg.ruleset = ui::playedMode(c);
-    cfg.targetPoints = c.target;
-    cfg.playMode = c.play;
-    cfg.aiDifficulty = c.ai;
-    cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
-    cfg.pockets = c.pockets;
-    cfg.rngSeed = matchSeed();
-    cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
-    cfg.shotClockEnabled = c.shotClock && c.mode != GameRulesetType::Snooker && c.play != PlayMode::FreePractice;
     careerRival_ = -1;
-    beginMatch(cfg);
+    beginMatch(ui::matchConfig(c, matchSeed()));
 }
 
 std::array<std::string, 2> GameApp::playerNames() const {
     const auto& cfg = mc_.config();
+    if (online_) {
+        std::array<std::string, 2> names{tr("You"), tr("You")};
+        names[static_cast<std::size_t>(1 - online_->seat())] = friendName();
+        return names;
+    }
     return text::playerNames(cfg.playMode, cfg.aiDifficulty,
                              careerRival_ >= 0 ? tr(career::rivals()[static_cast<std::size_t>(careerRival_)].name) : nullptr);
 }
@@ -374,10 +371,15 @@ void GameApp::skipLesson() {
 
 void GameApp::beginMatch(const MatchConfig& cfg) {
     if (!cfg.drill) exercise_.reset();
-    trainingResult_.reset();
-    const bool geometryChanged = !sceneReady_ || mc_.config().ruleset != cfg.ruleset ||
-                                 mc_.config().tableSize != cfg.tableSize || mc_.config().pockets != cfg.pockets;
+    const MatchConfig before = mc_.config();
     mc_.startMatch(cfg);
+    matchBegan(before);
+}
+
+void GameApp::matchBegan(const MatchConfig& before) {
+    const MatchConfig& cfg = mc_.config();
+    trainingResult_.reset();
+    const bool geometryChanged = !sceneReady_ || before.ruleset != cfg.ruleset || before.tableSize != cfg.tableSize || before.pockets != cfg.pockets;
     if (geometryChanged) rebuildScene();
     stroke_.resetForNewTurn(0.0);
     aimAtRack();
@@ -472,12 +474,12 @@ const TableState& GameApp::displayTable() const {
 }
 
 bool GameApp::humanCanShoot() const {
-    return screen_ == Screen::Playing && mc_.phase() == TurnPhase::Aiming && mc_.isHumanTurn() &&
+    return screen_ == Screen::Playing && mc_.phase() == TurnPhase::Aiming && myTurn() &&
            !mc_.replay().isPlaying() && !(exercise_ && exercise_->waiting());
 }
 
 bool GameApp::humanPlacing() const {
-    return screen_ == Screen::Playing && !exercise_ && isPlacement(mc_.phase()) && mc_.isHumanTurn() && !mc_.replay().isPlaying();
+    return screen_ == Screen::Playing && !exercise_ && isPlacement(mc_.phase()) && myTurn() && !mc_.replay().isPlaying();
 }
 
 void GameApp::autoPlaceCueBall() {
@@ -530,9 +532,9 @@ void GameApp::aimAtRack() {
 }
 
 std::optional<ShotInput> GameApp::opponentShot() const {
-    if (!mc_.isAITurn() || mc_.replay().isPlaying()) return std::nullopt;
+    if (!theirTurn() || mc_.replay().isPlaying()) return std::nullopt;
     if (mc_.phase() == TurnPhase::Simulating) return mc_.lastShot();
-    const AITurn t = mc_.aiTurn();
+    const AITurn t = theirCue();
     return t.cueOut ? std::optional(t.shot) : std::nullopt;
 }
 
@@ -555,7 +557,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.aimYaw = opponent ? opponent->aimYaw : stroke_.aimYaw();
     c.elevationDeg = drawnCueElevation();
     c.simulating = mc_.phase() == TurnPhase::Simulating || replaying();
-    c.opponentTurn = mc_.isAITurn();
+    c.opponentTurn = theirTurn();
     c.opponentCue = opponent && !c.simulating;
     double wsum = 0.0;
     Vec3 focus{};
@@ -705,13 +707,19 @@ void GameApp::frame(double dt, bool deterministic) {
     routeEscapeKey();
     handleGlobalKeys();
     handlePadButtons();
-    if (screen_ == Screen::Playing && !paused_) {
-        updatePocketCall();
-        if (!scriptedInput_) handleGameplayInput(dt);
+    updateOnline(dt);
+    if (bot_) bot_->update(dt);
+    // A friend does not wait for a menu: only the player's hands are off the table then
+    if (screen_ == Screen::Playing && (!paused_ || online_)) {
+        if (!paused_ && !onlinePanelOpen()) {
+            updatePocketCall();
+            if (!scriptedInput_) handleGameplayInput(dt);
+        }
+        showMyCue();
         if (winShot_) playWinningShot(dt);
         else if (mc_.replay().isPlaying() && skipReplay_) mc_.replay().stopPlayback();
         else if (mc_.replay().isPlaying()) mc_.replay().update(dt);
-        else mc_.update(dt);
+        else if (!online_) mc_.update(dt); // Online the session moves it
         skipReplay_ = false;
         postShotFeedback();
         trackMatch();
@@ -762,12 +770,12 @@ void GameApp::frame(double dt, bool deterministic) {
 }
 
 bool GameApp::overlayOpen() const {
-    if (paused_ || showControls_) return true;
+    if (paused_ || showControls_ || onlinePanelOpen()) return true;
     if (replaying()) return false; // Seen without the panel it was started from
     if (exercise_) return trainingResult_.has_value();
     const TurnPhase ph = mc_.phase();
     if (ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) return true;
-    return isDecision(ph) && mc_.isHumanTurn();
+    return isDecision(ph) && myTurn();
 }
 
 bool GameApp::menusOpen() const { return screen_ != Screen::Playing || overlayOpen(); }
@@ -802,13 +810,13 @@ void GameApp::handlePadButtons() {
     c.playing = screen_ == Screen::Playing;
     c.paused = paused_;
     c.controlsOpen = showControls_;
-    c.career = screen_ == Screen::Career || screen_ == Screen::Training;
+    c.career = screen_ != Screen::Start && screen_ != Screen::Playing;
     c.replay = replay;
-    c.editing = padEditing_;
+    c.editing = padEditing_ || menus_.typing();
     switch (input::routePadBack(c, p.wasPressed(input::PadButton::B), p.wasPressed(input::PadButton::Menu))) {
         case input::PadBack::CloseControls: showControls_ = false; return;
         case input::PadBack::Resume: paused_ = false; saveSettingsIfDirty(); return;
-        case input::PadBack::GoHome: screen_ = Screen::Start; return;
+        case input::PadBack::GoHome: goBack(); return;
         case input::PadBack::StopReplay: skipReplay(); return;
         case input::PadBack::Pause:
             stroke_.cancelStroke();
@@ -817,6 +825,7 @@ void GameApp::handlePadButtons() {
         case input::PadBack::None: break;
     }
     if (screen_ != Screen::Playing || paused_ || showControls_) return;
+    if (askLeave_ && p.wasPressed(input::PadButton::B)) askLeave_ = false;
     if (p.wasPressed(input::PadButton::Y)) cycleCamera();
     if (replay) {
         if (p.wasPressed(input::PadButton::A)) skipReplay();
@@ -825,7 +834,7 @@ void GameApp::handlePadButtons() {
     }
     if (overlayOpen()) return;
     if (p.wasPressed(input::PadButton::X)) {
-        switch (input::padXJob(mc_.canDeclarePushOut() && mc_.isHumanTurn(), canCallPocket(), mc_.isPractice())) {
+        switch (input::padXJob(mc_.canDeclarePushOut() && myTurn(), canCallPocket(), mc_.isPractice())) {
             case input::PadX::PushOut: callPushOut(); break;
             case input::PadX::CallPocket: cyclePocket(1); break;
             case input::PadX::Undo: undoShot(); break;
@@ -836,10 +845,10 @@ void GameApp::handlePadButtons() {
         skipLesson();
     } else if (p.wasPressed(input::PadButton::View)) {
         const auto& clock = mc_.shotClock();
-        const bool more = clock.enabled && mc_.isHumanTurn() &&
+        const bool more = clock.enabled && myTurn() &&
                           !clock.extensionUsed[static_cast<std::size_t>(mc_.rulesState().activePlayer)];
         switch (input::padViewJob(more, mc_.isPractice(), mc_.replay().hasRecording())) {
-            case input::PadView::ExtraTime: mc_.requestShotClockExtension(); break;
+            case input::PadView::ExtraTime: act(MatchAction::of(MatchAction::Kind::MoreTime)); break;
             case input::PadView::Retry: retryShot(); break;
             case input::PadView::Replay: toggleReplay(); break;
             case input::PadView::None: break;
@@ -883,7 +892,7 @@ void GameApp::retryShot() {
 }
 
 void GameApp::callPushOut() {
-    if (mc_.canDeclarePushOut() && mc_.isHumanTurn() && mc_.declarePushOut()) toast(tr("Push-out declared"), ui::ToastKind::Warning);
+    if (mc_.canDeclarePushOut() && myTurn() && act(MatchAction::of(MatchAction::Kind::PushOut))) toast(tr("Push-out declared"), ui::ToastKind::Warning);
 }
 
 void GameApp::updateCursorLock(bool deterministic) {
@@ -922,13 +931,17 @@ void GameApp::routeEscapeKey() {
     c.paused = paused_;
     c.controlsOpen = showControls_;
     c.strokeArmed = stroke_.strokeArmed();
-    c.career = screen_ == Screen::Career || screen_ == Screen::Training;
+    c.career = screen_ != Screen::Start && screen_ != Screen::Playing;
+    c.typing = menus_.typing();
     escAction_ = input::routeEscape(c);
     switch (escAction_) {
         case input::EscAction::CloseControls: showControls_ = false; break;
         case input::EscAction::Resume: paused_ = false; saveSettingsIfDirty(); break;
-        case input::EscAction::Pause: paused_ = true; break;
-        case input::EscAction::GoHome: screen_ = Screen::Start; break;
+        case input::EscAction::Pause:
+            if (askLeave_) askLeave_ = false; // Esc says no to the question
+            else paused_ = true;
+            break;
+        case input::EscAction::GoHome: goBack(); break;
         case input::EscAction::CancelStroke: // The stroke controller cancels it this frame
         case input::EscAction::None: break;
     }
@@ -963,7 +976,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_R)) toggleReplay();
     if (IsKeyPressed(KEY_U)) undoShot();
     if (IsKeyPressed(KEY_T)) retryShot();
-    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled && mc_.isHumanTurn()) mc_.requestShotClockExtension();
+    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled && myTurn()) act(MatchAction::of(MatchAction::Kind::MoreTime));
     if (IsKeyPressed(KEY_P)) callPushOut();
     if (IsKeyPressed(KEY_N)) skipLesson();
     if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
@@ -1064,7 +1077,7 @@ void GameApp::handleGameplayInput(double dt) {
     }
     const bool canShoot = humanCanShoot() && dragBall_ < 0;
     const auto res = stroke_.update(si, settings_, mc_.table(), mc_.geometry(), canShoot, dt);
-    if (res.shot && mc_.executeShot(*res.shot)) {
+    if (res.shot && act(MatchAction::play(*res.shot, mc_.calledPocket()))) {
         eventsSeen_ = 0;
         ++humanShots_; // The control hint fades after the first few
     }
@@ -1122,7 +1135,7 @@ void GameApp::handleGameplayInput(double dt) {
         if (placeValid_) placeDrag_.follow({cue.pos.x, cue.pos.z});
         if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER)) ||
             pad_.frame().wasPressed(input::PadButton::A)) {
-            if (mc_.confirmCueBallPlacement()) {
+            if (act(MatchAction::place({cue.pos.x, cue.pos.z}))) {
                 audio_.play(audio::Sfx::UiTick, 0.6);
                 aimAtRack();
             }
@@ -1235,11 +1248,11 @@ void GameApp::postShotFeedback() {
             toast(what, ui::ToastKind::Foul, 4.0);
             audio_.play(audio::Sfx::Foul, 0.7);
         }
-        if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) 
+        if (mc_.canDeclarePushOut() && myTurn())
             toast(ui::keyLabel(tr("Push-out available (P)"), gui_.pad().has_value(),
                                gui_.pad() ? ui::padText(ui::PadSymbol::X, *gui_.pad()) : std::string{}),
                   ui::ToastKind::Info, 3.5);
-        if (mc_.isAITurn()) toast(trf("{0} to play", {careerRival_ >= 0 ? names[1] : tr("AI")}), ui::ToastKind::Info, 1.8);
+        if (theirTurn()) toast(trf("{0} to play", {theirName()}), ui::ToastKind::Info, 1.8);
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
     }
@@ -1335,7 +1348,7 @@ ui::HudModel GameApp::buildHud() const {
     m.shotClockOn = clock.enabled;
     m.clockRemaining = clock.remainingSeconds;
     m.clockLimit = clock.limitSeconds;
-    m.canExtend = clock.enabled && !clock.extensionUsed[static_cast<std::size_t>(r.activePlayer)] && mc_.isHumanTurn();
+    m.canExtend = clock.enabled && !clock.extensionUsed[static_cast<std::size_t>(r.activePlayer)] && myTurn();
     m.canShoot = humanCanShoot();
     m.strokeArmed = stroke_.strokeArmed();
     m.power = stroke_.powerPreview();
@@ -1352,17 +1365,18 @@ ui::HudModel GameApp::buildHud() const {
     m.assist = settings_.aimAssist;
     if (const auto s = opponentShot()) { // The dial is the computer's while it plays
         const double top = mc_.geometry().spec().maxCueSpeed;
-        m.power = mc_.aiTurn().power;
+        m.power = theirCue().power;
         m.tipX = s->tipOffsetX;
         m.tipY = s->tipOffsetY;
         m.safeTip = tipLimit(m.power * top, top);
     }
-    m.opponentTurn = mc_.isAITurn();
+    m.opponentTurn = theirTurn();
     if (m.opponentTurn && mc_.phase() != TurnPhase::Simulating) {
-        const AITurn t = mc_.aiTurn();
-        m.aiLine = ui::opponentLine(t, careerRival_ >= 0 ? names[1] : tr("AI"));
+        const AITurn t = theirCue();
+        m.aiLine = online_ ? ui::friendLine(mc_.phase(), theirName()) : ui::opponentLine(t, theirName());
         m.aiProgress = t.progress;
     }
+    onlineHud(m);
     m.placingCueBall = humanPlacing();
     m.placementValid = placeValid_;
     m.simulating = mc_.phase() == TurnPhase::Simulating;
@@ -1376,7 +1390,7 @@ ui::HudModel GameApp::buildHud() const {
     m.practice = mc_.isPractice();
     m.canUndo = mc_.canUndo();
     m.canRetry = mc_.canRetry();
-    m.canPushOut = mc_.canDeclarePushOut() && mc_.isHumanTurn();
+    m.canPushOut = mc_.canDeclarePushOut() && myTurn();
     m.fullscreen = window_.display() == DisplayMode::BorderlessFullscreen;
     m.muted = settings_.muted;
     m.showFps = settings_.showFps;
@@ -1418,6 +1432,7 @@ void GameApp::drawUi() {
         }
         if (a.language) newLanguage_ = a.language;
         if (a.career) openCareer();
+        if (a.online) openOnline();
         if (a.training || a.offerStart) openTraining();
         if (a.offerStart) {
             startExercise(0);
@@ -1444,6 +1459,8 @@ void GameApp::drawUi() {
             enterTable();
         }
         if (a.mainMenu) screen_ = Screen::Start;
+    } else if (screen_ == Screen::Online || screen_ == Screen::Room) {
+        drawOnlineScreens();
     } else {
         const double uiDt = GetFrameTime();
         const ShotInput& last = mc_.lastShot();
@@ -1459,8 +1476,8 @@ void GameApp::drawUi() {
         m.hint = gui_.pad() && overlayOpen() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
         m.hintAlpha = inLesson() ? 1.0f : hint_.alpha();
         if (m.opponentTurn) {
-            m.hint = ui::skipHint(gui_.pad());
-            m.hintAlpha = m.simulating || m.replayPlaying ? 0.0f : 1.0f;
+            m.hint = online_ ? ui::replayHint(gui_.pad()) : ui::skipHint(gui_.pad()); // Nobody hurries a friend
+            m.hintAlpha = m.simulating || m.replayPlaying || (online_ && !m.replayAvailable) ? 0.0f : 1.0f;
         }
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
@@ -1471,7 +1488,7 @@ void GameApp::drawUi() {
         if (h.undo) undoShot();
         if (h.retry) retryShot();
         if (h.pushOut) callPushOut();
-        if (h.extension) mc_.requestShotClockExtension();
+        if (h.extension) act(MatchAction::of(MatchAction::Kind::MoreTime));
         if (h.skipLesson) skipLesson();
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
 
@@ -1488,8 +1505,8 @@ void GameApp::drawUi() {
 
         // Decisions that belong to a human
         const TurnPhase ph = mc_.phase();
-        const bool humanDecision = isDecision(ph) && mc_.isHumanTurn();
-        if (!exercise_ && !replaying() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
+        const bool humanDecision = isDecision(ph) && myTurn();
+        if (!exercise_ && !replaying() && !onlinePanelOpen() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
             const auto& r = mc_.rulesState();
             const auto names = playerNames();
             ui::DecisionModel d{};
@@ -1517,35 +1534,36 @@ void GameApp::drawUi() {
                 d.stats = ui::statRows(r.ruleset, stats_.player(0), stats_.player(1));
                 d.record = recordNews_;
             }
+            if (online_) d.online = friendWait();
             const auto a = menus_.drawDecision(d, gui_);
-            if (a.foulChoiceMade) mc_.applyFoulChoice(a.foulChoice);
-            if (a.pushOutChoiceMade) mc_.applyPushOutChoice(a.pushOutPlayFromHere);
+            if (a.foulChoiceMade) act(MatchAction::of(MatchAction::Kind::Foul, static_cast<int>(a.foulChoice)));
+            if (a.pushOutChoiceMade) act(MatchAction::of(MatchAction::Kind::PushOutChoice, a.pushOutPlayFromHere ? 1 : 0));
             if (a.breakChoice) {
-                mc_.applyBreakChoice(*a.breakChoice);
+                act(MatchAction::of(MatchAction::Kind::Break, static_cast<int>(*a.breakChoice)));
                 stroke_.resetForNewTurn(0.0);
                 aimAtRack();
             }
-            if (a.nextFrame) {
-                mc_.startNextFrame();
+            if (a.nextFrame && online_) {
+                online_->askNextRack(mc_);
+            } else if (a.nextFrame) {
+                act(MatchAction::of(MatchAction::Kind::NextRack));
                 stroke_.resetForNewTurn(0.0);
                 aimAtRack();
             }
             if (a.newMatch) {
-                if (careerRival_ >= 0) startCareerMatch(careerRival_);
+                if (online_) online_->setReady(true);
+                else if (careerRival_ >= 0) startCareerMatch(careerRival_);
                 else startMatch(choice_);
             }
             if (a.career) openCareer();
-            if (a.mainMenu) {
-                screen_ = Screen::Start;
-                cam_.setMode(input::CameraMode::FreeOrbit);
-            }
+            if (a.mainMenu) toMainMenu();
         }
 
         if (paused_) {
             const auto a = menus_.drawPause(settings_, progress_, records_, window_.display() == DisplayMode::BorderlessFullscreen,
                                             canRestart(),
-                                            !mc_.isPractice() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating,
-                                            mc_.replay().hasRecording() && ph != TurnPhase::Simulating, exercise_.has_value(), m.cameraName, gui_);
+                                            !mc_.isPractice() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
+                                            mc_.replay().hasRecording() && ph != TurnPhase::Simulating, exercise_.has_value(), online_ != nullptr, m.cameraName, gui_);
             if (a.resume) paused_ = false;
             if (a.replay && mc_.replay().hasRecording()) {
                 paused_ = false;
@@ -1579,14 +1597,15 @@ void GameApp::drawUi() {
                 openTraining();
             }
             if (a.concede) {
-                mc_.concedeFrame();
+                act(MatchAction::of(MatchAction::Kind::Concede));
                 paused_ = false;
             }
             if (a.showControls) showControls_ = true;
-            if (a.mainMenu) {
+            if (a.mainMenu && online_ && online_->stage() == net::FriendMatch::Stage::Playing && ph != TurnPhase::MatchOver) {
                 paused_ = false;
-                screen_ = Screen::Start;
-                cam_.setMode(input::CameraMode::FreeOrbit);
+                askLeave_ = true;
+            } else if (a.mainMenu) {
+                toMainMenu();
             }
             if (a.quit) quit_ = true;
             if (a.language) newLanguage_ = a.language;
@@ -1599,6 +1618,8 @@ void GameApp::drawUi() {
             if (a.displayToggle) hudFullscreenRequest_ = true;
             if (a.fpsChanged) window_.applyFpsCap(settings_.fpsCap);
             if (!paused_) saveSettingsIfDirty();
+        } else {
+            drawOnlinePanel();
         }
     }
     if (opts_.overlay == "weak_break" || opts_.overlay == "rack_end") { // Preview pictures: a sample panel
@@ -1652,7 +1673,7 @@ void GameApp::renderScene() {
         f.cue.aimYaw = shot->aimYaw;
         f.cue.tipOffsetX = shot->tipOffsetX;
         f.cue.tipOffsetY = shot->tipOffsetY;
-        f.cue.pullBack = mc_.aiTurn().gap;
+        f.cue.pullBack = theirCue().gap;
     }
     if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying() &&
         (mc_.phase() == TurnPhase::Aiming || mc_.phase() == TurnPhase::Simulating)) {
@@ -1726,6 +1747,8 @@ public:
         moments();
         stage("training");
         training();
+        stage("online");
+        online();
         stage("fullscreen");
         fullscreen();
         app_.scriptedInput_ = false;
@@ -1978,6 +2001,153 @@ private:
         app_.startMatch(app_.choice_);
         frames(3);
         ok(!app_.exercise_ && !app_.trainingResult_ && app_.mc_.phase() != TurnPhase::Aiming, "a match afterwards is a match");
+    }
+
+    // A room, a match and its end against a friend in this process, over a real line and through the
+    // same screens a player uses
+    void online() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "online: " + what); };
+        using input::PadButton;
+        using Stage = net::FriendMatch::Stage;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto feed = [&](int n) {
+            input::PadRaws all{};
+            all[0] = raw;
+            app_.scriptedPad_ = all;
+            frames(n);
+        };
+        const auto press = [&](PadButton b) {
+            raw.set(b, true);
+            feed(2);
+            raw.set(b, false);
+            feed(2);
+        };
+        const auto wait = [&](const auto& done, double seconds, double dt = 1.0 / 60.0) { // The line takes real time
+            for (const double end = GetTime() + seconds; !done() && GetTime() < end;) frames(1, dt);
+            return done();
+        };
+        const auto write = [&](const char* str) {
+            ImGui::GetIO().AddInputCharactersUTF8(str);
+            frames(2);
+        };
+        const std::string nameBefore = app_.settings_.onlineName;
+        app_.scriptedInput_ = false;
+        app_.screen_ = GameApp::Screen::Start;
+        app_.choice_ = ui::StartChoice{};
+        app_.openOnline();
+        frames(3);
+        write("k4-0i2");
+        ok(app_.onlineChoice_.code == "K42", "a code is typed without choosing the boxes first");
+        app_.onlineChoice_.code.clear();
+        feed(3);
+        for (int i = 0; i < 4; ++i) press(PadButton::Up);
+        press(PadButton::A);
+        ok(app_.screen_ == GameApp::Screen::Room && app_.online_, "A makes a room");
+        ok(wait([&] { return !app_.hostLine_->code().empty(); }, 5.0), "the room has a code");
+        checkViewport("room");
+        app_.bot_ = std::make_unique<FriendBot>(std::make_unique<net::GuestLine>(app_.hostLine_->code(), std::nullopt), "Kai");
+        ok(wait([&] { return app_.online_->stage() == Stage::Room; }, 8.0) && app_.friendName() == "Kai", "the friend comes in with the code");
+        press(PadButton::A);
+        ok(wait([&] { return app_.screen_ == GameApp::Screen::Playing; }, 5.0) && app_.online_->stage() == Stage::Playing, "both ready: the match starts");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        frames(3);
+        ok(app_.paused_, "a controller that goes away opens the menu");
+        app_.paused_ = false;
+
+        constexpr double kFast = 1.0 / 20.0; // Three steps of the match for one picture
+        AIPlayer me;
+        me.configure(AIDifficulty::Medium, 3);
+        GameApp& a = app_;
+        int mine = 0, theirs = 0;
+        bool cueSeen = false, moved = false;
+        TurnPhase before = a.mc_.phase();
+        const auto watch = [&] {
+            const TurnPhase now = a.mc_.phase();
+            if (now == TurnPhase::Simulating && before != now) ++(a.mc_.activePlayer() == a.online_->seat() ? mine : theirs);
+            before = now;
+            if (!a.theirTurn()) return;
+            cueSeen = cueSeen || (a.theirCue().cueOut && a.buildHud().opponentTurn && !a.humanCanShoot());
+        };
+        const auto play = [&] {
+            const auto& r = a.mc_.rulesState();
+            if (!a.myTurn()) return;
+            if (isPlacement(r.phase)) a.act(MatchAction::place(me.planCuePlacement(a.mc_.ruleset(), r, a.mc_.table())));
+            else if (r.phase == TurnPhase::BreakDecision) a.act(MatchAction::of(MatchAction::Kind::Break, static_cast<int>(me.chooseBreakChoice(a.mc_.ruleset(), r, a.mc_.table()))));
+            else if (r.phase == TurnPhase::Aiming) {
+                const auto plan = me.plan(a.mc_.ruleset(), a.mc_.physics(), r, a.mc_.table());
+                a.act(MatchAction::play(plan.shot, plan.calledPocket));
+            }
+        };
+        for (const double end = GetTime() + 60.0; GetTime() < end && !((mine > 0 && theirs > 0) || isFrameEndPhase(a.mc_.phase()));) {
+            play();
+            frames(1, kFast);
+            watch();
+            if (a.theirTurn() && before == TurnPhase::Simulating && !moved) { // Their balls roll on under a menu
+                const Vec3 was = a.mc_.table().cueBall().pos;
+                a.paused_ = true;
+                frames(6);
+                moved = moved || (a.mc_.table().cueBall().pos - was).length() > 1e-6;
+                a.paused_ = false;
+            }
+        }
+        ok(mine > 0 && theirs > 0, "both take shots");
+        ok(cueSeen, "the friend's cue is seen, and the player can not shoot then");
+        ok(moved, "a menu does not stop the friend");
+        ok(wait([&] { return a.mc_.phase() != TurnPhase::Simulating && a.bot_->match().phase() != TurnPhase::Simulating &&
+                             net::pack(a.mc_.snapshot()) == net::pack(a.bot_->match().snapshot()); }, 30.0, kFast), "both tables are the same");
+        ok(a.online_->corrections() == 0, "without a correction");
+
+        a.bot_.reset(); // As if their PC was switched off
+        ok(wait([&] { return a.online_->lost(); }, 15.0), "a friend who is gone is noticed");
+        frames(2);
+        ok(a.onlinePanelOpen() && !a.myTurn(), "the match waits");
+        a.scriptedInput_ = false;
+        feed(3);
+        press(PadButton::Left); // The first press after a mouse only shows the marker
+        press(PadButton::A);
+        ok(!a.onlinePanelOpen() && a.online_, "A keeps waiting");
+        a.askLeave_ = true;
+        feed(3);
+        press(PadButton::B);
+        ok(!a.askLeave_ && !a.paused_ && a.online_, "B stays in the match");
+        a.askLeave_ = true;
+        feed(3);
+        press(PadButton::Right);
+        press(PadButton::A);
+        ok(!a.online_ && a.screen_ == GameApp::Screen::Start, "and leaving goes home");
+
+        // The other way round: into a friend's room
+        auto line = std::make_unique<net::HostLine>(std::nullopt);
+        net::HostLine* door = line.get();
+        auto host = net::FriendMatch::host(std::move(line), "Mia", ui::matchConfig(app_.choice_, 4));
+        MatchController there;
+        const auto both = [&](const auto& done, double seconds) {
+            return wait([&] { host->update(1.0 / 60.0, there); return done(); }, seconds);
+        };
+        ok(both([&] { return !door->code().empty(); }, 5.0), "a friend has a room");
+        app_.openOnline();
+        feed(2);
+        app_.scriptedPad_.reset();
+        frames(2);
+        write(door->code().c_str());
+        feed(3);
+        for (int i = 0; i < 4; ++i) press(PadButton::Up);
+        press(PadButton::Down);
+        press(PadButton::A);
+        ok(both([&] { return app_.online_ && app_.online_->stage() == Stage::Room; }, 8.0) && app_.friendName() == "Mia", "their code leads there");
+        host->leave();
+        ok(wait([&] { return !app_.online_ && app_.screen_ == GameApp::Screen::Online; }, 5.0), "their leaving closes it");
+        press(PadButton::B);
+        ok(app_.screen_ == GameApp::Screen::Start, "B goes back home from there");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        app_.settings_.onlineName = nameBefore;
+        frames(2);
+        app_.startMatch(app_.choice_);
+        frames(3);
     }
 
     // Flushed at once, so a run that is cut off says how far it got
@@ -2503,8 +2673,8 @@ int runApp(int argc, char** argv) {
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
-            "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point]\n"
+            "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|online|room|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

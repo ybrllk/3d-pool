@@ -30,6 +30,7 @@ struct PlayerPanel {
     int frames = 0;
     bool active = false;
     std::string tag;               // "SOLIDS", "STRIPES", "AI · PRO", ...
+    int bars = -1;                 // A friend online: how good the line is (0..4)
     std::vector<TrayBall> tray;    // Remaining balls of this player's group (pool)
 };
 
@@ -83,7 +84,7 @@ struct HudModel {
     app::AimAssistMode assist = app::AimAssistMode::Full;
 
     bool opponentTurn = false;   // The computer is at the table, or its shot is playing out
-    std::string aiLine;          // What it is doing, "" when there is nothing to say
+    std::string aiLine;          // What it (or a friend online) is doing, "" when there is nothing to say
     double aiProgress = 0.0;
     bool placingCueBall = false;
     bool placementValid = true;

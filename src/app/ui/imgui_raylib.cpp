@@ -8,6 +8,7 @@
 #include "app/ui/pad_symbols.hpp"
 #include "app/ui/theme.hpp"
 
+#include <imgui_internal.h> // ImTextCharFromUtf8
 #include <rlgl.h>
 
 #include <algorithm>
@@ -15,6 +16,11 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <vector>
 
 namespace snooker::ui {
@@ -149,6 +155,28 @@ void drawPadGlyphs(ImGuiIO& io, const PadGlyphs& g, ImFont* letters) {
             }
     }
 }
+
+// Fonts that come with the computer, for a name in a script the game has no letters for
+std::vector<std::vector<char>> systemFonts() {
+    std::vector<std::filesystem::path> files;
+#ifdef _WIN32
+    const char* root = std::getenv("SystemRoot");
+    const std::filesystem::path dir = std::filesystem::path(root != nullptr ? root : "C:\\Windows") / "Fonts";
+    for (const char* f : {"segoeui.ttf", "msyh.ttc", "simhei.ttf", "malgun.ttf"}) files.push_back(dir / f);
+#else
+    for (const char* f : {"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+                          "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"})
+        files.emplace_back(f);
+#endif
+    std::vector<std::vector<char>> out;
+    for (const auto& f : files) {
+        std::ifstream in(f, std::ios::binary);
+        std::vector<char> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        if (data.size() > 1024) out.push_back(std::move(data));
+    }
+    return out;
+}
+
 constexpr float kBodyGrow = 1.22f, kBoldGrow = 1.12f, kTitleGrow = 1.04f, kTitleDown = 0.04f;
 } // namespace
 
@@ -160,6 +188,8 @@ void ImGuiRaylibBackend::init() {
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
     io.IniFilename = nullptr;
+    ImGui::GetPlatformIO().Platform_SetClipboardTextFn = [](ImGuiContext*, const char* text) { SetClipboardText(text); };
+    ImGui::GetPlatformIO().Platform_GetClipboardTextFn = [](ImGuiContext*) { return GetClipboardText(); };
 
     scale_ = uiScale(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
     buildFonts();
@@ -195,16 +225,36 @@ void ImGuiRaylibBackend::buildFonts() {
     // The ranges have to live until the texture is drawn, below
     const ImVector<ImWchar> bigRanges = rangesOf(big), titleRanges = rangesOf(titles), button = rangesOf({text::kChineseName}),
                             results = rangesOf({text::kRackHanzi.begin(), text::kRackHanzi.end()});
+    const std::vector<const char*> written{names_.c_str()};
+    const ImVector<ImWchar> nameRanges = rangesOf(written);
+    const std::vector<std::vector<char>> others = names_.empty() ? std::vector<std::vector<char>>{} : systemFonts();
+    const auto addNames = [&](bool title, float size, float grow) { // The first font that has a character draws it
+        if (nameRanges[0] == 0) return;
+        ImFontConfig cfg{};
+        cfg.MergeMode = true;
+        io.Fonts->AddFontFromMemoryCompressedTTF(fonts::kRubikBlack_compressed_data, static_cast<int>(fonts::kRubikBlack_compressed_size), std::round(size), &cfg, nameRanges.Data);
+        addHan(io, title, size, grow, 0.0f, nameRanges.Data);
+        for (const auto& f : others) {
+            ImFontConfig own{};
+            own.MergeMode = true;
+            own.FontDataOwnedByAtlas = false;
+            io.Fonts->AddFontFromMemoryTTF(const_cast<char*>(f.data()), static_cast<int>(f.size()), std::round(size * 1.1f), &own, nameRanges.Data);
+        }
+    };
     body_ = loadFont(io, fonts::kRubikMedium_compressed_data, fonts::kRubikMedium_compressed_size, 21.0f * scale_);
     addHan(io, false, 21.0f * scale_, kBodyGrow, 0.0f, zh ? fonts::kHanRanges : button.Data); // The button for it is always there
+    addNames(false, 21.0f * scale_, kBodyGrow);
     bold_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 34.0f * scale_);
     if (zh) addHan(io, true, 34.0f * scale_, kBoldGrow, 0.0f, fonts::kHanRanges);
+    addNames(true, 34.0f * scale_, kBoldGrow);
     display_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 64.0f * scale_, kPlain);
     addHan(io, true, 64.0f * scale_, kTitleGrow, kTitleDown, titleRanges.Data);
+    addNames(true, 64.0f * scale_, kTitleGrow);
     displayBig_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 124.0f * scale_, kPlain);
     addHan(io, true, 124.0f * scale_, kTitleGrow, kTitleDown, bigRanges.Data);
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
     hanzi_ = loadFont(io, fonts::kTitleSC_compressed_data, fonts::kTitleSC_compressed_size, 128.0f * scale_, results.Data);
+    fontNames_ = names_;
     const PadGlyphs pads = reservePadGlyphs(io, body_, scale_);
     fontScale_ = scale_;
     fontChinese_ = zh;
@@ -225,6 +275,23 @@ void ImGuiRaylibBackend::buildFonts() {
     io.Fonts->SetTexID(static_cast<ImTextureID>(static_cast<uintptr_t>(fontTexture_.id)));
 }
 
+void ImGuiRaylibBackend::setNames(const std::string& names) {
+    names_.clear();
+    for (const char c : names)
+        if (static_cast<unsigned char>(c) >= 0x80) names_ += c;
+}
+
+bool ImGuiRaylibBackend::canShow(const std::string& name) const {
+    for (const char* p = name.c_str(); *p != '\0';) {
+        unsigned c = 0;
+        p += ImTextCharFromUtf8(&c, p, nullptr);
+        if (c == 0 || c > IM_UNICODE_CODEPOINT_MAX) return false;
+        for (ImFont* f : {body_, bold_, display_})
+            if (f->FindGlyphNoFallback(static_cast<ImWchar>(c)) == nullptr) return false;
+    }
+    return true;
+}
+
 void ImGuiRaylibBackend::updateInput() {
     ImGuiIO& io = ImGui::GetIO();
 
@@ -238,7 +305,7 @@ void ImGuiRaylibBackend::updateInput() {
     scaleSettled_ = scale == scale_ ? scaleSettled_ + static_cast<double>(dt) : 0.0;
     scale_ = scale;
     // Dragging the window edge stretches the old glyphs; new ones are drawn once it stops
-    if ((scale_ != fontScale_ && scaleSettled_ > 0.2) || text::chinese() != fontChinese_) buildFonts();
+    if ((scale_ != fontScale_ && scaleSettled_ > 0.2) || text::chinese() != fontChinese_ || names_ != fontNames_) buildFonts();
     io.FontGlobalScale = scale_ / fontScale_;
 
     io.DeltaTime = menuFrameTime(dt);

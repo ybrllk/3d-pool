@@ -189,7 +189,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
             if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right);
             else if (focus_ == kFocusGames) stepHomeMode(c, k.right);
             else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], k.right);
-            else focus_ = std::clamp(focus_ + k.right, nTiles + 1, nTiles + 3);
+            else focus_ = std::clamp(focus_ + k.right, nTiles + 1, nTiles + 4);
         }
         if (k.ok) {
             if (focus_ == kFocusLanguage) a.language = otherLanguage;
@@ -199,13 +199,14 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
             else if (focus_ == nTiles + 1) a.training = true;
             else if (focus_ == nTiles + 2) a.career = true;
+            else if (focus_ == nTiles + 3) a.online = true;
             else a.startMatch = true;
         }
     }
     tiles = homeTiles(c); // The game may have changed
     nTiles = static_cast<int>(tiles.size());
     if (!gui.pad() && (io.MouseDelta.x != 0.0f || io.MouseDelta.y != 0.0f)) focus_ = kFocusNone;
-    focus_ = std::min(focus_, nTiles + 3);
+    focus_ = std::min(focus_, nTiles + 4);
 
     // The chosen game's column eases open
     for (std::size_t i = 0; i < 3; ++i) {
@@ -333,7 +334,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
 
         if (gui.pad() && !covered_) {
             const auto key = [&](PadSymbol p) { return padText(p, *gui.pad()); };
-            const bool plays = focus_ >= kFocusGames && focus_ != nTiles + 1 && focus_ != nTiles + 2;
+            const bool plays = focus_ >= kFocusGames && (focus_ <= nTiles || focus_ == nTiles + 4);
             std::string keys = key(PadSymbol::A) + " " + (plays ? tr("Play") : tr("Choose"));
             if (plays && focus_ <= nTiles) keys += "    " + key(PadSymbol::DpadSides) + " " + tr("Change");
             chip(dl, gui.body(), 20.0f * s, ImVec2(quit.right(), quit.bottom() + 32.0f * s), 1.0f, withAlpha(kInk, 0.88f), kWhite, keys.c_str());
@@ -371,16 +372,17 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
             fill(r, ImGui::IsItemHovered() ? hover : bg, r.h * 0.5f);
             if (focus_ == focus)
                 dl->AddRect(ImVec2(r.x - 5.0f * s, r.y - 7.0f * s), ImVec2(r.right() + 5.0f * s, r.bottom() + 7.0f * s), bg, r.h * 0.5f + 7.0f * s, 0, 4.0f * s);
-            const float size = fitSize(gui.display(50.0f * s), 50.0f * s, r.w - 52.0f * s, label);
+            const float size = fitSize(gui.display(50.0f * s), 50.0f * s, r.w - 36.0f * s, label);
             theme::text(dl, gui.display(50.0f * s), size, ImVec2(r.x + r.w * 0.5f, r.y + r.h * 0.5f), 0.5f, kWhite, label);
             return clicked;
         };
         if (wide("training", L.training, nTiles + 1, kGreen, rgb(20, 146, 87), tr("Training"))) a.training = true;
         if (wide("career", L.career, nTiles + 2, kBlue, kBlueHover, tr("Career"))) a.career = true;
+        if (wide("online", L.online, nTiles + 3, kRed, rgb(222, 48, 60), tr("Online"))) a.online = true;
 
         if (hit("play", L.play)) a.startMatch = true;
-        fill(L.play, ImGui::IsItemHovered() || focus_ == nTiles + 3 ? kOrange : kInk, L.play.h * 0.5f);
-        const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 60.0f * s, tr("Play"));
+        fill(L.play, ImGui::IsItemHovered() || focus_ == nTiles + 4 ? kOrange : kInk, L.play.h * 0.5f);
+        const float ps = fitSize(gui.display(80.0f * s), 80.0f * s, L.play.w - 48.0f * s, tr("Play"));
         theme::text(dl, gui.display(80.0f * s), ps, ImVec2(L.play.x + L.play.w * 0.5f, L.play.y + L.play.h * 0.5f), 0.5f,
                     kWhite, tr("Play"));
     }
@@ -475,7 +477,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
 }
 
 MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
-                             bool training, const char* cameraName, const ImGuiRaylibBackend& gui) {
+                             bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -485,7 +487,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
     ImGui::SetNextWindowSize(ImVec2(W, d.y), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     if (ImGui::Begin("##pause", nullptr, kPanelFlags)) {
-        titleBlock(tr("Paused"), kBlue, kWhite, 104.0f * s, ImDrawFlags_RoundCornersNone, gui);
+        titleBlock(online ? tr("Menu") : tr("Paused"), kBlue, kWhite, 104.0f * s, ImDrawFlags_RoundCornersNone, gui);
         const float inner = ImGui::GetContentRegionAvail().x;
         const bool pad = gui.pad().has_value();
         const auto named = [pad](const char* label, const char* id) { return keyLabel(label, pad) + id; }; // Same button whatever it says
@@ -496,6 +498,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         if (theme::button(tr("Resume"), ImVec2(inner, 56.0f * s), kInk, kInkHover, kWhite)) a.resume = true;
         ImGui::SetWindowFontScale(1.0f);
         ImGui::PopFont();
+        if (online) ImGui::TextUnformatted(tr("The match goes on while this is open."));
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
         ImGui::BeginDisabled(!canRestart);
         if (ImGui::Button(training ? tr("Again") : tr("Restart rack"), ImVec2(half, 0))) a.restartFrame = true;
@@ -510,7 +513,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         }
         if (ImGui::Button(named(tr("Controls  (H)"), "###controls").c_str(), ImVec2(half, 0))) a.showControls = true;
         ImGui::SameLine();
-        if (ImGui::Button(tr("Main menu"), ImVec2(half, 0))) a.mainMenu = true;
+        if (ImGui::Button(online ? tr("Leave match") : tr("Main menu"), ImVec2(half, 0))) a.mainMenu = true;
         // Quick actions that used to sit on the HUD
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f * s, ImGui::GetStyle().FramePadding.y));
         ImGui::BeginDisabled(!replayAvailable);
@@ -664,6 +667,28 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     }
 }
 
+// The buttons after a rack or match against a friend: what comes next takes both.
+void Menus::onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale(), h = 56.0f * s, half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const bool match = d.phase == TurnPhase::MatchOver;
+    if (const std::string line = waitText(*d.online, match); !line.empty()) {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        theme::text(ImGui::GetWindowDrawList(), gui.body(), fitSize(gui.body(), 25.0f * s, inner, line.c_str()), ImVec2(p.x + inner * 0.5f, p.y + 12.0f * s), 0.5f, kMuted, line.c_str());
+        ImGui::Dummy(ImVec2(inner, 30.0f * s));
+    }
+    const bool over = d.online->gone, enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    if (!over) {
+        ImGui::BeginDisabled(d.online->asked);
+        const bool on = theme::button(match ? tr("Rematch") : next, ImVec2(match ? half : inner, h), kInk, kInkHover, kWhite) || (enter && !match);
+        ImGui::EndDisabled();
+        if (on && !d.online->asked) (match ? a.newMatch : a.nextFrame) = true;
+    }
+    if (match) {
+        if (!over) ImGui::SameLine();
+        if (ImGui::Button(over ? tr("Main menu") : tr("Leave"), ImVec2(over ? inner : half, h))) a.mainMenu = true;
+    }
+}
+
 // The end of a rack or match played for points: what won it, what it paid and the score.
 void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale();
@@ -716,7 +741,9 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
         y += matchFigures(dl, d, ImVec2(p.x, y), inner, gui);
     }
     ImGui::Dummy(ImVec2(inner, y - p.y));
-    if (match) {
+    if (d.online) {
+        onwards(d, a, inner, tr("Next rack"), gui);
+    } else if (match) {
         if (theme::button(tr("Rematch"), small, kInk, kInkHover, kWhite)) a.newMatch = true;
         ImGui::SameLine();
         if (ImGui::Button(tr("Main menu"), small)) a.mainMenu = true;
@@ -824,7 +851,9 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                             score);
                 const float table = matchFigures(dl, d, ImVec2(p.x, p.y + 142.0f * s), inner, gui);
                 ImGui::Dummy(ImVec2(inner, plate + 142.0f * s + table));
-                if (match) {
+                if (d.online) {
+                    onwards(d, a, inner, tr("Next frame"), gui);
+                } else if (match) {
                     if (primary(tr("Rematch"), half)) a.newMatch = true;
                     ImGui::SameLine();
                     if (other(tr("Main menu"), half)) a.mainMenu = true;

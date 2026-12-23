@@ -3,6 +3,8 @@
 #include "app/branding.hpp"
 #include "app/career/looks.hpp"
 #include "app/user_files.hpp"
+#include "net/codec.hpp"
+#include "net/room_line.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -101,6 +103,8 @@ AppSettings sanitized(AppSettings s) {
     s.aiLevel = std::clamp(s.aiLevel, 0, 2);
     s.cloth = std::clamp(s.cloth, 0, career::kLooks - 1);
     s.cue = std::clamp(s.cue, 0, career::kLooks - 1);
+    s.onlineName = net::cleanName(s.onlineName);
+    if (!net::parseServer(s.onlineServer)) s.onlineServer.clear();
     return s;
 }
 
@@ -142,6 +146,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "pockets=" << kPockets[static_cast<int>(s.pockets)] << "\n";
     o << "nine_ball_rules=" << kNineRules[s.chineseNine ? 1 : 0] << "\n";
     o << "target_points=" << s.targetPoints << "\n";
+    o << "\n[online]\nname=" << s.onlineName << "\nserver=" << s.onlineServer << "\nshot_clock=" << (s.onlineClock ? 1 : 0) << "\n";
     return o.str();
 }
 
@@ -204,6 +209,9 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
             ok = parseEnum(val, kNineRules, rules);
             if (ok) s.chineseNine = rules == 1;
         } else if (key == "match.target_points") ok = parseInt(val, s.targetPoints);
+        else if (key == "online.name") s.onlineName = net::cleanName(std::string(val));
+        else if (key == "online.server") s.onlineServer = val, ok = val.empty() || net::parseServer(s.onlineServer).has_value();
+        else if (key == "online.shot_clock") ok = parseBool(val, s.onlineClock);
         else warn("unknown key '" + key + "'");
         if (!ok) warn("bad value for '" + key + "', using default");
     }
