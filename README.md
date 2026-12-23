@@ -76,8 +76,8 @@ moves the camera, the left trigger pulls the cue back and the right trigger shoo
 of the controller in use; the full layout is in the player's guide and under Controls → Controller.
 
 The aim line plays the stroke you have set up to the first contact: the ghost ball, the object
-ball's line and the cue ball's line include throw, squirt and swerve for the current spin and
-power (a medium pace before you pull back). Line the object ball's line up with the pocket.
+ball's line and the cue ball's line include throw, squirt and swerve for the current spin at
+a firm pace, and it stays still during the backswing. Line the object ball's line up with the pocket.
 
 Velocity Push-Through stroking, sensitivities, frame rate cap, camera smoothing and field of
 view are in the pause drawer. They are saved in your user

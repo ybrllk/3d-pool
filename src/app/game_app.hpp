@@ -100,7 +100,7 @@ private:
     bool humanCanShoot() const;
     bool humanPlacing() const;
     void autoPlaceCueBall();
-    const AimPreview& aimPreview(); // Shot-aware preview for the current stroke, cached
+    const AimPreview& aimPreview(); // Shot-aware preview for the current aim and spin, cached
     void aimAtRack();
     double panFor(const Vec3& p) const;
     void toast(const std::string& t, ui::ToastKind k = ui::ToastKind::Info, double life = 3.0) { toasts_.push(t, k, life); }

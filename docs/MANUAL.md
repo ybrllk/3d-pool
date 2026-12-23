@@ -100,8 +100,9 @@ confirm on it, press left or right, then go back.
 ![A match against the computer](manual/match-en.jpg)
 
 **The aim line** shows the cue ball's path, where it will meet the first ball, and where both balls go next. It allows
-for your spin and power. Line up the object ball's line with the pocket. In the pause menu you can shorten the line or
-turn it off.
+for your spin and for a firm shot, and stays still while you pull the cue back. Line up the object ball's line
+with the pocket. With a lot of spin, a softer or very hard shot can send the ball slightly to one side of the line. In the
+pause menu you can shorten the line or turn it off.
 
 **Spin** is where the cue tip hits the white, shown on the dial at the bottom right.
 

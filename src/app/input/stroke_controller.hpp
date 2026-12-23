@@ -100,10 +100,17 @@ public:
     double pullBack() const { return pullBack_; }     // Current virtual draw (m), for the cue pose
     double powerPreview() const;                       // 0..1 for the HUD power bar
 
-    // The shot the aim line should predict: the current aim, spin and elevation at the speed the
-    // backswing would release now, or a medium pace (kPreviewSpeed) before the stroke is armed.
+    // The shot a release would play now: the current aim, spin and elevation at the backswing's
+    // speed, or a medium pace (kPreviewSpeed) before the stroke is armed. For the dial and the cue.
     static constexpr double kPreviewSpeed = 2.0;
     ShotInput previewShot() const;
+
+    // The shot the aim line predicts: always at one pace. Following the backswing's speed swung the
+    // object ball's line by up to 5 degrees while the cue itself never turned. From about this
+    // speed up, throw with spin changes little, so the line holds for all but softer spin shots and
+    // side spin near full power.
+    static constexpr double kAimLineSpeed = 3.0;
+    ShotInput aimLineShot() const { return makeShot(kAimLineSpeed); }
 
     // How far out the tip holds, in ball radii, for the backswing as it is now. Pushing through has
     // no speed until the cue lands, so it shows what holds at any speed.

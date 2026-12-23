@@ -636,7 +636,41 @@ TEST_CASE("The miscue note shows only after a miscue and fades by itself", "[ui]
     CHECK_FALSE(n.visible());
 }
 
-TEST_CASE("The aim line predicts the shot the stroke would play now", "[stroke]") {
+TEST_CASE("The aim line stays still while the cue is pulled back", "[stroke][aim]") {
+    for (const bool miscues : {true, false}) {
+        StrokeFixture f;
+        f.settings.miscues = miscues;
+        f.sc.setAimYaw(0.25);
+        f.sc.setTipOffset(0.3, -0.4);
+        f.step({});
+        const ShotInput before = f.sc.aimLineShot();
+        StrokeInput press{};
+        press.lmbPressed = press.lmbDown = true;
+        f.step(press);
+        StrokeInput drag{};
+        drag.lmbDown = true;
+        drag.mouseDx = 9; // The hand drifts sideways as it pulls
+        drag.mouseDy = 25;
+        for (int i = 0; i < 30; ++i) {
+            f.step(drag);
+            const ShotInput now = f.sc.aimLineShot();
+            REQUIRE(now.aimYaw == before.aimYaw);
+            REQUIRE(now.cueSpeed == before.cueSpeed);
+            REQUIRE(now.elevationDeg == before.elevationDeg);
+            REQUIRE(now.tipOffsetX == before.tipOffsetX);
+            REQUIRE(now.tipOffsetY == before.tipOffsetY);
+        }
+        CHECK(f.sc.previewShot().cueSpeed > 1.5 * before.cueSpeed);
+        // Aim and spin changed on purpose mid-stroke still move it
+        StrokeInput tweak{};
+        tweak.lmbDown = tweak.right = tweak.spinLeft = true;
+        f.step(tweak);
+        CHECK(f.sc.aimLineShot().aimYaw > before.aimYaw);
+        CHECK(f.sc.aimLineShot().tipOffsetX < before.tipOffsetX);
+    }
+}
+
+TEST_CASE("The previewed shot is the one the stroke would play now", "[stroke]") {
     StrokeFixture f;
     f.sc.setAimYaw(0.25);
     f.sc.setTipOffset(-0.3, 0.2);

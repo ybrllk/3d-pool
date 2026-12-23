@@ -1625,3 +1625,46 @@ TEST_CASE("The Chinese 9-ball rack has the 9 on the spot and the 2 at the back",
     }
     CHECK(threeAt.size() > 3);
 }
+
+TEST_CASE("One steady aim line pots cuts at a firm pace, with and without spin", "[physics][aim][throw]") {
+    // The app draws the line at one speed (StrokeController::kAimLineSpeed) and never moves it with the power
+    constexpr double kLineSpeed = 3.0, kRad = 3.14159265358979323846 / 180.0;
+    TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
+    PhysicsSolver solver(geom);
+    const double r = geom.spec().ballRadius;
+    const Vec2 ball{0.10, -0.65};
+    const Vec2 toPocket = (geom.pockets()[1].mouthCenter - ball).normalized();
+    const Vec2 ghost = ball - toPocket * (2.0 * r);
+    const double wanted = std::atan2(toPocket.x, -toPocket.z);
+    for (const double cutDeg : {-30.0, 0.0, 30.0}) {
+        const double c = std::cos(cutDeg * kRad), s = std::sin(cutDeg * kRad);
+        const Vec2 white = ghost - Vec2{toPocket.x * c - toPocket.z * s, toPocket.x * s + toPocket.z * c} * 0.6;
+        TableState table = geom.createHeyballRack();
+        for (auto& b : table.balls) {
+            b.inTable = b.id <= 1;
+            b.pocketed = b.id > 1;
+        }
+        table.balls[0].pos = {white.x, r, white.z};
+        table.balls[1].pos = {ball.x, r, ball.z};
+        for (const Vec2 tip : {Vec2{0.0, 0.0}, Vec2{0.3, 0.0}, Vec2{0.0, -0.4}}) {
+            ShotInput shot{};
+            shot.tipOffsetX = tip.x;
+            shot.tipOffsetY = tip.z;
+            shot.cueSpeed = kLineSpeed;
+            shot.aimYaw = std::atan2(ghost.x - white.x, -(ghost.z - white.z));
+            for (int i = 0; i < 12; ++i) { // Line the shown line up with the pocket
+                const AimPreview p = solver.computeAimPreview(table, shot);
+                REQUIRE(p.hitBall);
+                const double off = std::atan2(p.objectTargetDir.x, -p.objectTargetDir.z) - wanted;
+                shot.aimYaw += std::remainder(off, 360.0 * kRad) * 2.0 * r / 0.6 * 0.8;
+            }
+            for (const double speed : {3.0, 3.5, 4.0}) {
+                CAPTURE(cutDeg, tip.x, tip.z, speed);
+                shot.cueSpeed = speed;
+                TableState t = table;
+                const auto told = solver.simulateShotToRest(t, shot);
+                CHECK(std::find(told.pocketedBallIds.begin(), told.pocketedBallIds.end(), 1) != told.pocketedBallIds.end());
+            }
+        }
+    }
+}

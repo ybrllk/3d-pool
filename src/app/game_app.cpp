@@ -744,7 +744,7 @@ void GameApp::updatePocketCall() {
 }
 
 const AimPreview& GameApp::aimPreview() {
-    const ShotInput shot = stroke_.previewShot();
+    const ShotInput shot = stroke_.aimLineShot();
     const TableState& table = mc_.table();
     std::array<Vec3, kMaxBalls> ballPos{};
     for (int i = 0; i < kMaxBalls; ++i)
