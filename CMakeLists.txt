@@ -199,6 +199,7 @@ if(SNOOKER_BUILD_APP)
     target_include_directories(3d-pool SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src ${raylib_SOURCE_DIR}/src/external/glfw/include ${imgui_SOURCE_DIR})
     if(MSVC)
         target_compile_options(3d-pool PRIVATE /W4)
+        target_compile_definitions(3d-pool PRIVATE _CRT_SECURE_NO_WARNINGS) # fopen and getenv are standard C++
     else()
         target_compile_options(3d-pool PRIVATE -Wall -Wextra -Wpedantic)
     endif()

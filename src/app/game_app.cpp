@@ -1372,9 +1372,9 @@ ui::HudModel GameApp::buildHud() const {
     }
     m.opponentTurn = theirTurn();
     if (m.opponentTurn && mc_.phase() != TurnPhase::Simulating) {
-        const AITurn t = theirCue();
-        m.aiLine = online_ ? ui::friendLine(mc_.phase(), theirName()) : ui::opponentLine(t, theirName());
-        m.aiProgress = t.progress;
+        const AITurn turn = theirCue();
+        m.aiLine = online_ ? ui::friendLine(mc_.phase(), theirName()) : ui::opponentLine(turn, theirName());
+        m.aiProgress = turn.progress;
     }
     onlineHud(m);
     m.placingCueBall = humanPlacing();

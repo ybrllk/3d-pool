@@ -85,15 +85,18 @@ struct Cable {
     Socket door;
     uint16_t to;
     bool cut = false;
-    std::vector<std::pair<Socket, Socket>> lines;
+    struct Wire { Socket a, b; bool up = false; };
+    std::vector<Wire> lines;
     void update() {
         Address from{};
         for (Socket s = door.accept(from); s.valid(); s = door.accept(from))
-            if (!cut) lines.emplace_back(std::move(s), Socket::connect({kThisPc, to}));
+            if (!cut) lines.push_back({std::move(s), Socket::connect({kThisPc, to})});
         if (cut) lines.clear();
-        for (auto& [a, b] : lines) {
+        for (auto& [a, b, up] : lines) {
             uint8_t buffer[4096];
-            if (b.ready() != Socket::Ready::Yes) continue;
+            // Asked only while it connects, as the game does: Windows calls a line failed as soon as the
+            // other end has hung up, with its last words still to be read
+            if (!up && !(up = b.ready() == Socket::Ready::Yes)) continue;
             if (const int n = a.read(buffer, sizeof buffer); n > 0) b.write(buffer, static_cast<std::size_t>(n));
             if (const int n = b.read(buffer, sizeof buffer); n > 0) a.write(buffer, static_cast<std::size_t>(n));
         }

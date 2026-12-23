@@ -756,14 +756,14 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     MeshBuilder plates;
     {
         const float y0 = -0.165f, y1 = -0.110f, hwp = 0.085f, off = 0.0015f;
-        const float zf = ohz + apronOut + off, xf = ohx + apronOut + off;
+        const float zf = ohz + apronOut + off, xl = ohx + apronOut + off;
         // Head and foot ends (facing +Z / -Z)
         quadUV(plates, {-hwp, y0, zf}, {hwp, y0, zf}, {hwp, y1, zf}, {-hwp, y1, zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
         quadUV(plates, {hwp, y0, -zf}, {-hwp, y0, -zf}, {-hwp, y1, -zf}, {hwp, y1, -zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
         // Long sides, toward the head end (facing +X / -X)
         const float zc = hl * 0.5f;
-        quadUV(plates, {xf, y0, zc + hwp}, {xf, y0, zc - hwp}, {xf, y1, zc - hwp}, {xf, y1, zc + hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
-        quadUV(plates, {-xf, y0, zc - hwp}, {-xf, y0, zc + hwp}, {-xf, y1, zc + hwp}, {-xf, y1, zc - hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+        quadUV(plates, {xl, y0, zc + hwp}, {xl, y0, zc - hwp}, {xl, y1, zc - hwp}, {xl, y1, zc + hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+        quadUV(plates, {-xl, y0, zc - hwp}, {-xl, y0, zc + hwp}, {-xl, y1, zc + hwp}, {-xl, y1, zc - hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
     }
     Texture2D plateTex = proctex::upload(proctex::nameplate(app::brand::kNameplate, 512, 166), false);
     textures_.push_back(plateTex);

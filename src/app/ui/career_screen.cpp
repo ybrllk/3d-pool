@@ -40,10 +40,10 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
     const auto& list = career::rivals();
     rival = std::clamp(rival, 0, career::kRivals - 1);
 
-    const MenuKeys k = covered_ ? MenuKeys{} : menuKeys();
-    if (k.down != 0) rival = stepRival(rival, k.down);
-    if (k.right != 0) rival = stepStage(rival, k.right);
-    if (k.ok && progress.unlocked(rival)) a.startMatch = true;
+    const MenuKeys keys = covered_ ? MenuKeys{} : menuKeys();
+    if (keys.down != 0) rival = stepRival(rival, keys.down);
+    if (keys.right != 0) rival = stepStage(rival, keys.right);
+    if (keys.ok && progress.unlocked(rival)) a.startMatch = true;
 
     const int open = career::stageOf(rival);
     for (std::size_t i = 0; i < stageGrow_.size(); ++i) {
