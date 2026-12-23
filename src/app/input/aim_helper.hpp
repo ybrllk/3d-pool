@@ -31,6 +31,9 @@ double drawnTipHeight(double ballRadius, double tipOffsetY, double elevationDeg)
 // over the rails behind the cue ball instead of through them. For the eye only; the shot is
 // unchanged. Stops at 32 degrees, where a ball frozen to a cushion would ask for more.
 double drawnCueElevationDeg(const TableSpec& spec, Vec2 cueBall, double aimYaw, double tipOffsetY, double playedDeg);
+// The same for the balls behind the cue ball: `deg`, or as much more as the whole cue needs to pass
+// over them, also while it is drawn back. For the eye only. Stops at 60 degrees.
+double drawnCueOverBallsDeg(const TableState& table, double ballRadius, double aimYaw, double tipOffsetX, double tipOffsetY, double deg);
 
 // --- Called pocket (Heyball 8-ball) ------------------------------------------------------------
 

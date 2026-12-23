@@ -2027,6 +2027,68 @@ TEST_CASE("The drawn cue passes over the rails, never through them", "[aim][cue]
     CHECK(drawnCueElevationDeg(big, {0.0, 0.0}, 0.0, 0.0, 45.0) == Approx(45.0)); // A jump shot is drawn as played
 }
 
+static TableState tableWithCueOnly(const TableGeometry& geom) {
+    TableState t{};
+    for (std::size_t i = 0; i < t.balls.size(); ++i) {
+        t.balls[i].id = static_cast<int>(i);
+        t.balls[i].inTable = false;
+    }
+    t.cueBall().inTable = true;
+    t.cueBall().pocketed = false;
+    t.cueBall().pos = {0.0, geom.spec().ballRadius, 0.0};
+    return t;
+}
+
+TEST_CASE("The drawn cue passes over the balls behind the cue ball, never through them", "[aim][cue]") {
+    using namespace snooker::input;
+    const TableGeometry geom(TableSpec::joyQ8Heyball());
+    const double R = geom.spec().ballRadius;
+    int raised = 0, low = 0;
+    for (const double yaw : {0.0, 0.8, 2.9}) {
+        const Vec3 aim{std::sin(yaw), 0.0, -std::cos(yaw)}, right{std::cos(yaw), 0.0, std::sin(yaw)}, up{0.0, 1.0, 0.0};
+        for (const double behind : {2.0 * R + 0.0005, 0.07, 0.1, 0.2, 0.5, 0.89, 0.95, 1.3, 1.6}) {
+            for (double side = -0.044; side <= 0.0441; side += 0.004) {
+                for (const auto& [ox, oy] : {std::pair{0.0, 0.0}, {0.5, 0.0}, {-0.35, 0.35}, {0.0, -0.5}}) {
+                    TableState t = tableWithCueOnly(geom);
+                    const Vec3 from = t.cueBall().pos;
+                    t.balls[1].inTable = true;
+                    t.balls[1].pocketed = false;
+                    t.balls[1].pos = from - aim * behind + right * side;
+                    const double played = geom.computeMinCueElevationDeg(t, yaw);
+                    const double deg = drawnCueOverBallsDeg(t, R, yaw, ox, oy, std::max(played, 1.5));
+                    CHECK(deg >= played);
+                    if (deg > played + 0.01 && deg > 1.6) ++raised;
+                    if (deg >= 59.9) { // All but touching, and struck low: no cue gets in there
+                        CHECK(behind < 0.08);
+                        ++low;
+                        continue;
+                    }
+                    const double e = deg * 3.14159265358979323846 / 180.0;
+                    const Vec3 fwd = aim * std::cos(e) - up * std::sin(e), up2 = right.cross(fwd);
+                    const Vec3 tip = from - fwd * (R * std::sqrt(1.0 - ox * ox - oy * oy)) + right * (ox * R) + up2 * (oy * R);
+                    double nearest = 1.0;
+                    for (const double drawn : {0.006, 0.12, 0.258})
+                        for (double l = 0.0; l <= kDrawnCueLength; l += 0.004)
+                            nearest = std::min(nearest, (tip - fwd * (drawn + l) - t.balls[1].pos).length() - R - drawnCueRadius(l));
+                    CAPTURE(yaw, behind, side, ox, oy, deg);
+                    CHECK(nearest > 0.0);
+                }
+            }
+        }
+    }
+    CHECK(raised > 100);
+    CHECK(low < 40);
+    // Nothing behind, a ball ahead or one well to the side: left alone
+    TableState t = tableWithCueOnly(geom);
+    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+    t.balls[1].inTable = true;
+    t.balls[1].pocketed = false;
+    t.balls[1].pos = {0.0, R, -0.3};
+    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+    t.balls[1].pos = {0.06, R, 0.3};
+    CHECK(drawnCueOverBallsDeg(t, R, 0.0, 0.0, 0.0, 1.5) == 1.5);
+}
+
 TEST_CASE("Esc has exactly one owner each press", "[esc]") {
     EscContext c{};
     c.playing = true;

@@ -704,12 +704,17 @@ std::optional<ShotInput> GameApp::opponentShot() const {
 }
 
 double GameApp::drawnCueElevation() const {
-    const Vec3& cue = displayTable().cueBall().pos;
+    const TableState& t = displayTable();
+    const TableSpec& spec = mc_.geometry().spec();
+    const Vec3& cue = t.cueBall().pos;
+    const auto drawn = [&](double yaw, double tipX, double tipY, double played) {
+        return input::drawnCueOverBallsDeg(t, spec.ballRadius, yaw, tipX, tipY,
+                                           input::drawnCueElevationDeg(spec, {cue.x, cue.z}, yaw, tipY, played));
+    };
     if (const auto s = opponentShot())
-        return input::drawnCueElevationDeg(mc_.geometry().spec(), {cue.x, cue.z}, s->aimYaw, s->tipOffsetY,
-                                           std::max(s->elevationDeg, mc_.geometry().computeMinCueElevationDeg(mc_.table(), s->aimYaw)));
-    return input::drawnCueElevationDeg(mc_.geometry().spec(), {cue.x, cue.z}, stroke_.aimYaw(), stroke_.tipOffsetY(),
-                                       stroke_.effectiveElevationDeg());
+        return drawn(s->aimYaw, s->tipOffsetX, s->tipOffsetY,
+                     std::max(s->elevationDeg, mc_.geometry().computeMinCueElevationDeg(mc_.table(), s->aimYaw)));
+    return drawn(stroke_.aimYaw(), stroke_.tipOffsetX(), stroke_.tipOffsetY(), stroke_.effectiveElevationDeg());
 }
 
 input::CameraContext GameApp::cameraContext() const {

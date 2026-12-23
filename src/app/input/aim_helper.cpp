@@ -158,6 +158,33 @@ double drawnCueElevationDeg(const TableSpec& spec, Vec2 cueBall, double aimYaw, 
     return std::max(playedDeg, std::min(deg, kSteepest));
 }
 
+double drawnCueOverBallsDeg(const TableState& table, double ballRadius, double aimYaw, double tipOffsetX, double tipOffsetY, double deg) {
+    constexpr double kDeg = 3.14159265358979323846 / 180.0, kGap = 0.002, kSteepest = 60.0, kStep = 0.1;
+    constexpr double kReach = kDrawnCueLength + 0.26; // With the cue drawn all the way back
+    const double ox = std::clamp(tipOffsetX, -0.8, 0.8), oy = std::clamp(tipOffsetY, -0.8, 0.8);
+    const double depth = std::sqrt(std::max(0.0, 1.0 - ox * ox - oy * oy));
+    const Vec3& cue = table.cueBall().pos;
+    const Vec2 back{-std::sin(aimYaw), std::cos(aimYaw)}, right{back.z, -back.x};
+    for (std::size_t i = 0; i < table.balls.size(); ++i) {
+        const BallState& b = table.balls[i];
+        if (static_cast<int>(i) == kCueBallId || !live(b)) continue;
+        // Seen from the side, along the cue: how far behind the cue ball, how high, and how far off its line
+        const Vec2 rel{b.pos.x - cue.x, b.pos.z - cue.z};
+        const double behind = rel.dot(back), up = b.pos.y - cue.y, aside = rel.dot(right) - ox * ballRadius;
+        if (behind < 0.0 || behind > kReach + ballRadius || std::abs(aside) > ballRadius + drawnCueRadius(kDrawnCueLength) + kGap) continue;
+        for (; deg < kSteepest; deg += kStep) {
+            const double c = std::cos(deg * kDeg), s = std::sin(deg * kDeg);
+            // The tip rests on the cue ball, `depth` back along the cue and `oy` across it
+            const double along = std::clamp(behind * c + up * s - depth * ballRadius, 0.0, kReach);
+            const double off = up * c - behind * s - oy * ballRadius;
+            const double past = behind * c + up * s - depth * ballRadius - along;
+            const double clear = ballRadius + drawnCueRadius(std::min(along, kDrawnCueLength)) + kGap;
+            if (past * past + off * off + aside * aside >= clear * clear) break;
+        }
+    }
+    return deg;
+}
+
 int cyclePocket(int pocket, int step) {
     // Clockwise from above: top-left, top-right, right side, bottom-right, bottom-left, left side.
     static constexpr int kRing[6] = {0, 1, 3, 5, 4, 2};
