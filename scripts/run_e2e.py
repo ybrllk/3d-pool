@@ -175,6 +175,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--mode", "8ball", "--play", "practice", "--quality", "high", "--overlay", "move_balls"),
         "Practice: setting up a position, a ball in hand",
     ),
+    PreviewSpec(
+        "22_unfinished_match.png",
+        ("--mode", "8ball", "--play", "ai", "--ai", "medium", "--quality", "high", "--overlay", "unfinished"),
+        "Home screen with an unfinished match to go on with",
+    ),
 )
 
 

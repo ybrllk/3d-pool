@@ -1347,7 +1347,7 @@ TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") 
         for (std::size_t chosen = 0; chosen < 3; ++chosen) {
             std::array<float, 3> grow{1.0f, 1.0f, 1.0f};
             grow[chosen] = ui::kColumnWide;
-            const ui::HomeLayout l = ui::homeLayout(sz.w, sz.h, s, grow);
+            const ui::HomeLayout l = ui::homeLayout(sz.w, sz.h, s, grow, ui::kHomeOptions, static_cast<int>(chosen));
             float x = 0.0f;
             for (std::size_t i = 0; i < 3; ++i) { // Edge to edge, no gaps
                 CHECK(l.columns[i].x == Approx(x).margin(0.01));
@@ -1370,9 +1370,9 @@ TEST_CASE("Home screen: columns, options and PLAY fit at common sizes", "[ui]") 
             CHECK(l.tiles.back().right() < l.training.x);
             CHECK(l.training.w >= 150.0f * s);
             CHECK(l.training.right() < l.career.x);
-            if (chosen == 0) { // "New here?" stands in the first column, clear of its title
-                CHECK(l.offer.x >= l.columns[0].x + 300.0f * s);
-                CHECK(l.offer.right() < l.columns[0].right());
+            { // The card stands in the chosen column, clear of its title
+                CHECK(l.offer.x >= l.columns[chosen].x + 300.0f * s);
+                CHECK(l.offer.right() < l.columns[chosen].right());
                 CHECK(l.offer.bottom() < l.bar.y);
                 CHECK(l.offerStart.right() < l.offerSkip.x);
                 CHECK(l.offerSkip.right() < l.offer.right());

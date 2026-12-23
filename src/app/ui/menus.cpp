@@ -169,7 +169,7 @@ ColumnLook columnLook(GameRulesetType mode) {
 
 } // namespace
 
-MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBackend& gui) {
+MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedMatch* unfinished, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const ImGuiIO& io = ImGui::GetIO();
     const float s = gui.scale();
@@ -178,7 +178,9 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
     std::vector<int> tiles = homeTiles(c);
     int nTiles = static_cast<int>(tiles.size());
     const text::Language otherLanguage = text::chinese() ? text::Language::English : text::Language::Chinese;
-    offer = offer && c.mode == GameRulesetType::Heyball; // It sits in that column
+    const HomeCard about = homeCard(newHere, unfinished, c.mode);
+    const bool offer = about.kind != HomeCard::Kind::None, resumes = about.kind == HomeCard::Kind::Unfinished;
+    if (resumes && focus_ == kFocusOfferSkip) focus_ = kFocusOfferStart;
     if (!offer && focus_ <= kFocusOfferSkip) focus_ = gui.pad() ? kFocusGames : kFocusNone;
     if (gui.pad() && focus_ == kFocusNone) focus_ = offer ? kFocusOfferStart : kFocusGames;
     if (!io.WantTextInput && !covered_) {
@@ -186,7 +188,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
         focus_ = stepHomeFocus(focus_, k.down, nTiles, offer);
         if (k.right != 0) {
             if (focus_ == kFocusNone) focus_ = kFocusGames;
-            if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right);
+            if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right, about.buttons());
             else if (focus_ == kFocusGames) stepHomeMode(c, k.right);
             else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], k.right);
             else focus_ = std::clamp(focus_ + k.right, nTiles + 1, nTiles + 4);
@@ -195,7 +197,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
             if (focus_ == kFocusLanguage) a.language = otherLanguage;
             else if (focus_ == kFocusControls) a.showControls = true;
             else if (focus_ == kFocusQuit) a.quit = true;
-            else if (focus_ == kFocusOfferStart) a.offerStart = true;
+            else if (focus_ == kFocusOfferStart) (resumes ? a.resumeMatch : a.offerStart) = true;
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
             else if (focus_ == nTiles + 1) a.training = true;
             else if (focus_ == nTiles + 2) a.career = true;
@@ -215,7 +217,8 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
         grow_[i] += (target - grow_[i]) * (1.0f - std::exp(-io.DeltaTime * 14.0f));
         if (std::abs(target - grow_[i]) < 0.002f) grow_[i] = target;
     }
-    const HomeLayout L = homeLayout(io.DisplaySize.x, io.DisplaySize.y, s, grow_, nTiles);
+    const auto chosenColumn = static_cast<std::size_t>(homeColumn(c.mode));
+    const HomeLayout L = homeLayout(io.DisplaySize.x, io.DisplaySize.y, s, grow_, nTiles, static_cast<int>(chosenColumn));
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
     ImGui::SetNextWindowSize(io.DisplaySize, ImGuiCond_Always);
@@ -248,11 +251,14 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
-        const bool card = offer && grow_[0] >= kColumnWide;
-        if (card && hit("offer_start", L.offerStart)) a.offerStart = true;
+        // The game picked with this frame's press has its card from the next one
+        const bool card = offer && grow_[chosenColumn] >= kColumnWide && c.mode == kHomeModes[chosenColumn];
+        UiRect first = L.offerStart;
+        if (resumes) first.w = L.offer.right() - 26.0f * s - first.x;
+        if (card && hit("offer_start", first)) (resumes ? a.resumeMatch : a.offerStart) = true;
         const bool startHot = card && ImGui::IsItemHovered();
-        if (card && hit("offer_skip", L.offerSkip)) a.offerSkip = true;
-        const bool skipHot = card && ImGui::IsItemHovered();
+        if (card && !resumes && hit("offer_skip", L.offerSkip)) a.offerSkip = true;
+        const bool skipHot = card && !resumes && ImGui::IsItemHovered();
         if (card) hit("offer", L.offer); // Clicks on the card itself choose nothing
 
         // Three games
@@ -279,7 +285,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
 
             // Name (two lines when it has two words) and, for the chosen game, one line about it
             const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
-            const float x = r.x + 44.0f * s, room = (offer && i == 0 ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
+            const float x = r.x + 44.0f * s, room = (offer && i == chosenColumn ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
             std::string first = text::modeName(mode), second;
             if (const auto sp = first.find(' '); sp != std::string::npos) {
                 second = first.substr(sp + 1);
@@ -308,15 +314,24 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
         if (card) {
             fill(L.offer, kWhite, 26.0f * s);
             const float x = L.offerStart.x, w = L.offer.right() - 26.0f * s - x;
-            theme::text(dl, gui.display(36.0f * s), fitSize(gui.display(36.0f * s), 36.0f * s, w, tr("New here?")), ImVec2(x, L.offer.y + 44.0f * s), 0.0f, kInk, tr("New here?"));
-            theme::paragraph(dl, gui.body(), 22.0f * s, ImVec2(x, L.offer.y + 74.0f * s), w, kMuted, tr("Learn the shots in 7 short lessons."));
+            const char* title = resumes ? tr("Unfinished match") : tr("New here?");
+            theme::text(dl, gui.display(36.0f * s), fitSize(gui.display(36.0f * s), 36.0f * s, w, title), ImVec2(x, L.offer.y + 44.0f * s), 0.0f, kInk, title);
+            if (resumes) {
+                const auto line = [&](ImFont* font, float at, ImU32 col, const std::string& what) {
+                    theme::text(dl, font, fitSize(font, 22.0f * s, w, what.c_str()), ImVec2(x, L.offer.y + at * s), 0.0f, col, what.c_str());
+                };
+                line(gui.body(), 85.0f, kMuted, about.game);
+                line(gui.bold(), 114.0f, kInk, about.score);
+            } else {
+                theme::paragraph(dl, gui.body(), 22.0f * s, ImVec2(x, L.offer.y + 74.0f * s), w, kMuted, tr("Learn the shots in 7 short lessons."));
+            }
             const auto pill = [&](const UiRect& r, bool hot, bool marked, ImU32 bg, ImU32 hover, ImU32 fg, const char* label) {
                 fill(r, hot ? hover : bg, r.h * 0.5f);
                 if (marked) dl->AddRect(ImVec2(r.x - 5.0f * s, r.y - 5.0f * s), ImVec2(r.right() + 5.0f * s, r.bottom() + 5.0f * s), kBlue, r.h * 0.5f + 5.0f * s, 0, 4.0f * s);
                 theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, r.w - 24.0f * s, label), ImVec2(r.x + r.w * 0.5f, r.y + r.h * 0.5f), 0.5f, fg, label);
             };
-            pill(L.offerStart, startHot, focus_ == kFocusOfferStart, kGreen, rgb(20, 146, 87), kWhite, tr("Start"));
-            pill(L.offerSkip, skipHot, focus_ == kFocusOfferSkip, kPaper, kPaperHover, kInk, tr("Skip"));
+            pill(first, startHot, focus_ == kFocusOfferStart, kGreen, rgb(20, 146, 87), kWhite, resumes ? tr("Continue") : tr("Start"));
+            if (!resumes) pill(L.offerSkip, skipHot, focus_ == kFocusOfferSkip, kPaper, kPaperHover, kInk, tr("Skip"));
         }
         // The name sits on the first column's ball once that column narrows, so it gets a dark plate there
         const float ns = 66.0f * s;

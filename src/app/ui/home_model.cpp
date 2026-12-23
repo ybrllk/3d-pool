@@ -1,5 +1,6 @@
 #include "app/ui/home_model.hpp"
 
+#include "app/career/rivals.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 
@@ -51,6 +52,52 @@ MatchConfig matchConfig(const StartChoice& c, uint64_t seed) {
     return cfg;
 }
 
+StartChoice choiceOf(const moments::SavedMatch& match, StartChoice c) {
+    if (match.rival >= 0) return c;
+    const MatchConfig& m = match.config;
+    c.chineseNine = m.ruleset == GameRulesetType::ChineseNineBall || (m.ruleset != GameRulesetType::NineBall && c.chineseNine);
+    c.mode = m.ruleset == GameRulesetType::ChineseNineBall ? GameRulesetType::NineBall : m.ruleset;
+    c.play = m.playMode;
+    c.ai = m.aiDifficulty;
+    if (c.mode == GameRulesetType::Snooker) c.table = m.tableSize;
+    else c.shotClock = m.shotClockEnabled;
+    c.pockets = m.pockets;
+    if (m.ruleset == GameRulesetType::ChineseNineBall) c.target = m.targetPoints;
+    else c.bestOf = m.bestOfFrames;
+    return c;
+}
+
+HomeCard homeCard(bool newHere, const moments::SavedMatch* unfinished, GameRulesetType chosen) {
+    HomeCard card{};
+    if (!unfinished) {
+        if (newHere && chosen == GameRulesetType::Heyball) card.kind = HomeCard::Kind::NewHere; // Its lessons are 8-ball
+        return card;
+    }
+    card.kind = HomeCard::Kind::Unfinished;
+    const MatchConfig& m = unfinished->config;
+    const RulesState& r = unfinished->at.now.rules;
+    const std::string who = unfinished->rival >= 0 ? tr(career::rivals()[static_cast<std::size_t>(unfinished->rival)].name)
+                                                   : homeOption(choiceOf(*unfinished, {}), 0).value;
+    card.game = std::string(text::modeName(m.ruleset)) + " · " + who;
+    const auto pair = [](int a, int b) { return std::to_string(a) + " - " + std::to_string(b); };
+    if (m.ruleset == GameRulesetType::ChineseNineBall) {
+        card.score = pair(unfinished->at.pointsBefore[0] + r.rackPoints[0], unfinished->at.pointsBefore[1] + r.rackPoints[1]) + " · " +
+                     trf("First to {0}", {std::to_string(m.targetPoints)});
+        return card;
+    }
+    const auto& frames = unfinished->at.now.framesWon;
+    const std::string points = m.ruleset == GameRulesetType::Snooker ? pair(r.snooker.scores[0], r.snooker.scores[1]) : "";
+    card.score = m.bestOfFrames > 1 || points.empty() ? pair(frames[0], frames[1]) + (points.empty() ? "" : " (" + points + ")") : points;
+    card.score += " · " + matchLengthText(m.bestOfFrames);
+    return card;
+}
+
+int homeColumn(GameRulesetType mode) {
+    for (int i = 0; i < 3; ++i)
+        if (kHomeModes[static_cast<std::size_t>(i)] == mode) return i;
+    return 0;
+}
+
 std::vector<int> homeTiles(const StartChoice& c) {
     if (c.mode == GameRulesetType::NineBall) return {kRulesTile, 0, 1, 2, 3};
     return {0, 1, 2, 3};
@@ -60,7 +107,7 @@ float uiScale(float width, float height) { return std::clamp(std::min(height / 9
 
 float menuFrameTime(float frameSeconds) { return frameSeconds > 0.0f ? std::min(frameSeconds, 0.095f) : 1.0f / 60.0f; }
 
-HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles) {
+HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles, int cardColumn) {
     HomeLayout l{};
     const float s = scale;
     const float barH = std::min(200.0f * s, height * 0.3f);
@@ -90,7 +137,7 @@ HomeLayout homeLayout(float width, float height, float scale, const std::array<f
         l.tiles.push_back({pad + (tileW + gap) * static_cast<float>(i), l.bar.y + (barH - tileH) * 0.5f, tileW, tileH});
 
     const float offerW = 350.0f * s, offerH = 218.0f * s, in = 26.0f * s;
-    l.offer = {l.columns[0].right() - 28.0f * s - offerW, l.bar.y - 20.0f * s - offerH, offerW, offerH};
+    l.offer = {l.columns[static_cast<std::size_t>(cardColumn)].right() - 28.0f * s - offerW, l.bar.y - 20.0f * s - offerH, offerW, offerH};
     const float buttonH = 52.0f * s, y = l.offer.bottom() - 22.0f * s - buttonH;
     l.offerStart = {l.offer.x + in, y, 118.0f * s, buttonH};
     l.offerSkip = {l.offerStart.right() + gap, y, 104.0f * s, buttonH};
@@ -178,18 +225,18 @@ void stepHomeMode(StartChoice& c, int dir) {
     c.mode = kHomeModes[static_cast<std::size_t>(wrap(i + dir, 3))];
 }
 
-int stepHomeFocus(int focus, int down, int tiles, bool offer) {
+int stepHomeFocus(int focus, int down, int tiles, bool card) {
     if (down == 0) return focus;
-    const int top = offer ? kFocusOfferStart : kFocusGames;
+    const int top = card ? kFocusOfferStart : kFocusGames;
     if (focus == kFocusNone) return top; // The first press only shows where it is
     if (focus <= kFocusOfferSkip) return down > 0 ? kFocusGames : kFocusControls;
     if (focus < kFocusNone) return down > 0 ? top : focus;
-    if (focus == kFocusGames && down < 0) return offer ? kFocusOfferStart : kFocusControls;
+    if (focus == kFocusGames && down < 0) return card ? kFocusOfferStart : kFocusControls;
     return std::clamp(focus + down, 0, tiles + 4);
 }
 
-int stepHomeChip(int focus, int right) {
-    if (focus <= kFocusOfferSkip) return std::clamp(focus + right, kFocusOfferStart, kFocusOfferSkip);
+int stepHomeChip(int focus, int right, int cardButtons) {
+    if (focus <= kFocusOfferSkip) return std::clamp(focus + right, kFocusOfferStart, kFocusOfferStart + cardButtons - 1);
     return std::clamp(focus + right, kFocusLanguage, kFocusQuit);
 }
 

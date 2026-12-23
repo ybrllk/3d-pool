@@ -2,6 +2,7 @@
 
 // Raylib/ImGui-free half of the home screen: what the options say and where everything goes.
 
+#include "app/moments/saved_match.hpp"
 #include "core/match_controller.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -28,6 +29,19 @@ struct StartChoice {
 GameRulesetType playedMode(const StartChoice& c);
 // The match it asks for.
 MatchConfig matchConfig(const StartChoice& c, uint64_t seed);
+
+// The options that ask for this match again, in place of `c`. A career match leaves them alone.
+StartChoice choiceOf(const moments::SavedMatch& match, StartChoice c);
+
+// The card in the chosen game's column: "New here?", once and only with the first game, or the match that
+// was left unfinished, which comes before it.
+struct HomeCard {
+    enum class Kind : uint8_t { None, NewHere, Unfinished };
+    Kind kind = Kind::None;
+    std::string game, score; // Of the unfinished match
+    int buttons() const { return kind == Kind::NewHere ? 2 : kind == Kind::Unfinished ? 1 : 0; }
+};
+HomeCard homeCard(bool newHere, const moments::SavedMatch* unfinished, GameRulesetType chosen);
 
 // UI scale for a window: 1.0 at 1600x900, limited by whichever side is tighter.
 float uiScale(float width, float height);
@@ -59,11 +73,12 @@ struct HomeLayout {
     UiRect career;
     UiRect online;
     UiRect play;
-    // "New here?", once, in the first column
+    // The card in the chosen game's column
     UiRect offer, offerStart, offerSkip;
     float ball = 0.0f; // Diameter of the big ball in each column
 };
-HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles = kHomeOptions);
+HomeLayout homeLayout(float width, float height, float scale, const std::array<float, 3>& grow, int tiles = kHomeOptions, int cardColumn = 0);
+int homeColumn(GameRulesetType mode);
 
 // "1 frame", "Best of 3".
 std::string matchLengthText(int bestOf);
@@ -84,10 +99,10 @@ void stepHomeMode(StartChoice& c, int dir);
 
 // Where the arrow keys or the controller stand on the home screen: 0 the games, 1..tiles the
 // options, then Training, Career, Online and Play; below zero the chips along the top, and under them the
-// two buttons of the "New here?" card while it shows.
+// buttons of the card while it shows.
 inline constexpr int kFocusOfferStart = -6, kFocusOfferSkip = -5;
 inline constexpr int kFocusLanguage = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;
-int stepHomeFocus(int focus, int down, int tiles, bool offer = false);
-int stepHomeChip(int focus, int right);
+int stepHomeFocus(int focus, int down, int tiles, bool card = false);
+int stepHomeChip(int focus, int right, int cardButtons = 2);
 
 } // namespace snooker::ui

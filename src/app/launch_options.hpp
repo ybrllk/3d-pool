@@ -29,6 +29,7 @@ struct LaunchOptions {
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string trainingPath;       // The same for training.ini
+    std::string matchPath;          // The same for the unfinished match
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)
     std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
     std::string server;             // Room server, host:port (empty: settings file, then online_server.hpp)

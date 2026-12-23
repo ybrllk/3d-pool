@@ -50,6 +50,7 @@ struct MenuActions {
     bool career = false;
     bool training = false;     // The Training screen
     bool offerStart = false, offerSkip = false; // "New here?"
+    bool resumeMatch = false;  // The unfinished one
     bool exerciseAgain = false, exerciseNext = false;
     bool resume = false;
     bool restartFrame = false;
@@ -103,8 +104,7 @@ class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
     void setCovered(bool covered) { covered_ = covered; }
-    // offer: show the "New here?" card
-    MenuActions drawStart(StartChoice& choice, bool offer, const ImGuiRaylibBackend& gui);
+    MenuActions drawStart(StartChoice& choice, bool newHere, const moments::SavedMatch* unfinished, const ImGuiRaylibBackend& gui);
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
     // Lessons and drills. `chosen` is the one with the marker; startMatch or mainMenu may come back.

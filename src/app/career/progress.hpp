@@ -85,6 +85,16 @@ public:
     int breakPots() const { return breakPots_; }  // Breaks that potted a ball
     const Visit& lastVisit() const { return lastVisit_; } // The one that ended last
 
+    // Written and read with an unfinished match (net/bytes.hpp). The seat is its owner's to know.
+    template <class A> void fields(A& a) {
+        constexpr int64_t most = 1000000;
+        for (Visit* v : {&visit_, &lastVisit_}) a.whole(v->balls, 0, most), a.whole(v->shots, 0, most), a.flag(v->fromBreak);
+        for (int* n : {&bestRun_, &shots_, &pots_, &fouls_, &balls_, &breaks_, &breakPots_}) a.whole(*n, 0, most);
+        a.whole(clockOffender_, -1, 1);
+        a.choice(last_, TurnPhase::MatchOver);
+        a.flag(mine_), a.flag(break_);
+    }
+
 private:
     void endVisit();
 

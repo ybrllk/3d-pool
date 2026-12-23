@@ -491,6 +491,8 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Start | 开始 |
 | Skip | 跳过 |
 | New here? | 第一次玩？ |
+| Unfinished match | 未完成的比赛 |
+| Your match could not be saved | 比赛进度无法保存 |
 | Learn the shots in 7 short lessons. | 7节短课，学会各种打法。 |
 | Lesson {0} of {1} | 第{0}课，共{1}课 |
 | Skip lesson | 跳过本课 |

@@ -17,6 +17,7 @@
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/user_files.hpp"
+#include "net/codec.hpp"
 #include "core/miscue.hpp"
 #include "core/ruleset.hpp"
 
@@ -85,6 +86,11 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
     winReplays_ = !automated;
+    keepMatches_ = !automated || !opts_.matchPath.empty();
+    if (keepMatches_) {
+        matchFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath));
+        saved_ = matchFile_.load();
+    }
     if (!opts_.trainingPath.empty()) trainingPath_ = opts_.trainingPath;
     else if (!automated) trainingPath_ = training::progressFile(userDataDir());
     if (!trainingPath_.empty()) {
@@ -222,6 +228,18 @@ bool GameApp::initWindowAndRenderer() {
             winPause_ = 0.0;
             mc_.replay().startPlayback(moments::kSlowMotion, std::max(winShot_->from, winShot_->to - moments::kAfter - 0.25));
         }
+    }
+    if (opts_.overlay == "unfinished") { // Left in the middle of the second rack, and back on the home screen
+        keepMatches_ = true;
+        const bool found = playOn([&] {
+            keepMatch();
+            return mc_.frameNumber() == 2 && mc_.phase() == TurnPhase::Aiming && myTurn() && !mc_.rulesState().isBreakShot &&
+                   mc_.playerPoints(0) + mc_.playerPoints(1) + stats_.player(0).balls > 3;
+        }, 4000000, AIDifficulty::Pro);
+        if (!found) TraceLog(LOG_WARNING, "No such moment came up");
+        screen_ = Screen::Playing;
+        toMainMenu();
+        toasts_.clear();
     }
     if (!opts_.screenshot.empty() && opts_.overlay != "placing" && !online_) autoPlaceCueBall();
     if (opts_.overlay == "move_balls" && mc_.isPractice()) { // A position being set up, with a ball in hand
@@ -383,6 +401,50 @@ void GameApp::beginMatch(const MatchConfig& cfg) {
     matchBegan(before);
 }
 
+void GameApp::resumeSavedMatch() {
+    if (!saved_) return;
+    exercise_.reset();
+    careerRival_ = saved_->rival;
+    if (careerRival_ >= 0) careerChoice_ = careerRival_;
+    choice_ = ui::choiceOf(*saved_, choice_);
+    const MatchConfig before = mc_.config();
+    mc_.resumeMatch(saved_->config, saved_->at);
+    matchBegan(before);
+    stats_ = saved_->stats;
+    prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
+    keeper_.begin(mc_, true);
+}
+
+void GameApp::saveMatch() {
+    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_};
+    matchFile_.save(moments::packMatch(*saved_));
+}
+
+void GameApp::keepMatch() {
+    if (!keepMatches_ || online_ || exercise_) return;
+    switch (keeper_.observe(mc_)) {
+        case moments::MatchKeeper::Do::Nothing: break;
+        case moments::MatchKeeper::Do::Save: saveMatch(); break;
+        case moments::MatchKeeper::Do::Forget:
+            saved_.reset();
+            matchFile_.forget();
+            break;
+    }
+}
+
+void GameApp::putMatchAway() {
+    if (!keepMatches_ || online_ || exercise_ || screen_ != Screen::Playing) return;
+    // Leaving does not take a shot back
+    for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
+        mc_.update(1.0 / 60.0);
+        trackMatch();
+        keepMatch();
+    }
+    winShot_.reset();
+    // The time left, the pocket called, where the cue ball is held. The computer starts its turn again.
+    if (keeper_.started() && moments::canKeep(mc_) && mc_.phase() != TurnPhase::Simulating && mc_.isHumanTurn()) saveMatch();
+}
+
 void GameApp::matchBegan(const MatchConfig& before) {
     const MatchConfig& cfg = mc_.config();
     trainingResult_.reset();
@@ -399,6 +461,8 @@ void GameApp::matchBegan(const MatchConfig& before) {
     viewBeforeMoving_.reset();
     toasts_.clear();
     stats_.reset();
+    keeper_.begin(mc_, false);
+    matchSaveFailed_ = false;
     rackMoment_.clear();
     recordNews_.clear();
     winShot_.reset();
@@ -736,9 +800,12 @@ void GameApp::frame(double dt, bool deterministic) {
         skipReplay_ = false;
         postShotFeedback();
         trackMatch();
+        keepMatch();
         processAudio(); // Before the next try clears the last shot's sounds
         trackTraining(dt);
     }
+    if (!matchFile_.settled(false) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
+        toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
     updateCamera(dt);
     toasts_.update(dt);
     trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
@@ -1494,7 +1561,7 @@ ui::HudModel GameApp::buildHud() const {
 void GameApp::drawUi() {
     menus_.setCovered(showControls_);
     if (screen_ == Screen::Start) {
-        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, gui_);
+        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, gui_);
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
@@ -1505,6 +1572,10 @@ void GameApp::drawUi() {
             settings_.trainingOffered = true; // Knows the way
             settingsDirty_ = true;
             startMatch(choice_);
+            enterTable();
+        }
+        if (a.resumeMatch) {
+            resumeSavedMatch();
             enterTable();
         }
         if (a.language) newLanguage_ = a.language;
@@ -1670,6 +1741,7 @@ void GameApp::drawUi() {
                 } else {
                     mc_.restartFrame();
                     stats_.restartRack();
+                    keeper_.touch();
                     winShot_.reset();
                     stroke_.resetForNewTurn(0.0);
                     aimAtRack();
@@ -1837,6 +1909,8 @@ public:
         opponent();
         stage("moments");
         moments();
+        stage("unfinished match");
+        unfinishedMatch();
         stage("moving balls");
         movingBalls();
         stage("training");
@@ -1987,6 +2061,90 @@ private:
         ok(!app_.winShot_ && app_.overlayOpen(), "turned off, the result shows at once");
         app_.settings_.winReplay = true;
         app_.winReplays_ = false;
+        app_.startMatch(app_.choice_);
+        frames(2);
+    }
+
+    // A match left on the way, with its file: back from the home screen's card, and gone once it is over
+    void unfinishedMatch() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "unfinished match: " + what); };
+        using input::PadButton;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto press = [&](PadButton b) {
+            for (const bool down : {true, false}) {
+                raw.set(b, down);
+                std::remove_reference_t<decltype(*app_.scriptedPad_)> all{};
+                all[0] = raw;
+                app_.scriptedPad_ = all;
+                frames(2);
+            }
+        };
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-match";
+        std::filesystem::remove_all(dir, ec);
+        const auto file = moments::savedMatchFile(dir);
+        app_.matchFile_ = moments::MatchFile(file);
+        app_.saved_.reset();
+        app_.keepMatches_ = true;
+        app_.scriptedInput_ = true;
+        app_.paused_ = false;
+        app_.screen_ = GameApp::Screen::Playing;
+        const ui::StartChoice home = app_.choice_;
+        ui::StartChoice c{};
+        c.play = PlayMode::VsAI;
+        c.ai = AIDifficulty::Easy;
+        c.bestOf = 1;
+        app_.startMatch(c);
+        frames(3);
+        ok(!app_.saved_, "nothing is kept before the first shot");
+        const auto shoot = [&] {
+            const bool there = app_.playOn([&] { return app_.humanPlacing() || app_.humanCanShoot(); }, 400000);
+            app_.autoPlaceCueBall();
+            ShotInput s{};
+            s.aimYaw = app_.stroke_.aimYaw();
+            s.cueSpeed = 3.0;
+            return there && app_.mc_.executeShot(s);
+        };
+        ok(shoot(), "the break is played");
+        frames(3);
+        app_.toMainMenu(); // With the balls running
+        frames(3);
+        const net::Bytes left = net::pack(app_.mc_.snapshot());
+        ok(app_.saved_ && app_.mc_.phase() != TurnPhase::Simulating, "leaving plays the shot out and keeps the match");
+        ok(app_.matchFile_.settled(), "it is written");
+        const auto read = app_.matchFile_.load();
+        ok(read && net::pack(read->at.now) == left, "and the file holds the same table");
+
+        app_.startMatch(c); // Pressed by mistake
+        app_.enterTable();
+        frames(3);
+        app_.toMainMenu();
+        ok(app_.saved_ && net::pack(app_.saved_->at.now) == left, "a match without a shot takes nothing away");
+        app_.saved_ = read; // As after starting the game again
+        app_.scriptedInput_ = false;
+        frames(3);
+        for (int i = 0; i < 10; ++i) press(PadButton::Up);
+        press(PadButton::Down);
+        press(PadButton::Right); // The card has one button only
+        app_.mc_.setLive(false);
+        press(PadButton::A);
+        ok(app_.screen_ == GameApp::Screen::Playing && app_.keeper_.started() && app_.mc_.config().playMode == PlayMode::VsAI, "A on the card goes on with it");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        app_.resumeSavedMatch();
+        ok(net::pack(app_.mc_.snapshot()) == left, "with the same table and score");
+        const bool over = app_.playOn([&] {
+            app_.keepMatch();
+            return app_.mc_.phase() == TurnPhase::MatchOver;
+        }, 400000, AIDifficulty::Pro);
+        ok(over && !app_.saved_ && !app_.matchFile_.load() && !std::filesystem::exists(file, ec), "once it is over it is gone, and its file");
+        std::filesystem::remove_all(dir, ec);
+        app_.matchFile_ = moments::MatchFile();
+        app_.keepMatches_ = false;
+        app_.choice_ = home;
+        app_.screen_ = GameApp::Screen::Playing;
         app_.startMatch(app_.choice_);
         frames(2);
     }
@@ -2818,6 +2976,8 @@ int GameApp::run() {
         frame(dt, deterministic);
         if (deterministic && ++frames >= 8) break;
     }
+    putMatchAway();
+    matchFile_.settled();
     saveSettingsIfDirty();
     shutdown();
     return 0;
@@ -2834,8 +2994,8 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|online|room|friend_turn|friend_lost|friend_result]\n"
-            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--exercise lesson1..7|drill1..12]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
+            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

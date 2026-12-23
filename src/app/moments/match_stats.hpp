@@ -57,6 +57,21 @@ public:
     PlayerStats player(int seat) const;
     const career::MatchTracker& tracker(int seat) const { return now_.seats[static_cast<std::size_t>(seat)]; }
 
+    // Written and read with an unfinished match (net/bytes.hpp)
+    template <class A> void fields(A& a) {
+        constexpr int64_t most = 1000000;
+        for (State* s : {&now_, &rackStart_}) {
+            for (auto& seat : s->seats) seat.fields(a);
+            for (int& n : s->highBreak) a.whole(n, 0, most);
+            for (int& n : s->cleared) a.whole(n, 0, most);
+            a.choice(s->last, TurnPhase::MatchOver);
+            a.whole(s->striker, -1, 1);
+            a.flag(s->breakShot);
+            a.whole(s->snookerBreak, 0, most);
+        }
+        a.whole(rack_, 0, most);
+    }
+
 private:
     struct State {
         std::array<career::MatchTracker, 2> seats{career::MatchTracker(0), career::MatchTracker(1)};

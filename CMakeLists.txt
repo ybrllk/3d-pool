@@ -92,6 +92,7 @@ add_library(pool_app_logic STATIC
     src/app/ui/career_model.cpp
     src/app/moments/match_stats.cpp
     src/app/moments/records.cpp
+    src/app/moments/saved_match.cpp
     src/app/moments/winning_shot.cpp
     src/app/ui/moments_model.cpp
     src/app/training/progress.cpp
@@ -249,6 +250,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_training.cpp
         tests/test_training_app.cpp
         tests/test_match_moments.cpp
+        tests/test_saved_match.cpp
         tests/test_same_everywhere.cpp
         tests/test_online.cpp
         tests/test_rooms.cpp

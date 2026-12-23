@@ -85,7 +85,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing", "move_balls", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "weak_break", "rack_end", "placing", "move_balls", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "unfinished", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--pad") {
             if (!value(v)) return "--pad needs a value";
@@ -119,6 +119,8 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(o.recordsPath)) return "--records-file needs a path";
         } else if (a == "--career-file") {
             if (!value(o.careerPath)) return "--career-file needs a path";
+        } else if (a == "--match-file") {
+            if (!value(o.matchPath)) return "--match-file needs a path";
         } else if (a == "--training-file") {
             if (!value(o.trainingPath)) return "--training-file needs a path";
         } else if (a == "--exercise") { // lesson1..lesson7, drill1..drill12

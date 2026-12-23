@@ -3,6 +3,7 @@
 #include "core/miscue.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <initializer_list>
 #include <cmath>
@@ -28,14 +29,38 @@ void MatchController::startMatch(const MatchConfig& config) {
     config_.bestOfFrames = std::max(1, config_.bestOfFrames | 1); // Odd: 1, 3, 5, 7...
     config_.targetPoints = std::max(1, config_.targetPoints);
     rebuildWorld(tableSpecFor(config_.ruleset, config_.tableSize, config_.pockets), config_.ruleset);
-    const uint64_t aiSeed = config_.rngSeed ^ 0xA11CE5EEDULL;
-    if (config_.aiPersona) ai_.configure(config_.aiPersona->skill, config_.aiPersona->style, aiSeed);
-    else ai_.configure(config_.aiDifficulty, aiSeed);
+    configureAI(0);
     framesWon_ = framesWonBefore_ = pointsBefore_ = {0, 0};
     frameNumber_ = 1;
     frameBreaker_ = config_.firstBreaker == 1 ? 1 : 0;
     clockHeld_ = false;
     beginFrame();
+}
+
+void MatchController::configureAI(uint64_t salt) {
+    const uint64_t seed = config_.rngSeed ^ 0xA11CE5EEDULL ^ salt;
+    if (config_.aiPersona) ai_.configure(config_.aiPersona->skill, config_.aiPersona->style, seed);
+    else ai_.configure(config_.aiDifficulty, seed);
+}
+
+MatchStanding MatchController::standing() const {
+    return {snapshot(), frameNumber_, frameBreaker_, pointsBefore_, framesWonBefore_, rules_.shotClock.remainingSeconds};
+}
+
+void MatchController::resumeMatch(const MatchConfig& config, const MatchStanding& from) {
+    startMatch(config);
+    frameNumber_ = std::max(1, from.frameNumber);
+    frameBreaker_ = from.frameBreaker == 1 ? 1 : 0;
+    pointsBefore_ = from.pointsBefore;
+    framesWonBefore_ = from.framesWonBefore;
+    beginFrame();
+    adopt(from.now);
+    ShotClockState& clock = rules_.shotClock;
+    clock.remainingSeconds = std::clamp(from.clockLeft, 0.0, clock.limitSeconds + clock.extensionSeconds);
+    // The computer's luck is not saved. From the same position it is the same again, however often
+    // the match is opened, and from another position it is another.
+    const auto& cue = table_.cueBall().pos;
+    configureAI((std::bit_cast<uint64_t>(cue.x) * 0x9E3779B97F4A7C15ULL) ^ std::bit_cast<uint64_t>(cue.z) ^ rackSeed());
 }
 
 uint64_t MatchController::rackSeed() const {

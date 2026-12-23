@@ -37,6 +37,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   9-ball. `Space` skips the wait.
 - **Match moments:** the winning shot again in slow motion (skippable, with an off switch), both players' figures at the
   end of a match, big moments called out, a match point sign, and records against the computer in `records.ini`.
+- **Continue match:** an unfinished match (against the computer, career included, or two players here) is saved after every
+  shot in `match.sav`, and the home screen offers to go on with it.
 - **Online:** play a friend with a six-character room code. For now both PCs have to be on one network; `pool-relay` is the
   small server that room codes need across the internet ([docs/RELAY.md](docs/RELAY.md)). The friend's cue is seen live, a
   lost connection waits two minutes, and both PCs work out every shot alike.

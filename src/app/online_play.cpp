@@ -266,6 +266,7 @@ void GameApp::goBack() {
 }
 
 void GameApp::toMainMenu() {
+    putMatchAway();
     leaveOnline();
     paused_ = false;
     screen_ = Screen::Start;

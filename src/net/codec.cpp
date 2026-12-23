@@ -168,6 +168,11 @@ std::optional<MatchAction> unpackAction(std::span<const uint8_t> in) {
 
 std::optional<MatchSnapshot> unpackSnapshot(std::span<const uint8_t> in, const MatchController& match) {
     MatchSnapshot s = match.snapshot(); // Keeps what is not sent: which ball is which, the settings
+    for (std::size_t i = 0; i < s.table.balls.size(); ++i) { // A match just begun has no table before the shot yet
+        BallState& before = s.rules.snooker.preShotTable.balls[i];
+        const BallState& ball = s.table.balls[i];
+        before.id = ball.id, before.number = ball.number, before.group = ball.group, before.color = ball.color;
+    }
     Reader r(in);
     snapshotFields(r, s);
     if (!r.done() || s.rules.phase == TurnPhase::Simulating || s.rules.snooker.phase == TurnPhase::Simulating) return std::nullopt;

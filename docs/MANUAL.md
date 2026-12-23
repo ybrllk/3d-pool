@@ -26,6 +26,10 @@
    - 9-Ball adds **Rules** (American or Chinese). Snooker offers a 9-foot or 12-foot **Table**.
 3. Press **Play**.
 
+**Stopping half way:** leave whenever you like. Every shot is saved, and the home screen then shows a card,
+**Unfinished match**. Press **Continue** and the table, the score and your opponent are as you left them. One match is kept:
+it is replaced once you play the first shot of another, career matches included. Practice, training and online matches are not kept.
+
 New to the game? Press **Start** on the "New here?" card, or **Training** at any time, for seven short lessons.
 
 The button at the top right switches between English and 中文. **Controls** shows every key and button at any time.
@@ -280,7 +284,7 @@ Press `Esc`, or the pause button on a controller.
 - **Language**, **cloth and cue**, and **sound**.
 - **Records against the computer**: matches won, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career, training and records are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, training, records and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
 ## 10. If something goes wrong

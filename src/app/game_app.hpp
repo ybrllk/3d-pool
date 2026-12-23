@@ -23,6 +23,7 @@
 #include "app/career/progress.hpp"
 #include "app/moments/match_stats.hpp"
 #include "app/moments/records.hpp"
+#include "app/moments/saved_match.hpp"
 #include "app/moments/winning_shot.hpp"
 #include "app/training/flow.hpp"
 #include "app/training/progress.hpp"
@@ -67,6 +68,10 @@ private:
     void startMatch(const ui::StartChoice& c);
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
+    void resumeSavedMatch();
+    void keepMatch();    // Writes an unfinished match down as it changes, and forgets it once it is over
+    void saveMatch();
+    void putMatchAway(); // The player leaves the table: a shot under way is played out first
     void matchBegan(const MatchConfig& before); // Everything but the match itself, which has been started
     uint64_t matchSeed() const;
     std::array<std::string, 2> playerNames() const;
@@ -197,6 +202,11 @@ private:
     moments::Records records_{};
     std::filesystem::path recordsPath_; // Empty: nothing is kept
     std::string recordNews_;
+    bool keepMatches_ = true;          // Off in automated runs unless they ask for it
+    std::optional<moments::SavedMatch> saved_; // The unfinished one
+    moments::MatchKeeper keeper_;
+    moments::MatchFile matchFile_;
+    bool matchSaveFailed_ = false;     // Said once a match
     std::optional<moments::WinningShot> winShot_; // Being shown again
     double winPause_ = 0.0;            // Before it starts
     bool skipReplay_ = false;             // Over with the next frame, so that the key does not answer the result too

@@ -59,6 +59,16 @@ struct MatchSnapshot {
     int matchWinner = -1;
 };
 
+// Where a match stands, for it to go on another day: the snapshot, and what the rack began with.
+struct MatchStanding {
+    MatchSnapshot now{};
+    int frameNumber = 1;
+    int frameBreaker = 0;
+    std::array<int, 2> pointsBefore = {0, 0};
+    std::array<int, 2> framesWonBefore = {0, 0};
+    double clockLeft = 0.0; // Seconds on the shot clock
+};
+
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
 // shot clock. Real-time driven by update(frameDt), which runs physics on a fixed 1/240 s
 // accumulator (identical results at any frame rate) and exposes an interpolated renderTable().
@@ -74,6 +84,9 @@ public:
 
     // --- Lifecycle ---
     void startMatch(const MatchConfig& config);
+    // Goes on with a match from where standing() left it. Its replay and undo steps are gone.
+    void resumeMatch(const MatchConfig& config, const MatchStanding& from);
+    MatchStanding standing() const; // Not while the balls run
     void startNextFrame();
     void restartFrame();
     void concedeFrame(); // Against the AI it is always the player who concedes
@@ -211,6 +224,7 @@ private:
 
     void rebuildWorld(const TableSpec& spec, GameRulesetType type);
     void beginFrame();
+    void configureAI(uint64_t salt);
     uint64_t rackSeed() const;
     void finishShot();
     void afterRulesChange();   // Practice auto-resolution, frame/match end, clock reset

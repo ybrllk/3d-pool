@@ -583,6 +583,7 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeChip(f, 1) == kFocusOfferSkip);
     CHECK(stepHomeChip(kFocusOfferSkip, 1) == kFocusOfferSkip);
     CHECK(stepHomeChip(kFocusOfferSkip, -1) == kFocusOfferStart);
+    CHECK(stepHomeChip(kFocusOfferStart, 1, 1) == kFocusOfferStart); // The unfinished match has one button
     CHECK(stepHomeFocus(kFocusOfferSkip, 1, 4, true) == kFocusGames);
     CHECK(stepHomeFocus(kFocusGames, -1, 4, true) == kFocusOfferStart);
     CHECK(stepHomeFocus(kFocusOfferStart, -1, 4, true) == kFocusControls);

@@ -463,6 +463,8 @@ inline constexpr Entry kStrings[] = {
     {"Start", "开始"},
     {"Skip", "跳过"},
     {"New here?", "第一次玩？"},
+    {"Unfinished match", "未完成的比赛"},
+    {"Your match could not be saved", "比赛进度无法保存"},
     {"Learn the shots in 7 short lessons.", "7节短课，学会各种打法。"},
     {"Lesson {0} of {1}", "第{0}课，共{1}课"},
     {"Skip lesson", "跳过本课"},
@@ -707,10 +709,10 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 68> kTitles{
+inline constexpr std::array<Key, 69> kTitles{
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
     "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters",
-    "Training", "Lessons", "Drills", "Start", "New here?", "Again", "Next drill", "Next lesson",
+    "Training", "Lessons", "Drills", "Start", "New here?", "Unfinished match", "Again", "Next drill", "Next lesson",
     "Aim and power", "Stop the white", "Bring it back", "Follow through", "Side spin", "The safe circle", "Jump shots",
     "Straight", "Angles", "Long pots", "Stay put", "Into the circle", "Off a cushion", "The break", "Run three", "Run five",
     "Run seven", "Line-up", "The colours", "Break and run", "Table cleared", "9 on the break", "Winning shot",
