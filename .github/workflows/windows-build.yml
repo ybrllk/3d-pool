@@ -20,6 +20,18 @@ jobs:
       - name: Run Catch2 Suite
         run: ctest --test-dir build-tests --output-on-failure
 
+  sanitizers-linux:
+    name: Memory and undefined-behaviour checks (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & Build Tests with sanitizers
+        run: |
+          cmake -S . -B build-san -G Ninja -DSNOOKER_BUILD_APP=OFF -DSNOOKER_BUILD_TESTS=ON -DPOOL_BUILD_E2E_TESTS=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -D_GLIBCXX_ASSERTIONS"
+          cmake --build build-san --parallel
+      - name: Run Catch2 Suite
+        run: ctest --test-dir build-san --output-on-failure
+
   gui-e2e-linux:
     name: Headless GL E2E + preview gallery (Linux, Mesa)
     runs-on: ubuntu-24.04
