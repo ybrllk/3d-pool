@@ -1,5 +1,6 @@
 #include "app/ui/hud_layout.hpp"
 
+#include "app/input/fast_forward.hpp"
 #include "app/text/match_text.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
@@ -63,6 +64,11 @@ std::string strokeHint(bool pushThrough, bool cursorLocked, const Pad& pad) {
 
 std::string skipHint(const Pad& pad) {
     return pad ? trf("{0}: skip the wait", {padText(PadSymbol::A, *pad)}) : tr("Space: skip the wait");
+}
+
+std::string fasterHint(bool on, const Pad& pad) {
+    if (on) return trf("{0}x speed", {std::to_string(static_cast<int>(input::FastForward::kRate))});
+    return trf("Hold {0}: faster", {pad ? padText(PadSymbol::A, *pad) : std::string(tr("Space"))});
 }
 
 std::string replayHint(const Pad& pad) {

@@ -2,6 +2,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "app/input/fast_forward.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
@@ -388,6 +389,50 @@ TEST_CASE("The words of the computer's turn", "[ai][turn][text]") {
     CHECK(ui::opponentLine(t, "Mei Harrow") == "Mei Harrow calls a push-out");
     CHECK(ui::skipHint() == "Space: skip the wait");
     CHECK(ui::skipHint(input::PadStyle::Xbox).ends_with(": skip the wait"));
+}
+
+TEST_CASE("Holding the key while the balls roll makes them faster", "[ai][turn][faster]") {
+    using input::FastForward;
+    FastForward f;
+    // The press that played the shot is still down as the balls start
+    CHECK(f.update(false, false, false) == 1.0);
+    CHECK(f.update(true, true, false) == 1.0);
+    CHECK(f.update(true, true, false) == 1.0);
+    CHECK(f.update(true, false, false) == 1.0);
+    CHECK(f.update(true, true, false) == FastForward::kRate); // Pressed anew
+    CHECK(f.update(true, true, false) == FastForward::kRate);
+    CHECK(f.update(true, false, false) == 1.0);
+    CHECK(f.update(true, true, false) == FastForward::kRate);
+    CHECK(f.update(false, true, false) == 1.0); // The balls have stopped
+    CHECK(f.update(true, true, false) == 1.0);  // Held on into the player's next shot
+
+    FastForward g; // Held since the computer was thinking
+    g.update(false, true, true);
+    CHECK(g.update(true, true, true) == FastForward::kRate);
+    CHECK(ui::fasterHint(false) == "Hold Space: faster");
+    CHECK(ui::fasterHint(true) == "3x speed");
+}
+
+TEST_CASE("A hurried shot ends exactly as it would have", "[ai][turn][faster]") {
+    const auto play = [](double rate) {
+        MatchController mc;
+        MatchConfig cfg{};
+        cfg.playMode = PlayMode::Local2Player;
+        mc.startMatch(cfg);
+        mc.placeCueBall(mc.geometry().findValidCueBallSpot(true, false, mc.table()));
+        ShotInput s{};
+        s.cueSpeed = 9.0;
+        mc.executeShot(s);
+        while (mc.phase() == TurnPhase::Simulating) mc.update(rate / 60.0);
+        return mc.table();
+    };
+    const TableState a = play(1.0), b = play(input::FastForward::kRate);
+    REQUIRE(a.balls.size() == b.balls.size());
+    for (std::size_t i = 0; i < a.balls.size(); ++i) {
+        CHECK(a.balls[i].pos.x == b.balls[i].pos.x);
+        CHECK(a.balls[i].pos.z == b.balls[i].pos.z);
+        CHECK(a.balls[i].pocketed == b.balls[i].pocketed);
+    }
 }
 
 TEST_CASE("Live, no frame waits for the computer's plan, and it plays the same shot", "[ai][turn][match]") {

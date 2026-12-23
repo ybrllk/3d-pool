@@ -80,6 +80,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 | Orbit / zoom the camera | RMB drag / `Ctrl` + scroll | `C` cycles views |
 | Replay · Undo · Retry | Esc menu · HUD (practice) | `R` · `U` · `T` |
 | Skip the wait on the computer's turn | — | `Space` |
+| Balls roll 3x faster (same result; not online) | — | Hold `Space` |
 | Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
 | Change the called pocket (Chinese 8-Ball) | — | `Q` (`Shift`+`Q` goes back) |
 | Aim assist (Full / Short / Pro) | — | `Tab` |

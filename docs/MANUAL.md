@@ -55,6 +55,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Push-out (American 9-Ball) | `P` |
 | 30 more seconds on the shot clock | `E` |
 | Skip the wait on the computer's turn, or a replay | `Space` |
+| Make the balls roll faster (the shot stays the same) | Hold `Space` |
 | Replay the last shot | `R` |
 | Skip a lesson (Training), or toss a coin instead of the lag | `N` |
 | Aim help: Full, Short or Pro | `Tab` |
@@ -82,7 +83,7 @@ The table names the buttons for the two most common layouts.
 | Left stick | Up and down: camera height. Left and right: zoom. In Free Orbit it moves round the table |
 | `L2` / `LT` | Pull the cue back |
 | `R2` / `RT` | Shoot |
-| `✕` / `A` | Confirm. It also shoots while the cue is pulled back, and skips the wait on the computer's turn, or a replay |
+| `✕` / `A` | Confirm. It also shoots while the cue is pulled back, and skips the wait on the computer's turn, or a replay. Hold it while the balls roll: faster |
 | `○` / `B` | Cancel the shot, or go back |
 | Hold `L1` / `LB` | Slow, precise aim. In Free Orbit, with the left stick: zoom |
 | Hold `R1` / `RB` + right stick | Spin. Click the stick to go back to the centre |

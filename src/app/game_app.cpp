@@ -842,7 +842,9 @@ void GameApp::frame(double dt, bool deterministic) {
         else if (mc_.replay().isPlaying()) mc_.replay().update(dt);
         else if (!online_) { // Online the session moves it
             mc_.setLive(opts_.screenshot.empty()); // Pictures have to come out the same
-            mc_.update(dt);
+            const bool held = !paused_ && ((!gui_.wantsKeyboard() && IsKeyDown(KEY_SPACE)) || pad_.frame().isDown(input::PadButton::A));
+            rollRate_ = faster_.update(mc_.phase() == TurnPhase::Simulating, held, theirTurn());
+            mc_.update(dt * rollRate_);
         }
         skipReplay_ = false;
         postShotFeedback();
@@ -1422,7 +1424,7 @@ void GameApp::processAudio() {
         if (ev.size() < eventsSeen_) eventsSeen_ = 0;
         if (ownShot_)
             for (std::size_t i = eventsSeen_; i < ev.size(); ++i) vibration_.feel(ev[i]);
-        playFrom(ev, eventsSeen_, 1e9, 1.0);
+        playFrom(ev, eventsSeen_, 1e9, online_ ? 1.0 : rollRate_);
         soundTime_ = mc_.table().simTime;
         if (simulating && !paused_)
             for (const BallState& b : mc_.table().balls)
@@ -1700,6 +1702,10 @@ void GameApp::drawUi() {
         if (m.opponentTurn) {
             m.hint = online_ ? ui::replayHint(gui_.pad()) : ui::skipHint(gui_.pad()); // Nobody hurries a friend
             m.hintAlpha = m.simulating || m.replayPlaying || (online_ && !m.replayAvailable) ? 0.0f : 1.0f;
+        }
+        if (m.simulating && !online_ && !overlayOpen()) {
+            m.hint = ui::fasterHint(faster_.on(), gui_.pad());
+            m.hintAlpha = faster_.on() ? 1.0f : hint_.alpha();
         }
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
@@ -3016,6 +3022,9 @@ private:
         pad(app_.mc_.phase() == TurnPhase::Simulating, "R2 plays the shot");
         pad(app_.motorsNow_.on(), "the controller feels the hit");
         raw.set(PadButton::A, true); // Held while the balls run, so it must not answer anything
+        const double before = app_.mc_.shotElapsedSeconds();
+        feed(6);
+        pad(app_.faster_.on() && app_.mc_.shotElapsedSeconds() - before > 0.25, "A held while the balls roll hurries them");
         for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
         feed(4);
         pad(app_.mc_.phase() != TurnPhase::Simulating && !app_.stroke_.strokeArmed(), "L2 still held does not start the next shot");

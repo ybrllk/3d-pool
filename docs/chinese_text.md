@@ -129,6 +129,8 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | {0} is lining up | {0}正在瞄准 |
 | {0} calls a push-out | {0}宣布推球 |
 | Space: skip the wait | 空格键：跳过等待 |
+| Hold {0}: faster | 按住 {0}：加速 |
+| {0}x speed | {0} 倍速 |
 | {0}: skip the wait | {0}：跳过等待 |
 | Cancel shot  (RMB / Esc) | 取消出杆  (右键 / Esc) |
 | Spin: drag the tip; double-click to centre (W A S D) | 加塞：拖动击球点，双击回到中心 (W A S D) |
@@ -298,6 +300,8 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Stroke: release to shoot (Pull-Back & Release) | 出杆：松开击球（后拉松开） |
 | Push forward through the ball (Velocity Push-Through) | 向前推过母球（前推出杆） |
 | Space | 空格 |
+| Hold Space | 按住空格 |
+| While the balls roll: faster | 球滚动时：加速 |
 | Touchpad stroke (press, glide back, press); skip a wait or replay | 触控板出杆（按、后滑、再按）；跳过等待或回放 |
 | RMB  ·  Esc  ·  Cancel button | 右键  ·  Esc  ·  取消按钮 |
 | Cancel an armed stroke | 取消出杆 |
@@ -325,7 +329,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Pull the cue back: further is harder | 向后拉杆：拉得越深力量越大 |
 | Shoot with that power (Pull-Back & Release) | 以此力量出杆（后拉松开） |
 | Squeeze through: faster is harder (Velocity Push-Through) | 扣到底出杆：越快力量越大（前推出杆） |
-| Confirm; shoot while pulled back; skip a wait or replay | 确认；拉杆时出杆；跳过等待或回放 |
+| Confirm; shoot while pulled back; skip a wait; hold: balls roll faster | 确认；拉杆时出杆；跳过等待；按住让球加速 |
 | Cancel the shot, or go back | 取消出杆，或返回 |
 | Slow, precise aim | 慢速精确瞄准 |
 | Spin; click the stick to centre it | 加塞；按下摇杆回到中心 |

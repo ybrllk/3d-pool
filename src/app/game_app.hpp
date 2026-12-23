@@ -7,6 +7,7 @@
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
+#include "app/input/fast_forward.hpp"
 #include "app/input/gamepad.hpp"
 #include "app/input/pad_motor.hpp"
 #include "app/input/ball_hand.hpp"
@@ -308,6 +309,8 @@ private:
     input::CursorPolicy cursor_;
     input::GamepadInput pad_;
     input::DeviceTracker device_;
+    input::FastForward faster_; // The balls roll faster while Space or A is held
+    double rollRate_ = 1.0;
     input::Vibration vibration_;
     input::PadMotor motor_;
     input::Motors motorsNow_{};             // What the controller was last told

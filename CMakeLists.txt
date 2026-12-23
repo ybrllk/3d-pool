@@ -68,6 +68,7 @@ add_library(pool_app_logic STATIC
     src/app/input/esc_router.cpp
     src/app/input/gamepad.cpp
     src/app/input/vibration.cpp
+    src/app/input/fast_forward.cpp
     src/app/input/pad_play.cpp
     src/app/input/placement_drag.cpp
     src/app/input/ball_hand.cpp

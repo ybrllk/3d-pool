@@ -86,6 +86,7 @@ src/app/
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
   ui/imgui_raylib.hpp/.cpp           # [M5] ImGui v1.91.6 backend (fixed lifecycle order, focus, DPI, dual fonts, broadcast theme)
   ui/theme.hpp/.cpp                  # Colours, shared shapes and ImGui style ("Ball colours", chosen by the user 2026-12-22)
+  input/fast_forward.hpp/.cpp        # Holding Space or A while the balls roll: three times the speed, the same shot
   input/vibration.hpp/.cpp           # What the player's own shot feels like on a controller, and the message to the pad
   input/pad_motor.hpp/.cpp           # Sends it, on Windows, from a thread of its own (app only)
   ui/pad_symbols.hpp/.cpp            # Controller buttons as characters, for three kinds of pad
