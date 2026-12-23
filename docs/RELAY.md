@@ -9,7 +9,7 @@ codes work on one network only, and the game says so.
 
 ## Running one
 
-It needs a computer that is always on and has a public address: the smallest rented Linux server is enough to try it. One UDP
+It needs a computer that is always on and has a public address: the smallest rented Linux server is enough to try it. One TCP
 port has to be open, 47808 unless another is given.
 
 ```bash
@@ -25,6 +25,18 @@ cmake --build build-relay --target pool-relay
 ```
 
 It stops cleanly on `Ctrl+C` or SIGTERM. A restart closes the rooms in it, and matches being played there end.
+
+## How much it can carry
+
+Measured on 2026-12-23 with up to 400 matches at once on one PC, in each of them somebody moving the cue without a pause,
+which is more than real players do:
+
+- 5.3 kB a second for each match, in and out together: about 19 MB an hour. 500 GB a month is some 26,000 hours of play.
+- 400 matches took about 7% of one processor core and 4 MB of memory.
+
+Up to 500 rooms are open at once (`RelayRooms::Limits`). Linux often allows a program 1,024 connections, so raise that for a
+full house (`ulimit -n 4096`). It is one program on one computer: while that is down, no new room codes work and the matches in
+it end. Two PCs on one network do not need it.
 
 ## Telling the game
 

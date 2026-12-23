@@ -163,7 +163,7 @@ Captures 20 `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard ag
 19. `19_online_room.png` (`--overlay room`; its code differs each time)
 20. `20_friend_turn.png` (`--mode 8ball --quality high --overlay friend_turn`)
 
-The online pictures and the `online` stage of the E2E suite play against a friend in the same process, over real UDP on the loopback.
+The online pictures and the `online` stage of the E2E suite play against a friend in the same process, over real connections on the loopback.
 
 Validates every PNG with the pure-stdlib decoder: valid PNG signature/CRC/IHDR/IDAT/IEND, exact `1280×720` dimensions, non-blank luminance (`3.0 < mean_luma < 252.0`), non-zero pixel variance (`stddev_luma > 5.0`), and color richness (`>= 12` distinct quantized RGB buckets). Also provides `--self-test` to validate the PNG decoder and telemetry validator deterministically without requiring a compiled app binary.
 

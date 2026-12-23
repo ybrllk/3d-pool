@@ -50,7 +50,7 @@ src/net/                             # Online play; Raylib-free, target pool_net
   codec.hpp/.cpp                     # Shots, choices, settings and results as checked bytes
   friend_match.hpp/.cpp              # A match between two copies: the actions of both in order, compared after every shot; reconnecting
   relay_rooms.*, relay_server.*      # Rooms by code with limits; the server around them (tools/pool_relay.cpp, docs/RELAY.md)
-  room_line.*, sockets.*             # HostLine and GuestLine: a code on this network or through a server; UDP
+  room_line.*, sockets.*             # HostLine and GuestLine: a code on this network (found by UDP broadcast) or through a server; TCP
 src/app/
   app_settings.hpp                   # [M3/M4/M5] Settings struct (Low/Med/High/Ultra, StrokeStyle, DisplayMode, Audio, Camera)
   window_manager.hpp/.cpp            # [M4] Borderless Fullscreen, resize/FBO sync, minimize/focus-loss guards
