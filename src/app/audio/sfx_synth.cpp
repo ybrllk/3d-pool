@@ -1,27 +1,16 @@
 #include "app/audio/sfx_synth.hpp"
 
+#include "app/audio/dsp.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <complex>
 
 namespace snooker::audio {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-
-// xorshift32: tiny deterministic generator for natural variation.
-struct Rng {
-    uint32_t s;
-    explicit Rng(uint32_t seed) : s(seed ? seed : 0x9E3779B9u) {}
-    uint32_t next() {
-        s ^= s << 13;
-        s ^= s >> 17;
-        s ^= s << 5;
-        return s;
-    }
-    double uni() { return (next() >> 8) * (1.0 / 16777216.0); }   // [0,1)
-    double bip() { return uni() * 2.0 - 1.0; }                     // [-1,1)
-};
 
 struct Mode {
     double freq;
@@ -43,29 +32,87 @@ void addModes(std::vector<float>& out, const Mode* modes, int count, double star
     }
 }
 
-// One-pole filtered noise burst with an exponential envelope.
-void addNoise(std::vector<float>& out, Rng& rng, double startSec, double decay, double gain, double brightness) {
-    const std::size_t start = static_cast<std::size_t>(startSec * kSampleRate);
-    const double k = std::exp(-decay / kSampleRate);
-    const double a = std::clamp(brightness, 0.01, 1.0);
-    double env = gain, lp = 0.0;
-    for (std::size_t i = start; i < out.size(); ++i) {
-        lp += a * (rng.bip() - lp);
-        out[i] += static_cast<float>(env * lp);
-        env *= k;
-        if (env < 1e-5) break;
-    }
+constexpr double kBallMass = 0.170, kBallRadius = 0.028575, kSoundSpeed = 343.0; // SI
+constexpr double kRaw = 0.4; // Head room: the recipes add up to more than 1
+
+double peakOf(const std::vector<double>& s) {
+    double m = 1e-12;
+    for (double v : s) m = std::max(m, std::abs(v));
+    return m;
 }
 
-void normalise(std::vector<float>& s, double peak) {
-    float m = 0.0f;
-    for (float v : s) m = std::max(m, std::abs(v));
-    if (m < 1e-9f) return;
-    const float g = static_cast<float>(peak) / m;
-    for (float& v : s) v *= g;
-    // Short fade-out so the tail never clicks.
+void add(std::vector<float>& out, const std::vector<double>& s, double gain) {
+    for (std::size_t i = 0; i < std::min(out.size(), s.size()); ++i) out[i] += static_cast<float>(s[i] * gain);
+}
+
+// Fades in over a few milliseconds: soft things take a moment to give.
+void softStart(std::vector<float>& s, double seconds) {
+    for (std::size_t i = 0; i < s.size(); ++i) s[i] *= static_cast<float>(1.0 - std::exp(-static_cast<double>(i) / kSampleRate / seconds));
+}
+
+// The sound a hard ball sends out when it is pushed for `contact` seconds (Koss and Alfredson): the
+// push, filtered by the ball's own size. Worked out at four times the rate, because the push is short.
+constexpr int kFine = 4;
+std::vector<double> push(double contact, double seconds) {
+    const double rate = kSampleRate * kFine, w = kSoundSpeed / kBallRadius;
+    const auto n = static_cast<std::size_t>(seconds * rate);
+    const std::complex<double> z = std::exp(std::complex<double>(-w, w) / rate);
+    std::complex<double> s{};
+    std::vector<double> x(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / rate;
+        s = s * z + (t < contact ? std::pow(std::max(std::sin(kPi * t / contact), 0.0), 1.5) : 0.0);
+        x[i] = s.real() - s.imag();
+    }
+    std::vector<double> d(n);
+    for (std::size_t i = 1; i + 1 < n; ++i) d[i] = x[i + 1] - x[i - 1];
+    return d;
+}
+// Down to the normal rate, the loudest point at 1.
+std::vector<double> coarse(const std::vector<double>& x) {
+    const std::size_t n = powerOfTwo(x.size()), m = n / kFine, top = m / 2;
+    std::vector<std::complex<double>> s(n);
+    std::copy(x.begin(), x.end(), s.begin());
+    sharedFft(n).forward(s.data());
+    std::vector<std::complex<double>> y(m);
+    for (std::size_t i = 0; i < top; ++i) {
+        const double keep = std::clamp((1.0 - static_cast<double>(i) / static_cast<double>(top)) / 0.08, 0.0, 1.0);
+        y[i] = s[i] * keep;
+        if (i > 0) y[m - i] = s[n - i] * keep;
+    }
+    sharedFft(m).inverse(y.data());
+    std::vector<double> out(x.size() / kFine);
+    for (std::size_t i = 0; i < out.size(); ++i) out[i] = y[i].real();
+    const double k = 1.0 / peakOf(out);
+    for (double& v : out) v *= k;
+    return out;
+}
+
+// A burst of noise between f0 and f1 Hz that dies away; its loudest point is at `gain`.
+template <typename Shape>
+void addBurst(std::vector<float>& out, Rng& rng, double f0, double f1, double gain, Shape shape) {
+    std::vector<double> n = bandNoise(rng, out.size(), f0, f1);
+    for (std::size_t i = 0; i < n.size(); ++i) n[i] *= shape(static_cast<double>(i) / kSampleRate);
+    add(out, n, gain / peakOf(n));
+}
+
+// Scales and fades out, so that the tail never clicks.
+void finish(std::vector<float>& s, double gain) {
+    for (float& v : s) v *= static_cast<float>(gain);
     const std::size_t fade = std::min<std::size_t>(s.size(), 64);
     for (std::size_t i = 0; i < fade; ++i) s[s.size() - 1 - i] *= static_cast<float>(i) / static_cast<float>(fade);
+}
+
+// Impulse of about the hardest hit of each kind (N*s).
+double fullImpulse(ImpactType type) {
+    switch (type) {
+        case ImpactType::CueStrike: return 2.21;
+        case ImpactType::BallBall: return 2.08;
+        case ImpactType::BallCushion: return 1.82;
+        case ImpactType::BallJaw: return 1.04;
+        case ImpactType::BallPocketed: break;
+    }
+    return 1.0;
 }
 
 } // namespace
@@ -77,6 +124,7 @@ const char* sfxName(Sfx s) {
         case Sfx::RailThump: return "rail_thump";
         case Sfx::PocketDrop: return "pocket_drop";
         case Sfx::PocketRattle: return "pocket_rattle";
+        case Sfx::TableThump: return "table_thump";
         case Sfx::UiTick: return "ui_tick";
         case Sfx::UiConfirm: return "ui_confirm";
         case Sfx::Countdown: return "countdown";
@@ -86,66 +134,77 @@ const char* sfxName(Sfx s) {
     return "unknown";
 }
 
-PcmBuffer synthesize(Sfx type, double intensity, uint32_t seed) {
-    const double I = std::clamp(intensity, 0.0, 1.0);
+PcmBuffer synthesize(Sfx type, double hardness, uint32_t seed) {
+    const double h = std::clamp(hardness, 0.0, 1.0);
     Rng rng(seed * 2654435761u + static_cast<uint32_t>(type) * 97u + 1u);
-    const double det = 1.0 + 0.03 * rng.bip(); // per-variation detune
     PcmBuffer b{};
     auto alloc = [&](double sec) { b.samples.assign(static_cast<std::size_t>(sec * kSampleRate), 0.0f); };
-    // Louder hits are also brighter; the final peak follows a perceptual loudness curve.
-    const double peak = 0.12 + 0.83 * std::pow(I, 0.7);
+    double gain = kRaw * hardnessGain(h);
 
     switch (type) {
         case Sfx::CueStrike: {
             alloc(0.12);
-            const Mode m[] = {{310.0 * det, 55.0, 1.0}, {720.0 * det, 90.0, 0.45}, {2100.0 * det, 160.0, 0.18 + 0.25 * I}};
-            addModes(b.samples, m, 3, 0.0, 1.0);
-            addNoise(b.samples, rng, 0.0, 420.0, 0.5 + 0.6 * I, 0.25 + 0.5 * I);
+            const double k = std::min(1.0, h * fullImpulse(ImpactType::CueStrike) / kBallMass / 10.0), det = 1.0 + 0.03 * rng.bip();
+            const Mode m[] = {{205.0 * det, 80.0, 0.30 + 0.12 * k}, {430.0 * det, 105.0, 0.62}, {760.0 * det, 135.0, 0.46},
+                              {1540.0 * det, 190.0, 0.20}, {2400.0 * det, 270.0, 0.07 + 0.14 * k}};
+            addModes(b.samples, m, 5, 0.0, 1.0);
+            softStart(b.samples, 2.5e-4);
+            add(b.samples, coarse(push(1.25e-3 * (1.25 - 0.35 * k), 0.02)), 0.9);
+            addBurst(b.samples, rng, 900.0, 5200.0, 0.16 * (0.4 + k), [](double t) { return std::exp(-420.0 * t); });
             break;
         }
         case Sfx::BallClack: {
             alloc(0.09);
-            const double bright = 1.0 + 0.06 * I;
-            const Mode m[] = {{3150.0 * det * bright, 62.0, 1.0},
-                              {4720.0 * det * bright, 85.0, 0.55},
-                              {7050.0 * det * bright, 130.0, 0.25 + 0.3 * I}};
+            const double v = std::max(h * fullImpulse(ImpactType::BallBall) / (kBallMass * 0.975), 0.02); // m/s
+            // Soft hits push for longer and sound rounder
+            const double contact = std::min(3.08e-4 * std::pow(3.0, -0.2) * std::pow(3.0 / v, 0.36), 5.2e-4);
+            const std::vector<double> d = push(contact, 0.012);
+            // The other ball is pushed the other way, a little further off or nearer
+            const auto lag = static_cast<std::size_t>(2.0 * kBallRadius * std::cos(0.7 + 0.5 * rng.bip()) / kSoundSpeed * kSampleRate * kFine);
+            std::vector<double> both = d;
+            for (std::size_t i = lag; i < both.size(); ++i) both[i] -= 0.8 * d[i - lag];
+            add(b.samples, coarse(both), 1.0);
+            const double det = 1.0 + 0.05 * rng.bip(); // The slate under them
+            const Mode m[] = {{215.0 * det, 85.0, 0.030}, {430.0 * det, 130.0, 0.026}, {890.0 * det, 210.0, 0.030}};
             addModes(b.samples, m, 3, 0.0, 1.0);
-            addNoise(b.samples, rng, 0.0, 900.0, 0.8, 0.6 + 0.35 * I);
             break;
         }
         case Sfx::RailThump: {
-            alloc(0.20);
-            const Mode m[] = {{105.0 * det, 24.0, 1.0}, {240.0 * det, 40.0, 0.4}, {610.0 * det, 90.0, 0.12 + 0.2 * I}};
-            addModes(b.samples, m, 3, 0.0, 1.0);
-            addNoise(b.samples, rng, 0.0, 120.0, 0.35, 0.08 + 0.12 * I);
+            alloc(0.22);
+            const double k = std::min(1.0, h * fullImpulse(ImpactType::BallCushion) / 1.2), det = 1.0 + 0.05 * rng.bip();
+            const Mode m[] = {{98.0 * det, 30.0, 0.22}, {186.0 * det, 40.0, 0.60}, {292.0 * det, 50.0, 1.0},
+                              {540.0 * det, 95.0, 0.26 + 0.18 * k}, {930.0 * det, 150.0, 0.10 + 0.14 * k}};
+            addModes(b.samples, m, 5, 0.0, 1.0);
+            softStart(b.samples, 1.6e-3);
+            addBurst(b.samples, rng, 250.0, 2400.0, 0.14 + 0.2 * k, [](double t) { return std::exp(-130.0 * t) * (1.0 - std::exp(-t / 1.6e-3)); });
             break;
         }
-        case Sfx::PocketDrop: {
+        case Sfx::PocketDrop: { // As loud however the ball got there: it falls just as far
             alloc(0.55);
-            // Soft leather thud, then the ball settling in the net
-            const Mode thud[] = {{128.0 * det, 20.0, 1.0}, {300.0 * det, 45.0, 0.35}};
-            addModes(b.samples, thud, 2, 0.0, 1.0);
-            double t = 0.05 + 0.02 * rng.uni();
-            double g = 0.45;
-            for (int i = 0; i < 6 && t < 0.48; ++i) {
-                const Mode tick[] = {{(900.0 + 500.0 * rng.uni()) * det, 140.0, 1.0}};
-                addModes(b.samples, tick, 1, t, g);
-                addNoise(b.samples, rng, t, 300.0, g * 0.4, 0.2);
-                t += 0.04 + 0.07 * rng.uni();
-                g *= 0.62;
-            }
+            gain = kRaw;
+            const Mode leather[] = {{118.0, 34.0, 0.38}, {235.0, 46.0, 0.62}, {430.0, 60.0, 0.80}, {760.0, 85.0, 0.78}, {1240.0, 130.0, 0.28}};
+            addModes(b.samples, leather, 5, 0.0, 1.0);
+            softStart(b.samples, 2e-3);
+            addBurst(b.samples, rng, 180.0, 1900.0, 0.35, [](double t) { return std::exp(-55.0 * t); });
+            addBurst(b.samples, rng, 300.0, 3200.0, 0.10, [](double t) { return std::exp(-std::pow((t - 0.16) / 0.07, 2)); }); // The net gives
+            const Mode clunk[] = {{330.0, 75.0, 0.8}, {640.0, 110.0, 0.7}, {1450.0, 170.0, 0.38}}; // The ball settles
+            addModes(b.samples, clunk, 3, 0.14 + 0.05 * rng.uni(), 0.48);
+            addModes(b.samples, clunk, 3, 0.24 + 0.05 * rng.uni(), 0.21);
             break;
         }
         case Sfx::PocketRattle: {
-            alloc(0.30);
-            double t = 0.0;
-            double g = 1.0;
-            for (int i = 0; i < 4; ++i) {
-                const Mode m[] = {{2400.0 * det * (1.0 + 0.1 * rng.bip()), 95.0, 1.0}, {520.0 * det, 50.0, 0.6}};
-                addModes(b.samples, m, 2, t, g);
-                t += 0.035 + 0.03 * rng.uni();
-                g *= 0.55;
-            }
+            alloc(0.12);
+            const double k = std::min(1.0, h * fullImpulse(ImpactType::BallJaw) / 0.8), det = 1.0 + 0.04 * rng.bip();
+            const Mode m[] = {{240.0 * det, 60.0, 0.7}, {620.0 * det, 95.0, 0.4}, {1500.0 * det, 170.0, 0.18 + 0.15 * k}};
+            addModes(b.samples, m, 3, 0.0, 1.0);
+            add(b.samples, coarse(push(6e-4, 0.02)), 0.5);
+            break;
+        }
+        case Sfx::TableThump: {
+            alloc(0.35);
+            const Mode m[] = {{74.0, 22.0, 0.7}, {150.0, 30.0, 1.0}, {265.0, 45.0, 0.6}};
+            addModes(b.samples, m, 3, 0.0, 1.0);
+            softStart(b.samples, 1.5e-3);
             break;
         }
         case Sfx::UiTick: {
@@ -176,8 +235,12 @@ PcmBuffer synthesize(Sfx type, double intensity, uint32_t seed) {
         }
         case Sfx::Count: break;
     }
-    const bool ui = type == Sfx::UiTick || type == Sfx::UiConfirm || type == Sfx::Countdown || type == Sfx::Foul;
-    normalise(b.samples, ui ? 0.55 : peak);
+    if (type >= Sfx::UiTick) {
+        float peak = 1e-9f;
+        for (float v : b.samples) peak = std::max(peak, std::abs(v));
+        gain = 0.55 / peak;
+    }
+    finish(b.samples, gain);
     return b;
 }
 
@@ -192,35 +255,30 @@ Sfx sfxForImpact(ImpactType type) {
     return Sfx::BallClack;
 }
 
-double impactGain(ImpactType type, double impulse) {
-    // Impulse of a full-power collision for each kind (N*s), the top of the curve.
-    double full = 0.9;
-    switch (type) {
-        case ImpactType::CueStrike: full = 1.4; break;
-        case ImpactType::BallBall: full = 0.9; break;
-        case ImpactType::BallCushion: full = 1.1; break;
-        case ImpactType::BallJaw: full = 0.8; break;
-        case ImpactType::BallPocketed: return 0.85; // Pocket drops always read clearly
+double impactHardness(ImpactType type, double impulse) {
+    return type == ImpactType::BallPocketed ? 1.0 : std::clamp(std::abs(impulse) / fullImpulse(type), 0.0, 1.0);
+}
+
+double hardnessGain(double hardness) { return std::pow(std::clamp(hardness, 0.0, 1.0), 0.78); }
+
+double mixLevel(Sfx s) {
+    // Next to a firm ball-on-ball hit from the same shot, the cue is 5.5 dB down, a cushion 7.5 dB and
+    // a pocket 4 dB: the balance of a televised snooker match.
+    switch (s) {
+        case Sfx::BallClack: return 5.10;
+        case Sfx::CueStrike: return 1.107;
+        case Sfx::RailThump: return 0.455;
+        case Sfx::PocketRattle: return 0.991;
+        case Sfx::PocketDrop: return 0.259;
+        case Sfx::TableThump: return 0.146;
+        default: return 1.1; // The interface
     }
-    const double x = std::clamp(std::abs(impulse) / full, 0.0, 1.0);
-    return x <= 0.0 ? 0.0 : std::clamp(0.08 + 0.92 * std::sqrt(x), 0.0, 1.0);
 }
 
 StereoGain panLaw(double pan) {
     const double p = std::clamp(pan, -1.0, 1.0);
     const double a = (p + 1.0) * kPi * 0.25;
     return {std::cos(a), std::sin(a)};
-}
-
-double toRaylibPan(double pan) { return 0.5 - 0.5 * std::clamp(pan, -1.0, 1.0); }
-
-std::vector<int16_t> toPcm16(const PcmBuffer& b) {
-    std::vector<int16_t> out(b.samples.size());
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        const double v = std::clamp(static_cast<double>(b.samples[i]), -1.0, 1.0);
-        out[i] = static_cast<int16_t>(std::lround(v * 32767.0));
-    }
-    return out;
 }
 
 double peakAbs(const PcmBuffer& b) {

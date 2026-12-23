@@ -1,49 +1,32 @@
 #pragma once
 
-#include "app/audio/sfx_synth.hpp"
+#include "app/audio/mixer.hpp"
 
 #include <raylib.h>
 
-#include <array>
-#include <vector>
+#include <memory>
 
 namespace snooker::audio {
 
-// Raylib (miniaudio) playback of the procedural SFX bank. Each effect is synthesised at start-up
-// in 3 intensity layers x 2 natural variations, with alias voices for polyphony. Everything is a
-// no-op when the device is missing (headless CI) or audio is disabled with --no-audio.
+// Plays the mixer through Raylib (miniaudio). Everything is a no-op when there is no sound card
+// (headless CI) or sound is off with --no-audio.
 class AudioEngine {
 public:
-    static constexpr int kLayers = 3;
-    static constexpr int kVariations = 2;
-    static constexpr int kVoices = 4;
-
     bool init(bool enabled);
     void shutdown();
-    bool ready() const { return ready_; }
+    bool ready() const { return mixer_ != nullptr; }
 
-    void setMuted(bool m) { muted_ = m; }
-    bool muted() const { return muted_; }
+    void setMuted(bool m);
     void setVolume(float v);
 
-    // gain 0..1 (from impactGain), pan -1 left .. +1 right.
-    void play(Sfx s, double gain, double pan = 0.0);
-    void playImpact(const ImpactEvent& e, double pan);
+    void play(const SoundCue& cue);
+    void play(Sfx s, double loudness); // The interface's own sounds
+    void setRolling(const RollingGain& gain);
 
 private:
-    struct Slot {
-        Sound base{};
-        std::array<Sound, kVoices> voices{};
-        bool loaded = false;
-    };
-    Slot& slot(Sfx s, int layer, int variation);
-
-    std::vector<Slot> slots_;
-    std::array<int, kSfxCount> nextVariation_{};
-    std::array<int, kSfxCount> nextVoice_{};
+    std::unique_ptr<Mixer> mixer_;
+    AudioStream stream_{};
     bool deviceOpened_ = false;
-    bool ready_ = false;
-    bool muted_ = false;
 };
 
 } // namespace snooker::audio

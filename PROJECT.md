@@ -21,7 +21,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
   - `renderer/`: Material-batched procedural JOY Q8 3D table (`MeshBuilder`, ~12 static draw calls), unified linear-space GLSL 330 `PbrShader` (Cook-Torrance GGX + clearcoat + rectangular canopy area-light + analytical arena IBL + velvet cloth sheen + SDF mode-aware cloth markings + ACES Filmic), procedural anti-aliased ball/cloth/wood/net/nameplate textures, dimmed tournament arena + overhead rectangular LED canopy, optional `Ultra` RGBA16F HDR bloom FBO (`PostProcess`).
   - `input/`: Framerate-independent polar-damped 4-mode `CameraRig` (`CueAim`, `FreeOrbit`, `TopDown`, `DynamicShotFollow`) + zero-conflict `StrokeController` (default Pull-Back & Release + Velocity Push-Through toggle, live scroll-wheel & arrow-key micro-adjust during pull-back, Space touchpad toggle, `Shift` `0.15×` precision aim).
   - `window_manager.*`: Borderless Windowed Fullscreen (`F`/`F11`/`Alt+Enter`/HUD button), focus-loss `TOPMOST` cleanup + stroke cancel + mouse-delta suppression, minimized guard, `IsWindowResized()` FBO sync.
-  - `audio/`: Procedural `raudio` (`miniaudio`) velocity-scaled SFX synthesizer (cue thud, polyphonic stereo phenolic clacks, rail thumps, pocket leather/wire rattle, shot-clock countdown & UI cues, Mute toggle, headless safe no-op).
+  - `audio/`: Every sound is synthesised (`sfx_synth`: cue, balls, cushions, jaws, pockets, table, UI) and mixed by our own 64-voice stereo `mixer` with rolling, room echo and a limiter (`dsp`); `audio_engine` streams it through `raudio` (`miniaudio`). All but the last is Raylib-free and tested headless.
   - `ui/`: Fixed-lifecycle `ImGuiRaylibBackend`, responsive minimal Broadcast HUD, Spin Dial w/ shrinking miscue circle, animated `ToastSystem`, Mode/AI selector & compact Pause/Settings drawer, INI `settings_io.*`.
 - **Automated Testing & Preview Pipeline:**
   - Catch2 unit suites (`pool_tests`) + Dual-Track E2E suite (`tests/e2e/*` Tiers 1–4 + `soak_tester`) + `scripts/run_e2e.py` (`xvfb-run` Mesa GL E2E at `1440×900` & `1280×720`, frame-pacing telemetry & visual preview PNG generator) + `scripts/run_all_tests.sh` + MinGW-w64 `3d-pool.exe` cross-compile & `.github/workflows/windows-build.yml`.
@@ -55,7 +55,8 @@ src/app/
   ui/career_model.* / career_screen.cpp # The ladder screen
   match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
   gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
-  audio/audio_engine.hpp/.cpp        # [M4] Procedural raudio/miniaudio velocity-scaled SFX + Mute
+  audio/sfx_synth, dsp, mixer        # [M4] Synthesised sounds, echo and limiter, mixing (no Raylib)
+  audio/audio_engine.hpp/.cpp        # [M4] Streams the mixer through raudio/miniaudio + Mute
   input/camera_rig.hpp/.cpp          # [M4] Polar-damped 4-mode camera + smooth transitions + wall ray-shortening
   input/stroke_controller.hpp/.cpp   # [M4] Dual Pull-Release / Push-Through stroke, scroll/arrow live micro-aim, touchpad Space, controller triggers
   input/gamepad.hpp/.cpp             # Controllers: dead zones, triggers, the pad in use, menu keys, which device the hints follow

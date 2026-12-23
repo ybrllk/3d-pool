@@ -64,6 +64,8 @@ add_library(pool_app_logic STATIC
     src/app/settings_io.cpp
     src/app/user_files.cpp
     src/app/launch_options.cpp
+    src/app/audio/dsp.cpp
+    src/app/audio/mixer.cpp
     src/app/audio/sfx_synth.cpp
     src/app/window_policy.cpp
     src/app/perf_stats.cpp

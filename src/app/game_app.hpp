@@ -160,6 +160,8 @@ private:
     bool hudFullscreenRequest_ = false;
     TurnPhase prevPhase_ = TurnPhase::Aiming;
     std::size_t eventsSeen_ = 0;
+    double soundTime_ = 0.0;     // Shot time up to which the hits have been heard
+    bool wasSimulating_ = false; // ... at the last look
     std::size_t replayEventIdx_ = 0;
     double prevClock_ = 1e9;
     double startOrbitYaw_ = 0.0;

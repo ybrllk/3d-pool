@@ -2,6 +2,8 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "app/audio/dsp.hpp"
+#include "app/audio/mixer.hpp"
 #include "app/audio/sfx_synth.hpp"
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
@@ -985,33 +987,208 @@ TEST_CASE("SFX loudness scales with impact intensity", "[audio]") {
     CHECK(synthesize(Sfx::BallClack, 0.5, 1).samples != synthesize(Sfx::BallClack, 0.5, 2).samples);
 }
 
-TEST_CASE("Impact gain curve is monotonic and clamped", "[audio]") {
+TEST_CASE("Impact loudness is monotonic and clamped", "[audio]") {
     using namespace snooker::audio;
     double last = -1.0;
     for (double imp = 0.0; imp <= 3.0; imp += 0.05) {
-        const double g = impactGain(ImpactType::BallBall, imp);
+        const double g = hardnessGain(impactHardness(ImpactType::BallBall, imp));
         CHECK(g >= last);
         CHECK(g >= 0.0);
         CHECK(g <= 1.0);
         last = g;
     }
-    CHECK(impactGain(ImpactType::BallBall, 0.0) == Approx(0.0));
-    CHECK(impactGain(ImpactType::BallCushion, 50.0) == Approx(1.0));
+    CHECK(impactHardness(ImpactType::BallBall, 0.0) == Approx(0.0));
+    CHECK(impactHardness(ImpactType::BallCushion, 50.0) == Approx(1.0));
     CHECK(sfxForImpact(ImpactType::BallPocketed) == Sfx::PocketDrop);
 }
 
-TEST_CASE("Pan law keeps constant power; Raylib pan is mirrored", "[audio]") {
+TEST_CASE("Pan law keeps constant power", "[audio]") {
     using namespace snooker::audio;
     for (double p = -1.0; p <= 1.0; p += 0.25) {
         const auto g = panLaw(p);
         CHECK(g.left * g.left + g.right * g.right == Approx(1.0));
     }
     CHECK(panLaw(-1.0).right == Approx(0.0).margin(1e-12));
-    CHECK(toRaylibPan(-1.0) == Approx(1.0)); // Raylib: 1.0 = full left
-    CHECK(toRaylibPan(1.0) == Approx(0.0));
-    CHECK(toRaylibPan(0.0) == Approx(0.5));
-    const auto pcm = toPcm16(synthesize(Sfx::BallClack, 1.0, 1));
-    CHECK_FALSE(pcm.empty());
+}
+
+namespace {
+// Energy above and below about 3 kHz: how bright a sound is
+double brightness(const std::vector<float>& s) {
+    double high = 0.0, all = 1e-12;
+    for (std::size_t i = 1; i < s.size(); ++i) {
+        high += std::pow(s[i] - s[i - 1], 2);
+        all += s[i] * s[i];
+    }
+    return high / all;
+}
+std::vector<float> rendered(audio::Mixer& m, double seconds) {
+    std::vector<float> out(static_cast<std::size_t>(seconds * audio::kSampleRate) * 2);
+    m.render(out.data(), out.size() / 2);
+    return out;
+}
+double loudest(const std::vector<float>& s) {
+    double m = 0.0;
+    for (float v : s) m = std::max(m, static_cast<double>(std::abs(v)));
+    return m;
+}
+std::size_t firstSound(const std::vector<float>& s) {
+    for (std::size_t i = 0; i < s.size(); ++i)
+        if (std::abs(s[i]) > 1e-4f) return i / 2;
+    return s.size();
+}
+} // namespace
+
+TEST_CASE("Hard hits are brighter, not only louder", "[audio]") {
+    using namespace snooker::audio;
+    double last = 0.0;
+    for (const double h : {0.03, 0.15, 0.5, 1.0}) {
+        const double b = brightness(synthesize(Sfx::BallClack, h, 3).samples);
+        CHECK(b > last);
+        last = b;
+    }
+    CHECK(last > 1.5 * brightness(synthesize(Sfx::BallClack, 0.03, 3).samples));
+    // Each part has its own place: the cue and the cushion are far duller than the balls
+    CHECK(brightness(synthesize(Sfx::CueStrike, 0.5, 3).samples) < 0.3 * last);
+    CHECK(brightness(synthesize(Sfx::RailThump, 0.5, 3).samples) < brightness(synthesize(Sfx::CueStrike, 0.5, 3).samples));
+}
+
+TEST_CASE("The mixer is silent until something happens, then plays it at its moment", "[audio]") {
+    using namespace snooker::audio;
+    Mixer m;
+    CHECK(loudest(rendered(m, 0.2)) == 0.0);
+    m.play({Sfx::BallClack, 0.5, 0.0, 0.0, 0.010});
+    const auto out = rendered(m, 1.5);
+    const std::size_t at = static_cast<std::size_t>(0.010 * kSampleRate) + Limiter::kAhead;
+    CHECK(firstSound(out) >= at);
+    CHECK(firstSound(out) < at + 24); // Half a millisecond
+    CHECK(loudest(out) > 0.2);
+    CHECK(loudest(rendered(m, 0.2)) == 0.0); // And over
+    // A ball on the left is louder on the left
+    m.play({Sfx::BallClack, 0.5, -1.0, 0.0, 0.0});
+    const auto side = rendered(m, 0.1);
+    double left = 0.0, right = 0.0;
+    for (std::size_t i = 0; i < side.size(); i += 2) {
+        left += std::abs(side[i]);
+        right += std::abs(side[i + 1]);
+    }
+    CHECK(left > 2.0 * right);
+}
+
+TEST_CASE("Forty hits at once do not distort", "[audio]") {
+    using namespace snooker::audio;
+    Mixer m;
+    for (int i = 0; i < 40; ++i) m.play({Sfx::BallClack, 1.0, 0.0, 1.0, 0.0});
+    const auto out = rendered(m, 2.0);
+    CHECK(loudest(out) <= Limiter::kTop + 0.03); // Turned down in time, so nothing is cut off
+    CHECK(loudest(out) > 0.5);
+    // More hits than there are voices or room in the queue is no trouble either
+    for (int k = 0; k < 20; ++k) {
+        for (int i = 0; i < 100; ++i) m.play({Sfx::BallClack, 0.3, 0.0, 1.0, 0.0});
+        CHECK(loudest(rendered(m, 0.01)) <= 1.0);
+    }
+    for (int i = 0; i < 1000; ++i) m.play({Sfx::RailThump, 0.3, 0.0, 0.5, 0.0});
+    CHECK(loudest(rendered(m, 0.5)) <= 1.0);
+}
+
+TEST_CASE("The sound does not depend on how much the sound card asks for at a time", "[audio]") {
+    using namespace snooker::audio;
+    Mixer a, b;
+    for (Mixer* m : {&a, &b}) {
+        m->play({Sfx::CueStrike, 0.6, 0.0, 0.8, 0.0});
+        m->play({Sfx::BallClack, 0.6, 0.3, 1.0, 0.1});
+    }
+    const auto whole = rendered(a, 0.5);
+    std::vector<float> parts(whole.size());
+    std::size_t at = 0;
+    for (std::size_t n = 1; at < parts.size() / 2; n = n * 7 % 611 + 1) {
+        const std::size_t k = std::min(n, parts.size() / 2 - at);
+        b.render(parts.data() + at * 2, k);
+        at += k;
+    }
+    CHECK(whole == parts);
+}
+
+TEST_CASE("The room's echo is worked out exactly and dies away", "[audio]") {
+    using namespace snooker::audio;
+    const RoomEcho echo = roomEcho();
+    Reverb r(echo);
+    Rng rng(5);
+    std::vector<float> in(Reverb::kBlock * 40), left(in.size()), right(in.size());
+    for (std::size_t i = 0; i < 700; ++i) in[i] = static_cast<float>(rng.bip());
+    for (std::size_t i = 0; i < in.size(); i += Reverb::kBlock) r.process(&in[i], &left[i], &right[i]);
+    for (const std::size_t i : {std::size_t{0}, std::size_t{201}, std::size_t{700}, std::size_t{1999}, in.size() - 1}) {
+        double l = 0.0, q = 0.0;
+        for (std::size_t k = 0; k <= i && k < 700; ++k) {
+            l += in[k] * echo.left[i - k];
+            q += in[k] * echo.right[i - k];
+        }
+        CAPTURE(i);
+        CHECK(left[i] == Approx(l).margin(2e-4));
+        CHECK(right[i] == Approx(q).margin(2e-4));
+    }
+    double early = 0.0, late = 0.0;
+    for (std::size_t i = 0; i < echo.left.size(); ++i) (i < echo.left.size() / 2 ? early : late) += std::pow(echo.left[i], 2);
+    CHECK(late < early * 0.01);
+}
+
+TEST_CASE("Mute silences what is playing and what comes next", "[audio]") {
+    using namespace snooker::audio;
+    Mixer m;
+    m.play({Sfx::PocketDrop, 1.0, 0.0, 1.0, 0.0});
+    CHECK(loudest(rendered(m, 0.02)) > 0.0);
+    m.setMuted(true);
+    rendered(m, 0.02);
+    m.play({Sfx::BallClack, 1.0, 0.0, 1.0, 0.0});
+    CHECK(loudest(rendered(m, 0.1)) == 0.0);
+    m.setMuted(false);
+    rendered(m, 1.5);
+    m.play({Sfx::BallClack, 1.0, 0.0, 1.0, 0.0});
+    CHECK(loudest(rendered(m, 0.1)) > 0.2);
+}
+
+TEST_CASE("Rolling is quiet, grows with speed and stops when the game does", "[audio]") {
+    using namespace snooker::audio;
+    const auto level = [](double speed, int balls) {
+        RollingGain g{};
+        for (int i = 0; i < balls; ++i) addRolling(g, {speed, 0.0});
+        return rollingLevel(g).lowLeft;
+    };
+    CHECK(level(0.0, 1) == 0.0);
+    CHECK(level(2.0, 1) > level(0.5, 1));
+    CHECK(level(1.0, 4) == Approx(2.0 * level(1.0, 1)));
+    Mixer m;
+    RollingGain g{};
+    addRolling(g, {1.5, 0.0});
+    for (int i = 0; i < 30; ++i) {
+        m.setRolling(rollingLevel(g));
+        rendered(m, 1.0 / 60.0);
+    }
+    const double rolling = loudest(rendered(m, 0.1));
+    CHECK(rolling > 0.001);
+    CHECK(rolling < 0.05); // Far below any hit
+    rendered(m, 0.8);      // The window is being dragged: no news from the game
+    CHECK(loudest(rendered(m, 0.1)) == 0.0);
+}
+
+TEST_CASE("The sounds of a break run through the rack instead of all at once", "[audio]") {
+    using namespace snooker::audio;
+    std::vector<ImpactEvent> ev{{ImpactType::CueStrike, 0.0, 0, -1, 1.7, {0.0, 0.0, 0.8}},
+                                {ImpactType::BallBall, 0.12, 0, 1, 1.5, {0.0, 0.0, -0.6}},
+                                {ImpactType::BallBall, 0.12, 5, 6, 0.4, {0.0, 0.0, -0.86}},
+                                {ImpactType::BallBall, 0.30, 5, 7, 0.4, {0.0, 0.0, -0.86}},
+                                {ImpactType::BallCushion, 0.40, 5, 2, 0.001, {0.0, 0.0, -1.2}},
+                                {ImpactType::BallPocketed, 0.50, 5, 2, 0.001, {0.0, 0.0, -1.2}}};
+    CHECK(cuesFor(ev, 0, 0.0).cue[0].sfx == Sfx::CueStrike);
+    const auto first = cuesFor(ev, 1, 0.0);
+    REQUIRE(first.count == 2);
+    CHECK(first.cue[0].sfx == Sfx::TableThump); // Only under a hard break
+    CHECK(first.cue[1].delay == Approx(0.0));
+    CHECK(cuesFor(ev, 2, 0.0).cue[0].delay == Approx(0.002)); // 26 cm further on
+    CHECK(cuesFor(ev, 2, 0.0).count == 1);
+    CHECK(cuesFor(ev, 3, 0.0).cue[0].delay == Approx(0.0)); // An ordinary later hit
+    CHECK(cuesFor(ev, 4, 0.0).count == 0);                  // Too faint to hear
+    CHECK(cuesFor(ev, 5, 0.0).count == 1);                  // A slow pot still drops
+    CHECK(first.cue[1].echo > cuesFor(ev, 2, 0.0).cue[0].echo);
 }
 
 // ------------------------------------------------------------------ Window policy

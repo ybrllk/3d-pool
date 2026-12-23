@@ -233,7 +233,7 @@ void GameApp::enterTable() {
     screen_ = Screen::Playing;
     cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
     showcase_.clear();
-    audio_.play(audio::Sfx::UiConfirm, 0.7, 0.0);
+    audio_.play(audio::Sfx::UiConfirm, 0.7);
 }
 
 void GameApp::openCareer() {
@@ -875,7 +875,7 @@ void GameApp::handleGameplayInput(double dt) {
         if ((!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER)) ||
             pad_.frame().wasPressed(input::PadButton::A)) {
             if (mc_.confirmCueBallPlacement()) {
-                audio_.play(audio::Sfx::UiTick, 0.6, 0.0);
+                audio_.play(audio::Sfx::UiTick, 0.6);
                 aimAtRack();
             }
         }
@@ -922,19 +922,44 @@ void GameApp::updateCamera(double dt) {
 }
 
 void GameApp::processAudio() {
+    const bool simulating = mc_.phase() == TurnPhase::Simulating;
+    audio::RollingGain rolling{};
+    // Each hit sounds as long after the last frame's sounds as it happened after them
+    const auto playFrom = [&](const std::vector<ImpactEvent>& ev, std::size_t& next, double now, double speed) {
+        if (next == 0 && !ev.empty()) soundTime_ = ev.front().time;
+        for (; next < ev.size() && ev[next].time <= now; ++next) {
+            const auto cues = audio::cuesFor(ev, next, panFor(ev[next].position));
+            for (int c = 0; c < cues.count; ++c) {
+                audio::SoundCue cue = cues.cue[static_cast<std::size_t>(c)];
+                cue.delay += std::clamp((ev[next].time - soundTime_) / speed, 0.0, 0.05);
+                audio_.play(cue);
+            }
+        }
+        soundTime_ = now;
+    };
     if (mc_.replay().isPlaying()) {
-        const auto& ev = mc_.replay().events();
-        const double t = mc_.replay().playbackTime();
-        while (replayEventIdx_ < ev.size() && ev[replayEventIdx_].time <= t) {
-            audio_.playImpact(ev[replayEventIdx_], panFor(ev[replayEventIdx_].position));
-            ++replayEventIdx_;
+        const double t = mc_.replay().playbackTime(), speed = mc_.replay().speed();
+        playFrom(mc_.replay().events(), replayEventIdx_, t, speed);
+        constexpr double kStep = 1.0 / ReplayRecorder::kRecordHz;
+        const TableState then = mc_.replay().sample(std::max(0.0, t - kStep)), now = mc_.replay().sample(t);
+        for (std::size_t i = 0; i < now.balls.size(); ++i) {
+            const BallState &a = then.balls[i], &b = now.balls[i];
+            if (b.inTable && !b.pocketed && !a.pocketed)
+                audio::addRolling(rolling, {std::hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) / kStep * speed, panFor(b.pos)});
         }
     } else {
+        if (simulating && !wasSimulating_) eventsSeen_ = 0; // A new shot
         const auto& ev = mc_.lastTelemetry().events;
         if (ev.size() < eventsSeen_) eventsSeen_ = 0;
-        for (std::size_t i = eventsSeen_; i < ev.size(); ++i) audio_.playImpact(ev[i], panFor(ev[i].position));
-        eventsSeen_ = ev.size();
+        playFrom(ev, eventsSeen_, 1e9, 1.0);
+        soundTime_ = mc_.table().simTime;
+        if (simulating && !paused_)
+            for (const BallState& b : mc_.table().balls)
+                if (b.inTable && !b.pocketed && b.pos.y < mc_.geometry().spec().ballRadius * 1.1)
+                    audio::addRolling(rolling, {std::hypot(b.vel.x, b.vel.z), panFor(b.pos)});
     }
+    wasSimulating_ = simulating;
+    audio_.setRolling(audio::rollingLevel(rolling));
     // Shot clock: 10 s warning and the last five seconds counted down
     const auto& clock = mc_.shotClock();
     if (clock.enabled && mc_.phase() != TurnPhase::Simulating) {
@@ -942,7 +967,7 @@ void GameApp::processAudio() {
         if (prevClock_ > ShotClockState::kWarnSeconds && rem <= ShotClockState::kWarnSeconds)
             toast(tr("10 seconds"), ui::ToastKind::Warning, 2.0);
         if (rem <= ShotClockState::kCountdownSeconds && std::floor(rem) < std::floor(prevClock_) && rem > 0.0)
-            audio_.play(audio::Sfx::Countdown, 0.8, 0.0);
+            audio_.play(audio::Sfx::Countdown, 0.8);
         prevClock_ = rem;
     } else {
         prevClock_ = 1e9;
@@ -960,7 +985,7 @@ void GameApp::postShotFeedback() {
                 what += (text::chinese() ? "，" : ", ") +
                         ui::foulPointsText(r.lastFoul.penaltyPoints, names[static_cast<std::size_t>(1 - r.lastFoul.offender)]);
             toast(what, ui::ToastKind::Foul, 4.0);
-            audio_.play(audio::Sfx::Foul, 0.7, 0.0);
+            audio_.play(audio::Sfx::Foul, 0.7);
         }
         if (mc_.canDeclarePushOut() && mc_.isHumanTurn()) 
             toast(ui::keyLabel(tr("Push-out available (P)"), gui_.pad().has_value(),
@@ -978,7 +1003,7 @@ void GameApp::postShotFeedback() {
     }
     prevTableOpen_ = r.tableOpen;
     if ((ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) && prevPhase_ != ph)
-        audio_.play(audio::Sfx::UiConfirm, 0.8, 0.0);
+        audio_.play(audio::Sfx::UiConfirm, 0.8);
     prevPhase_ = ph;
 }
 
