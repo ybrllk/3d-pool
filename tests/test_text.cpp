@@ -197,13 +197,17 @@ TEST_CASE("Match text: placement hints go once the cue ball is down, and names a
     CHECK(noticeText(hand, true, 1, kGeneric) == "No rail after contact - Player 2 has ball in hand behind the head string");
     CHECK(noticeText(hand, false, 1, kVsAi) == "No rail after contact - The Locksmith to shoot");
     CHECK(noticeText({.id = NoticeId::PlaceToBreakOff}, false, 1, kGeneric) == "Player 2 to break off");
-    CHECK(noticeText({.id = NoticeId::ColoursDrill}, false, 0, kGeneric) == "Colors Clearance Drill - Yellow on");
+    CHECK(noticeText({.id = NoticeId::ColoursDrill}, false, 0, kGeneric) == "Colours Clearance Drill - Yellow on");
     CHECK(noticeText({.id = NoticeId::SoloPractice}, false, 0, kGeneric) == "Solo Practice");
     CHECK(noticeText({.id = NoticeId::RespottedBlack}, false, 0, kGeneric) == "SCORES TIED - Re-Spotted Black!");
     CHECK(noticeText({.id = NoticeId::PlaceInD, .player = 1}, false, 1, kGeneric) == "Player 2 to play");
     const Notice turn{.id = NoticeId::TurnWithOn, .player = 0, .on = {BallOnKind::Colour, static_cast<int>(BallColor::Red)}};
     CHECK(noticeText(turn, false, 0, kVsAi) == "Your turn - Red on");
     CHECK(noticeText(turn, false, 0, kGeneric) == "Player 1's turn - Red on");
+    Notice points{.id = NoticeId::FoulPoints, .player = 1, .foul = {FoulCode::CueBallPotted}, .a = 4};
+    CHECK(noticeText(points, false, 1, kVsAi).ends_with(" (+4 pts to The Locksmith)"));
+    points.player = 0;
+    CHECK(noticeText(points, false, 0, kVsAi).ends_with(" (+4 pts to you)"));
     // A verb that goes with "You"
     CHECK(noticeText({.id = NoticeId::EightWins, .player = 0}, false, 0, kVsAi) == "8-ball potted - You win the rack!");
     CHECK(noticeText({.id = NoticeId::EightWins, .player = 1}, false, 0, kVsAi) == "8-ball potted - The Locksmith wins the rack!");

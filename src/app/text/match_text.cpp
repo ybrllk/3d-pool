@@ -23,7 +23,7 @@ std::string announced(const FoulCause& cause) {
 }
 
 const char* snookerOnName(const BallOn& on) {
-    return on.kind == BallOnKind::AnyColour ? tr("Color") : colourName(static_cast<BallColor>(on.value));
+    return on.kind == BallOnKind::AnyColour ? tr("Colour") : colourName(static_cast<BallColor>(on.value));
 }
 
 std::string joined(const std::string& a, const std::string& b) { return a + (chinese() ? "，" : " | ") + b; }
@@ -152,8 +152,8 @@ std::string noticeText(const Notice& n, bool placing, int activePlayer, const st
 
         case NoticeId::PlaceToBreakOff: return placing ? tr("Place cue ball in the D to break off") : trf("{0} to break off", {at});
         case NoticeId::ColoursDrill:
-            return placing ? tr("Colors Clearance Drill - Place cue ball in D (Yellow on)") : tr("Colors Clearance Drill - Yellow on");
-        case NoticeId::LineUpDrill: return tr("Line-Up Drill - Pot Red, then nominate a Color");
+            return placing ? tr("Colours Clearance Drill - Place cue ball in D (Yellow on)") : tr("Colours Clearance Drill - Yellow on");
+        case NoticeId::LineUpDrill: return tr("Line-Up Drill - Pot Red, then nominate a Colour");
         case NoticeId::SoloPractice: return placing ? tr("Solo Practice - Place cue ball in the D") : tr("Solo Practice");
         case NoticeId::FreePractice: return placing ? tr("Free Practice - place the cue ball in the D") : tr("Free Practice");
         case NoticeId::RespottedBlack:
@@ -161,7 +161,7 @@ std::string noticeText(const Notice& n, bool placing, int activePlayer, const st
         case NoticeId::FoulEndsFrame: return trf("{0} - Frame won by {1}", {foul, who});
         case NoticeId::ThirdMiss: return trf("3 Consecutive Misses (un-snookered) - Frame forfeited to {0}", {who});
         case NoticeId::FoulPoints: {
-            std::string s = trf("{0} (+{1} pts to {2})", {foul, a, chinese() ? who : "P" + std::to_string(n.player + 1)});
+            std::string s = trf("{0} (+{1} pts to {2})", {foul, a, who == "You" ? "you" : who});
             if (n.secondMiss) s = joined(s, tr("WARNING: 2nd Miss!"));
             return n.freeBall ? joined(s, tr("FREE BALL available")) : s;
         }

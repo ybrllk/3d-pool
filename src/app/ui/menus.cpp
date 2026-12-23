@@ -493,7 +493,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     }
 }
 
-MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
+MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
                              std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -518,7 +518,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         if (online) ImGui::TextUnformatted(tr("The match goes on while this is open."));
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(gap, gap));
         ImGui::BeginDisabled(!canRestart);
-        if (ImGui::Button(training ? tr("Again") : tr("Restart rack"), ImVec2(half, 0))) a.restartFrame = true;
+        if (ImGui::Button(training ? tr("Again") : snooker ? tr("Restart frame") : tr("Restart rack"), ImVec2(half, 0))) a.restartFrame = true;
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (training) { // Nobody to concede to: the way back to the list instead
@@ -529,7 +529,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
             ImGui::EndDisabled();
         } else {
             ImGui::BeginDisabled(!canConcede);
-            if (ImGui::Button(tr("Concede frame"), ImVec2(half, 0))) a.concede = true;
+            if (ImGui::Button(snooker ? tr("Concede frame") : tr("Concede rack"), ImVec2(half, 0))) a.concede = true;
             ImGui::EndDisabled();
         }
         if (ImGui::Button(named(tr("Controls  (H)"), "###controls").c_str(), ImVec2(half, 0))) a.showControls = true;
@@ -922,6 +922,7 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                 ImGui::TextWrapped("%s", d.foulReason.c_str());
                 if (d.penalty > 0) ImGui::TextUnformatted(trf("{0} points to the opponent.", {std::to_string(d.penalty)}).c_str());
                 if (d.freeBall) ImGui::TextColored(vec(kGreen), "%s", tr("Free ball available."));
+                if (d.secondMiss) ImGui::TextColored(vec(kRed), "%s", tr("WARNING: 2nd Miss!"));
                 ImGui::Spacing();
                 ImGui::TextUnformatted(trf("{0}, your choice:", {d.deciderName}).c_str());
                 if (primary(tr("Play from here"), inner)) {
@@ -989,9 +990,10 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                     careerResult(d, a, W, gui);
                     break;
                 }
-                title(match ? tr("Match over") : tr("Frame over"), match ? kGreen : kBlue, kWhite);
+                title(match ? tr("Match over") : d.snooker ? tr("Frame over") : tr("Rack over"), match ? kGreen : kBlue, kWhite);
                 const std::string& who = match ? d.matchWinner : d.frameWinner;
-                const std::string line = winnerText(who, match ? WonWhat::Match : WonWhat::Frame);
+                const std::string line = winnerText(who, match ? WonWhat::Match : d.snooker ? WonWhat::Frame : WonWhat::Rack);
+                const char* next = d.snooker ? tr("Next frame") : tr("Next rack");
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 ImVec2 p = ImGui::GetCursorScreenPos();
                 const float plate = momentPlate(dl, d.moment, p, inner, gui);
@@ -1005,12 +1007,12 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                 const float table = matchFigures(dl, d, ImVec2(p.x, p.y + 142.0f * s), inner, gui);
                 ImGui::Dummy(ImVec2(inner, plate + 142.0f * s + table));
                 if (d.online) {
-                    onwards(d, a, inner, tr("Next frame"), gui);
+                    onwards(d, a, inner, next, gui);
                 } else if (match) {
                     if (primary(tr("Rematch"), half)) a.newMatch = true;
                     ImGui::SameLine();
                     if (other(tr("Main menu"), half)) a.mainMenu = true;
-                } else if (primary(tr("Next frame"), inner) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+                } else if (primary(next, inner) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
                     a.nextFrame = true;
                 }
                 break;

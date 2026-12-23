@@ -1521,7 +1521,7 @@ void GameApp::postShotFeedback() {
     const auto& r = mc_.rulesState();
     const auto names = playerNames();
     if (prevPhase_ == TurnPhase::Simulating && ph != TurnPhase::Simulating) {
-        if (r.lastFoul.occurred) {
+        if (r.lastFoul.occurred && !(isDecision(ph) && myTurn())) { // Else the question on the screen says it
             std::string what = trf("Foul: {0}", {text::foulText(r.lastFoul.cause)});
             if (r.targetPoints > 0 && r.lastFoul.penaltyPoints > 0)
                 what += (text::chinese() ? "，" : ", ") +
@@ -1533,7 +1533,6 @@ void GameApp::postShotFeedback() {
             toast(ui::keyLabel(tr("Push-out available (P)"), gui_.pad().has_value(),
                                gui_.pad() ? ui::padText(ui::PadSymbol::X, *gui_.pad()) : std::string{}),
                   ui::ToastKind::Info, 3.5);
-        if (theirTurn()) toast(trf("{0} to play", {theirName()}), ui::ToastKind::Info, 1.8);
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
     }
@@ -1766,9 +1765,9 @@ void GameApp::drawUi() {
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
         m.bannerAlpha = banner_.alpha();
-        if (m.opponentTurn) m.banner.clear(); // It has its own line, and none while it hits
+        if (m.opponentTurn || (isDecision(mc_.phase()) && overlayOpen())) m.banner.clear(); // They have a line of their own, a question has the reason in it
         hint_.update(humanShots_ - hintFrom_, uiDt);
-        m.hint = (gui_.pad() && overlayOpen()) || hand_.active() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
+        m.hint = overlayOpen() || hand_.active() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
         m.hintAlpha = cardAtSide() ? 1.0f : hint_.alpha();
         if (m.opponentTurn) {
             m.hint = online_ ? ui::replayHint(gui_.pad()) : ui::skipHint(gui_.pad()); // Nobody hurries a friend
@@ -1810,10 +1809,12 @@ void GameApp::drawUi() {
             const auto names = playerNames();
             ui::DecisionModel d{};
             d.phase = ph;
+            d.snooker = r.ruleset == GameRulesetType::Snooker;
             d.foulReason = r.lastFoul.occurred ? text::foulText(r.lastFoul.cause) : "";
             d.penalty = r.lastFoul.penaltyPoints;
             d.replayAvailable = r.lastFoul.replayAvailable;
             d.freeBall = r.lastFoul.freeBallAvailable;
+            d.secondMiss = r.notice.secondMiss;
             d.deciderName = names[static_cast<std::size_t>(std::clamp(r.activePlayer, 0, 1))];
             d.frameWinner = r.frameWinner >= 0 ? names[static_cast<std::size_t>(r.frameWinner)] : "";
             d.matchWinner = mc_.matchWinner() >= 0 ? names[static_cast<std::size_t>(mc_.matchWinner())] : "";
@@ -1869,7 +1870,7 @@ void GameApp::drawUi() {
 
         if (paused_) {
             const auto a = menus_.drawPause(settings_, progress_, records_, window_.display() == DisplayMode::BorderlessFullscreen,
-                                            canRestart(),
+                                            mc_.config().ruleset == GameRulesetType::Snooker, canRestart(),
                                             !mc_.isPractice() && !lagging() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating,
                                             mc_.isPractice() ? std::optional(canMoveBalls()) : std::nullopt,

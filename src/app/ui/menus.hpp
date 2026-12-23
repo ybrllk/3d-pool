@@ -22,10 +22,12 @@ namespace snooker::ui {
 // What a decision modal needs to show. Only shown when a human must decide.
 struct DecisionModel {
     TurnPhase phase = TurnPhase::Aiming;
+    bool snooker = false; // Plays frames; the others play racks
     std::string foulReason;
     int penalty = 0;
     bool replayAvailable = false;
     bool freeBall = false;
+    bool secondMiss = false; // One more loses the frame
     std::string deciderName;
     std::string frameWinner;
     std::string matchWinner;
@@ -118,7 +120,7 @@ public:
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
-    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
+    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
                           std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
     // The places, `canKeep` when the balls on the table can go into an empty one.
     MenuActions drawPositions(bool* open, const moments::PositionBook& book, bool canKeep, bool practice, bool matchWaits, const ImGuiRaylibBackend& gui);
