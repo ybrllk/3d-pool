@@ -58,18 +58,19 @@ void ReplayRecorder::endShot(const TableState& finalState, double shotTime,
     const double t = keyframes_.empty() ? shotTime : std::max(shotTime, keyframes_.back().time + 1e-6);
     keyframes_.push_back(capture(finalState, t));
     events_ = events;
+    for (ImpactEvent& e : events_) e.time -= base_.simTime; // The table's clock runs through the whole rack
     recording_ = false;
     playbackTable_ = finalState;
 }
 
 void ReplayRecorder::setSpeed(double speed) { speed_ = std::clamp(speed, 0.1, 2.0); }
 
-void ReplayRecorder::startPlayback(double speed) {
+void ReplayRecorder::startPlayback(double speed, double from) {
     if (keyframes_.size() < 2 || recording_) return;
     setSpeed(speed);
     playing_ = true;
-    playTime_ = 0.0;
-    playbackTable_ = sample(0.0);
+    playTime_ = std::clamp(from, 0.0, duration());
+    playbackTable_ = sample(playTime_);
 }
 
 void ReplayRecorder::stopPlayback() { playing_ = false; }

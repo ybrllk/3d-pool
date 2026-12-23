@@ -279,7 +279,7 @@ inline constexpr Entry kStrings[] = {
     {"Stroke: release to shoot (Pull-Back & Release)", "出杆：松开击球（后拉松开）"},
     {"Push forward through the ball (Velocity Push-Through)", "向前推过母球（前推出杆）"},
     {"Space", "空格"},
-    {"Touchpad stroke (press, glide back, press); skip the computer's wait", "触控板出杆（按、后滑、再按）；跳过电脑的等待"},
+    {"Touchpad stroke (press, glide back, press); skip a wait or replay", "触控板出杆（按、后滑、再按）；跳过等待或回放"},
     {"RMB  ·  Esc  ·  Cancel button", "右键  ·  Esc  ·  取消按钮"},
     {"Cancel an armed stroke", "取消出杆"},
     {"W A S D  ·  Spin dial", "W A S D  ·  加塞盘"},
@@ -306,7 +306,7 @@ inline constexpr Entry kStrings[] = {
     {"Pull the cue back: further is harder", "向后拉杆：拉得越深力量越大"},
     {"Shoot with that power (Pull-Back & Release)", "以此力量出杆（后拉松开）"},
     {"Squeeze through: faster is harder (Velocity Push-Through)", "扣到底出杆：越快力量越大（前推出杆）"},
-    {"Confirm; shoot while pulled back; skip the computer's wait", "确认；拉杆时出杆；跳过电脑的等待"},
+    {"Confirm; shoot while pulled back; skip a wait or replay", "确认；拉杆时出杆；跳过等待或回放"},
     {"Cancel the shot, or go back", "取消出杆，或返回"},
     {"Slow, precise aim", "慢速精确瞄准"},
     {"Spin; click the stick to centre it", "加塞；按下摇杆回到中心"},
@@ -332,6 +332,33 @@ inline constexpr Entry kStrings[] = {
     {"GPU-bound", "受显卡限制"},
     {"CPU-bound", "受处理器限制"},
     {"Waiting for VSync / FPS cap", "等待垂直同步 / 帧率上限"},
+    // Match moments
+    {"Winning shot", "制胜一球"},
+    {"Skip  (Space)", "跳过  （空格键）"},
+    {"Replay the winning shot", "回放制胜一球"},
+    {"Break and run", "炸清"},
+    {"Table cleared", "一杆清台"},
+    {"9 on the break", "开球进九号球"},
+    {"{0}: a break of {1}", "{0}：单杆{1}分"},
+    {"{0}: a century break", "{0}：单杆破百"},
+    {"{0}: maximum break, 147", "{0}：满分杆147"},
+    {"Balls potted", "进球数"},
+    {"Pot success", "进球率"},
+    {"Best run", "最高连进"},
+    {"Highest break", "单杆最高分"},
+    {"Fouls", "犯规"},
+    {"Breaks with a pot", "开球进球"},
+    {"Match point", "赛点"},
+    {"Deciding rack", "决胜局"},
+    {"Deciding frame", "决胜局"},
+    {"New record: {0} balls in a row", "新纪录：连进{0}球"},
+    {"New record: a break of {0}", "新纪录：单杆{0}分"},
+    {"Records against the computer", "对战电脑的纪录"},
+    {"Matches won", "获胜场数"},
+    {"Highest snooker break", "斯诺克单杆最高分"},
+    {"Racks cleared in one visit", "一杆清台次数"},
+    {"Your records could not be saved", "纪录保存失败"},
+    {"Your records file could not be read. It was kept, and new records started.", "无法读取纪录文件。原文件已保留，并重新开始记录。"},
     // Career
     {"Home", "主页"},
     {"Back Room", "街边球房"},
@@ -604,13 +631,13 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 46> kTitles{
+inline constexpr std::array<Key, 50> kTitles{
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
     "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters",
     "Training", "Lessons", "Drills", "Start", "New here?", "Again", "Next drill", "Next lesson",
     "Aim and power", "Stop the white", "Bring it back", "Follow through", "Side spin", "The safe circle", "Jump shots",
     "Straight", "Angles", "Long pots", "Stay put", "Into the circle", "Off a cushion", "The break", "Run three", "Run five",
-    "Run seven", "Line-up", "The colours"};
+    "Run seven", "Line-up", "The colours", "Break and run", "Table cleared", "9 on the break", "Winning shot"};
 // The Chinese 9-ball results, shown as they are in both languages.
 inline constexpr std::array<const char*, 3> kRackHanzi{"大金", "小金", "普胜"};
 // The language button offers the other language in its own script.

@@ -141,7 +141,7 @@ Zero external `pip` dependencies (pure Python 3 standard library `struct` + `zli
   - All 5 functional check groups (`viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) strictly evaluate to PASS.
 
 ### Visual Preview PNG Gallery (`--capture-previews <out_dir>`)
-Captures 12 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
+Captures 18 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
 1. `01_hero_chinese8.png` (`--mode 8ball --table 9ft --quality high --view hero`)
 2. `02_gold_legs.png` (`--mode 8ball --table 9ft --quality high --view legs`)
 3. `03_rounded_pocket.png` (`--mode 8ball --table 9ft --quality high --view pocket`)
@@ -158,6 +158,8 @@ Captures 12 deterministic `1280×720` PNG previews (launching with `cwd=<out_dir
 14. `14_training_list.png` (`--overlay training`)
 15. `15_training_lesson.png` (`--exercise lesson3 --quality high --view cue`)
 16. `16_opponent_turn.png` (`--overlay opponent --quality high`)
+17. `17_winning_shot.png` (`--mode 8ball --play ai --ai easy --quality high --overlay winning_shot`)
+18. `18_match_result.png` (`--mode 8ball --play ai --ai medium --quality high --overlay match_result`)
 
 Validates every PNG with the pure-stdlib decoder: valid PNG signature/CRC/IHDR/IDAT/IEND, exact `1280×720` dimensions, non-blank luminance (`3.0 < mean_luma < 252.0`), non-zero pixel variance (`stddev_luma > 5.0`), and color richness (`>= 12` distinct quantized RGB buckets). Also provides `--self-test` to validate the PNG decoder and telemetry validator deterministically without requiring a compiled app binary.
 

@@ -137,6 +137,9 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
             theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room, p.tag.c_str()), ImVec2(edge, y2), align,
                         withAlpha(kWhite, 0.85f), p.tag.c_str());
         }
+        if (m.matchPoint.player[i] && !m.matchPoint.both()) // Hangs off the pill's outer end
+            chip(dl, gui.bold(), 21.0f * s, ImVec2(mirror ? r.right() - 30.0f * s : r.x + 30.0f * s, r.bottom() + 16.0f * s), mirror ? 1.0f : 0.0f,
+                 kAmber, kInk, tr("Match point"));
     }
 
     // Between them: the shot clock, or the ball on
@@ -180,6 +183,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
     };
     std::vector<Fact> facts;
     facts.push_back({matchHeader(m.mode, m.play, m.bestOf, m.ballOn, m.target), withAlpha(kInk, 0.88f), kWhite});
+    if (m.matchPoint.both()) facts.push_back({decidingLine(m.mode), kAmber, kInk});
     if (snooker) facts.push_back({snookerLine(m.snookerBreak, m.pointsRemaining), withAlpha(kInk, 0.88f), kWhite});
     if (!m.calledPocket.empty()) facts.push_back({calledPocketLine(m.calledPocket, m.callChangeable, gui.pad()), kAmber, kInk});
     const float td = 26.0f * s;
@@ -346,8 +350,10 @@ void Hud::toastsPanel(const ToastQueue& toasts, const ImGuiRaylibBackend& gui, f
         if (t.kind == ToastKind::Foul) bg = kRed, fg = kWhite;
         else if (t.kind == ToastKind::Warning) bg = kAmber;
         else if (t.kind == ToastKind::Success) bg = kGreen, fg = kWhite;
-        const float size = 24.0f * s, h = size * 1.9f;
-        chip(dl, gui.body(), size, ImVec2(disp.x * 0.5f, y + h * 0.5f - (1.0f - slide) * 16.0f * s), 0.5f, withAlpha(bg, a),
+        const bool moment = t.kind == ToastKind::Moment;
+        if (moment) bg = kAmber;
+        const float size = (moment ? 40.0f : 24.0f) * s, h = size * 1.9f;
+        chip(dl, moment ? gui.bold() : gui.body(), size, ImVec2(disp.x * 0.5f, y + h * 0.5f - (1.0f - slide) * 16.0f * s), 0.5f, withAlpha(bg, a),
              withAlpha(fg, a), t.text.c_str());
         y += h + 8.0f * s;
     }
@@ -413,6 +419,24 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     const auto label = [&](const char* text, std::optional<PadSymbol> sym = {}) {
         return keyLabel(text, onPad, onPad && sym ? padText(*sym, *gui.pad()) : std::string{});
     };
+
+    if (!m.winningShot.empty()) { // Nothing but the score, the shot and a way past it
+        scoreBar(m, gui, s, true);
+        ImDrawList* dl = ImGui::GetBackgroundDrawList();
+        const float size = 76.0f * s, h = 112.0f * s, y = disp.y - 118.0f * s;
+        ImFont* f = gui.display(size);
+        const float w = textWidth(f, size, m.winningShot.c_str()) + 104.0f * s;
+        dl->AddRectFilled(ImVec2((disp.x - w) * 0.5f, y - h * 0.5f), ImVec2((disp.x + w) * 0.5f, y + h * 0.5f), kAmber, h * 0.5f);
+        theme::text(dl, f, size, ImVec2(disp.x * 0.5f, y), 0.5f, kInk, m.winningShot.c_str());
+        ImGui::SetNextWindowPos(ImVec2(disp.x - 44.0f * s, disp.y - 92.0f * s), ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 26.0f * s);
+        if (ImGui::Begin("##winning", nullptr, overlay | ImGuiWindowFlags_NoBackground))
+            if (theme::button(label(tr("Skip  (Space)"), PadSymbol::A).c_str(), ImVec2(0, 52.0f * s), kWhite, kPaperHover, kInk)) act.replayStop = true;
+        ImGui::End();
+        ImGui::PopStyleVar(2);
+        return act;
+    }
 
     const bool banner = !m.banner.empty() && m.bannerAlpha > 0.0f && !m.simulating;
     const bool prompting = m.replayPlaying || !m.aiLine.empty() || m.placingCueBall || banner;

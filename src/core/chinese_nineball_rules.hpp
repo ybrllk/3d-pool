@@ -38,6 +38,7 @@ public:
     int nextBreaker(int, int rackWinner) const override { return rackWinner; }
     void applyConcede(RulesState& rules, const TableState& table, int loser) const override;
     int clearancePoints(const RulesState& rules) const override;
+    int plainWinPoints() const override { return kWin; }
     int combinationBall(const RulesState& rules, const TableState& table) const override;
 
 private:

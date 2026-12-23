@@ -58,26 +58,30 @@ int Progress::matchesWon() const {
     return n;
 }
 
-bool playerSpoiled(GameRulesetType mode, const RulesState& after) {
-    if (after.lastFoul.occurred && after.lastFoul.offender == 0) return true;
-    return mode != GameRulesetType::Snooker && isFrameEndPhase(after.phase) && after.frameWinner == 1;
+bool playerSpoiled(GameRulesetType mode, const RulesState& after, int seat) {
+    if (after.lastFoul.occurred && after.lastFoul.offender == seat) return true;
+    return mode != GameRulesetType::Snooker && isFrameEndPhase(after.phase) && after.frameWinner == 1 - seat;
 }
 
-int ownBallsPotted(GameRulesetType mode, const RulesState& after, const TableState& table, const std::vector<int>& pocketed) {
+int ownBallsPotted(GameRulesetType mode, const RulesState& after, const TableState& table, const std::vector<int>& pocketed,
+                   int seat) {
     const bool groups = mode == GameRulesetType::Heyball && !after.tableOpen;
     return static_cast<int>(std::count_if(pocketed.begin(), pocketed.end(), [&](int id) {
         if (id == kCueBallId) return false;
         const BallGroup g = table.balls[static_cast<std::size_t>(id)].group;
-        return !groups || g == after.playerGroup[0] || g == BallGroup::Eight;
+        return !groups || g == after.playerGroup[static_cast<std::size_t>(seat)] || g == BallGroup::Eight;
     }));
 }
 
 bool MatchTracker::observe(const MatchController& match) {
     const TurnPhase now = match.phase(), before = std::exchange(last_, now);
-    if (now == before) return false;
     const RulesState& r = match.rulesState();
+    // The clock can run out without the phase changing
+    const int late = r.lastFoul.occurred && r.lastFoul.cause.code == FoulCode::ClockExpired ? r.lastFoul.offender : -1;
+    if (std::exchange(clockOffender_, late) != late && late == seat_) onVisitEnd(true);
+    if (now == before) return false;
     if (now == TurnPhase::Simulating) {
-        mine_ = r.activePlayer == 0;
+        mine_ = r.activePlayer == seat_;
         break_ = r.isBreakShot;
         return false;
     }
@@ -85,10 +89,10 @@ bool MatchTracker::observe(const MatchController& match) {
     if (before == TurnPhase::Simulating && mine_) {
         const GameRulesetType mode = match.config().ruleset;
         if (now == TurnPhase::PushOutDecision) onVisitEnd(false); // A push-out is no attempt at a pot
-        else onPlayerShot(ownBallsPotted(mode, r, match.table(), match.lastTelemetry().pocketedBallIds), playerSpoiled(mode, r),
-                          ended || r.activePlayer != 0, break_);
+        else onPlayerShot(ownBallsPotted(mode, r, match.table(), match.lastTelemetry().pocketedBallIds, seat_), playerSpoiled(mode, r, seat_),
+                          ended || r.activePlayer != seat_, break_);
     }
-    if (ended) onVisitEnd(false);
+    if (ended && visit_.shots > 0) onVisitEnd(false);
     return now == TurnPhase::MatchOver;
 }
 
@@ -97,16 +101,25 @@ void MatchTracker::onPlayerShot(int potted, bool foul, bool turnOver, bool isBre
     if (!isBreak) {
         ++shots_;
         if (legalPot) ++pots_;
+    } else {
+        ++breaks_;
+        if (legalPot) ++breakPots_;
     }
-    if (legalPot) run_ += potted;
-    bestRun_ = std::max(bestRun_, run_);
+    if (visit_.shots++ == 0) visit_.fromBreak = isBreak;
+    if (legalPot) {
+        visit_.balls += potted;
+        balls_ += potted;
+    }
+    bestRun_ = std::max(bestRun_, visit_.balls);
     if (foul) ++fouls_;
-    if (foul || turnOver) run_ = 0;
+    if (foul || turnOver) endVisit();
 }
+
+void MatchTracker::endVisit() { lastVisit_ = std::exchange(visit_, Visit{}); }
 
 void MatchTracker::onVisitEnd(bool foul) {
     if (foul) ++fouls_;
-    run_ = 0;
+    endVisit();
 }
 
 MatchOutcome recordMatch(Progress& progress, int rival, bool won, const MatchTracker& match) {

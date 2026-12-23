@@ -117,6 +117,42 @@ void titleBlock(const char* title, ImU32 bg, ImU32 fg, float height, ImDrawFlags
     ImGui::SetCursorPosY(height + ImGui::GetStyle().WindowPadding.y);
 }
 
+// What both players did, side by side, under their names. Returns its height.
+float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner, const ImGuiRaylibBackend& gui) {
+    if (d.stats.empty()) return 0.0f;
+    const float s = gui.scale(), row = 38.0f * s, left = p.x + inner * 0.17f, right = p.x + inner * 0.83f;
+    float y = p.y + 14.0f * s;
+    for (const int side : {0, 1}) {
+        const char* name = d.names[static_cast<std::size_t>(side)].c_str();
+        theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, inner * 0.32f, name), ImVec2(side == 0 ? left : right, y), 0.5f, kInk, name);
+    }
+    y += 32.0f * s;
+    for (std::size_t i = 0; i < d.stats.size(); ++i, y += row) {
+        const StatRow& r = d.stats[i];
+        if (i % 2 == 0) dl->AddRectFilled(ImVec2(p.x, y - row * 0.5f), ImVec2(p.x + inner, y + row * 0.5f), kPaper, 12.0f * s);
+        theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, inner * 0.44f, r.label.c_str()), ImVec2(p.x + inner * 0.5f, y), 0.5f, kMuted, r.label.c_str());
+        theme::text(dl, gui.bold(), 27.0f * s, ImVec2(left, y), 0.5f, r.better == 0 ? kBlue : kInk, r.left.c_str());
+        theme::text(dl, gui.bold(), 27.0f * s, ImVec2(right, y), 0.5f, r.better == 1 ? kBlue : kInk, r.right.c_str());
+    }
+    y += 4.0f * s;
+    if (!d.record.empty()) {
+        const float size = fitSize(gui.bold(), 24.0f * s, inner - 40.0f * s, d.record.c_str());
+        chip(dl, gui.bold(), size, ImVec2(p.x + inner * 0.5f, y + 14.0f * s), 0.5f, kAmber, kInk, d.record.c_str());
+        y += 44.0f * s;
+    }
+    return y - p.y;
+}
+
+// "Break and run" on a gold plate. Returns its height.
+float momentPlate(ImDrawList* dl, const std::string& moment, ImVec2 p, float inner, const ImGuiRaylibBackend& gui) {
+    if (moment.empty()) return 0.0f;
+    const float s = gui.scale(), h = 72.0f * s;
+    dl->AddRectFilled(p, ImVec2(p.x + inner, p.y + h), kAmber, 26.0f * s);
+    ImFont* f = gui.display(46.0f * s);
+    theme::text(dl, f, fitSize(f, 46.0f * s, inner - 40.0f * s, moment.c_str()), ImVec2(p.x + inner * 0.5f, p.y + h * 0.5f), 0.5f, kInk, moment.c_str());
+    return h + 18.0f * s;
+}
+
 struct ColumnLook {
     ImU32 bg;
     ImU32 fg;
@@ -353,7 +389,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool offer, const ImGuiRaylibBacken
     return a;
 }
 
-void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
+void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
     const float inner = ImGui::GetContentRegionAvail().x;
     heading(tr("Language"), gui);
     int lang = static_cast<int>(text::language());
@@ -415,15 +451,30 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::Checkbox(tr("Pull back after the shot"), &st.shotOverview)) a.settingsChanged = true;
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("Replay the winning shot"), &st.winReplay)) a.settingsChanged = true;
 
     heading(tr("Sound"), gui);
     if (ImGui::Checkbox((keyLabel(tr("Mute (M)"), pad) + "###muted").c_str(), &st.muted)) a.settingsChanged = true;
     ImGui::SameLine();
     ImGui::SetNextItemWidth(inner * 0.5f);
     if (ImGui::SliderFloat(tr("Volume"), &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
+
+    heading(tr("Records against the computer"), gui);
+    if (ImGui::BeginTable("##records", 2)) {
+        ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("figure", ImGuiTableColumnFlags_WidthFixed);
+        for (const StatRow& r : recordRows(records)) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::TextUnformatted(r.label.c_str());
+            ImGui::TableSetColumnIndex(1);
+            ImGui::TextUnformatted(r.left.c_str());
+        }
+        ImGui::EndTable();
+    }
 }
 
-MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
+MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
                              bool training, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -470,7 +521,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         ImGui::SameLine();
         if (ImGui::Button(named(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)"), "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
         ImGui::PopStyleVar(2);
-        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, progress, fullscreen, a, gui);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, progress, records, fullscreen, a, gui);
         ImGui::EndChild();
         if (theme::button(tr("Quit game"), ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }
@@ -502,7 +553,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {key(PadSymbol::L2), tr("Pull the cue back: further is harder")},
             {key(PadSymbol::R2), tr("Shoot with that power (Pull-Back & Release)")},
             {"", tr("Squeeze through: faster is harder (Velocity Push-Through)")},
-            {key(PadSymbol::A), tr("Confirm; shoot while pulled back; skip the computer's wait")},
+            {key(PadSymbol::A), tr("Confirm; shoot while pulled back; skip a wait or replay")},
             {key(PadSymbol::B), tr("Cancel the shot, or go back")},
             {hold(key(PadSymbol::L1)), tr("Slow, precise aim")},
             {hold(key(PadSymbol::R1)) + "  +  " + key(PadSymbol::RightStick), tr("Spin; click the stick to centre it")},
@@ -521,7 +572,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {tr("Shift + Scroll  ·  Up / Down"), tr("Cue elevation")},
             {tr("Hold LMB, draw back"), tr("Stroke: release to shoot (Pull-Back & Release)")},
             {"", tr("Push forward through the ball (Velocity Push-Through)")},
-            {tr("Space"), tr("Touchpad stroke (press, glide back, press); skip the computer's wait")},
+            {tr("Space"), tr("Touchpad stroke (press, glide back, press); skip a wait or replay")},
             {tr("RMB  ·  Esc  ·  Cancel button"), tr("Cancel an armed stroke")},
             {tr("W A S D  ·  Spin dial"), tr("Tip offset (spin); outside the circle the tip slips")},
             {tr("RMB drag"), tr("Orbit (Free Orbit) / eye height (Cue view)")},
@@ -570,7 +621,9 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f, bh = 56.0f * s;
     titleBlock(resultHeadline(r).c_str(), r.outcome.won ? kGreen : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    const float plate = momentPlate(dl, d.moment, p, inner, gui);
+    p.y += plate;
     const float cx = p.x + inner * 0.5f;
     const std::string against = trf("You - {0}", {tr(career::rivals()[static_cast<std::size_t>(r.rival)].name)});
     theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, against.c_str());
@@ -596,7 +649,8 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
         theme::text(dl, gui.body(), 21.0f * s, ImVec2(cx, p.y + 320.0f * s), 0.5f, kMuted, tr("Choose them in the pause menu"));
         used = 346.0f * s;
     }
-    ImGui::Dummy(ImVec2(inner, used));
+    used += matchFigures(dl, d, ImVec2(p.x, p.y + used), inner, gui);
+    ImGui::Dummy(ImVec2(inner, plate + used));
     const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     const auto primary = [&](const char* label) { return theme::button(label, ImVec2(half, bh), kInk, kInkHover, kWhite) || enter; };
     if (r.outcome.won) {
@@ -659,6 +713,7 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
             theme::text(dl, gui.body(), 24.0f * s, ImVec2(cx, y), 0.5f, kMuted, to.c_str());
             y += 14.0f * s;
         }
+        y += matchFigures(dl, d, ImVec2(p.x, y), inner, gui);
     }
     ImGui::Dummy(ImVec2(inner, y - p.y));
     if (match) {
@@ -673,7 +728,7 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
-    const float W = 560.0f * s, bh = 56.0f * s;
+    const float W = (d.stats.empty() ? 560.0f : 640.0f) * s, bh = 56.0f * s;
     centreNext(ImVec2(W, 0.0f));
     if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
@@ -759,13 +814,16 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                 const std::string line = winnerText(who, match ? WonWhat::Match : WonWhat::Frame);
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 ImVec2 p = ImGui::GetCursorScreenPos();
+                const float plate = momentPlate(dl, d.moment, p, inner, gui);
+                p.y += plate;
                 theme::text(dl, gui.bold(), fitSize(gui.bold(), 34.0f * s, inner, line.c_str()),
                             ImVec2(p.x + inner * 0.5f, p.y + 16.0f * s), 0.5f, kInk, line.c_str());
                 char score[24];
                 std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
                 theme::text(dl, gui.display(124.0f * s), 124.0f * s, ImVec2(p.x + inner * 0.5f, p.y + 88.0f * s), 0.5f, kInk,
                             score);
-                ImGui::Dummy(ImVec2(inner, 142.0f * s));
+                const float table = matchFigures(dl, d, ImVec2(p.x, p.y + 142.0f * s), inner, gui);
+                ImGui::Dummy(ImVec2(inner, plate + 142.0f * s + table));
                 if (match) {
                     if (primary(tr("Rematch"), half)) a.newMatch = true;
                     ImGui::SameLine();

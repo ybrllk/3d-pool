@@ -47,21 +47,30 @@ struct Progress {
     bool operator==(const Progress&) const = default;
 };
 
-// Whether the shot just judged counts as a foul by the player (seat 0): a foul, or in pool a ball
+// Whether the shot just judged counts as a foul by the player in `seat`: a foul, or in pool a ball
 // that gave the rack away, such as the 8 too early. Losing a snooker frame on a clean shot does not.
-bool playerSpoiled(GameRulesetType mode, const RulesState& after);
+bool playerSpoiled(GameRulesetType mode, const RulesState& after, int seat = 0);
 
 // The balls of the player's own that the shot just judged put down: in 8-ball the other group's do
 // not count, though they do while the table is open.
-int ownBallsPotted(GameRulesetType mode, const RulesState& after, const TableState& table, const std::vector<int>& pocketed);
+int ownBallsPotted(GameRulesetType mode, const RulesState& after, const TableState& table, const std::vector<int>& pocketed,
+                   int seat = 0);
 
-// Watches the player's shots through one match.
+// One visit to the table.
+struct Visit {
+    int balls = 0;          // Potted
+    int shots = 0;
+    bool fromBreak = false; // It began with the break
+};
+
+// Watches one player's shots through a match.
 class MatchTracker {
 public:
-    void reset() { *this = MatchTracker{}; }
+    explicit MatchTracker(int seat = 0) : seat_(seat) {}
+    void reset() { *this = MatchTracker(seat_); }
     // Call every frame of the match. True once: on the frame the match is decided.
     bool observe(const MatchController& match);
-    // After each finished shot of the player's. `potted`: object balls that went down on it.
+    // After each finished shot of theirs. `potted`: object balls that went down on it.
     // `turnOver`: the visit ended with this shot.
     void onPlayerShot(int potted, bool foul, bool turnOver, bool isBreak);
     // The visit ended some other way: the frame finished, or the clock ran out (a foul).
@@ -71,9 +80,18 @@ public:
     int bestRun() const { return bestRun_; }
     int shots() const { return shots_; }
     int pots() const { return pots_; }
+    int balls() const { return balls_; }          // Potted fairly, off the break too
+    int breaks() const { return breaks_; }
+    int breakPots() const { return breakPots_; }  // Breaks that potted a ball
+    const Visit& lastVisit() const { return lastVisit_; } // The one that ended last
 
 private:
-    int run_ = 0, bestRun_ = 0, shots_ = 0, pots_ = 0, fouls_ = 0;
+    void endVisit();
+
+    int seat_ = 0;
+    Visit visit_{}, lastVisit_{};
+    int bestRun_ = 0, shots_ = 0, pots_ = 0, fouls_ = 0, balls_ = 0, breaks_ = 0, breakPots_ = 0;
+    int clockOffender_ = -1; // Of the time foul last seen
     TurnPhase last_ = TurnPhase::Aiming;
     bool mine_ = false, break_ = false; // The shot now rolling
 };

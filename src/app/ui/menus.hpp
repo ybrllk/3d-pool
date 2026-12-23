@@ -5,12 +5,14 @@
 #include "app/ui/career_model.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
+#include "app/ui/moments_model.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace snooker::ui {
 
@@ -35,6 +37,10 @@ struct DecisionModel {
     int target = 0;               // The match is to this many points, shown in `frames`
     bool practice = false;
     std::optional<CareerResult> career; // Match over: against a career rival
+    std::string moment;                 // "Break and run", for the rack that has just ended
+    std::array<std::string, 2> names;
+    std::vector<StatRow> stats;         // Match over: what both did
+    std::string record;                 // A record this match has beaten
 };
 
 struct MenuActions {
@@ -79,7 +85,7 @@ public:
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
-    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
+    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool canRestart, bool canConcede, bool replayAvailable,
                           bool training, const char* cameraName, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
     MenuActions drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui);
@@ -87,7 +93,7 @@ public:
 private:
     void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
-    void settingsBody(app::AppSettings& s, const career::Progress& progress, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+    void settingsBody(app::AppSettings& s, const career::Progress& progress, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 
     bool covered_ = false;
     int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller

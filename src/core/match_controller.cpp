@@ -279,6 +279,12 @@ std::array<int, 2> MatchController::matchScore() const {
     return {playerPoints(0), playerPoints(1)};
 }
 
+bool MatchController::atMatchPoint(int player) const {
+    if (isPractice() || matchWinner_ >= 0) return false;
+    if (ruleset_->scoresPoints()) return playerPoints(player) + ruleset_->plainWinPoints() >= config_.targetPoints;
+    return framesToWin() > 1 && framesWon_[static_cast<std::size_t>(player)] == framesToWin() - 1;
+}
+
 // -------------------------------------------------------------------------------------------
 // Decisions
 // -------------------------------------------------------------------------------------------

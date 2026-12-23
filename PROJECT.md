@@ -58,6 +58,10 @@ src/app/
   training/flow.hpp/.cpp             # One go at a lesson or drill (core/training.*): judge, pause, next balls
   training/progress.hpp/.cpp         # Lessons done, best scores, training.ini
   ui/training_model.* / training_screen.cpp # The Training screen, the card over the table, the result
+  moments/match_stats.hpp/.cpp       # Both players' figures in a match, and the moments worth calling out
+  moments/winning_shot.hpp/.cpp      # Which part of the replay to show after a winning pot, and from where
+  moments/records.hpp/.cpp           # Best run, highest break, matches won against the computer: records.ini
+  ui/moments_model.hpp/.cpp          # Their words and rows, match point included
   match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
   gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
   audio/sfx_synth, dsp, mixer        # [M4] Synthesised sounds, echo and limiter, mixing (no Raylib)
@@ -239,6 +243,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--exercise <lesson1..7|drill1..12>`: Start in that part of Training. `--training-file <path>`: use this progress file.
 - `--overlay opponent|opponent_hit|opponent_jump|opponent_pushout`: Play a career match on until the computer's turn is at that point (for pictures).
 - `--overlay jump_foul` (with `--mode snooker`): Play a jump over the brown and stop at the foul.
+- `--overlay winning_shot|match_result|career_result|match_point`: Play a match on to that moment (for pictures; combine with `--mode`, `--play ai --ai easy`). `--records-file <path>`: use this records file.
 - `--no-audio`: Do not initialize audio device (for headless CI).
-- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
+- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a match won with its winning shot replayed and skipped, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

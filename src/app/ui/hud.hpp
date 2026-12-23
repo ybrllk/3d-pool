@@ -4,6 +4,7 @@
 #include "app/perf_stats.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
+#include "app/ui/moments_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/messages.hpp"
@@ -90,6 +91,8 @@ struct HudModel {
 
     bool replayAvailable = false;
     bool replayPlaying = false;
+    std::string winningShot;    // Its caption, while the winning shot is shown again
+    MatchPoint matchPoint{};
     double replaySpeed = 1.0;
     double replayT = 0.0, replayDuration = 0.0;
 

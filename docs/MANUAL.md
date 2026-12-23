@@ -49,7 +49,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Change the called pocket (Chinese 8-Ball) | `Q`, or `Shift` + `Q` to go back |
 | Push-out (American 9-Ball) | `P` |
 | 30 more seconds on the shot clock | `E` |
-| Skip the wait on the computer's turn | `Space` |
+| Skip the wait on the computer's turn, or a replay | `Space` |
 | Replay the last shot | `R` |
 | Skip a lesson (Training) | `N` |
 | Aim help: Full, Short or Pro | `Tab` |
@@ -77,7 +77,7 @@ The table names the buttons for the two most common layouts.
 | Left stick | Up and down: camera height. Left and right: zoom. In Free Orbit it moves round the table |
 | `L2` / `LT` | Pull the cue back |
 | `R2` / `RT` | Shoot |
-| `✕` / `A` | Confirm. It also shoots while the cue is pulled back, and skips the wait on the computer's turn |
+| `✕` / `A` | Confirm. It also shoots while the cue is pulled back, and skips the wait on the computer's turn, or a replay |
 | `○` / `B` | Cancel the shot, or go back |
 | Hold `L1` / `LB` | Slow, precise aim. In Free Orbit, with the left stick: zoom |
 | Hold `R1` / `RB` + right stick | Spin. Click the stick to go back to the centre |
@@ -135,6 +135,17 @@ at the edge of the circle.
 hits. The dial shows its spin and power. It takes longer over hard shots, and each career rival has a pace of their own. The
 stronger ones use side spin, jump over a ball in their way, and call push-outs in American 9-Ball. Press `Space` to skip the
 wait. In Cue Aim the camera moves beside its cue; the other cameras stay where you left them.
+
+**When you win a rack with a pot**, the winning shot plays once more in slow motion, then the result shows. Press `Space`, or
+`✕` / `A`, to skip it. At the end of a match you see what both players did: balls potted, pot success, best run or highest
+break, fouls and breaks. The game also calls out the big moments:
+
+- **Break and run**: you break and win the rack without giving up the table.
+- **Table cleared**: you pot at least 7 balls in the visit that wins the rack.
+- **9 on the break**, in American 9-Ball.
+- A **snooker break** of 50, 100 or 147.
+
+**Match point** beside a name means that player needs one more rack. **Deciding rack** means both do.
 
 In every game, potting the cue ball, missing every ball, hitting the wrong ball first or knocking a ball off the table
 is a foul. If nothing is potted, a ball must touch a cushion after the first contact, except in snooker.
@@ -233,10 +244,11 @@ Press `Esc`, or the pause button on a controller.
 - **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
-- **Camera**: smoothing, field of view, the pull-back after a shot, and ball trails.
+- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, and the replay of the winning shot.
 - **Language**, **cloth and cue**, and **sound**.
+- **Records against the computer**: matches won, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career and training are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, training and records are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
 ## 9. If something goes wrong

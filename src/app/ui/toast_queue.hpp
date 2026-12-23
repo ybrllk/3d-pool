@@ -9,7 +9,7 @@
 
 namespace snooker::ui {
 
-enum class ToastKind : uint8_t { Info = 0, Success = 1, Warning = 2, Foul = 3 };
+enum class ToastKind : uint8_t { Info = 0, Success = 1, Warning = 2, Foul = 3, Moment = 4 };
 
 struct Toast {
     std::string text;

@@ -76,6 +76,7 @@ struct AppSettings {
     float fieldOfView = 45.0f;
     int defaultCamera = 0;           // CameraMode at the start of a turn (0 Cue Aim .. 3 Shot Follow)
     bool shotOverview = true;        // Cue Aim: pull back over the table while the balls run
+    bool winReplay = true;           // A rack won with a pot shows that shot again
     bool ballTrails = true;          // Fading lines on the cloth showing where each ball went
     // Looks (career/looks.hpp); one that is not open yet shows as the first
     int cloth = 0;

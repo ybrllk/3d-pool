@@ -122,6 +122,8 @@ public:
     }
     // Points for clearing the table from here in this visit; 0 where racks are not scored.
     virtual int clearancePoints(const RulesState&) const { return 0; }
+    // Points for the plainest way to win a rack; 0 where racks are not scored.
+    virtual int plainWinPoints() const { return 0; }
     // A ball worth sending in off the ball on, because it wins the rack however early it drops.
     // -1: the AI does not look for such combinations.
     virtual int combinationBall(const RulesState&, const TableState&) const { return -1; }

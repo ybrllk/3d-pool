@@ -35,6 +35,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Computer opponent:** its cue lines up, takes practice strokes and hits in view, quicker on easy shots and at each
   rival's own pace. From Medium up it uses side spin, jumps over a ball in its way, and calls push-outs in American
   9-ball. `Space` skips the wait.
+- **Match moments:** the winning shot again in slow motion (skippable, with an off switch), both players' figures at the
+  end of a match, big moments called out, a match point sign, and records against the computer in `records.ini`.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (undo, retry,
   Ctrl+drag any ball).
 - **Table and room:**

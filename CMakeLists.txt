@@ -86,6 +86,10 @@ add_library(pool_app_logic STATIC
     src/app/career/progress.cpp
     src/app/career/looks.cpp
     src/app/ui/career_model.cpp
+    src/app/moments/match_stats.cpp
+    src/app/moments/records.cpp
+    src/app/moments/winning_shot.cpp
+    src/app/ui/moments_model.cpp
     src/app/training/progress.cpp
     src/app/training/flow.cpp
     src/app/ui/training_model.cpp
@@ -207,6 +211,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_jump_foul.cpp
         tests/test_training.cpp
         tests/test_training_app.cpp
+        tests/test_match_moments.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_core Catch2::Catch2WithMain)
     include(CTest)

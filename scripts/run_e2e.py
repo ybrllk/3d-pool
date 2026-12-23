@@ -150,6 +150,16 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--overlay", "opponent", "--quality", "high"),
         "The computer's turn: its cue lining up, seen from beside it",
     ),
+    PreviewSpec(
+        "17_winning_shot.png",
+        ("--mode", "8ball", "--play", "ai", "--ai", "easy", "--quality", "high", "--overlay", "winning_shot"),
+        "The winning shot again, in slow motion from behind the pocket",
+    ),
+    PreviewSpec(
+        "18_match_result.png",
+        ("--mode", "8ball", "--play", "ai", "--ai", "medium", "--quality", "high", "--overlay", "match_result"),
+        "Match result with both players' figures",
+    ),
 )
 
 

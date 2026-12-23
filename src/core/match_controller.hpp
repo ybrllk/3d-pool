@@ -132,6 +132,8 @@ public:
     int playerPoints(int player) const;
     // The match score: points or racks won, whichever the match is played to.
     std::array<int, 2> matchScore() const;
+    // One more plain rack wins them the match. Never in a match of a single rack.
+    bool atMatchPoint(int player) const;
 
 private:
     MatchConfig config_{};

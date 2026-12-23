@@ -20,6 +20,9 @@
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/menus.hpp"
 #include "app/career/progress.hpp"
+#include "app/moments/match_stats.hpp"
+#include "app/moments/records.hpp"
+#include "app/moments/winning_shot.hpp"
 #include "app/training/flow.hpp"
 #include "app/training/progress.hpp"
 #include "app/ui/career_model.hpp"
@@ -68,7 +71,16 @@ private:
     void trackTraining(double dt);
     void skipLesson();
     bool inLesson() const { return exercise_ && training::isLesson(exercise_->session().id()); }
-    void trackCareer();  // Stars and figures, shot by shot; books the match when it ends
+    void trackMatch();   // Figures and moments, shot by shot; books the match when it ends
+    void bookCareer();
+    void bookRecords();
+    void showWinningShot(int ball); // Starts it, unless it is turned off or not the player's
+    void playWinningShot(double dt);
+    bool replaying() const { return winShot_ || mc_.replay().isPlaying(); }
+    // From the pause menu. A finished match has been booked; a career match is played as it falls.
+    bool canRestart() const { return exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver); }
+    void skipReplay();
+    const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
     void applyQuality();
     void applyLooks();
@@ -114,6 +126,8 @@ private:
     // For pictures and checks: plays on, with a second computer player on the player's side, until
     // the opponent's turn is as asked. False if it never was.
     bool playUntil(const std::function<bool(const AITurn&)>& wanted, int maxSteps);
+    // The same until `wanted` says so, asked before every step; `skill` plays for the player.
+    bool playOn(const std::function<bool()>& wanted, int maxSteps, AIDifficulty skill = AIDifficulty::Medium);
     const AimPreview& aimPreview(); // Shot-aware preview for the current aim and spin, cached
     void aimAtRack();
     double panFor(const Vec3& p) const;
@@ -133,7 +147,15 @@ private:
     std::filesystem::path careerPath_; // Empty: nothing is kept
     int careerChoice_ = 0;             // Rival shown on the career screen
     int careerRival_ = -1;             // Rival being played, -1 in any other match
-    career::MatchTracker careerMatch_;
+    moments::MatchStats stats_;
+    std::string rackMoment_;           // Of the rack that has just ended
+    moments::Records records_{};
+    std::filesystem::path recordsPath_; // Empty: nothing is kept
+    std::string recordNews_;
+    std::optional<moments::WinningShot> winShot_; // Being shown again
+    double winPause_ = 0.0;            // Before it starts
+    bool skipReplay_ = false;             // Over with the next frame, so that the key does not answer the result too
+    bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
 
     training::Progress trained_{};

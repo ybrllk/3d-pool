@@ -41,11 +41,12 @@ public:
     bool isRecording() const { return recording_; }
     std::size_t frameCount() const { return keyframes_.size(); }
     const std::vector<Keyframe>& keyframes() const { return keyframes_; }
+    // The shot's impacts, timed like the keyframes: from its start.
     const std::vector<ImpactEvent>& events() const { return events_; }
     double duration() const { return keyframes_.empty() ? 0.0 : keyframes_.back().time; }
 
     // --- Playback ---
-    void startPlayback(double speed = 1.0);
+    void startPlayback(double speed = 1.0, double from = 0.0);
     void stopPlayback();
     void update(double dt);
     bool isPlaying() const { return playing_; }

@@ -25,6 +25,7 @@ struct LaunchOptions {
     std::string overlay;            // Screenshot aid: pause | controls | perf | career | training | new_here | training_result
                                     // | opponent[_hit|_jump|_pushout] (a rival's turn in a real match), jump_foul (snooker) ...
     std::string pad;                // Screenshot aid: as if a controller were in use, by its symbols: letters | shapes | swapped (A and B)
+    std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string trainingPath;       // The same for training.ini
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)
