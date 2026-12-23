@@ -56,7 +56,7 @@ harder the shot. Right-click or `Esc` cancels.
 | 30 more seconds on the shot clock | `E` |
 | Skip the wait on the computer's turn, or a replay | `Space` |
 | Replay the last shot | `R` |
-| Skip a lesson (Training) | `N` |
+| Skip a lesson (Training), or toss a coin instead of the lag | `N` |
 | Aim help: Full, Short or Pro | `Tab` |
 | Fullscreen | `F` |
 | Sound on or off | `M` |
@@ -90,7 +90,7 @@ The table names the buttons for the two most common layouts.
 | D-pad up and down | Raise or lower the cue |
 | `□` / `X` | Change the called pocket, or call a push-out. In practice: undo |
 | `△` / `Y` | Change the camera |
-| The small button left of centre | 30 more seconds when offered. In practice: retry. In a lesson: skip it. Otherwise: replay |
+| The small button left of centre | 30 more seconds when offered. In practice: retry. In a lesson: skip it. Before the lag: toss a coin instead. Otherwise: replay |
 | The small button right of centre | Pause and settings |
 
 **In menus**, move with the D-pad or left stick, confirm with `✕` / `A` and go back with `○` / `B`. To change a slider,
@@ -140,6 +140,11 @@ at the edge of the circle.
 hits. The dial shows its spin and power. It takes longer over hard shots, and each career rival has a pace of their own. The
 stronger ones use side spin, jump over a ball in their way, and call push-outs in American 9-Ball. Press `Space` to skip the
 wait. In Cue Aim the camera moves beside its cue; the other cameras stay where you left them.
+
+**The first break** is decided by a lag, as in a tournament. Each player rolls the white up the table and back, and the ball
+that stops nearest the cushion behind you wins. Pull back about halfway. It must touch the far cushion once and nothing else but
+the cushion behind you, and stay in its own half. The winner chooses who breaks. In a hurry? Press `N`, or the small
+button left of centre on a controller, before the first roll to toss a coin instead. The lag can be turned off in the settings.
 
 **When you win a rack with a pot**, the winning shot plays once more in slow motion, then the result shows. Press `Space`, or
 `✕` / `A`, to skip it. At the end of a match you see what both players did: balls potted, pot success, best run or highest
@@ -281,6 +286,7 @@ Press `Esc`, or the pause button on a controller.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
 - **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, and the replay of the winning shot.
+- **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, **cloth and cue**, and **sound**.
 - **Records against the computer**: matches won, best run, highest snooker break and racks cleared, career included.
 

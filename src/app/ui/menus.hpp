@@ -7,6 +7,7 @@
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
 #include "app/ui/online_model.hpp"
+#include "app/ui/lag_model.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -42,6 +43,7 @@ struct DecisionModel {
     std::array<std::string, 2> names;
     std::vector<StatRow> stats;         // Match over: what both did
     std::string record;                 // A record this match has beaten
+    std::optional<LagResult> lag;       // The lag for the break is over
     std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
 };
 
@@ -73,6 +75,7 @@ struct MenuActions {
     bool pushOutChoiceMade = false;
     bool pushOutPlayFromHere = true;
     std::optional<BreakChoice> breakChoice;
+    std::optional<int> firstBreaker; // After the lag
     bool nextFrame = false;
     bool newMatch = false;
     bool online = false;       // The "Play a friend" screen
@@ -125,6 +128,7 @@ public:
     void stopTyping();
 
 private:
+    void lagOver(const LagResult& r, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);

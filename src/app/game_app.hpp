@@ -31,6 +31,7 @@
 #include "app/ui/training_model.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/window_manager.hpp"
+#include "core/lag_rules.hpp"
 #include "core/match_action.hpp"
 #include "core/match_controller.hpp"
 #include "net/friend_match.hpp"
@@ -83,6 +84,13 @@ private:
     void setUpTry(); // The balls of the present try
     void trackTraining(double dt);
     void skipLesson();
+    // The lag for the break, before the match it is for
+    bool lagging() const { return mc_.config().lag; }
+    bool canTossCoin() const { return lagging() && ui::coinOnOffer(mc_.rulesState()); }
+    void openMatch(const MatchConfig& cfg); // Whose break it is comes first
+    void tossCoin(const MatchConfig& cfg);
+    void trackLag(); // What there is to say between the rolls
+    bool cardAtSide() const { return lagging() || inLesson(); } // In place of the score bar
     bool inLesson() const { return exercise_ && training::isLesson(exercise_->session().id()); }
     void trackMatch();   // Figures and moments, shot by shot; books the match when it ends
     void bookCareer();
@@ -91,7 +99,7 @@ private:
     void playWinningShot(double dt);
     bool replaying() const { return winShot_ || mc_.replay().isPlaying(); }
     // From the pause menu. A finished match has been booked; a career match is played as it falls.
-    bool canRestart() const { return !online_ && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
+    bool canRestart() const { return !online_ && !lagging() && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
     void skipReplay();
     const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
@@ -210,6 +218,9 @@ private:
     std::optional<moments::WinningShot> winShot_; // Being shown again
     double winPause_ = 0.0;            // Before it starts
     bool skipReplay_ = false;             // Over with the next frame, so that the key does not answer the result too
+    bool lags_ = true;                 // Off in automated runs unless they ask for it
+    MatchConfig afterLag_{};           // The match a lag is for
+    RulesState lagBefore_{};
     bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
 

@@ -227,7 +227,8 @@ float Hud::trainingCard(const HudModel& m, HudActions& act, const ImGuiRaylibBac
         theme::paragraph(dl, gui.body(), 26.0f * s, ImVec2(x + in, top + 114.0f * s), room, kWhite, t.text.c_str());
 
         // Under it, the way past this lesson
-        const std::string skip = gui.pad() ? keyLabel(tr("Skip lesson"), true, padText(PadSymbol::View, *gui.pad())) : std::string(tr("Skip lesson")) + "  (N)";
+        if (t.skip.empty()) return top + h + 16.0f * s;
+        const std::string skip = gui.pad() ? keyLabel(t.skip.c_str(), true, padText(PadSymbol::View, *gui.pad())) : t.skip + "  (N)";
         const float bh = 46.0f * s, y = top + h + 18.0f * s;
         ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));

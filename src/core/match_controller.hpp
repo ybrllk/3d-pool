@@ -37,6 +37,7 @@ struct MatchConfig {
     int firstBreaker = 0;
     // Online: a time foul is an action like a shot. The clock stops at zero and callTimeFoul() ends it.
     bool clockIsCalled = false;
+    bool lag = false;                // The lag for the break, on its own table: see lagFor()
     std::optional<TableState> drill; // Training: starts from here, by the drill rules, with no rack
 };
 

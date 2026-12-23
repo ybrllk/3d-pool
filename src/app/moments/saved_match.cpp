@@ -44,7 +44,7 @@ uint64_t checksum(std::span<const uint8_t> bytes) { // FNV-1a
 
 bool canKeep(const MatchController& match) {
     const MatchConfig& c = match.config();
-    return !match.isPractice() && !c.drill && !c.clockIsCalled && match.phase() != TurnPhase::MatchOver;
+    return !match.isPractice() && !c.drill && !c.lag && !c.clockIsCalled && match.phase() != TurnPhase::MatchOver;
 }
 
 std::string packMatch(SavedMatch m) {

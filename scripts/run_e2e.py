@@ -180,6 +180,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--mode", "8ball", "--play", "ai", "--ai", "medium", "--quality", "high", "--overlay", "unfinished"),
         "Home screen with an unfinished match to go on with",
     ),
+    PreviewSpec(
+        "23_lag.png",
+        ("--mode", "8ball", "--play", "ai", "--ai", "medium", "--quality", "high", "--overlay", "lag"),
+        "The lag that decides who breaks first",
+    ),
 )
 
 
@@ -1020,8 +1025,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--timeout",
         type=int,
-        default=300,
-        help="Subprocess timeout per invocation in seconds (default: 300). Guards against a hang; the frame-time budgets judge speed",
+        default=600,
+        help="Subprocess timeout per invocation in seconds (default: 600; the suite takes about 5 minutes on the GitHub machines). Guards against a hang; the frame-time budgets judge speed",
     )
     parser.add_argument(
         "--max-p95-ms",

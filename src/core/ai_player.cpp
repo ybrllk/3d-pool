@@ -387,6 +387,8 @@ AIPlayer::ShotPlan AIPlayer::search(const IRuleset& ruleset, const PhysicsSolver
         return s;
     };
 
+    if (const auto only = ruleset.onlyShot(physics, table)) return {applyNoise(*only), -1, false, 0.5};
+
     // Pool power break straight at the head ball.
     if (rules.isBreakShot && ruleset.usesPowerBreak()) {
         Vec2 head{0.0, spec.footSpotZ};

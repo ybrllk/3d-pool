@@ -236,6 +236,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
   - `void applyBreakChoice(BreakChoice choice);` (Chinese 9-ball, after a break that does not stand)
   - `int playerPoints(int player) const; std::array<int, 2> matchScore() const;` Rule sets that score points (`IRuleset::scoresPoints`) play to `MatchConfig::targetPoints`; the controller asks the rule set who breaks next and what conceding costs.
   - `MatchStanding standing() const; void resumeMatch(const MatchConfig&, const MatchStanding&);` (an unfinished match, kept by `src/app/moments/saved_match.*`; a field added to `RulesState` goes into `src/net/codec.cpp`, and then the version in `saved_match.cpp` goes up)
+  - The lag for the break is a match of its own before the match: `startMatch(lagFor(cfg))` plays it by `LagRules` (`src/core/lag_rules.hpp`), and its `matchWinner()` chooses `MatchConfig::firstBreaker`.
   - `bool undoPracticeShot(); bool retryPracticeShot(); bool moveBallInPractice(int ballId, Vec2 xz);`
   - `const ReplayRecorder& replay() const; ReplayRecorder& replay();`
 
@@ -255,6 +256,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay opponent|opponent_hit|opponent_jump|opponent_pushout`: Play a career match on until the computer's turn is at that point (for pictures).
 - `--overlay jump_foul` (with `--mode snooker`): Play a jump over the brown and stop at the foul.
 - `--overlay winning_shot|match_result|career_result|match_point`: Play a match on to that moment (for pictures; combine with `--mode`, `--play ai --ai easy`). `--records-file <path>`: use this records file.
+- `--overlay lag|lag_turn|lag_result`: The lag for the break, before the first roll, before the second, or with its result. Automated runs have no lag otherwise.
 - `--overlay unfinished`: Play into the second rack and go back to the home screen, which offers the match. `--match-file <path>`: keep the unfinished match in this file.
 - `--no-audio`: Do not initialize audio device (for headless CI).
 - `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a match won with its winning shot replayed and skipped, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.

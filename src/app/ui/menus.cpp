@@ -469,6 +469,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Replay the winning shot"), &st.winReplay)) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("Lag for the break (off: a coin toss)"), &st.lag)) a.settingsChanged = true;
 
     heading(tr("Sound"), gui);
     if (ImGui::Checkbox((keyLabel(tr("Mute (M)"), pad) + "###muted").c_str(), &st.muted)) a.settingsChanged = true;
@@ -583,7 +584,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {key(PadSymbol::DpadUpDown), tr("Cue elevation")},
             {key(PadSymbol::X), tr("Called pocket or push-out; practice: undo")},
             {key(PadSymbol::Y), tr("Change the camera view")},
-            {key(PadSymbol::View), tr("Extra 30 s; practice: retry; lesson: skip; else replay")},
+            {key(PadSymbol::View), tr("Extra 30 s; practice: retry; lesson: skip; lag: coin; else replay")},
             {key(PadSymbol::Menu), tr("Pause & settings; practice: Move balls")},
         };
         const std::vector<Row> keys = {
@@ -606,7 +607,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"U  ·  T", tr("Practice: undo / retry shot")},
             {"E  ·  P", tr("Shot-clock extension  ·  9-Ball push-out")},
             {"Q  ·  Shift + Q", tr("Chinese 8-Ball: change the called pocket")},
-            {"N", tr("Training: skip the lesson")},
+            {"N", tr("Training: skip the lesson. Before a lag: toss a coin")},
             {"F  ·  F11  ·  Alt+Enter", tr("Borderless fullscreen")},
             {"F3", tr("Performance readout (GPU, frame times)")},
             {tr("Mouse  ·  arrows  ·  Shift"), tr("Ball in hand: move the cue ball (Shift = fine)")},
@@ -771,6 +772,33 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
     }
 }
 
+void Menus::lagOver(const LagResult& r, MenuActions& a, float W, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale(), inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f, bh = 56.0f * s;
+    titleBlock(r.headline.c_str(), r.chooses ? kGreen : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    for (std::size_t i = 0; i < 2; ++i) { // How far each ball stopped from the cushion
+        const float x = p.x + inner * (i == 0 ? 0.25f : 0.75f), w = inner * 0.46f;
+        const bool won = static_cast<int>(i) == r.winner;
+        theme::text(dl, gui.bold(), fitSize(gui.bold(), 28.0f * s, w, r.names[i].c_str()), ImVec2(x, p.y + 16.0f * s), 0.5f, kMuted, r.names[i].c_str());
+        ImFont* f = gui.display(68.0f * s);
+        theme::text(dl, f, fitSize(f, 68.0f * s, w, r.distances[i].c_str()), ImVec2(x, p.y + 68.0f * s), 0.5f, won ? kInk : kMuted, r.distances[i].c_str());
+    }
+    ImGui::Dummy(ImVec2(inner, 116.0f * s));
+    const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    if (r.chooses) {
+        const std::string pass = trf("{0} breaks", {r.names[static_cast<std::size_t>(1 - r.winner)]});
+        if (theme::button(tr("Break first"), ImVec2(inner, bh), kInk, kInkHover, kWhite)) a.firstBreaker = r.winner;
+        if (ImGui::Button(pass.c_str(), ImVec2(inner, bh))) a.firstBreaker = 1 - r.winner;
+        if (enter && !a.firstBreaker) a.firstBreaker = r.winner;
+    } else {
+        const ImVec2 q = ImGui::GetCursorScreenPos();
+        theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, r.decision.c_str()), ImVec2(q.x + inner * 0.5f, q.y + 14.0f * s), 0.5f, kInk, r.decision.c_str());
+        ImGui::Dummy(ImVec2(inner, 36.0f * s));
+        if (theme::button(tr("Continue"), ImVec2(inner, bh), kInk, kInkHover, kWhite) || enter) a.firstBreaker = r.breaker;
+    }
+}
+
 MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -846,6 +874,10 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
             }
             case TurnPhase::FrameOver:
             case TurnPhase::MatchOver: {
+                if (d.lag) {
+                    lagOver(*d.lag, a, W, gui);
+                    break;
+                }
                 if (d.target > 0 || d.result != RackResult::None) {
                     rackResult(d, a, W, gui);
                     break;

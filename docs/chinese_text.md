@@ -331,7 +331,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Tiny aim steps, live even while pulled back | 微调瞄准，拉杆时也有效 |
 | Called pocket or push-out; practice: undo | 更换指定袋口或推球；练习：撤销 |
 | Change the camera view | 切换视角 |
-| Extra 30 s; practice: retry; lesson: skip; else replay | 加30秒；练习：重打；课程：跳过；其他时候：回放 |
+| Extra 30 s; practice: retry; lesson: skip; lag: coin; else replay | 加30秒；练习：重打；课程：跳过；比球：抛硬币；其他时候：回放 |
 | Ball in hand: move the cue ball (Shift = fine) | 自由球：移动母球（Shift 微调） |
 | Mute | 静音 |
 | Pause & settings | 暂停与设置 |
@@ -496,6 +496,26 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Learn the shots in 7 short lessons. | 7节短课，学会各种打法。 |
 | Lesson {0} of {1} | 第{0}课，共{1}课 |
 | Skip lesson | 跳过本课 |
+
+## The lag for the break
+
+| English | Chinese |
+|---|---|
+| Lag for the break | 比球争开球权 |
+| Lag for the break (off: a coin toss) | 比球争开球权（关闭则抛硬币） |
+| {0}: no good. Any ball that comes off the far cushion once, and no other on the way, wins. | {0}：无效。只要碰一次对面底库、途中不碰边库，就能获胜。 |
+| {0}: {1} from the cushion. Stop nearer to win. | {0}：离底库{1}。停得更近就能获胜。 |
+| The winner chooses who breaks. | 胜方决定由谁开球。 |
+| Toss a coin instead | 改为抛硬币 |
+| The coin says: {0} to break | 抛硬币结果：{0}开球 |
+| No good | 无效 |
+| {0} cm | {0}厘米 |
+| Nothing in it. Both play again. | 不分胜负，双方重新比球。 |
+| {0} wins the lag | {0}赢得比球 |
+| {0} chooses to break | {0}选择开球 |
+| {0} asks you to break | {0}让你开球 |
+| Break first | 我来开球 |
+| {0} breaks | {0}开球 |
 | Aim the tip here | 皮头对准这里 |
 | {0} to move it | 用 {0} 移动 |
 | the Up key | 上方向键 |
@@ -544,7 +564,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Good shot | 好球 |
 | Your training file could not be read. It was kept, and a new one started. | 无法读取训练记录。旧文件已保留，并重新开始。 |
 | Your training could not be saved | 训练记录保存失败 |
-| Training: skip the lesson | 训练：跳过本课 |
+| Training: skip the lesson. Before a lag: toss a coin | 训练：跳过本课；比球前：改为抛硬币 |
 
 ## Fouls
 

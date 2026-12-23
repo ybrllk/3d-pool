@@ -8,9 +8,12 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace snooker {
+
+class PhysicsSolver;
 
 struct FoulRecord {
     bool occurred = false;
@@ -74,6 +77,9 @@ struct RulesState {
     int reracks = 0;
     int weakBreaks = 0;           // In this rack
     uint64_t rackSeed = 0;
+
+    // The lag for the break (LagRules), never part of a match that is saved or sent
+    std::array<double, 2> lagGap = {-1.0, -1.0};
 
     // Snooker (WPBSA engine state)
     FrameState snooker{};
@@ -147,6 +153,10 @@ public:
     virtual bool usesPowerBreak() const { return true; }
     // Hopping over a ball is fair play in the pool games and a foul in snooker.
     virtual bool allowsJumpShots() const { return true; }
+
+    // The one shot to play, where there is no choice to make: the AI only has to hit it well. Straight up
+    // the table is yaw 0.
+    virtual std::optional<ShotInput> onlyShot(const PhysicsSolver&, const TableState&) const { return std::nullopt; }
 
     // The controller edited shared fields (phase, activePlayer, isBreakShot, frameWinner),
     // e.g. after cue-ball placement, practice ball moves or undo. A ruleset with its own engine

@@ -30,6 +30,7 @@ add_library(pool_core STATIC
     src/core/physics_solver.cpp
     src/core/cluster_impact.cpp
     src/core/miscue.cpp
+    src/core/lag_rules.cpp
     src/core/jump_watch.cpp
     src/core/snooker_rules.cpp
     src/core/match_controller.cpp
@@ -98,6 +99,7 @@ add_library(pool_app_logic STATIC
     src/app/training/progress.cpp
     src/app/training/flow.cpp
     src/app/ui/training_model.cpp
+    src/app/ui/lag_model.cpp
     src/app/ui/online_model.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_net pool_core)
@@ -251,6 +253,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_training_app.cpp
         tests/test_match_moments.cpp
         tests/test_saved_match.cpp
+        tests/test_lag.cpp
         tests/test_same_everywhere.cpp
         tests/test_online.cpp
         tests/test_rooms.cpp

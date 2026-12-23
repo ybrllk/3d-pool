@@ -123,6 +123,7 @@ TrainingCard trainingCard(const Flow& flow, const Pad& pad) {
     c.text = exerciseText(s.id(), pad);
     c.snooker = e.balls == GameRulesetType::Snooker;
     if (c.lesson) {
+        c.skip = tr("Skip lesson");
         c.counter = trf("Lesson {0} of {1}", {std::to_string(c.number), std::to_string(kLessons)});
         if (e.tip.lengthSq() > 0.0) {
             c.tip = e.tip;

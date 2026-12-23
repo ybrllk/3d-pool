@@ -86,6 +86,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
     winReplays_ = !automated;
+    lags_ = !automated;
     keepMatches_ = !automated || !opts_.matchPath.empty();
     if (keepMatches_) {
         matchFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath));
@@ -167,7 +168,8 @@ bool GameApp::initWindowAndRenderer() {
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
     if (opts_.exercise >= 0) startExercise(opts_.exercise);
-    else startMatch(choice_);
+    else if (screen_ == Screen::Playing) startMatch(choice_);
+    else beginMatch(ui::matchConfig(choice_, matchSeed())); // The table behind the menu
     if (!sceneReady_) {
         showFatalError(std::string(tr("The graphics driver rejected the game's shaders.")) + "\n\n" +
                        tr("Updating the graphics driver often fixes this."));
@@ -229,6 +231,20 @@ bool GameApp::initWindowAndRenderer() {
             mc_.replay().startPlayback(moments::kSlowMotion, std::max(winShot_->from, winShot_->to - moments::kAfter - 0.25));
         }
     }
+    if (opts_.overlay == "lag" || opts_.overlay == "lag_turn" || opts_.overlay == "lag_result") {
+        lags_ = true;
+        startMatch(choice_);
+        AIPlayer me;
+        me.configure(AIDifficulty::Medium, 3);
+        const auto roll = [&] {
+            mc_.executeShot(me.planShot(mc_.ruleset(), mc_.physics(), mc_.rulesState(), mc_.table()));
+            for (int i = 0; i < 60 * 40 && mc_.phase() == TurnPhase::Simulating; ++i) mc_.update(1.0 / 60.0);
+        };
+        if (opts_.overlay == "lag_turn") roll();
+        if (opts_.overlay == "lag_result")
+            for (int i = 0; i < 8 && mc_.phase() != TurnPhase::MatchOver; ++i) roll();
+        lagBefore_ = mc_.rulesState();
+    }
     if (opts_.overlay == "unfinished") { // Left in the middle of the second rack, and back on the home screen
         keepMatches_ = true;
         const bool found = playOn([&] {
@@ -284,7 +300,36 @@ void GameApp::applyQuality() {
 
 void GameApp::startMatch(const ui::StartChoice& c) {
     careerRival_ = -1;
-    beginMatch(ui::matchConfig(c, matchSeed()));
+    openMatch(ui::matchConfig(c, matchSeed()));
+}
+
+void GameApp::openMatch(const MatchConfig& cfg) {
+    if (cfg.playMode == PlayMode::FreePractice || !lags_) {
+        beginMatch(cfg);
+    } else if (settings_.lag) {
+        afterLag_ = cfg;
+        beginMatch(lagFor(cfg));
+        lagBefore_ = mc_.rulesState();
+    } else {
+        tossCoin(cfg);
+    }
+}
+
+void GameApp::tossCoin(const MatchConfig& match) {
+    MatchConfig cfg = match;
+    cfg.firstBreaker = static_cast<int>(cfg.rngSeed >> 63);
+    beginMatch(cfg);
+    toast(trf("The coin says: {0} to break", {playerNames()[static_cast<std::size_t>(cfg.firstBreaker)]}), ui::ToastKind::Moment, 3.5);
+}
+
+void GameApp::trackLag() {
+    if (!lagging()) return;
+    const RulesState& r = mc_.rulesState();
+    if (r.activePlayer == lagBefore_.activePlayer && r.reracks == lagBefore_.reracks) return;
+    if (const std::string news = ui::lagNews(lagBefore_, r, playerNames()); !news.empty()) toast(news, ui::ToastKind::Info, 3.0);
+    lagBefore_ = r;
+    stroke_.resetForNewTurn(0.0);
+    aimAtRack(); // From where the next ball is
 }
 
 std::array<std::string, 2> GameApp::playerNames() const {
@@ -316,7 +361,7 @@ uint64_t GameApp::matchSeed() const {
 
 void GameApp::startCareerMatch(int rival) {
     careerRival_ = careerChoice_ = rival;
-    beginMatch(career::matchFor(rival, matchSeed()));
+    openMatch(career::matchFor(rival, matchSeed()));
 }
 
 void GameApp::enterTable() {
@@ -395,7 +440,7 @@ void GameApp::skipLesson() {
 }
 
 void GameApp::beginMatch(const MatchConfig& cfg) {
-    if (!cfg.drill) exercise_.reset();
+    if (!cfg.drill || cfg.lag) exercise_.reset();
     const MatchConfig before = mc_.config();
     mc_.startMatch(cfg);
     matchBegan(before);
@@ -421,7 +466,7 @@ void GameApp::saveMatch() {
 }
 
 void GameApp::keepMatch() {
-    if (!keepMatches_ || online_ || exercise_) return;
+    if (!keepMatches_ || online_ || exercise_ || lagging()) return;
     switch (keeper_.observe(mc_)) {
         case moments::MatchKeeper::Do::Nothing: break;
         case moments::MatchKeeper::Do::Save: saveMatch(); break;
@@ -433,7 +478,7 @@ void GameApp::keepMatch() {
 }
 
 void GameApp::putMatchAway() {
-    if (!keepMatches_ || online_ || exercise_ || screen_ != Screen::Playing) return;
+    if (!keepMatches_ || online_ || exercise_ || lagging() || screen_ != Screen::Playing) return;
     // Leaving does not take a shot back
     for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
         mc_.update(1.0 / 60.0);
@@ -470,7 +515,7 @@ void GameApp::matchBegan(const MatchConfig& before) {
 }
 
 void GameApp::trackMatch() {
-    if (exercise_ || mc_.isPractice()) return;
+    if (exercise_ || lagging() || mc_.isPractice()) return;
     const moments::News news = stats_.observe(mc_);
     if (news.breakMark > 0)
         toast(ui::breakMarkLine(playerNames()[static_cast<std::size_t>(news.breakBy)], news.breakMark), ui::ToastKind::Moment, 5.0);
@@ -596,6 +641,7 @@ bool GameApp::playOn(const std::function<bool()>& wanted, int maxSteps, AIDiffic
 }
 
 void GameApp::aimAtRack() {
+    if (lagging()) return stroke_.setAimYaw(0.0); // Straight up the table
     const auto& cue = mc_.table().cueBall().pos;
     const TableSpec& s = mc_.geometry().spec();
     const bool snooker = mc_.config().ruleset == GameRulesetType::Snooker;
@@ -647,7 +693,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.tableHalfLength = s.outerLength * 0.5;
     c.tableHalfWidth = s.outerWidth * 0.5;
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
-    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), inLesson());
+    const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), cardAtSide());
     c.insets = {hud.left, hud.top, hud.right, hud.bottom};
     return c;
 }
@@ -800,6 +846,7 @@ void GameApp::frame(double dt, bool deterministic) {
         skipReplay_ = false;
         postShotFeedback();
         trackMatch();
+        trackLag();
         keepMatch();
         processAudio(); // Before the next try clears the last shot's sounds
         trackTraining(dt);
@@ -925,7 +972,9 @@ void GameApp::handlePadButtons() {
             case input::PadX::None: break;
         }
     }
-    if (p.wasPressed(input::PadButton::View) && inLesson()) {
+    if (p.wasPressed(input::PadButton::View) && canTossCoin()) {
+        tossCoin(afterLag_);
+    } else if (p.wasPressed(input::PadButton::View) && inLesson()) {
         skipLesson();
     } else if (p.wasPressed(input::PadButton::View)) {
         const auto& clock = mc_.shotClock();
@@ -1113,7 +1162,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_T)) retryShot();
     if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled && myTurn()) act(MatchAction::of(MatchAction::Kind::MoreTime));
     if (IsKeyPressed(KEY_P)) callPushOut();
-    if (IsKeyPressed(KEY_N)) skipLesson();
+    if (IsKeyPressed(KEY_N)) canTossCoin() ? tossCoin(afterLag_) : skipLesson();
     if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
 }
 
@@ -1544,6 +1593,10 @@ ui::HudModel GameApp::buildHud() const {
         m.training = ui::trainingCard(*exercise_, gui_.pad());
         m.banner.clear(); // Nobody else's turn to announce
     }
+    if (lagging()) {
+        m.training = ui::lagCard(mc_.rulesState(), playerNames());
+        m.banner.clear();
+    }
     m.perf.show = perfOverlay_;
     if (perfOverlay_) {
         const PerfSummary ps = perf_.summary();
@@ -1622,7 +1675,7 @@ void GameApp::drawUi() {
         if (m.opponentTurn) m.banner.clear(); // It has its own line, and none while it hits
         hint_.update(humanShots_ - hintFrom_, uiDt);
         m.hint = (gui_.pad() && overlayOpen()) || hand_.active() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
-        m.hintAlpha = inLesson() ? 1.0f : hint_.alpha();
+        m.hintAlpha = cardAtSide() ? 1.0f : hint_.alpha();
         if (m.opponentTurn) {
             m.hint = online_ ? ui::replayHint(gui_.pad()) : ui::skipHint(gui_.pad()); // Nobody hurries a friend
             m.hintAlpha = m.simulating || m.replayPlaying || (online_ && !m.replayAvailable) ? 0.0f : 1.0f;
@@ -1637,7 +1690,7 @@ void GameApp::drawUi() {
         if (h.retry) retryShot();
         if (h.pushOut) callPushOut();
         if (h.extension) act(MatchAction::of(MatchAction::Kind::MoreTime));
-        if (h.skipLesson) skipLesson();
+        if (h.skipLesson) canTossCoin() ? tossCoin(afterLag_) : skipLesson();
         if (h.spinEdited) stroke_.setTipOffset(h.spinX, h.spinY);
 
         if (trainingResult_ && !paused_ && !mc_.replay().isPlaying()) {
@@ -1682,8 +1735,17 @@ void GameApp::drawUi() {
                 d.stats = ui::statRows(r.ruleset, stats_.player(0), stats_.player(1));
                 d.record = recordNews_;
             }
+            if (lagging()) {
+                const bool computer = mc_.config().playMode == PlayMode::VsAI && mc_.matchWinner() == MatchController::kAIPlayer;
+                d.lag = ui::lagResult(r, names, computer, computerBreaks(afterLag_));
+            }
             if (online_) d.online = friendWait();
             const auto a = menus_.drawDecision(d, gui_);
+            if (a.firstBreaker) {
+                MatchConfig cfg = afterLag_;
+                cfg.firstBreaker = *a.firstBreaker;
+                beginMatch(cfg);
+            }
             if (a.foulChoiceMade) act(MatchAction::of(MatchAction::Kind::Foul, static_cast<int>(a.foulChoice)));
             if (a.pushOutChoiceMade) act(MatchAction::of(MatchAction::Kind::PushOutChoice, a.pushOutPlayFromHere ? 1 : 0));
             if (a.breakChoice) {
@@ -1710,7 +1772,7 @@ void GameApp::drawUi() {
         if (paused_) {
             const auto a = menus_.drawPause(settings_, progress_, records_, window_.display() == DisplayMode::BorderlessFullscreen,
                                             canRestart(),
-                                            !mc_.isPractice() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
+                                            !mc_.isPractice() && !lagging() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating,
                                             mc_.isPractice() ? std::optional(canMoveBalls()) : std::nullopt,
                                             exercise_.has_value(), online_ != nullptr, m.cameraName, gui_);
@@ -1909,6 +1971,8 @@ public:
         opponent();
         stage("moments");
         moments();
+        stage("lag");
+        lagForTheBreak();
         stage("unfinished match");
         unfinishedMatch();
         stage("moving balls");
@@ -2061,6 +2125,76 @@ private:
         ok(!app_.winShot_ && app_.overlayOpen(), "turned off, the result shows at once");
         app_.settings_.winReplay = true;
         app_.winReplays_ = false;
+        app_.startMatch(app_.choice_);
+        frames(2);
+    }
+
+    // Who breaks: the lag before a match, the coin in its place, and the choice at the end
+    void lagForTheBreak() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "lag: " + what); };
+        app_.scriptedInput_ = true;
+        app_.paused_ = false;
+        app_.screen_ = GameApp::Screen::Playing;
+        app_.lags_ = true;
+        ui::StartChoice c = app_.choice_;
+        c.mode = GameRulesetType::Heyball;
+        c.play = PlayMode::VsAI;
+        c.bestOf = 3;
+        app_.startMatch(c);
+        frames(3);
+        ok(app_.lagging() && app_.humanCanShoot() && app_.stroke_.aimYaw() == 0.0, "a match starts with it, aimed straight up the table");
+        ok(!app_.canRestart() && app_.canTossCoin(), "it cannot be taken back, but a coin can take its place");
+        const auto roll = [&](double share) {
+            ShotInput s = *app_.mc_.ruleset().onlyShot(app_.mc_.physics(), app_.mc_.table());
+            s.cueSpeed *= share;
+            return app_.mc_.executeShot(s);
+        };
+        const auto rest = [&] {
+            app_.mc_.setLive(false);
+            for (int i = 0; i < 60 * 60 && app_.lagging() && app_.mc_.phase() != TurnPhase::MatchOver && !(i > 0 && app_.humanCanShoot()); ++i) {
+                app_.mc_.update(1.0 / 60.0);
+                app_.trackLag();
+            }
+        };
+        ok(roll(0.999), "the player rolls");
+        rest();
+        frames(3);
+        ok(app_.mc_.phase() == TurnPhase::MatchOver && app_.mc_.matchWinner() == 0, "a perfect roll wins");
+        ok(app_.overlayOpen() && app_.stats_.player(0).balls == 0 && !app_.winShot_, "the result shows, and nothing is booked");
+
+        // The second button: the computer breaks
+        app_.scriptedInput_ = false;
+        app_.scriptedPad_ = input::PadRaws{};
+        auto& raw = (*app_.scriptedPad_)[0];
+        raw.connected = true;
+        const auto press = [&](input::PadButton b) {
+            raw.set(b, true);
+            frames(2);
+            raw.set(b, false);
+            frames(3);
+        };
+        frames(4);
+        press(input::PadButton::Down);
+        press(input::PadButton::A);
+        ok(!app_.lagging() && app_.mc_.rulesState().breaker == 1 && app_.mc_.config().bestOfFrames == 3, "the winner can let the other player break");
+
+        app_.startMatch(c);
+        frames(3);
+        press(input::PadButton::View);
+        ok(!app_.lagging() && app_.mc_.rulesState().isBreakShot, "the View button tosses a coin");
+        app_.scriptedPad_.reset();
+        app_.scriptedInput_ = true;
+        app_.settings_.lag = false;
+        app_.startMatch(c);
+        ok(!app_.lagging(), "turned off, there is a coin only");
+        app_.settings_.lag = true;
+        app_.startCareerMatch(0);
+        app_.beginMatch(app_.afterLag_);
+        ok(app_.careerRival_ == 0 && app_.mc_.config().aiPersona.has_value(), "a career match goes on against its rival");
+        c.play = PlayMode::FreePractice;
+        app_.startMatch(c);
+        ok(!app_.lagging(), "practice has none");
+        app_.lags_ = false;
         app_.startMatch(app_.choice_);
         frames(2);
     }
@@ -2994,7 +3128,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

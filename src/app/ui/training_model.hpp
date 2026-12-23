@@ -59,6 +59,7 @@ struct TrainingCard {
     bool snooker = false;   // Shows the ball on
     std::optional<Vec2> tip; // Lessons in spin: where to put the tip, in ball radii
     std::string tipKeys;
+    std::string skip;        // The button under a lesson's card, "" for none
 };
 TrainingCard trainingCard(const training::Flow& flow, const Pad& pad);
 

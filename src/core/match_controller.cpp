@@ -1,4 +1,5 @@
 #include "core/match_controller.hpp"
+#include "core/lag_rules.hpp"
 
 #include "core/miscue.hpp"
 
@@ -21,7 +22,7 @@ void MatchController::rebuildWorld(const TableSpec& spec, GameRulesetType type) 
     physics_.reset();
     geometry_ = std::make_unique<TableGeometry>(spec);
     physics_ = std::make_unique<PhysicsSolver>(*geometry_);
-    ruleset_ = config_.drill ? makeDrillRuleset(type, *geometry_) : makeRuleset(type, *geometry_);
+    ruleset_ = config_.lag ? std::make_unique<LagRules>(type, *geometry_) : config_.drill ? makeDrillRuleset(type, *geometry_) : makeRuleset(type, *geometry_);
 }
 
 void MatchController::startMatch(const MatchConfig& config) {
