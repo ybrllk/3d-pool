@@ -5,24 +5,25 @@
 namespace snooker::cues {
 
 const std::array<Style, kStyles>& styles() {
+    using items::How;
     constexpr auto boss = [](int stage) { return (stage + 1) * career::kRivalsPerStage - 1; };
     static const std::array<Style, kStyles> list{{
-        {"house", "House cue", Family::None, How::Free},
-        {"bluestain", "Blue stain", Family::Club, How::Coins},
-        {"honey", "Honey maple", Family::Club, How::Coins},
-        {"harbour", "Harbour", Family::Club, How::Boss, boss(0)},
-        {"rosewood", "Rosewood", Family::Club, How::Boss, boss(1)},
-        {"ember", "Ember", Family::Classic, How::Gold},
-        {"jade", "Jade", Family::Classic, How::Coins},
-        {"glacier", "Glacier", Family::Modern, How::Coins},
-        {"carbon", "Carbon", Family::Modern, How::Boss, boss(2)},
-        {"porcelain", "Blue porcelain", Family::Eastern, How::Gold},
-        {"lacquer", "Red lacquer", Family::Eastern, How::Gold},
-        {"nightdrive", "Night drive", Family::Neon, How::Gold},
-        {"voltage", "Voltage", Family::Neon, How::Gold},
-        {"orchid", "Orchid", Family::Royal, How::Stars, -1, 40},
-        {"crown", "Champion's crown", Family::Royal, How::Boss, boss(3)},
-        {"dragon", "Golden dragon", Family::Eastern, How::Stars, -1, career::kRivals * 3},
+        {"house", "House cue", Family::None, {}},
+        {"bluestain", "Blue stain", Family::Club, {How::Chalk, 200}},
+        {"honey", "Honey maple", Family::Club, {How::Chalk, 200}},
+        {"harbour", "Harbour", Family::Club, {How::Boss, boss(0)}},
+        {"rosewood", "Rosewood", Family::Club, {How::Boss, boss(1)}},
+        {"ember", "Ember", Family::Classic, {How::Gold, 20}},
+        {"jade", "Jade", Family::Classic, {How::Chalk, 200}},
+        {"glacier", "Glacier", Family::Modern, {How::Chalk, 200}},
+        {"carbon", "Carbon", Family::Modern, {How::Boss, boss(2)}},
+        {"porcelain", "Blue porcelain", Family::Eastern, {How::Gold, 20}},
+        {"lacquer", "Red lacquer", Family::Eastern, {How::Gold, 20}},
+        {"nightdrive", "Night drive", Family::Neon, {How::Gold, 20}},
+        {"voltage", "Voltage", Family::Neon, {How::Gold, 20}},
+        {"orchid", "Orchid", Family::Royal, {How::Stars, 40}},
+        {"crown", "Champion's crown", Family::Royal, {How::Boss, boss(3)}},
+        {"dragon", "Golden dragon", Family::Eastern, {How::Stars, career::kRivals * 3}},
     }};
     return list;
 }

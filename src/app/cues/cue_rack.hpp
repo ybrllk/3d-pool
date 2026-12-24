@@ -18,7 +18,7 @@ struct Choice {
     bool operator==(const Choice&) const = default;
 };
 
-// The one place that says what a player has. The store will add to it.
+// Asks items::has, the one place that says what a player has.
 bool owned(const career::Progress& p, int style, Type type);
 // The chosen four, with the house cue for any that is not theirs (any more).
 CueSet usable(const career::Progress& p, CueSet chosen);

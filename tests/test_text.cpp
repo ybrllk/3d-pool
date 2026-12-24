@@ -259,7 +259,7 @@ TEST_CASE("Chinese reaches the menus, the career and the result panels", "[text]
         const cues::Style& s = cues::styles()[static_cast<std::size_t>(i)];
         all.push_back(text::tr(s.name));
         if (s.family != cues::Family::None) all.push_back(cues::familyName(s.family));
-        if (s.how != cues::How::Free) all.push_back(cues::howToGet({}, i));
+        if (s.need.how != items::How::Free) all.push_back(cues::howToGet({}, i));
     }
     for (int t = 0; t < cues::kTypes; ++t) all.push_back(cues::typeName(static_cast<cues::Type>(t)));
     for (const RackResult r : {RackResult::BigGold, RackResult::SmallGold, RackResult::Win, RackResult::ThreeFouls, RackResult::Conceded})

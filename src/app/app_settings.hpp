@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/card/card_items.hpp"
 #include "app/cues/cue_styles.hpp"
 #include "app/text/language.hpp"
 #include "core/ruleset_types.hpp"
@@ -84,6 +85,8 @@ struct AppSettings {
     // Looks; one that is not the player's (yet) shows as the first
     int cloth = 0;        // career/looks.hpp
     cues::CueSet cues{};  // cues/cue_rack.hpp
+    card::Look card{};    // card/card_items.hpp
+    bool entrances = true; // The card moves before a match and at a win
     bool trainingOffered = false;    // The home screen's "New here?" card has had its answer
     // Audio
     bool muted = false;

@@ -2,6 +2,7 @@
 
 // The styles a cue comes in and the four types every style has. Looks only. Raylib-free and unit-tested.
 
+#include "app/items/ownership.hpp"
 #include "app/text/strings.hpp"
 
 #include <array>
@@ -15,16 +16,11 @@ inline constexpr int kTypes = 4;
 
 enum class Family : uint8_t { None, Club, Classic, Modern, Eastern, Neon, Royal };
 
-// How a style is had. The last two wait for the store: coins earned by playing, or bought ones.
-enum class How : uint8_t { Free, Boss, Stars, Coins, Gold };
-
 struct Style {
     std::string_view id; // For the settings file: never change one
     text::Key name;
     Family family;
-    How how;
-    int boss = -1; // Index into career::rivals()
-    int stars = 0; // Career stars it takes
+    items::Need need; // Chalk: 200 a cue; Golden Eights: 20
 };
 
 inline constexpr int kStyles = 16;

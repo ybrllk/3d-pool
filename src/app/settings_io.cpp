@@ -85,6 +85,14 @@ constexpr const char* kNineRules[] = {"American", "Chinese"};
 
 constexpr std::string_view kCueKeys[cues::kTypes] = {"cue_play", "cue_break", "cue_jump", "cue_snooker"};
 
+constexpr std::string_view kCardKeys[card::kParts] = {"frame", "background", "title", "ball", "entrance"};
+
+bool parseCardItem(card::Part part, std::string_view v, int& out) {
+    const std::string id = lower(v);
+    out = card::itemIndex(part, id);
+    return card::itemsOf(part)[static_cast<std::size_t>(out)].id == id;
+}
+
 bool parseCue(std::string_view v, int& out) {
     const std::string id = lower(v);
     out = cues::styleIndex(id);
@@ -122,6 +130,7 @@ AppSettings sanitized(AppSettings s) {
     s.cloth = std::clamp(s.cloth, 0, career::kLooks - 1);
     for (int& cue : s.cues)
         if (cue < 0 || cue >= cues::kStyles) cue = 0;
+    s.card = card::known(s.card);
     s.onlineName = net::cleanName(s.onlineName);
     if (!net::parseServer(s.onlineServer)) s.onlineServer.clear();
     return s;
@@ -157,6 +166,10 @@ std::string serializeSettings(const AppSettings& in) {
     o << "\n[looks]\ncloth=" << s.cloth << "\n";
     for (std::size_t t = 0; t < s.cues.size(); ++t)
         o << kCueKeys[t] << "=" << cues::styles()[static_cast<std::size_t>(s.cues[t])].id << "\n";
+    o << "\n[card]\n";
+    for (std::size_t p = 0; p < s.card.size(); ++p)
+        o << kCardKeys[p] << "=" << card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(s.card[p])].id << "\n";
+    o << "entrances=" << (s.entrances ? 1 : 0) << "\n";
     o << "\n[training]\noffered=" << (s.trainingOffered ? 1 : 0) << "\n";
     o << "\n[audio]\n";
     o << "muted=" << (s.muted ? 1 : 0) << "\n";
@@ -225,6 +238,13 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
             const auto type = std::find(std::begin(kCueKeys), std::end(kCueKeys), key.substr(6));
             if (type == std::end(kCueKeys)) warn("unknown key '" + key + "'");
             else ok = parseCue(val, s.cues[static_cast<std::size_t>(type - std::begin(kCueKeys))]);
+        }
+        else if (key == "card.entrances") ok = parseBool(val, s.entrances);
+        else if (key.starts_with("card.")) {
+            const auto part = std::find(std::begin(kCardKeys), std::end(kCardKeys), key.substr(5));
+            const auto p = part - std::begin(kCardKeys);
+            if (part == std::end(kCardKeys)) warn("unknown key '" + key + "'");
+            else ok = parseCardItem(static_cast<card::Part>(p), val, s.card[static_cast<std::size_t>(p)]);
         }
         else if (key == "training.offered") ok = parseBool(val, s.trainingOffered);
         else if (key == "audio.muted") ok = parseBool(val, s.muted);

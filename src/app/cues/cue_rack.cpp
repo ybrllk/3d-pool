@@ -5,16 +5,7 @@
 namespace snooker::cues {
 
 bool owned(const career::Progress& p, int style, Type) { // A prize is all four types
-    if (style < 0 || style >= kStyles) return false;
-    const Style& s = styles()[static_cast<std::size_t>(style)];
-    switch (s.how) {
-        case How::Free: return true;
-        case How::Boss: return p.stageCleared(career::stageOf(s.boss));
-        case How::Stars: return p.stars() >= s.stars;
-        case How::Coins:
-        case How::Gold: break;
-    }
-    return false;
+    return style >= 0 && style < kStyles && items::has({p}, styles()[static_cast<std::size_t>(style)].need);
 }
 
 CueSet usable(const career::Progress& p, CueSet chosen) {
@@ -25,7 +16,7 @@ CueSet usable(const career::Progress& p, CueSet chosen) {
 
 int bossPrize(int stage) {
     for (int i = 0; i < kStyles; ++i)
-        if (const Style& s = styles()[static_cast<std::size_t>(i)]; s.how == How::Boss && career::stageOf(s.boss) == stage) return i;
+        if (const items::Need& n = styles()[static_cast<std::size_t>(i)].need; n.how == items::How::Boss && career::stageOf(n.value) == stage) return i;
     return 0;
 }
 
@@ -42,11 +33,7 @@ std::optional<Choice> parseChoice(std::string_view words) {
 }
 
 std::string howToGet(const career::Progress& p, int style) {
-    if (style < 0 || style >= kStyles || owned(p, style, Type::Play)) return {};
-    const Style& s = styles()[static_cast<std::size_t>(style)];
-    if (s.how == How::Boss) return text::trf("Beat {0}", {text::tr(career::rivals()[static_cast<std::size_t>(s.boss)].name)});
-    if (s.how != How::Stars) return text::tr("In the store soon");
-    return s.stars == career::kRivals * 3 ? text::tr("Win every star") : text::trf("Win {0} stars", {std::to_string(s.stars)});
+    return style >= 0 && style < kStyles ? items::howToGet({p}, styles()[static_cast<std::size_t>(style)].need) : std::string{};
 }
 
 CueSet known(const CueSet& styles) {

@@ -19,6 +19,7 @@
 
 using namespace snooker;
 using namespace snooker::cues;
+using items::How;
 
 namespace {
 
@@ -56,7 +57,7 @@ struct InEnglish {
 
 TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
     std::set<std::string> ids, english, chinese;
-    std::map<How, int> had;
+    std::map<items::How, int> had;
     for (int i = 0; i < kStyles; ++i) {
         const Style& s = styles()[static_cast<std::size_t>(i)];
         CAPTURE(s.id);
@@ -64,11 +65,10 @@ TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
         ids.emplace(s.id);
         english.insert(text::textOf(s.name.index(), text::Language::English));
         chinese.insert(text::textOf(s.name.index(), text::Language::Chinese));
-        ++had[s.how];
-        CHECK((s.how == How::Free) == (i == 0));
-        CHECK((s.how == How::Boss) == (s.boss >= 0));
-        CHECK((s.how == How::Stars) == (s.stars > 0));
-        if (s.boss >= 0) CHECK(career::isBoss(s.boss));
+        ++had[s.need.how];
+        CHECK((s.need.how == How::Free) == (i == 0));
+        if (s.need.how == How::Boss) CHECK(career::isBoss(s.need.value));
+        else CHECK((s.need.how == How::Free) == (s.need.value == 0));
         CHECK((s.family == Family::None) == (i == 0));
         CHECK((std::string(familyName(s.family)).empty()) == (i == 0));
     }
@@ -80,7 +80,7 @@ TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
     CHECK(had[How::Gold] == 5); // The rest, two thirds, need no money
     CHECK(had[How::Boss] == career::kStages);
     CHECK(had[How::Stars] == 2);
-    CHECK(had[How::Coins] == 4);
+    CHECK(had[How::Chalk] == 4);
 }
 
 TEST_CASE("Cues: what is owned", "[cues]") {
@@ -327,7 +327,7 @@ TEST_CASE("Cues: what the others play with", "[cues]") {
         CHECK((style >= 0 && style < kStyles));
         CHECK(style != at("dragon")); // Only the player can have it
         if (career::isBoss(i)) CHECK(style == bossPrize(career::stageOf(i)));
-        else CHECK(styles()[static_cast<std::size_t>(style)].how != How::Boss); // Theirs are for the bosses
+        else CHECK(styles()[static_cast<std::size_t>(style)].need.how != How::Boss); // Theirs are for the bosses
         if (i > 0) CHECK(style != rivalStyle(i - 1));
         seen.insert(style);
     }
