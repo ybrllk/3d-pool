@@ -211,7 +211,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
 
         const char* title = tr("Player card");
         theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, kWhite, title);
-        pill(L.home, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, gui.body(), 23.0f * s, keyed(tr("Home"), PadSymbol::B));
+        pill(L.home, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, gui.body(), 23.0f * s, keyed(m.goesBack ? tr("Back") : tr("Home"), PadSymbol::B));
         const auto quiet = [&](const UiRect& r, bool hot, const std::string& label) { pill(r, withAlpha(kWhite, hot ? 0.34f : 0.18f), kWhite, gui.bold(), 25.0f * s, label); };
         if (typing_ == Typing::Name) pill(L.rename, kAmber, kInk, gui.bold(), 25.0f * s, keyed(tr("Name done  (Enter)"), PadSymbol::A));
         else quiet(L.rename, renameHot, keyed(tr("Change name  (Enter)"), PadSymbol::A));

@@ -141,6 +141,7 @@ struct CardScreen {
     std::string name; // As the card says it
     CardFigures figures;
     std::array<card::Score, card::kSides> sides{};
+    bool goesBack = false; // To the store, not home
 };
 
 class CardView;

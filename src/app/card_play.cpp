@@ -64,7 +64,7 @@ net::CardWords GameApp::cardWords() const {
 void GameApp::drawCardScreen() {
     gui_.setNames(menus_.typing() ? cardName_ : settings_.onlineName);
     const ui::CardFace face = myCard(choice_.mode);
-    ui::CardScreen m{holdings(), settings_.card, face.cue, face.name, ui::cardFigures(records_), card::howYouPlay(cardBook_.shots)};
+    ui::CardScreen m{holdings(), settings_.card, face.cue, face.name, ui::cardFigures(records_), card::howYouPlay(cardBook_.shots), cardFromStore_};
     const auto a = menus_.drawCard(m, cardShown_, cardName_, cards_, gui_);
     if (a.card) settings_.card = *a.card;
     if (a.settingsChanged) settings_.onlineName = cardName_;
@@ -85,11 +85,10 @@ int GameApp::cardSeat() const {
 void GameApp::watchForCard(const moments::News& news) {
     if (cardSeat() < 0) return;
     if (mc_.phase() == TurnPhase::Simulating) cardDirty_ = true;
-    const uint32_t deeds = cardWatch_.observe(mc_, stats_, news, cardBook_.shots);
-    giveTitles(deeds);
+    giveTitles(cardWatch_.observe(mc_, stats_, news, cardBook_.shots));
     if (!news.rackOver) return;
     saveCard();
-    payRack((deeds & items::bit(items::Deed::RackRunner)) != 0);
+    payRack(cardWatch_.rackJustRun());
 }
 
 void GameApp::giveTitles(uint32_t deeds) {

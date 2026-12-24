@@ -40,9 +40,13 @@ RackPay payFor(const Rack& r) {
 }
 
 bool bookRack(Purse& purse, uint64_t match, int rack, int chalk) {
-    if (chalk <= 0 || (purse.paidMatch == match && rack <= purse.paidRack)) return false;
-    purse.paidMatch = match;
-    purse.paidRack = rack;
+    if (chalk <= 0) return false;
+    auto& paid = purse.paid;
+    auto it = std::find_if(paid.begin(), paid.end(), [&](const PaidRack& p) { return p.match == match; });
+    if (it == paid.end()) --it; // The oldest makes room
+    else if (rack <= it->rack) return false;
+    *it = {match, rack};
+    std::rotate(paid.begin(), it, it + 1); // Newest first
     add(purse, chalk);
     return true;
 }

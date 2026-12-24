@@ -6,6 +6,7 @@
 #include "app/items/ownership.hpp"
 #include "app/store/goods.hpp"
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -16,12 +17,16 @@ namespace snooker::store {
 
 inline constexpr int kMostChalk = 999'999'999;
 
+struct PaidRack {
+    uint64_t match = 0; // By its seed
+    int rack = 0;       // The last one paid
+};
+
 struct Purse {
     int chalk = 0;
     items::Bought bought;
-    // Paid already: the last rack, by its match's seed and its number in the match...
-    uint64_t paidMatch = 0;
-    int paidRack = 0;
+    // Paid already: racks of the last few matches, newest first (one can be put away while another is played)...
+    std::array<PaidRack, 4> paid{};
     // ... and how many of what is paid once
     int stars = 0, lessons = 0, drillStars = 0;
 };

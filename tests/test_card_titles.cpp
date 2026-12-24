@@ -238,6 +238,22 @@ TEST_CASE("Titles: a comeback, kept through closing the game, and none after a r
     }
 }
 
+TEST_CASE("Titles: a rack run after a restart is known, but brings no title", "[card]") {
+    std::array<int, 2> run{};
+    for (const bool restarted : {false, true}) {
+        Table t(match(GameRulesetType::NineBall, 15, 2));
+        if (restarted)
+            for (Seat& s : t.seats) s.watch.restarted();
+        while (t.mc.phase() != TurnPhase::MatchOver) {
+            t.step();
+            for (const Seat& s : t.seats) run[restarted ? 1 : 0] += s.watch.rackJustRun() ? 1 : 0;
+        }
+        CHECK((((t.seats[0].deeds | t.seats[1].deeds) & bit(Deed::RackRunner)) != 0) == !restarted);
+    }
+    CHECK(run[0] > 0);
+    CHECK(run[0] == run[1]);
+}
+
 TEST_CASE("Titles: a visit that was closed in the middle still counts whole", "[card]") {
     // Every rack here is watched twice: straight through, and by a watch that is written down and read after every shot
     int runs = 0;

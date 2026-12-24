@@ -19,6 +19,7 @@ public:
     void begin(const MatchController& match, int seat, ShotLog& log);
     // Call every frame of the match, after MatchStats::observe, whose news this is. Returns the deeds just done.
     uint32_t observe(const MatchController& match, const moments::MatchStats& stats, const moments::News& news, ShotLog& log);
+    bool rackJustRun() const { return ranRack_; } // Whether the last observe() saw the player finish a rack in one visit, restarted or not
     // A rack is played again from the start: this match brings no more titles, or one could try until it went well.
     void restarted() { restarted_ = true, visiting_ = false; }
 
@@ -39,6 +40,7 @@ private:
     bool behind_ = false;     // By two racks, at some time
     bool restarted_ = false;
     TurnPhase last_ = TurnPhase::Aiming;
+    bool ranRack_ = false;
     // Of the shot now rolling
     int striker_ = -1;
     bool breakShot_ = false, matchPoint_ = false;

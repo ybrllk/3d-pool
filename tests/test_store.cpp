@@ -311,6 +311,20 @@ TEST_CASE("Chalk: each rack is booked once", "[store][chalk]") {
     CHECK(p.chalk == kMostChalk);
 }
 
+TEST_CASE("Chalk: a match put away has still been paid when others came in between", "[store][chalk]") {
+    Purse p;
+    CHECK(bookRack(p, 77, 1, 30));
+    CHECK(bookRack(p, 78, 1, 30)); // With a friend online
+    CHECK_FALSE(bookRack(p, 77, 1, 30));
+    CHECK(bookRack(p, 77, 2, 30));
+    CHECK_FALSE(bookRack(p, 78, 1, 30));
+    const auto back = parsePurse(serializePurse(p));
+    REQUIRE(back);
+    Purse again = *back;
+    CHECK_FALSE(bookRack(again, 77, 2, 30));
+    CHECK_FALSE(bookRack(again, 78, 1, 30));
+}
+
 TEST_CASE("Chalk: the once-only rewards", "[store][chalk]") {
     Purse p;
     career::Progress career;
@@ -373,8 +387,7 @@ TEST_CASE("Purse: buying is all or nothing", "[store][purse]") {
 TEST_CASE("Purse: the file", "[store][purse]") {
     Purse p;
     p.chalk = 1234;
-    p.paidMatch = 0xFEDCBA9876543210ULL;
-    p.paidRack = 3;
+    p.paid[0] = {0xFEDCBA9876543210ULL, 3};
     p.stars = 12, p.lessons = 7, p.drillStars = 20;
     p.bought.add("frame:walnut");
     p.bought.add("cue:jade:play");
@@ -382,10 +395,10 @@ TEST_CASE("Purse: the file", "[store][purse]") {
     const auto back = parsePurse(text);
     REQUIRE(back);
     CHECK(serializePurse(*back) == text);
-    CHECK((back->chalk == 1234 && back->paidMatch == p.paidMatch && back->paidRack == 3 && back->drillStars == 20));
+    CHECK((back->chalk == 1234 && back->paid[0].match == p.paid[0].match && back->paid[0].rack == 3 && back->drillStars == 20));
     CHECK(parsePurse(serializePurse({})));
     Purse again = *back;
-    CHECK_FALSE(bookRack(again, p.paidMatch, 3, 30));
+    CHECK_FALSE(bookRack(again, p.paid[0].match, 3, 30));
 
     for (std::size_t n = 0; n + 1 < text.size(); ++n) CHECK_FALSE(parsePurse(text.substr(0, n))); // Cut off anywhere
     const auto with = [&](const std::string& from, const std::string& to) {
@@ -402,6 +415,9 @@ TEST_CASE("Purse: the file", "[store][purse]") {
     CHECK_FALSE(with("frame:walnut", "frame:gold"));     // Won
     CHECK_FALSE(with("frame:walnut", "cue:jade"));
     CHECK_FALSE(with("version=1", "version=2"));
+    CHECK_FALSE(with(":3,", ":-3,"));
+    CHECK_FALSE(with(":3,", ","));
+    CHECK_FALSE(with(":3,", ":3,5:1,"));
 
     const Folder folder("3d-pool-purse-file");
     const auto file = purseFile(folder.at);

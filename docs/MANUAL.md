@@ -255,7 +255,7 @@ it to 25° or more, the snooker cue in snooker, and the playing cue for everythi
 
 **How to get them:** everyone has the house cue. The boss of each career stage gives you one. Orchid takes 40 career
 stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest are in the
-[store](#9-chalk-and-the-store): the button of one you don't own yet leads there.
+[store](#9-chalk-and-the-store): from the home screen, the button of one you don't own yet leads there.
 
 ## 8. Player card
 

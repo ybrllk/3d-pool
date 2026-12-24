@@ -103,6 +103,7 @@ void Watch::shotDone(const MatchController& match, ShotLog& log) {
 }
 
 uint32_t Watch::observe(const MatchController& match, const moments::MatchStats& stats, const moments::News& news, ShotLog& log) {
+    ranRack_ = false;
     const TurnPhase now = match.phase(), before = std::exchange(last_, now);
     if (now == before) return 0;
     const RulesState& r = match.rulesState();
@@ -120,7 +121,7 @@ uint32_t Watch::observe(const MatchController& match, const moments::MatchStats&
         if (!pushOut) shotDone(match, log);
         if (striker_ == seat_ && !std::exchange(visiting_, true)) downBefore_ = downAtStart(match.replay());
         if (news.rackOver && news.winner == seat_ && news.decidingBall >= 0 && ranRack(r.ruleset, r.playerGroup[me], match.table(), downBefore_))
-            deeds |= bit(Deed::RackRunner);
+            ranRack_ = true, deeds |= bit(Deed::RackRunner);
         if (pushOut || striker_ != seat_ || r.activePlayer != seat_ || r.lastFoul.occurred) visiting_ = false;
         if (r.ruleset == GameRulesetType::Snooker && stats.player(seat_).highBreak >= 100) deeds |= bit(Deed::Century);
     }

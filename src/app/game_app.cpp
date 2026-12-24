@@ -177,9 +177,8 @@ bool GameApp::initWindowAndRenderer() {
     cam_.setDampingRate(settings_.cameraDamping);
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
-    if (opts_.exercise >= 0) startExercise(opts_.exercise);
-    else if (screen_ == Screen::Playing) startMatch(choice_);
-    else beginMatch(ui::matchConfig(choice_, matchSeed())); // The table behind the menu
+    openTable();
+    if (!opts_.overlay.empty()) keepNothing();
     if (!sceneReady_) {
         showFatalError(std::string(tr("The graphics driver rejected the game's shaders.")) + "\n\n" +
                        tr("Updating the graphics driver often fixes this."));
@@ -462,6 +461,20 @@ void GameApp::applyLanguage() {
     toasts_.clear(); // Worded in the old one
     settingsDirty_ = true;
     saveSettingsIfDirty();
+}
+
+void GameApp::openTable() {
+    const ui::ToastQueue said = toasts_; // By the files just read; a new match would clear it unseen
+    if (opts_.exercise >= 0) startExercise(opts_.exercise);
+    else if (screen_ == Screen::Playing) startMatch(choice_);
+    else beginMatch(ui::matchConfig(choice_, matchSeed())); // The table behind the menu
+    if (!said.toasts().empty()) toasts_ = said;
+}
+
+void GameApp::keepNothing() {
+    for (auto* path : {&settingsPath_, &careerPath_, &recordsPath_, &trainingPath_, &cardPath_, &pursePath_}) path->clear();
+    keepMatches_ = false;
+    matchFile_ = moments::MatchFile();
 }
 
 uint64_t GameApp::matchSeed() const {
@@ -759,7 +772,7 @@ void GameApp::bookCareer() {
 }
 
 void GameApp::saveSettingsIfDirty() {
-    if (!settingsDirty_ || opts_.e2eSuite || !opts_.screenshot.empty()) return;
+    if (!settingsDirty_ || settingsPath_.empty() || opts_.e2eSuite || !opts_.screenshot.empty()) return;
     settings_.display = window_.display();
     if (!saveSettings(settings_, settingsPath_))
         toast(tr("Your settings could not be saved"), ui::ToastKind::Warning, 5.0);
@@ -2135,7 +2148,7 @@ void GameApp::drawUi() {
                 audio_.setVolume(settings_.masterVolume);
             }
             if (a.vibrationChanged && settings_.vibration) vibration_.add(input::contactPulse(1.6)); // What it is like
-            if (a.lookChanged) applyLooks();
+            if (a.lookChanged) wearCloth();
             if (a.qualityChanged) applyQuality();
             if (a.displayToggle) hudFullscreenRequest_ = true;
             if (a.fpsChanged) window_.applyFpsCap(settings_.fpsCap);
@@ -2253,6 +2266,10 @@ void GameApp::renderScene() {
         f.ringColor = Color{240, 210, 120, 200};
     }
     if (settings_.ballTrails && trails_.visible() && showcase_.empty()) f.trails = &trails_;
+    if (clothOnShow()) { // Nothing of the match that was left there
+        f.showCue = f.showAim = f.showCall = f.showTarget = f.showBox = f.showRing = false;
+        f.trails = nullptr;
+    }
     scene_.render(f);
 }
 
@@ -3232,6 +3249,12 @@ private:
         a.payOnceOnly("+{0} Chalk for your career stars");
         ok(a.purse_.chalk == 45, "and not again");
 
+        a.toMainMenu();
+        a.toasts_.clear();
+        a.toast(tr("Your settings could not be saved"));
+        a.openTable();
+        ok(a.toasts_.toasts().size() == 1, "what the files had to say at the start can be read on the home screen");
+
         std::filesystem::remove_all(dir, ec);
         a.progress_ = {};
         a.purse_ = {};
@@ -3397,6 +3420,9 @@ private:
         frames(2);
         hands.key(ImGuiKey_T);
         ok(a.screen_ == Screen::Playing && a.clothDrawn_ == career::lookIndex("midnight") && a.settings_.cloth == career::lookIndex("sand"), "and a cloth");
+        a.settings_.cloth = career::lookIndex("sand"); // From the pause menu
+        a.wearCloth();
+        ok(a.clothDrawn_ == career::lookIndex("sand"), "one picked while another is tried is put on");
         a.toMainMenu();
         a.openCard();
         frames(2);
@@ -3441,6 +3467,12 @@ private:
         a.newLanguage_ = language;
         SetWindowSize(w, h);
         frames(40, 0.03);
+        const int mine = kept().chalk;
+        a.pursePath_ = file;
+        a.keepNothing();
+        a.setUpStorePicture();
+        a.savePurse();
+        ok(a.purse_.chalk != mine && kept().chalk == mine, "a sample picture leaves the player's file alone");
         std::filesystem::remove_all(dir, ec);
         a.settings_ = before;
         a.purse_ = {};

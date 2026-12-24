@@ -145,6 +145,9 @@ private:
     void rebuildScene();
     void applyQuality();
     void applyLooks();
+    void wearCloth(); // The one in the settings, though another was being tried
+    void openTable(); // The first match, at start-up
+    void keepNothing(); // Sample pictures (--overlay) play with made-up things: none of it goes into the player's files
     void saveSettingsIfDirty();
 
     // ---- online (online_play.cpp) ----

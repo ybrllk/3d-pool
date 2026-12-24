@@ -15,6 +15,18 @@ template <class T> bool readWhole(std::string_view v, T most, T& out) {
     return r.ec == std::errc() && r.ptr == v.data() + v.size() && out >= T{0} && out <= most;
 }
 
+bool readPaid(std::string_view words, std::array<PaidRack, 4>& paid) { // match:rack,match:rack...
+    for (std::size_t i = 0; i < paid.size(); ++i) {
+        const std::size_t comma = words.find(',');
+        const std::string_view w = words.substr(0, comma);
+        const std::size_t colon = w.find(':');
+        if ((comma == std::string_view::npos) != (i + 1 == paid.size()) || colon == std::string_view::npos ||
+            !readWhole(w.substr(0, colon), UINT64_MAX, paid[i].match) || !readWhole(w.substr(colon + 1), kMostChalk, paid[i].rack)) return false;
+        if (comma != std::string_view::npos) words = words.substr(comma + 1);
+    }
+    return true;
+}
+
 bool readBought(std::string_view words, items::Bought& bought) {
     while (!words.empty()) {
         const std::size_t comma = words.find(',');
@@ -49,13 +61,15 @@ std::string serializePurse(const Purse& p) {
         if (!std::exchange(first, false)) out += ',';
         out += w;
     }
-    out += "\npaid_match=" + std::to_string(p.paidMatch) + "\npaid_rack=" + std::to_string(p.paidRack) + "\npaid_stars=" + std::to_string(p.stars) +
+    out += "\npaid_racks=";
+    for (std::size_t i = 0; i < p.paid.size(); ++i) out += (i > 0 ? "," : "") + std::to_string(p.paid[i].match) + ':' + std::to_string(p.paid[i].rack);
+    out += "\npaid_stars=" + std::to_string(p.stars) +
            "\npaid_lessons=" + std::to_string(p.lessons) + "\npaid_drill_stars=" + std::to_string(p.drillStars);
     return out + "\n\n[end]\n"; // A file without it was cut off
 }
 
 std::optional<Purse> parsePurse(std::string_view text) {
-    static constexpr std::array<std::string_view, 8> kKeys{"version", "chalk", "bought", "paid_match", "paid_rack", "paid_stars", "paid_lessons", "paid_drill_stars"};
+    static constexpr std::array<std::string_view, 7> kKeys{"version", "chalk", "bought", "paid_racks", "paid_stars", "paid_lessons", "paid_drill_stars"};
     Purse out{};
     unsigned seen = 0;
     bool ended = false;
@@ -79,11 +93,10 @@ std::optional<Purse> parsePurse(std::string_view text) {
             case 0: good = value == "1"; break;
             case 1: good = readWhole(value, kMostChalk, out.chalk); break;
             case 2: good = readBought(value, out.bought); break;
-            case 3: good = readWhole(value, UINT64_MAX, out.paidMatch); break;
-            case 4: good = readWhole(value, kMostChalk, out.paidRack); break;
-            case 5: good = readWhole(value, kMostChalk, out.stars); break;
-            case 6: good = readWhole(value, kMostChalk, out.lessons); break;
-            case 7: good = readWhole(value, kMostChalk, out.drillStars); break;
+            case 3: good = readPaid(value, out.paid); break;
+            case 4: good = readWhole(value, kMostChalk, out.stars); break;
+            case 5: good = readWhole(value, kMostChalk, out.lessons); break;
+            case 6: good = readWhole(value, kMostChalk, out.drillStars); break;
             default: break;
         }
         if (!good || (seen >> k & 1u) != 0) return std::nullopt;
