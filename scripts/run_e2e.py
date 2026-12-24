@@ -220,6 +220,31 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--overlay", "story_scene", "--quality", "high"),
         "A scene of a story",
     ),
+    PreviewSpec(
+        "31_opening.png",
+        ("--overlay", "opening", "--quality", "high"),
+        "The opening, before any key",
+    ),
+    PreviewSpec(
+        "32_ranks.png",
+        ("--overlay", "ranks", "--quality", "high"),
+        "The eight ranks",
+    ),
+    PreviewSpec(
+        "33_new_rank.png",
+        ("--overlay", "rank_new", "--quality", "high"),
+        "A new rank after a match",
+    ),
+    PreviewSpec(
+        "34_room.png",
+        ("--nomenu", "--room", "club", "--view", "hero", "--quality", "high"),
+        "The club room, one of four to choose from",
+    ),
+    PreviewSpec(
+        "35_painted_cue.png",
+        ("--overlay", "cues", "--cue", "firebird", "--quality", "high"),
+        "A painted cue",
+    ),
 )
 
 
