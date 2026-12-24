@@ -122,11 +122,18 @@ public:
     // no speed until the cue lands, so it shows what holds at any speed.
     double safeTip() const;
 
+    // The most this shot may have, as a share of the cue's top speed (a story's sore wrist). Every way of
+    // shooting keeps to it: the pull stops there, and a harder push is no harder.
+    void setPowerLimit(double share) { powerLimit_ = std::clamp(share, 0.05, 1.0); }
+    double powerLimit() const { return powerLimit_; }
+
     // Power curve used by Pull-Back & Release (exposed for tests and HUD ticks).
     static double pullReleaseSpeed(double pull, double maxSpeed);
 
 private:
     ShotInput makeShot(double speed) const;
+    double topSpeed() const { return maxCueSpeed_ * powerLimit_; }
+    double pullEnd() const; // How far back the cue goes
     void padStroke(const StrokeInput& in, double step, StrokeResult& out);
     void pushVelocitySample(double v);
     double recentForwardSpeed() const;
@@ -139,6 +146,7 @@ private:
     double tipOffsetX_ = 0.0; // As set by the player
     double tipOffsetY_ = 0.0;
     double maxCueSpeed_ = 7.5;
+    double powerLimit_ = 1.0;
     bool miscues_ = true;
     app::StrokeStyle style_ = app::StrokeStyle::PullBackRelease;
 

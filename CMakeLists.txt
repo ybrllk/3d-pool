@@ -97,6 +97,7 @@ add_library(pool_app_logic STATIC
     src/app/story/cast.cpp
     src/app/story/stories.cpp
     src/app/story/progress.cpp
+    src/app/story/play.cpp
     src/app/story/four_tables.cpp
     src/app/store/goods.cpp
     src/app/store/pay.cpp
@@ -280,6 +281,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career_progress.cpp
         tests/test_store.cpp
         tests/test_story.cpp
+        tests/test_story_play.cpp
         tests/test_store_ui.cpp
         tests/test_card.cpp
         tests/test_card_titles.cpp

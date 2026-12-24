@@ -5,6 +5,7 @@
 
 #include "app/card/titles.hpp"
 #include "app/moments/match_stats.hpp"
+#include "app/story/play.hpp"
 #include "core/match_controller.hpp"
 
 #include <filesystem>
@@ -21,6 +22,7 @@ struct SavedMatch {
     MatchStats stats;
     std::optional<card::Watch> watch; // None in a file from before there were cards
     int chalk = 0;                    // Paid in this match so far; written after the watch, so an older file does without
+    std::optional<story::Watch> story; // Of a chapter's match. It stands last, and only with a watch
 };
 
 // Practice, training and online play are not kept, nor is a match that is over.
@@ -64,5 +66,6 @@ private:
 };
 
 std::filesystem::path savedMatchFile(const std::filesystem::path& userDir);
+std::filesystem::path savedStoryMatchFile(const std::filesystem::path& userDir); // A chapter's has a place of its own
 
 } // namespace snooker::moments

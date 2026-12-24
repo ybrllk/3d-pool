@@ -52,6 +52,7 @@ std::string packMatch(SavedMatch m) {
     net::Writer body;
     fields(body, m, p);
     if (m.watch) m.watch->fields(body), body.whole(m.chalk, 0, kMost);
+    if (m.watch && m.story) m.story->fields(body);
     net::Writer head;
     head.bits(kVersion);
     head.bits(checksum(body.out));
@@ -74,6 +75,7 @@ std::optional<SavedMatch> unpackMatch(const std::string& file) {
     fields(body, m, p);
     if (body.more()) m.watch.emplace().fields(body);
     if (body.more()) body.whole(m.chalk, 0, kMost);
+    if (body.more()) m.story.emplace().fields(body);
     if (!body.done() || p.play == PlayMode::FreePractice) return std::nullopt;
     const auto settings = net::unpackSettings(p.settings);
     if (!settings) return std::nullopt;
@@ -85,6 +87,10 @@ std::optional<SavedMatch> unpackMatch(const std::string& file) {
         const MatchConfig now = career::matchFor(m.rival, m.config.rngSeed);
         if (p.play != PlayMode::VsAI || now.ruleset != m.config.ruleset) return std::nullopt;
         m.config.aiPersona = now.aiPersona;
+    }
+    if (m.story) {
+        if (m.rival >= 0 || !story::fits(*m.story, m.config)) return std::nullopt; // Of a chapter that has changed since
+        m.config.aiPersona = AIPersona{m.story->skill, story::someone(story::boutAt(m.story->at)->rival).style};
     }
     MatchController like; // Knows which ball is which
     like.startMatch(m.config);
@@ -144,6 +150,10 @@ void MatchFile::forget() {
 
 std::filesystem::path savedMatchFile(const std::filesystem::path& userDir) {
     return userDir.empty() ? std::filesystem::path("3d-pool-match.sav") : userDir / "match.sav";
+}
+
+std::filesystem::path savedStoryMatchFile(const std::filesystem::path& userDir) {
+    return userDir.empty() ? std::filesystem::path("3d-pool-story.sav") : userDir / "story.sav";
 }
 
 } // namespace snooker::moments

@@ -74,10 +74,15 @@ double StrokeController::pullReleaseSpeed(double pull, double maxSpeed) {
     return 0.12 + (maxSpeed - 0.12) * std::pow(p, 2.5);
 }
 
+double StrokeController::pullEnd() const {
+    if (powerLimit_ >= 1.0 || style_ != app::StrokeStyle::PullBackRelease) return kMaxPullBack;
+    return kMaxPullBack * std::pow(std::max(0.0, topSpeed() - 0.12) / (maxCueSpeed_ - 0.12), 1.0 / 2.5); // Where pullReleaseSpeed() gets there
+}
+
 double StrokeController::powerPreview() const {
     if (style_ == app::StrokeStyle::PullBackRelease)
         return armed_ ? pullReleaseSpeed(pullBack_, maxCueSpeed_) / maxCueSpeed_ : 0.0;
-    return std::clamp(pullBack_ / kMaxPullBack, 0.0, 1.0);
+    return std::clamp(pullBack_ / kMaxPullBack, 0.0, powerLimit_);
 }
 
 ShotInput StrokeController::previewShot() const {
@@ -90,7 +95,7 @@ ShotInput StrokeController::previewShot() const {
 double StrokeController::safeTip() const {
     const double steep = room_.hold(previewShot()).steepDeg;
     if (!miscues_) return tipLimit(previewShot().cueSpeed, maxCueSpeed_, steep);
-    if (style_ == app::StrokeStyle::VelocityPushThrough) return tipLimit(maxCueSpeed_, maxCueSpeed_, steep);
+    if (style_ == app::StrokeStyle::VelocityPushThrough) return tipLimit(topSpeed(), maxCueSpeed_, steep);
     return tipLimit(powerPreview() * maxCueSpeed_, maxCueSpeed_, steep);
 }
 
@@ -117,7 +122,7 @@ ShotInput StrokeController::makeShot(double speed) const {
     ShotInput s{};
     s.aimYaw = aimYaw_;
     s.elevationDeg = manualElevationDeg_; // The rest it rises by itself, which is no jump shot
-    s.cueSpeed = std::clamp(speed, 0.05, maxCueSpeed_);
+    s.cueSpeed = std::clamp(speed, 0.05, topSpeed());
     s.tipOffsetX = tipOffsetX_;
     s.tipOffsetY = tipOffsetY();
     return miscues_ ? s : room_.holdFirm(s, maxCueSpeed_).shot;
@@ -225,7 +230,7 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     const bool released = viaSpace_ ? in.spacePressed : (in.lmbReleased || !in.lmbDown);
 
     if (style_ == app::StrokeStyle::PullBackRelease) {
-        pullBack_ = std::clamp(pullBack_ + travel, 0.0, kMaxPullBack);
+        pullBack_ = std::clamp(pullBack_ + travel, 0.0, pullEnd());
         maxPull_ = std::max(maxPull_, pullBack_);
         if (released) {
             if (pullBack_ >= kMinPullToShoot) out.shot = makeShot(pullReleaseSpeed(pullBack_, maxCueSpeed_));
@@ -283,7 +288,7 @@ void StrokeController::padStroke(const StrokeInput& in, double step, StrokeResul
             cancelStroke();
             return;
         }
-        pullBack_ = std::clamp((pullHeld_ - kPullStart) / (1.0 - kPullStart), 0.0, 1.0) * kMaxPullBack;
+        pullBack_ = std::min(std::clamp((pullHeld_ - kPullStart) / (1.0 - kPullStart), 0.0, 1.0) * kMaxPullBack, pullEnd());
         maxPull_ = std::max(maxPull_, pullBack_);
     }
 
