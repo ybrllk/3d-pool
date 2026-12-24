@@ -9,6 +9,7 @@
 #include <rlgl.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 namespace snooker::renderer {
@@ -47,6 +48,8 @@ Texture2D upload(const cues::Picture& p) {
     std::copy(p.rgba.begin(), p.rgba.end(), static_cast<unsigned char*>(img.data));
     return proctex::upload(img);
 }
+
+bool done(const std::future<cues::Picture>& p) { return p.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
 
 std::size_t bytesOf(const Texture2D& t) { // With its smaller copies
     std::size_t n = 0;
@@ -92,19 +95,22 @@ void dashedRibbon(Vector3 a, Vector3 b, float halfW, float dash, Color c) {
 
 const std::array<unsigned int, cues::kStyles>& CueViews::of(Type type) {
     auto& views = views_[static_cast<std::size_t>(kindOf(type))];
-    int made = 0;
+    auto& coming = coming_[static_cast<std::size_t>(kindOf(type))];
+    int painting = 0;
     for (int i = 0; i < cues::kStyles; ++i) {
         Texture2D& t = views[static_cast<std::size_t>(i)];
-        if (t.id == 0 && made < 2) {
-            t = upload(cues::sideView(i, kindOf(type), 512));
-            ++made;
-        }
+        auto& next = coming[static_cast<std::size_t>(i)];
+        if (t.id == 0 && !next.valid() && (wait_ || painting < 4)) next = std::async(std::launch::async, [i, kind = kindOf(type)] { return cues::sideView(i, kind, 512); });
+        if (next.valid() && (wait_ || done(next))) t = upload(next.get());
+        painting += next.valid();
         ids_[static_cast<std::size_t>(i)] = t.id;
     }
     return ids_;
 }
 
 void CueViews::shutdown() {
+    for (auto& kind : coming_)
+        for (auto& next : kind) next = {}; // Waits for one that is being painted
     for (auto& kind : views_)
         for (Texture2D& t : kind) {
             if (t.id != 0) UnloadTexture(t);
@@ -178,6 +184,7 @@ void CueRenderer::shutdown() {
     }
     for (Skin& s : skins_) unload(s);
     skins_.clear();
+    dropped_.clear(); // Waits for them
     UnloadTexture(ash_);
     ash_ = Texture2D{};
     material_.shader = Shader{};
@@ -186,7 +193,9 @@ void CueRenderer::shutdown() {
 }
 
 void CueRenderer::unload(Skin& s) {
-    UnloadTexture(s.picture);
+    for (auto* next : {&s.coming, &s.comingFront})
+        if (next->valid()) dropped_.push_back(std::move(*next));
+    if (s.picture.id != 0) UnloadTexture(s.picture);
     if (s.front.id != 0) UnloadTexture(s.front);
     s = Skin{};
 }
@@ -198,17 +207,31 @@ void CueRenderer::setCues(std::span<const cues::Choice> wanted) {
         const auto same = [&](const Skin& s) { return s.style == style && s.kind == kind; };
         if (std::any_of(next.begin(), next.end(), same)) return;
         if (const auto had = std::find_if(skins_.begin(), skins_.end(), same); had != skins_.end()) {
-            next.push_back(*had);
+            next.push_back(std::move(*had));
             skins_.erase(had);
         } else {
-            next.push_back({style, kind, upload(cues::paintHandle(style, kind, pictureWidth_)), Texture2D{}});
-            if (cues::ownFront(style)) next.back().front = upload(cues::paintFront(style, kind, pictureWidth_));
+            Skin& s = next.emplace_back();
+            s.style = style, s.kind = kind;
+            s.coming = std::async(std::launch::async, [style, kind, w = pictureWidth_] { return cues::paintHandle(style, kind, w); });
+            if (cues::ownFront(style)) s.comingFront = std::async(std::launch::async, [style, kind, w = pictureWidth_] { return cues::paintFront(style, kind, w); });
         }
     };
     for (const Type kind : {Type::Play, Type::Jump, Type::Snooker}) keep(0, kind);
     for (const cues::Choice& c : wanted) keep(c.style, kindOf(c.type));
     for (Skin& s : skins_) unload(s);
     skins_ = std::move(next);
+    poll();
+}
+
+void CueRenderer::poll() {
+    std::erase_if(dropped_, [](const std::future<cues::Picture>& p) { return done(p); });
+    for (Skin& s : skins_) {
+        const bool now = wait_ || s.style == 0;
+        if (!s.coming.valid() || (!now && !(done(s.coming) && (!s.comingFront.valid() || done(s.comingFront))))) continue;
+        s.picture = upload(s.coming.get()); // Handle and shaft at once
+        if (s.comingFront.valid()) s.front = upload(s.comingFront.get());
+        if (!now) return; // One a frame
+    }
 }
 
 const CueRenderer::Skin* CueRenderer::skin(int style, Type type) const {

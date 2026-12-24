@@ -60,6 +60,7 @@ public:
     // missing and drops the rest, so none while the balls roll.
     void setCues(const cues::CueSet& mine, const cues::CueSet& theirs);
     void showCue(const cues::Choice& cue);
+    void waitForCues(bool wait) { cue_.setWait(wait); } // Else a new one is the house cue until it is painted
     bool cuesReady() const;       // Every one of these has its picture
     int drawnStyle(const cues::Choice& cue) const { return cue_.drawnStyle(cue); } // The house cue's for one never asked for
     std::size_t cueBytes() const { return cue_.bytes(); }

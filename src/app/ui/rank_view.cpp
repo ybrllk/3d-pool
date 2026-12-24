@@ -172,6 +172,10 @@ bool drawRankChange(const rank::Change& change, double t, double aura, CardView&
             const std::string row = trf("{0} wins in a row", {std::to_string(change.inARow)});
             theme::text(dl, gui.body(), 23.0f * s, ImVec2(c.x, y + 108.0f * s), 0.5f, withAlpha(kWhite, 0.8f * in), row.c_str());
         }
+        if (const int prize = newTier && change.won ? cues::rankPrize(m.place.tier) : 0; prize > 0) {
+            const std::string cue = trf("New cue: {0}", {tr(cues::styles()[static_cast<std::size_t>(prize)].name)});
+            theme::text(dl, gui.bold(), 27.0f * s, ImVec2(c.x, y + 150.0f * s), 0.5f, of(k.light, in), cue.c_str());
+        }
         if (m.flash > 0.0f) dl->AddRectFilled(ImVec2(0, 0), size, withAlpha(kWhite, 0.85f * m.flash * m.flash));
         ImGui::SetCursorScreenPos(ImVec2(0, 0));
         const bool clicked = ImGui::InvisibleButton("on", size);

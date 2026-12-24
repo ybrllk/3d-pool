@@ -26,6 +26,21 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Thunder | 雷霆 |
 | Koi pond | 锦鲤池 |
 
+## The painted cues
+
+| English | Chinese |
+|---|---|
+| River | 河流 |
+| Slipstream | 疾风 |
+| Folded steel | 折叠钢 |
+| Golden seams | 金缮 |
+| Two koi | 双鲤 |
+| Stained glass | 彩绘玻璃 |
+| Deep space | 深空 |
+| Firebird | 火鸟 |
+| Reach {0} | 达到{0} |
+| New cue: {0} | 新球杆：{0} |
+
 ## The ranks
 
 | English | Chinese |

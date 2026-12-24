@@ -94,6 +94,8 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     }
     winReplays_ = !automated;
     wipesOn_ = !automated;
+    scene_.waitForCues(automated);
+    cueViews_.setWait(automated);
     lags_ = !automated;
     keepMatches_ = !automated || !opts_.matchPath.empty();
     if (keepMatches_) {
@@ -3116,6 +3118,22 @@ private:
         frames(2);
         ok(a.mc_.isPractice() && a.mc_.config().ruleset == GameRulesetType::NineBall && held(crown), "practice at the same game with it in hand");
         ok(a.scene_.cuesReady() && a.scene_.drawnStyle(crown) == crown.style, "it is drawn");
+        { // For a player, one that takes long to paint never holds the game up
+            a.scene_.waitForCues(false);
+            const cues::Choice slow{cues::styleIndex("seams"), cues::Type::Play};
+            const double t0 = GetTime();
+            a.scene_.showCue(slow);
+            const double took = GetTime() - t0;
+            const bool house = a.scene_.drawnStyle(slow) == 0;
+            for (int i = 0; i < 4000 && !a.scene_.cuesReady(); ++i) {
+                WaitTime(0.005);
+                a.scene_.setCues(a.myCues(), a.theirCues());
+                a.scene_.showCue(slow);
+            }
+            ok(house && took < 0.1 && a.scene_.drawnStyle(slow) == slow.style, "a new one is painted meanwhile, " + std::to_string(took * 1000.0) + " ms");
+            a.scene_.waitForCues(true);
+            a.scene_.showCue(crown);
+        }
         ok(!a.mc_.rulesState().isBreakShot && a.mc_.phase() == TurnPhase::Aiming, "the balls are spread");
         AIPlayer me;
         me.configure(AIDifficulty::Medium, 3);

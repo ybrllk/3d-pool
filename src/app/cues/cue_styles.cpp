@@ -1,6 +1,7 @@
 #include "app/cues/cue_styles.hpp"
 
 #include "app/career/rivals.hpp"
+#include "app/rank/rank.hpp"
 
 namespace snooker::cues {
 
@@ -23,6 +24,14 @@ const std::array<Style, kStyles>& styles() {
         {"voltage", "Voltage", Family::Neon, {How::Gold, 20}},
         {"orchid", "Orchid", Family::Royal, {How::Stars, 40}},
         {"crown", "Champion's crown", Family::Royal, {How::Boss, boss(3)}},
+        {"river", "River", Family::Classic, {How::Chalk, 200}},
+        {"slipstream", "Slipstream", Family::Modern, {How::Chalk, 200}},
+        {"steel", "Folded steel", Family::Modern, {How::Gold, 20}},
+        {"seams", "Golden seams", Family::Eastern, {How::Gold, 20}},
+        {"koi", "Two koi", Family::Eastern, {How::Gold, 20}},
+        {"glass", "Stained glass", Family::Royal, {How::Gold, 20}},
+        {"space", "Deep space", Family::Neon, {How::Rank, static_cast<int>(rank::Tier::Diamond)}},
+        {"firebird", "Firebird", Family::Royal, {How::Rank, static_cast<int>(rank::Tier::Master)}},
         {"dragon", "Golden dragon", Family::Eastern, {How::Stars, career::kRivals * 3}},
     }};
     return list;

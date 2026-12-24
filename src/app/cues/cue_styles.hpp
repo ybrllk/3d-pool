@@ -23,7 +23,7 @@ struct Style {
     items::Need need; // Chalk: 200 a cue; Golden Eights: 20
 };
 
-inline constexpr int kStyles = 16;
+inline constexpr int kStyles = 24;
 const std::array<Style, kStyles>& styles(); // The first is the house cue, which everyone has
 int styleIndex(std::string_view id);        // The house cue for an unknown one
 

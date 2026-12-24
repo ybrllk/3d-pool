@@ -72,6 +72,7 @@ void SceneRenderer::setCues(const cues::CueSet& mine, const cues::CueSet& theirs
         cues_[cues::kTypes + t] = {theirs[t], static_cast<cues::Type>(t)};
     }
     if (cues_ != before) makeCues();
+    cue_.poll();
 }
 
 void SceneRenderer::showCue(const cues::Choice& cue) {

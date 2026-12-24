@@ -1,6 +1,7 @@
 #include "app/items/ownership.hpp"
 
 #include "app/career/rivals.hpp"
+#include "app/rank/rank.hpp"
 #include "app/story/story.hpp"
 #include "app/text/strings.hpp"
 
@@ -63,6 +64,7 @@ bool has(const Holdings& mine, const Need& need, const Thing& thing) {
         case How::Deed: return (mine.deeds & bit(static_cast<Deed>(need.value))) != 0;
         case How::Chalk: return mine.bought && mine.bought->has(thing);
         case How::Gold: return mine.golden && mine.golden->has(thing);
+        case How::Rank: return static_cast<int>(rank::placeOf(mine.rank).tier) >= need.value;
         case How::Story: return (mine.stories >> need.value & 1u) != 0;
     }
     return false;
@@ -78,6 +80,7 @@ std::string howToGet(const Holdings& mine, const Need& need, const Thing& thing)
         case How::Deed: return deedShort(static_cast<Deed>(need.value));
         case How::Chalk: return trf("{0} Chalk", {std::to_string(need.value)});
         case How::Gold: return trf("{0} Golden Eights", {std::to_string(need.value)});
+        case How::Rank: return trf("Reach {0}", {rank::tierName(static_cast<rank::Tier>(need.value))});
         case How::Story: {
             const auto& all = story::stories();
             const auto s = static_cast<std::size_t>(need.value);

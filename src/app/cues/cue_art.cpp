@@ -2,6 +2,7 @@
 
 #include "app/cues/cue_canvas.hpp"
 #include "app/cues/cue_dragon.hpp"
+#include "app/cues/cue_gallery.hpp"
 #include "app/cues/cue_shape.hpp"
 
 #include <algorithm>
@@ -160,7 +161,8 @@ struct Look {
     float grainStrength = 0.0f;
 };
 
-constexpr std::array<Look, kStyles> kLooks{{
+// Of those painted here; the rest have painters of their own.
+constexpr std::array<Look, 15> kLooks{{
     /* house      */ {hex(0x2a1a12), hex(0x131315), hex(0xffffff), 0.10f, kGold, hex(0x5a4520), hex(0x1a1a1d), true, false, hex(0x0c0705), 0.70f},
     /* bluestain  */ {hex(0x2c4f86), hex(0x1b2230), hex(0xffffff), 0.16f, kSilver, hex(0x55575e), hex(0x1a1a1d), true, false, hex(0x14284a), 0.60f},
     /* honey      */ {hex(0xc98a45), hex(0x33241a), hex(0xffd9a0), 0.16f, kSilver, hex(0x55575e), hex(0x1a1a1d), true, false, hex(0x7a4517), 0.55f},
@@ -176,10 +178,9 @@ constexpr std::array<Look, kStyles> kLooks{{
     /* voltage    */ {hex(0x17171b), hex(0xf6e019), hex(0x1a1a00), 0.34f, hex(0xf6e019), hex(0x17171b), hex(0x1a1a1d), false},
     /* orchid     */ {hex(0x3d1670), hex(0x1d0e33), hex(0xd6b062), 0.40f, kGold, hex(0x2a0f4e)},
     /* crown      */ {hex(0x121214), hex(0xd9aa4c), hex(0x5a3a08), 0.45f, kPaleGold, hex(0x4a3408), hex(0xc9983a), true, true},
-    /* dragon     */ {hex(0x9a0f18), hex(0x9a0f18), kGold, 0.0f, kPaleGold, hex(0x6b1410), hex(0xc9983a), true, false},
 }};
 
-enum Id : int { House, BlueStain, Honey, Harbour, Rosewood, Ember, Jade, Glacier, Carbon, Porcelain, Lacquer, NightDrive, Voltage, Orchid, Crown, Dragon };
+enum Id : int { House, BlueStain, Honey, Harbour, Rosewood, Ember, Jade, Glacier, Carbon, Porcelain, Lacquer, NightDrive, Voltage, Orchid, Crown };
 
 // `n` places from a to b, clear of both ends, the same distance apart.
 template <class F> void along(float a, float b, float gap, F f) {
@@ -370,6 +371,15 @@ Picture paint(int style, const Layout& l, int width) {
 }
 
 int known(int style) { return style < 0 || style >= kStyles ? 0 : style; }
+std::string_view idOf(int style) { return styles()[static_cast<std::size_t>(known(style))].id; }
+
+// Those that cover the cue with one picture, on whatever part of it the canvas shows.
+bool covered(int style) { return known(style) >= static_cast<int>(kLooks.size()); }
+void paintCovered(Canvas& c, int style, Type type) {
+    const DragonCue d = dragonCue(type);
+    if (inGallery(idOf(style))) paintGallery(c, idOf(style), {d.joint, d.end, 1.0f});
+    else paintDragon(c, d);
+}
 
 } // namespace
 
@@ -384,21 +394,21 @@ void cloud(Canvas& c, V2 at, float k, Rgb colour, uint8_t finish) {
 }
 
 Picture paintHandle(int style, Type type, int width) {
-    if (style == Dragon) {
+    if (covered(style)) {
         const DragonCue d = dragonCue(type);
         Canvas c(d.end - d.joint, width, width / 8, d.joint);
-        paintDragon(c, d);
+        paintCovered(c, style, type);
         return std::move(c.pic);
     }
     return paint(known(style), type == Type::Snooker ? kSnookerHandle : type == Type::Jump ? kJumpHandle : kPool, width);
 }
 
-bool ownFront(int style) { return style == Carbon || style == Dragon; }
+bool ownFront(int style) { return known(style) == Carbon || (covered(style) && (!inGallery(idOf(style)) || galleryFront(idOf(style)))); }
 
 Picture paintFront(int style, Type type, int width) {
     const DragonCue d = dragonCue(type);
     Canvas c(d.joint, width, width / 8);
-    if (style == Dragon) paintDragon(c, d);
+    if (covered(style)) paintCovered(c, style, type);
     else forged(c, 0.0f, d.joint);
     return std::move(c.pic);
 }
@@ -415,9 +425,13 @@ Picture paintAsh(int width) {
     return std::move(c.pic);
 }
 
-Rgb mainColour(int style) { return kLooks[static_cast<std::size_t>(known(style))].base; }
+Rgb mainColour(int style) {
+    if (covered(style)) return inGallery(idOf(style)) ? galleryColour(idOf(style)) : hex(0x9a0f18);
+    return kLooks[static_cast<std::size_t>(known(style))].base;
+}
 
 Rgb glowColour(int style) {
+    if (covered(style)) return mainColour(style);
     if (style == Carbon) return hex(0x4f6a8c); // It has none: a steely one, for the black to stand out
     const Look& k = kLooks[static_cast<std::size_t>(known(style))];
     for (const Rgb& c : {k.base, k.wrap, k.ring})
@@ -459,9 +473,10 @@ Picture plain(Rgb c, uint8_t finish = kLacquer) { return {1, 1, {c.r, c.g, c.b, 
 
 Picture sideView(int style, Type type, int width) {
     Picture skin;
-    if (style == Dragon) { // The whole animal on the short handle
+    if (covered(style)) { // The whole dragon on the short handle
         Canvas c(kSmall.length, width * 2, width / 4);
-        paintDragon(c, {0.0f, kSmall.length, 34.0f, 120.0f});
+        if (inGallery(idOf(style))) paintGallery(c, idOf(style), {0.0f, kSmall.length, 0.62f});
+        else paintDragon(c, {0.0f, kSmall.length, 34.0f, 120.0f});
         skin = std::move(c.pic);
     } else {
         skin = paint(known(style), type == Type::Snooker ? kSmallSnooker : kSmall, width * 2);

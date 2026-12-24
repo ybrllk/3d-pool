@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/cues/cue_art.hpp"
 #include "app/cues/cue_rack.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "core/physics_solver.hpp"
@@ -9,6 +10,7 @@
 
 #include <array>
 #include <cstddef>
+#include <future>
 #include <span>
 #include <vector>
 
@@ -16,13 +18,16 @@ namespace snooker::renderer {
 
 enum class AimAssist : int { Full = 0, Short = 1, Off = 2 };
 
-// The small views of all styles for the menus, a few made at each call, so that opening them takes no time.
+// The small views of all styles for the menus, painted on other threads, so that opening them takes no time.
 class CueViews {
 public:
     const std::array<unsigned int, cues::kStyles>& of(cues::Type type); // Texture ids; 0 for one still to come
+    void setWait(bool wait) { wait_ = wait; } // For all of them at each call, as for a picture of the screen
     void shutdown();
 
 private:
+    std::array<std::array<std::future<cues::Picture>, cues::kStyles>, cues::kTypes> coming_{};
+    bool wait_ = false;
     std::array<std::array<Texture2D, cues::kStyles>, cues::kTypes> views_{};
     std::array<unsigned int, cues::kStyles> ids_{};
 };
@@ -43,8 +48,10 @@ public:
     void init(PbrShader& shader, int quality);
     void shutdown();
 
-    // Makes the pictures these need and drops the others. The house cue's are always there.
+    // Starts the pictures these need on other threads and drops the others. The house cue's are always there.
     void setCues(std::span<const cues::Choice> wanted);
+    void poll(); // Once a frame: takes what is painted
+    void setWait(bool wait) { wait_ = wait; } // Every picture is there when setCues returns
     int drawnStyle(const cues::Choice& cue) const { return ready(cue) ? cue.style : 0; }
     bool ready(const cues::Choice& cue) const; // With its own picture; without, it is drawn as the house cue
     std::size_t bytes() const;                 // Graphics memory of all pictures
@@ -75,9 +82,12 @@ private:
         cues::Type kind = cues::Type::Play; // The break cue has the playing cue's
         Texture2D picture{};
         Texture2D front{}; // Only for a style painted up to the tip
+        std::future<cues::Picture> coming, comingFront;
     };
     std::array<Shape, cues::kTypes> shapes_{};
     std::vector<Skin> skins_;
+    std::vector<std::future<cues::Picture>> dropped_; // No longer wanted, still being painted
+    bool wait_ = false;
     Texture2D ash_{};
     Material material_{};
     int quality_ = -1;
@@ -85,7 +95,7 @@ private:
     bool loaded_ = false;
 
     const Skin* skin(int style, cues::Type type) const;
-    static void unload(Skin& s);
+    void unload(Skin& s);
     void draw(PbrShader& shader, const cues::Choice& cue, const Matrix& at) const;
 };
 

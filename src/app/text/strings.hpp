@@ -37,6 +37,17 @@ inline constexpr Entry kStrings[] = {
     {"Plum blossom", "梅花"},
     {"Thunder", "雷霆"},
     {"Koi pond", "锦鲤池"},
+    // The painted cues
+    {"River", "河流"},
+    {"Slipstream", "疾风"},
+    {"Folded steel", "折叠钢"},
+    {"Golden seams", "金缮"},
+    {"Two koi", "双鲤"},
+    {"Stained glass", "彩绘玻璃"},
+    {"Deep space", "深空"},
+    {"Firebird", "火鸟"},
+    {"Reach {0}", "达到{0}"},
+    {"New cue: {0}", "新球杆：{0}"},
     // The ranks
     {"Ranked", "排位赛"},
     {"Win +{0}", "胜 +{0}"},
@@ -1541,7 +1552,8 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 14> kBigTitles{"rank|Chalk", "rank|Bronze", "rank|Silver", "rank|Gold", "rank|Jade", "rank|Diamond", "rank|Master", "rank|Black Eight", "Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 105> kTitles{
+inline constexpr std::array<Key, 113> kTitles{
+    "River", "Slipstream", "Folded steel", "Golden seams", "Two koi", "Stained glass", "Deep space", "Firebird",
     "Saved positions", "Player card", "How you play", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",
     "Blue porcelain", "Red lacquer", "Night drive", "Voltage", "Orchid", "Champion's crown", "Golden dragon", "Club regular", "Neon nights", "Store",
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",

@@ -86,7 +86,7 @@ private:
     void resumeSavedMatch(bool ranked = false);
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
-    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories()}; }
+    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories(), rank_.points}; }
     void openCard();
     void drawCardScreen();
     cues::Type cardCue(GameRulesetType game) const { return game == GameRulesetType::Snooker ? cues::Type::Snooker : cues::Type::Play; }

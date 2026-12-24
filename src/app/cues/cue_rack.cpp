@@ -27,6 +27,12 @@ int bossPrize(int stage) {
     return 0;
 }
 
+int rankPrize(rank::Tier tier) {
+    for (int i = 0; i < kStyles; ++i)
+        if (const items::Need& n = styles()[static_cast<std::size_t>(i)].need; n.how == items::How::Rank && n.value == static_cast<int>(tier)) return i;
+    return 0;
+}
+
 std::optional<Choice> parseChoice(std::string_view words) {
     const auto colon = words.find(':');
     const std::string_view id = words.substr(0, colon);

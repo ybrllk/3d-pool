@@ -3,6 +3,7 @@
 // Which cues a player has and uses. Raylib-free and unit-tested.
 
 #include "app/cues/cue_styles.hpp"
+#include "app/rank/rank.hpp"
 
 #include <optional>
 #include <string>
@@ -22,6 +23,7 @@ bool owned(const items::Holdings& mine, int style, Type type);
 // The chosen four, with the house cue for any that is not theirs (any more).
 CueSet usable(const items::Holdings& mine, CueSet chosen);
 int bossPrize(int stage); // The style that beating the stage's boss gives
+int rankPrize(rank::Tier tier); // The one that reaching the tier gives; the house cue for none
 // A cue by its words, "porcelain:jump" (the type may be left out); nothing if either is unknown.
 std::optional<Choice> parseChoice(std::string_view words);
 // "Beat The Landlord"; empty for one that is owned.

@@ -111,8 +111,8 @@ TEST_CASE("Store: every price is one of the design's", "[store]") {
         if (!cue) chalk += p;
         else if (g.thing.type == "play") chalk += 600;
     }
-    CHECK(chalk == 8300);
-    CHECK(gold == 18);
+    CHECK(chalk == 9500);
+    CHECK(gold == 22);
     CHECK(gold * 5 <= all); // At least four in five need no money
 }
 
@@ -180,7 +180,7 @@ TEST_CASE("Store: a set costs a share of what is missing", "[store]") {
     for (const Set& s : sets()) offers.push_back(s.offer);
     for (int i = 0; i < cues::kStyles; ++i)
         if (!allFour(i).parts.empty()) offers.push_back(allFour(i));
-    CHECK(offers.size() == 6 + 9);
+    CHECK(offers.size() == 6 + 15);
     for (const Offer& o : offers) {
         const int step = o.coin == How::Gold ? 20 : 10;
         for (unsigned mix = 0; mix < 1u << o.parts.size(); ++mix) { // Every mix of owned parts

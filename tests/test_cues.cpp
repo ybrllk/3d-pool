@@ -57,7 +57,7 @@ struct InEnglish {
 
 } // namespace
 
-TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
+TEST_CASE("Cues: the styles, each complete", "[cues]") {
     std::set<std::string> ids, english, chinese;
     std::map<items::How, int> had;
     for (int i = 0; i < kStyles; ++i) {
@@ -79,10 +79,36 @@ TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
     CHECK(chinese.size() == kStyles);
     CHECK(styleIndex("nope") == 0);
     CHECK(styleIndex("") == 0);
-    CHECK(had[How::Gold] == 5); // The rest, two thirds, need no money
+    CHECK(had[How::Gold] == 9);
+    CHECK(had[How::Gold] * 5 <= kStyles * 2); // At least three in five need no money
     CHECK(had[How::Boss] == career::kStages);
     CHECK(had[How::Stars] == 2);
-    CHECK(had[How::Chalk] == 4);
+    CHECK(had[How::Chalk] == 6);
+    CHECK(had[How::Rank] == 2);
+}
+
+TEST_CASE("Cues: two are won by rank, and stay won", "[cues]") {
+    const InEnglish english;
+    const career::Progress none{};
+    const auto with = [&](int points) {
+        items::Holdings mine{none};
+        mine.rank = points;
+        return mine;
+    };
+    CHECK(rankPrize(rank::Tier::Diamond) == at("space"));
+    CHECK(rankPrize(rank::Tier::Master) == at("firebird"));
+    CHECK(rankPrize(rank::Tier::Gold) == 0);
+    const int diamond = static_cast<int>(rank::Tier::Diamond) * rank::kPerTier;
+    for (int t = 0; t < kTypes; ++t) {
+        CHECK_FALSE(owned(with(diamond - 1), at("space"), static_cast<Type>(t)));
+        CHECK(owned(with(diamond), at("space"), static_cast<Type>(t)));
+        CHECK_FALSE(owned(with(diamond), at("firebird"), static_cast<Type>(t)));
+    }
+    CHECK(howToGet(with(0), at("space"), Type::Play) == "Reach Diamond");
+    CHECK(howToGet(with(diamond), at("space"), Type::Play).empty());
+    rank::Standing s{.points = diamond};
+    for (uint64_t seed = 1; seed < 40; ++seed) rank::book(s, seed, false); // However many matches are lost
+    CHECK(owned(with(s.points), at("space"), Type::Play));
 }
 
 TEST_CASE("Cues: what is owned", "[cues]") {
@@ -260,7 +286,7 @@ TEST_CASE("Cues: the painted handles", "[cues]") {
     CHECK(paintHandle(-1, Type::Play, 64).rgba == paintHandle(0, Type::Play, 64).rgba); // Unknown: the house cue
 }
 
-TEST_CASE("Cues: two styles are painted up to the tip", "[cues]") {
+TEST_CASE("Cues: some styles are painted up to the tip", "[cues]") {
     constexpr int w = 512;
     const auto share = [](const Picture& p, auto is) {
         std::size_t n = 0;
@@ -270,7 +296,7 @@ TEST_CASE("Cues: two styles are painted up to the tip", "[cues]") {
     const auto black = [](int r, int g, int b) { return std::max({r, g, b}) <= 0x60 && std::max({r, g, b}) - std::min({r, g, b}) <= 12; };
     const auto red = [](int r, int g, int b) { return r > 90 && g < r / 3 && b < r / 3; };
     const auto gold = [](int r, int g, int b) { return r > 140 && g > r / 2 && b < g; };
-    for (int i = 0; i < kStyles; ++i) CHECK(ownFront(i) == (i == at("carbon") || i == at("dragon")));
+    for (int i = 0; i < kStyles; ++i) CHECK(ownFront(i) == (i == at("carbon") || i == at("dragon") || i == at("seams") || i == at("space")));
     CHECK_FALSE(ownFront(-1));
     CHECK_FALSE(ownFront(kStyles));
     for (const Type type : {Type::Play, Type::Break, Type::Jump, Type::Snooker}) {
