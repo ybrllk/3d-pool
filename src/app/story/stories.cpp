@@ -3,7 +3,7 @@
 namespace snooker::story {
 
 const std::vector<Story>& stories() {
-    static const std::vector<Story> all{fourTables()};
+    static const std::vector<Story> all{fourTables(), nightShift(), noName(), otherHand(), newRules(), quietRoom()};
     return all;
 }
 

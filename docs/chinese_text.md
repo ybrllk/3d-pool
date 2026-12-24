@@ -912,7 +912,6 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | New title: {0} | 获得新称号：{0} |
 | Your card file could not be read. It was kept, and a new one started. | 无法读取名片文件。原文件已保留，并重新建立。 |
 | Your card could not be saved | 名片保存失败 |
-| In a story soon | 故事即将推出 |
 | Clear a rack | 一杆清台一局 |
 | Break of 100 | 单杆破百 |
 | Win without a foul | 零犯规取胜 |
@@ -1112,3 +1111,433 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | We have the keys. Nobody will touch table one until you are back. | 钥匙在我们这儿。你回来之前，谁也不碰一号台。 |
 | Touch it. That's what it is for. | 碰吧，球台就是给人打的。 |
 | Behind the harbour four lamps go out, one after the other. In the evening they are on again. | 港口后面，四盏灯一盏接一盏地熄了。到了晚上，它们又会亮起来。 |
+
+## Night Shift
+
+| English | Chinese |
+|---|---|
+| Half an hour | 半小时 |
+| Three in the morning. The ovens are heating up, and the snooker club next door is dark. | 凌晨三点。烤炉正在升温，隔壁的斯诺克俱乐部一片漆黑。 |
+| They leave me the key. In return they get the first bread of the day. | 他们把钥匙留给我，我把当天的第一炉面包留给他们。 |
+| The dough needs thirty minutes. So do I. | 面团要发三十分钟，我也正好需要三十分钟。 |
+| Nobody has ever seen her play. She counts her points out loud, in a whisper. | 没有人见过她打球。她小声数着自己的分数。 |
+| Twenty in one visit. Then I may put the bread in. | 一杆二十分，打到了才准把面包放进炉子。 |
+| Someone is standing at the door with a cup in one hand. | 门口站着一个人，手里端着杯子。 |
+| I only came for a bread roll. How long have you been doing this? | 我只是来买个小面包。你这样打了多久了？ |
+| Six years. Half an hour at a time. | 六年了，每次半小时。 |
+| Wednesday league | 周三联赛 |
+| Our league plays on Wednesdays. One frame each. We are short of a player. | 我们的联赛每周三打，每人一局。现在缺一个人。 |
+| On Wednesdays I go to bed at seven in the evening. | 周三晚上七点，我就要上床睡觉。 |
+| Then I will play you at six. The others will come to watch. They think I made you up. | 那我六点跟你打。其他人都会来看，他们以为你是我编出来的。 |
+| Eleven people sit along the wall. To Odile it looks like a full stadium. | 靠墙坐着十一个人。在奥迪尔眼里，那就是座无虚席的体育场。 |
+| Do they have to look at me? Can't they look at the balls? | 他们非得看着我吗？看球不行吗？ |
+| Next Wednesday you play for us. I will sit on the wall and tell everyone I found you. | 下周三你替我们打。我坐在墙边，跟大家说你是我发现的。 |
+| You found a bread roll. | 你发现的是一个小面包。 |
+| Flour on the cloth | 台呢上的面粉 |
+| The league's last match. Odile fell asleep on the bus, and her team mate has played the first half of the frame. | 联赛最后一场。奥迪尔在公交车上睡着了，前半局由队友替她打。 |
+| You are thirty points behind, and there are five reds left. We can also call it a day. | 你落后三十分，台上还剩五颗红球。要不今天就算了吧。 |
+| Is that flour on the cloth? | 台呢上那是面粉吗？ |
+| It comes off your sleeves. It has been there since you walked in. | 从你袖子上掉下来的，你一进门就有了。 |
+| Then I am not too late. Which ball is on? | 那我还不算太晚。现在该打哪颗？ |
+| I have lost to better players. But never to one who smelled of cinnamon. | 比你强的人我也输过，可身上有肉桂味的，还是头一个。 |
+| It is Friday. On Fridays we do cinnamon. | 今天是周五，周五做肉桂面包。 |
+| The early shift | 早班 |
+| A letter has come. The qualifying for the national championship begins with a match on Thursday, at four in the morning. | 来了一封信。全国锦标赛的资格赛周四开打，第一场在凌晨四点。 |
+| Four in the morning! That is when the bread comes out. | 凌晨四点！那时候面包正要出炉。 |
+| The hall is cheap at that hour. I play you, so I have to get up as well. | 那个钟点场地便宜。我是你的对手，也得跟着早起。 |
+| I can swap shifts with a colleague and come straight from work. Or take a week without pay. | 我可以跟同事换班，下了工直接过来。要不就请一周无薪假。 |
+| Tired, or poor. Those are the two. | 要么累，要么穷。就这两条路。 |
+| Swap shifts | 跟同事换班 |
+| You look tired. They are strict here: twenty-five seconds a shot. | 你看上去很累。这里管得严：一杆二十五秒。 |
+| You closed your eyes before the last black. | 打最后那颗黑球之前，你闭上了眼睛。 |
+| Only one of them. | 只闭了一只。 |
+| Take the week off | 请一周假 |
+| I slept nine hours. I did not know that was possible. | 我睡了九个小时。我都不知道人能睡这么久。 |
+| The only free table is the one with the tight pockets. Good morning, by the way. | 只剩袋口最紧的那张台了。对了，早上好。 |
+| That table has sent stronger players home. | 那张台打发走过更强的人。 |
+| I had a week. I used all of it. | 我有一周时间，一点没浪费。 |
+| Qualifying | 资格赛 |
+| I have read about you. A baker. I should like to know how you hold your cue. | 我读到过关于你的报道：一位面包师。我很想知道你是怎么握杆的。 |
+| Like a rolling pin. Everybody asks. | 像握擀面杖一样。人人都问。 |
+| I must warn you. I have never lost a match before lunch, because none of mine has ever ended before lunch. | 我得提醒你，午饭前我从没输过球，因为我的比赛从来没有在午饭前结束过。 |
+| The professor puts the white behind the brown, sits down and opens a book. | 教授把白球停在棕球后面，坐下来，翻开一本书。 |
+| I can wait. I spend my nights watching dough. | 我等得起。我每晚都在等面团发起来。 |
+| You did not hurry once. That is very rude of you. | 你一次都没着急，这可真没礼貌。 |
+| Have a bread roll. It is still warm. | 吃个小面包吧，还热着呢。 |
+| The ovens are on | 炉子还开着 |
+| The semi-final runs late. It is past midnight, and in the bakery somebody has already lit the ovens. | 半决赛拖得很晚，已经过了午夜。面包房里，有人已经点着了炉子。 |
+| They say you have to be somewhere at three. | 听说你三点还得赶去别的地方。 |
+| I do. Three hundred rolls don't bake themselves. | 是啊，三百个小面包不会自己烤好。 |
+| I could play fast for you. Or very, very strangely. | 我可以为你打快一点，也可以打得非常非常古怪。 |
+| Play as you like. Only don't be polite. | 你想怎么打就怎么打，就是别客气。 |
+| Go! Take my taxi, it is waiting outside. Win the final, and I want a cake. | 快走！坐我的出租车，就停在外面。决赛赢了，我要一个蛋糕。 |
+| What kind of cake? | 什么样的蛋糕？ |
+| Surprise me. That is how I play, too. | 给我个惊喜。我打球也是这样。 |
+| Lights | 灯光 |
+| The final is on television. The lamps are so bright that the balls have no shadows. | 决赛有电视转播。灯太亮了，球都没有影子。 |
+| The first time is loud. After that you only hear the balls. | 第一次会觉得很吵，以后你就只听得见球的声音。 |
+| Half my street is awake. They have put a television in the bakery window. | 我们半条街的人都没睡。他们在面包房的橱窗里摆了一台电视。 |
+| Then who is baking? | 那谁在烤面包？ |
+| Hal. Please let us be quick. | 哈尔。所以求你了，咱们快点打。 |
+| Half an hour a day, for six years. I practise that much in a season. | 每天半小时，练了六年。我一个赛季就练这么多。 |
+| What do you do with the rest of your day? | 那你剩下的时间都干什么？ |
+| Night Shift | 夜班 |
+| A baker has half an hour at the table every morning, and more talent than time. | 一位面包师，每天清晨只有半小时能碰球台：天分有余，时间不够。 |
+| Play full time | 全职打球 |
+| Full time | 全职 |
+| I have given back my apron. They have framed it. | 我把围裙还了回去，他们给它装了相框。 |
+| Three hundred rolls, every night! Did you know that when you gave me the job? | 每天晚上三百个小面包！你让我接手的时候，知不知道这么多？ |
+| You get used to it. Around the sixth year. | 会习惯的，大概到第六年。 |
+| At ten in the morning Odile walks into the club. For the first time she sees it by daylight. | 上午十点，奥迪尔走进俱乐部。她第一次在阳光下看到这个地方。 |
+| Stay a baker | 继续当面包师 |
+| Open at three | 三点开门 |
+| I know people who finish at three in the morning. Nurses, drivers, the man who cleans the station. | 我认识一些凌晨三点下班的人：护士、司机，还有打扫车站的师傅。 |
+| And you want to open the club for them. At that hour. | 所以你想为他们开门，在那个钟点。 |
+| I have the key. And there is always warm bread. | 钥匙在我手里，热面包也一直都有。 |
+| At three in the morning there is light in the club. On the door it says: Open. Please wipe your hands. | 凌晨三点，俱乐部的灯亮了。门上写着：营业中，请先擦手。 |
+
+## No Name
+
+| English | Chinese |
+|---|---|
+| "Sam" | “萨姆” |
+| A hall behind a bus station. Someone who says the name is Sam has just lost the first rack, badly. | 汽车站后面的一家球馆。一个自称萨姆的人刚输掉第一局，输得很难看。 |
+| Bad luck, Sam! Heads, you go on. Tails, you go home. | 运气不好啊，萨姆！正面，继续打；反面，回家去。 |
+| Heads it is. If I win, do I get your ticket for the night bus? | 是正面。要是我赢了，你那张夜车票归我？ |
+| You can have it. You don't look as if you need it. | 归你。不过看你这样子，应该用不上。 |
+| People say that a lot. | 常有人这么说。 |
+| Sam | 萨姆 |
+| You could play like that all the time? | 你一直都能打成这样？ |
+| My bus is leaving. | 我的车要开了。 |
+| "Robin" | “罗宾” |
+| The next town. The hall is over a laundry, and the winner of the evening gets the bed in the back room. | 下一座城。球馆开在洗衣店楼上，当晚的赢家可以睡后屋那张床。 |
+| I run this place. I have seen every trick, so please don't. | 这地方是我开的。什么花招我都见过，你就别费心了。 |
+| No tricks. I break softly, that is all. I have a bad shoulder. | 没有花招。我只是开球轻，肩膀不好。 |
+| Which one? | 哪边肩膀？ |
+| The one I am holding. | 我捂着的这边。 |
+| Robin | 罗宾 |
+| The bed is yours, Robin. It was the other shoulder this morning. | 床归你了，罗宾。今天早上疼的可是另一边。 |
+| It moves. | 它会换地方。 |
+| "Alex" | “亚历克斯” |
+| Best of three, no waiting. What do I call you? | 三局两胜，不许磨蹭。怎么称呼？ |
+| Alex. | 亚历克斯。 |
+| Funny. Last week in the town by the river you were Robin. | 有意思。上星期在河边那座城，你还叫罗宾。 |
+| I have that kind of face. | 我这张脸，看着像谁都行。 |
+| I don't care who you are. You are standing in front of my shot. | 我不管你是谁，你挡着我出杆了。 |
+| Alex | 亚历克斯 |
+| Good match. Whoever you were. | 打得不错，不管你是谁。 |
+| Alex. With an x? | 亚历克斯，是哪几个字？ |
+| The list | 名单 |
+| In the morning the notebook lies open on the counter. Eleven towns. Eleven names. One handwriting. | 早上，那本笔记摊开在柜台上。十一座城，十一个名字，同一种笔迹。 |
+| I am not the police. I just want to know why somebody this good loses on purpose. | 我不是警察。我只想知道，打得这么好的人，为什么要故意输。 |
+| Because of the one who taught me. They had a black cue. Someone won it, and I am looking for him. | 为了教我打球的人。师父有一支黑色的球杆，被人赢走了。我在找那个人。 |
+| And he only plays people he has never heard of. | 而他只跟没听说过的人打。 |
+| Are you two playing or talking? The last bus goes in ten minutes. | 你们俩是打球还是聊天？末班车还有十分钟就开了。 |
+| Run for the bus | 去赶末班车 |
+| The bus is gone. When Dell comes back, the first rack has been given to Ostrow. | 车已经开走了。德尔回来时，第一局已经判给了奥斯特。 |
+| You ran nicely. Now play. | 跑得挺好看。来，打球吧。 |
+| Kim | 金姆 |
+| That was not somebody called Kim. | 这可不是一个叫金姆的人能打出来的。 |
+| I only write down what I see. | 我看见什么就写什么。 |
+| Stay and talk | 留下来谈谈 |
+| Write what you like. But write it after this match. | 你想写什么都行，等我打完这场再写。 |
+| He is called the Locksmith. He plays once a year, in a town that is not in my book. | 那人叫锁匠。他一年只打一场，在一座我本子里没有的城。 |
+| Then your book needs one more page. | 那你的本子还得再添一页。 |
+| Three names | 三个名字 |
+| The way to the Locksmith leads through one evening, and three people are already waiting there. | 要找到锁匠，先得过了这一晚。有三个人已经等在那里。 |
+| Sam! | 萨姆！ |
+| Robin. | 罗宾。 |
+| Alex, wasn't it? Whatever. One rack each. All three of us, or it doesn't count. | 是亚历克斯吧？随便了。每人一局，三个都赢才算数。 |
+| That seems fair. Who wants to be first? | 很公平。谁先来？ |
+| I liked Sam best. | 我还是最喜欢萨姆。 |
+| He plays under the old theatre, on Sunday. Tell him that you come from me. Then he will be careful. | 他周日在老剧院的地下打球。就说是我让你去的，这样他会认真对付你。 |
+| The big break | 大力开球 |
+| Under the old theatre there is one more door, and in front of it one more man. | 老剧院的地下还有一扇门，门前还有一个人。 |
+| He plays nobody who can't beat me. That keeps his Sundays quiet. | 赢不了我的人，他不见。所以他的星期天一直很清静。 |
+| And if I lose? | 要是我输了呢？ |
+| On purpose, or really? | 是故意输，还是真输？ |
+| I don't think I could do it on purpose any more. | 我想，我已经不会故意输了。 |
+| Lou | 阿路 |
+| The door sticks. You have to lift it a little. | 这门有点卡，要稍微往上抬一下。 |
+| Thank you. That is the first honest advice in twelve towns. | 谢谢。走了十二座城，这还是第一句实在的建议。 |
+| I collect cues of people who thought they were better. This black one is my best. | 我收藏那些自以为更强的人的球杆。这支黑的是最好的一支。 |
+| It belonged to the person who taught me to play. | 它是教我打球的人的。 |
+| What name shall I put on the board? | 榜上要写什么名字？ |
+| It is quiet for a while. In the last row somebody opens a notebook. | 安静了片刻。最后一排，有人翻开了笔记本。 |
+| Dell Varga. With two l, and one g. | 德尔·瓦加。这一次，是真名。 |
+| Take it. I never could play with it. It pulls a little to the left. | 拿去吧。这支杆我一直用不好，它有点往左偏。 |
+| No. That was always us. | 不，偏的从来都是我们。 |
+| No Name | 无名 |
+| A new town, a new name. Then somebody writes all the names down. | 每到一座城，就换一个名字。直到有人把这些名字全记了下来。 |
+| Keep the cue | 留下球杆 |
+| Keep it | 留在手里 |
+| A new town. A hall with six tables, and a board for the names. | 又一座城。六张球台，一块写名字的板子。 |
+| I have closed the laundry for a week. I wanted to see this. | 我把洗衣店关了一星期，就想来看看这个。 |
+| See what? | 看什么？ |
+| Dell takes the chalk and writes, large enough to be read from the street: Dell Varga. | 德尔拿起粉笔写了起来，字大得站在街上都看得清：德尔·瓦加。 |
+| Give it back to the town | 把它还给那座城 |
+| Hang it up | 挂在墙上 |
+| The first town, the hall behind the bus station. Over table two there is a nail in the wall. It has been empty for years. | 最初的那座城，汽车站后面的球馆。二号台上方的墙上有一颗钉子，空了好多年。 |
+| Heads, it stays here. Tails, it stays here. | 正面，留在这儿；反面，也留在这儿。 |
+| And what do I write under the picture? | 那照片下面我该怎么写？ |
+| The name of the one it belonged to. Not mine. | 写它原来主人的名字，别写我的。 |
+
+## The Other Hand
+
+| English | Chinese |
+|---|---|
+| The drawer | 抽屉 |
+| In the kitchen drawer, under the bills, lies a cue in three pieces. Tomas has not opened it for four years. | 厨房的抽屉里，一叠账单下面，躺着一支拆成三节的球杆。托马斯有四年没动过它了。 |
+| You came for tea. You may also hold a cue while you drink it. | 你是来喝茶的。喝茶的时候，手里拿支球杆也不碍事。 |
+| The wrist never healed. If I hit a ball hard, I feel it for a week. | 手腕一直没好。只要用力打一杆，就要疼上一个星期。 |
+| Then don't hit it hard. Who said that you have to? | 那就别用力。谁说非用力不可？ |
+| Everyone, for thirty years. | 三十年来，人人都这么说。 |
+| I broke, you did the rest. I can live with that. | 我开球，剩下的你来。这样我没意见。 |
+| It hurts less than I remember. | 没有我记忆里那么疼。 |
+| Soft hands | 轻柔的手 |
+| I saw you in the final, years ago. You broke so hard that they changed the balls. | 很多年前，我看过你打决赛。你开球太猛，他们只好把球换掉。 |
+| You should have seen what it did to my arm. | 你真该看看我的胳膊成了什么样。 |
+| I have never hit a ball hard in my life. And who is still playing? | 我这辈子从没用力打过一杆球。你看，现在还在打的是谁？ |
+| Then teach me. | 那你教教我。 |
+| Best of three. Watch, and don't apologise to the balls. | 三局两胜。看好了，别跟球道歉。 |
+| You see? They go in just the same. They only take longer to say goodbye. | 看见了吧？照样能进，只是告别得慢一点。 |
+| Doctor's orders | 遵医嘱 |
+| The doctor says nothing heavier than a kettle. I asked how heavy a cue is. | 医生说，不能拿比水壶更重的东西。我问他，球杆算多重。 |
+| And I say it's boring without a bang. Everybody down here wants to see your break. | 要我说，没有那一声响就没意思。这儿的人都想看你开球。 |
+| They will have to look at yours. | 那只好看你的了。 |
+| Marlow breaks. In the café next door somebody drops a cup. | 马洛开球。隔壁咖啡馆里，有人把杯子摔了。 |
+| Very nice. And now it is quiet, please. | 很漂亮。现在，请安静一点。 |
+| I could hardly hear your shots. | 你出杆的声音，我差点都听不见。 |
+| That is the idea. | 就是要这样。 |
+| The strap | 护腕 |
+| The strap has been on the wrist for four years. The skin under it is quite white. | 护腕在手上戴了四年，底下的皮肤都捂白了。 |
+| With it I can't hit hard. Without it I might forget that I shouldn't. | 戴着它，我使不出力。摘了它，我又怕忘了自己不该使力。 |
+| Take your time. I always do. | 慢慢想，我向来不急。 |
+| You were at my last final. In the second row. | 我最后一场决赛你也在，坐在第二排。 |
+| I was. You won it with that hand, and then you could not lift the cup. | 我在。你用那只手赢了比赛，然后连奖杯都举不起来。 |
+| Leave it on | 戴着 |
+| It stays on. I want to use this hand tomorrow as well. | 还是戴着吧。这只手我明天还要用。 |
+| You have become patient. It suits you, and it annoys me. | 你变得有耐心了。这很适合你，也很让我头疼。 |
+| Take it off | 摘下来 |
+| Off with it. I would like to know. | 摘了吧，我想弄个明白。 |
+| The first break sounds like the old days. Then the arm has to rest, and the rack goes to Sable. | 第一杆开球，听起来就像从前。接着胳膊得歇一歇，这一局归了黑貂船长。 |
+| Does it hurt? | 疼吗？ |
+| Yes. But it is my hand again. | 疼。不过，这又是我自己的手了。 |
+| The old hall | 老球馆 |
+| Tomas learned to play here. The tables are new, but the clock on the wall is still ten minutes fast. | 托马斯就是在这里学会打球的。球台换了新的，墙上的钟还是快十分钟。 |
+| I put your picture back on the wall. It was behind the fridge. | 我把你的照片挂回墙上了，之前一直塞在冰箱后面。 |
+| I look very sure of myself in it. | 照片上的我，看着可真自信。 |
+| You are smaller now, and you look at the table for longer. I think that is more dangerous. | 你现在瘦了，看球台的时间却更长了。我觉得这样更危险。 |
+| The doctor allows three quarters of my old shot. Let's see what is left in it. | 医生准我用从前七成半的力气。看看还剩多少本事吧。 |
+| I had planned for the man in the picture. | 我是照着照片上那个人准备的。 |
+| He would have lost today. | 换成他，今天就输了。 |
+| Full swing | 全力挥杆 |
+| The doctor has signed the paper. He wrote: carefully. He underlined it twice. | 医生签了字，还写了“小心”两个字，底下画了两道线。 |
+| Good. Nobody can tell me now that I won because of your wrist. | 好。这下谁也不能说我是靠你的手腕才赢的。 |
+| You could also lose. | 你也有可能输。 |
+| I have thought about that. I decided against it. | 我想过，后来决定不考虑了。 |
+| For the first time in four years Tomas pulls the cue back all the way. | 四年来第一次，托马斯把球杆拉到了底。 |
+| That break! I felt it in my teeth. | 那一杆开球！我牙齿都跟着震了一下。 |
+| And I feel it in the wrist. But it holds. | 我手腕也有感觉，不过它撑住了。 |
+| The pupil | 学生 |
+| In the final stands someone who has never met Tomas, and who still knows him better than anyone. | 决赛的对手从没见过托马斯，却比谁都了解他。 |
+| I had no teacher. I had forty of your matches, on tape. I stopped them after every shot. | 我没有老师，只有你四十场比赛的录像。你每打一杆，我就按一次暂停。 |
+| Then you know what I will do next. | 那你知道我下一步要打什么。 |
+| I know what you would have done. Then the tapes end. | 我知道你从前会怎么打，后来就没有录像了。 |
+| Yes. The good part was not on them. | 是啊，最精彩的部分没录进去。 |
+| That soft one along the rail. I have never seen you play that. | 沿着库边那一杆轻球，我从没见你打过。 |
+| I learned it this year. From an aunt. | 今年刚学的，跟一位阿姨学的。 |
+| The Other Hand | 另一只手 |
+| A former champion has to learn again how soft a shot can be. | 一位昔日冠军，要重新学会一杆球可以打得多轻。 |
+| One more season | 再打一个赛季 |
+| So the cue does not go back into the drawer? | 这么说，球杆不放回抽屉了？ |
+| The drawer is for the bills. The cue stands next to the door now. | 抽屉是放账单的。现在球杆就立在门边。 |
+| And the wrist? | 那手腕呢？ |
+| It gets one day off a week. That is more than I ever gave it. | 每周让它歇一天，以前我可从没让它歇过。 |
+| In spring the list of the new season comes out. On it, between two very young names, stands: Tomas Rell. | 春天，新赛季的名单出来了。在两个很年轻的名字中间，写着：托马斯·雷尔。 |
+| Teach | 去教球 |
+| The other hand | 另一只手 |
+| This is the cue from the drawer. You know every shot it has played. | 这就是抽屉里那支球杆。它打过的每一杆，你都知道。 |
+| I can't take that. | 我不能收。 |
+| You can. But you will have to come on Tuesdays. I have a few that are not on the tapes. | 收下吧。不过，以后每周二你得过来。有几杆，录像里可没有。 |
+| On Tuesdays there are two at the table now. One plays. The other holds the strap, and says: softer. | 如今每到周二，球台边总有两个人。一个打球，另一个拿着护腕说：再轻一点。 |
+
+## New Rules
+
+| English | Chinese |
+|---|---|
+| Last stop | 最后一站 |
+| The last evening of the tour. In the corridor they are already taking down the posters. | 巡回赛的最后一晚。走廊里，已经有人在撕海报了。 |
+| Who wins tonight is champion for ever. There is no next year. | 今晚谁赢，谁就永远是冠军。没有明年了。 |
+| That is the saddest nice thing anyone has told me. | 这是我听过最让人难过的好话。 |
+| What will you do afterwards? | 以后你打算做什么？ |
+| A cousin of mine lives by the sea. He says there are more pool halls there than bakeries. | 我有个表亲住在海边。他说，那里的球馆比面包房还多。 |
+| Champion for ever, then. Do you want the poster? | 那你就是永远的冠军了。海报要不要？ |
+| Yes. Roll it up small. | 要。卷小一点。 |
+| Wrong table | 走错了台 |
+| By the sea the halls are open until morning. Everybody plays, and nobody plays 9-ball. | 海边的球馆通宵营业。人人都在打球，却没有一个人打九球。 |
+| Solids or stripes? Quick, there are people waiting. | 全色还是花色？快点，后面还有人等着。 |
+| Which is the lowest ball? | 最小号的是哪颗？ |
+| There is no lowest ball! You have seven of your own, then the 8. First rack to me, by the way. You hit one of mine. | 没有什么最小号！你自己有七颗，打完再打8号。对了，第一局归我，你碰的是我的球。 |
+| And the pockets, were they always this small? | 这袋口，一直就这么小吗？ |
+| Not bad for someone who can't count to seven. | 连七都数不清的人，打成这样算不错了。 |
+| I can count to nine. That was the trouble. | 我能数到九，问题就出在这儿。 |
+| Say it first | 先说出来 |
+| You potted the 8 yesterday, and you were very happy. Why did nobody clap? | 昨天你打进8号球，高兴得很。怎么没人鼓掌？ |
+| I have been wondering about that all night. | 这事我想了一整晚。 |
+| You did not say where. Here you say first where the 8 will go. Then you put it there. | 你没说打哪个袋。在这里，得先说8号进哪个袋，再把它打进去。 |
+| And if it falls into another pocket? | 要是进了别的袋呢？ |
+| Then you have done something very nice, for me. | 那你就是做了件大好事，对我来说。 |
+| You said it, and you did it. More people should live like that. | 说到做到。要是人人都这样就好了。 |
+| Corner pocket. I will dream of it. | 底袋。我做梦都会梦见它。 |
+| Two posters | 两张海报 |
+| Two posters hang next to each other at the bus stop. Two halls, two games, the same evening. | 公交站牌旁并排贴着两张海报：两家球馆，两种打法，同一个晚上。 |
+| Ours is almost your old game. Nine balls. Only here you play for points, not for racks. | 我们那边跟你的老本行差不多，也是九颗球。只不过这里比的是分，不是局。 |
+| Ours is louder. Eight balls, best of five, and there is soup. | 我们那边更热闹。打黑八，五局三胜，还有汤喝。 |
+| Almost my old game. Or the new one, and soup. | 一边差不多是老本行，一边是新打法，外加一碗汤。 |
+| Shall I throw a coin for you? | 要不要我替你抛硬币？ |
+| The points game | 去打计分九球 |
+| Four points for a rack. More if you do it in style. First to fifteen. | 赢一局四分，赢得漂亮分更多。先到十五分的赢。 |
+| You did not even look at the coin. | 你连硬币都没看一眼。 |
+| I was busy adding up. | 我忙着算分呢。 |
+| The eights, and soup | 去打黑八，喝汤 |
+| Sit down after, not before. My break shakes the soup. | 打完再坐下来喝。我一开球，汤都会晃。 |
+| You play it as if you had grown up here. | 你打得就像在这儿长大的一样。 |
+| I had good soup. | 是汤好喝。 |
+| Big Gold | 大金 |
+| Ten points! Did you see that? Break, and then all of them, down to the last one. | 十分！看见没有？开球之后一杆全清，一颗不剩。 |
+| At home we called that a good rack. We did not get anything for it. | 在我们那儿，这只能叫一局好球，什么奖励都没有。 |
+| Here it is Big Gold, ten points. Small Gold is seven. An ordinary win is four. | 在这里叫大金，十分。小金七分，普胜四分。 |
+| So someone who is far behind... | 这么说，落后很多的人…… |
+| ...is one break away. That is why nobody goes home early. | ……只差一杆开球。所以谁都不会提前回家。 |
+| Twenty points! You should put gold on your cue. | 二十分！你该给球杆镶点金。 |
+| I have only just finished paying for the wood. | 光是木头的钱，我才刚付清。 |
+| Both halls | 两家球馆 |
+| The two halls have joined up for one evening. There is a wall between them, and since this morning there is a door in it. | 两家球馆合办一晚比赛。中间隔着一堵墙，从今天早上起，墙上多了一扇门。 |
+| On this side one rack of your old game. Lowest ball first. | 这边先打一局你的老本行，先打最小号球。 |
+| On my side one rack of ours. And you say where the 8 goes. | 我这边再打一局我们的。别忘了说8号进哪个袋。 |
+| And in the doorway I have to change my head. | 走过那扇门，我就得换一副脑子。 |
+| Win both, or start again on this side. The door is open either way. | 两局都要赢，不然就从这边重新来。反正门一直开着。 |
+| For one moment you looked for the lowest ball. I saw it. | 有那么一瞬间，你在找最小号的球。我看见了。 |
+| I always will. But now I find mine as well. | 这习惯改不了了。不过现在，我也找得到自己的球了。 |
+| House rules | 本地规矩 |
+| The city final. Kofi's cousin is selling lemonade outside, and tells everyone that they are related. | 全城决赛。科菲的表亲在门外卖柠檬水，逢人就说他们是亲戚。 |
+| They told me to watch out for the new one. That was months ago. When do you stop being new? | 有人叫我小心那个新来的，那都是几个月前的事了。你什么时候才不算新来的？ |
+| When I am given directions, and I already know the way. | 等别人给我指路，而我早就认得路的时候。 |
+| To thirty points, then. If I break well, you will be sitting for a long time. | 那就打到三十分。我要是开得好，你可有得坐了。 |
+| I know. I have brought soup. | 我知道，所以我带了汤。 |
+| Thirty. And I had the bigger break. | 三十分。开球明明是我更猛。 |
+| You did. I felt it in the soup. | 没错，汤都跟着晃了。 |
+| New Rules | 新规矩 |
+| 9-Ball and Chinese 8-Ball | 九球和中式八球 |
+| His tour has closed. In the new city they play other games, and all of them better than he does. | 他打的巡回赛停办了。新城市玩的是别的打法，人人都打得比他好。 |
+| Stay by the sea | 留在海边 |
+| New address | 新地址 |
+| You have been here for a year. Do you still have that poster? | 你来这儿一年了。那张海报还留着吗？ |
+| It hangs over my kitchen table. Next to the one for tonight. | 挂在餐桌上方，旁边就是今晚这张。 |
+| There is somebody at table two who asks for the lowest ball. Can you talk to him? | 二号台有个人在问最小号的球是哪颗。你去跟他说说？ |
+| Kofi goes over, and holds up two fingers. Solids, or stripes? | 科菲走过去，竖起两根手指：全色，还是花色？ |
+| Bring the tour back | 重办巡回赛 |
+| The old tour, again | 老巡回赛，重新开始 |
+| Eight towns, one bus, and three games. On every evening another one. | 八座城，一辆大巴，三种打法，每晚换一种。 |
+| That will never work. When does it start? | 这绝对行不通。什么时候开始？ |
+| On Friday. You are on the poster. | 星期五。海报上有你。 |
+| In the corridor they are putting up posters. At the bottom, in small letters: Next year again. | 走廊里，有人在贴海报。最下面有一行小字：明年再见。 |
+
+## The Quiet Room
+
+| English | Chinese |
+|---|---|
+| Door closed | 关上的门 |
+| Behind the arena there is a room with one table and no window. On the door hangs a note: Do not disturb. | 赛场后面有一间屋子，一张球台，没有窗户。门上挂着一张纸条：请勿打扰。 |
+| In here it is only me and twenty-two balls. They never ask how I feel. | 在这里，只有我和二十二颗球。它们从来不问我感觉怎么样。 |
+| Five minutes! There are people outside who would like a word. | 还有五分钟！外面有人想跟你说几句。 |
+| I will come out when I have made twenty-five. | 打到二十五分，我就出来。 |
+| And if it takes all day? | 要是打上一整天呢？ |
+| Then it was a good day. | 那就是美好的一天。 |
+| Twenty-five. I counted along, through the door. | 二十五分。我在门外跟着你一起数的。 |
+| I know. You count louder than I play. | 我知道。你数数的声音比我打球还响。 |
+| Who drives | 谁来开车 |
+| The season begins two hundred kilometres away. In front of the house two cars are waiting. | 赛季在两百公里外开幕。家门口停着两辆车。 |
+| In my car we talk about safety play. Two hours, no radio. | 坐我的车，我们就聊防守，聊两个小时，不开收音机。 |
+| In mine there is a camera, and there are snacks. You only have to be yourself. More or less. | 坐我的车，有摄像机，还有零食。你做自己就行，差不多就好。 |
+| Who is playing against me? | 我的对手是谁？ |
+| Hal Pottinger. He is nice. Don't let that fool you. | 哈尔·波廷杰。人很和气，你可别被他骗了。 |
+| Drive with the coach | 坐教练的车 |
+| I drove a little slowly, to finish my thought. He has started without you: twenty points. | 为了把话说完，我开得慢了点。他没等你就开始了，已经二十分了。 |
+| I was winning! For four whole minutes. | 我刚才领先过！足足四分钟。 |
+| You see? Safety play. | 看见没有？这就是防守。 |
+| Drive with the sponsor | 坐赞助商的车 |
+| We play on the camera table. Small pockets, they look better. And twenty-five seconds a shot, please. | 我们用有摄像机的那张台。袋口小，拍出来好看。每杆二十五秒，谢谢。 |
+| Wonderful! Could you win it again, and smile? | 太棒了！能不能再赢一次，顺便笑一笑？ |
+| No. | 不能。 |
+| Everybody's plan | 每个人的计划 |
+| Three people sit at the breakfast table, with three plans. Juno has toast. | 早餐桌旁坐着三个人，带来三份计划。朱诺只有一片吐司。 |
+| A show match in Chinese 8-ball. Thirty seconds a shot, music in between. Young people like that. | 打一场中式八球表演赛，每杆三十秒，中间放音乐。年轻人就喜欢这个。 |
+| That is not even your game. | 那根本不是你的项目。 |
+| Perhaps we could let the child finish the toast. | 要不，先让孩子把吐司吃完？ |
+| I'll play it. Then nobody has to talk to me for thirty seconds. | 我打。这样至少有三十秒，没人能跟我说话。 |
+| At eighteen I also had three plans for breakfast. I ate them. | 我十八岁那年，早餐桌上也有三份计划。我把它们全吃了。 |
+| Did that help? | 有用吗？ |
+| It was quiet afterwards. | 之后就清静了。 |
+| The empty chair | 空椅子 |
+| In the arena every player has a corner with two chairs. One is for the player. | 赛场里，每位选手的角落都有两把椅子，一把是选手自己的。 |
+| I am allowed one person. The coach has a cold, and the sponsor has a meeting. | 我可以带一个人。教练感冒了，赞助商要开会。 |
+| I could come. I don't understand the game. I would only sit there. | 我可以来。球我看不懂，就坐在那儿。 |
+| But my shift ends at six. You would have to wait for me. | 不过我六点才下班，你得等我。 |
+| I am in no hurry. The referee is. | 我不着急，着急的是裁判。 |
+| Wait for your father | 等爸爸来 |
+| He comes at ten past six, still in his work shoes. The first frame has gone to the professor. | 六点十分，他赶到了，脚上还穿着工作鞋。第一局已经判给了教授。 |
+| I saw everything. Was it good? | 我全看见了。打得好吗？ |
+| It was very good. | 特别好。 |
+| Leave the chair empty | 让椅子空着 |
+| Alone? Then we shall play by the clock. Thirty seconds, or we will both grow old here. | 一个人？那就计时吧。每杆三十秒，不然我们俩都得在这儿变老。 |
+| You looked at that chair nine times. | 那把椅子，你看了九次。 |
+| You counted? | 你还数了？ |
+| I had time. | 我有的是时间。 |
+| The interview | 采访 |
+| One question only. What do you think about, just before you shoot? | 只问一个问题：出杆之前，你在想什么？ |
+| About the ball. | 想球。 |
+| And apart from that? | 除此之外呢？ |
+| Say something wild! I always tell them about my parrot. I don't have a parrot. | 说点疯狂的！我每次都跟他们讲我的鹦鹉。其实我没有鹦鹉。 |
+| I think that it is quiet. And then somebody asks me something. | 我在想，真安静啊。然后就有人来问我问题。 |
+| You should get a parrot. | 你该养只鹦鹉。 |
+| They talk. | 鹦鹉会说话。 |
+| Phone off | 关掉手机 |
+| The evening before the semi-final. The phone on the table is ringing, and moving a little towards the edge. | 半决赛前夜。桌上的手机响个不停，一点一点往桌边挪。 |
+| The city wants a second show match! The organisers would give you the first rack for it. Only pick up when I call. | 城里想再办一场表演赛！主办方愿意先送你一局。我打电话时，你接就行。 |
+| Or you switch it off, and sleep. The match is hard enough. | 或者你关掉手机，好好睡一觉。比赛已经够难了。 |
+| It is me you are playing. I am awake as well, if that helps. | 你的对手是我。我也没睡着，不知道这么说有没有用。 |
+| It does, a little. | 有用，一点点。 |
+| Switch it off | 关掉手机 |
+| You look well. They have given us the table with the tight pockets, and all the time we want. Nearly. | 你气色不错。他们给了我们袋口很紧的那张台，时间也够用，差不多够。 |
+| No calls, no show. You just played. | 没有电话，没有表演，你只是在打球。 |
+| That is all I ever wanted to do. | 我一直想做的，就只有这个。 |
+| Leave it ringing | 让它响着 |
+| One rack is yours already! In return the clock is a little quicker: twenty seconds. It looks great. | 你已经先得一局了！作为交换，计时快一点：每杆二十秒。拍出来可好看了。 |
+| Your pocket was buzzing the whole time. | 你的口袋一直在震动。 |
+| I know. I tried to play in time with it. | 我知道，我还试着跟上它的节奏呢。 |
+| The quiet room | 安静的房间 |
+| Before the final Juno sits in the room behind the arena. There is a knock, and nobody comes in. | 决赛前，朱诺坐在赛场后面的那间屋子里。有人敲了门，却没有进来。 |
+| I only wanted to say that I used to hide in there, too. The third lamp flickers. | 我只想说，我以前也常躲在那里。第三盏灯会闪。 |
+| It still does. How did you get out? | 现在还闪呢。你后来是怎么走出来的？ |
+| I noticed that the table outside is the same one. Only with more chairs. | 我发现，外面那张台跟里面这张一样，只是椅子多一些。 |
+| All right. I'm coming. | 好吧，我来了。 |
+| Did you hear them? | 你听见他们了吗？ |
+| Who? | 听见谁？ |
+| Exactly. | 这就对了。 |
+| The Quiet Room | 安静的房间 |
+| Snooker and Chinese 8-Ball | 斯诺克和中式八球 |
+| Eighteen, and already famous. Everybody has a plan for Juno. Nobody has asked Juno. | 十八岁，已经成名。人人都替朱诺安排好了，却没有人问过朱诺。 |
+| Leave the door open | 把门开着 |
+| The note on the door is new. It says: Come in, but don't talk about pool. | 门上换了一张新纸条，写着：请进，但别聊台球。 |
+| What do we talk about, then? | 那我们聊什么？ |
+| I have brought toast. | 我带了吐司来。 |
+| Sit down. There are enough chairs. | 坐吧，椅子够用。 |
+| Close it for a year | 关上一年 |
+| A year off | 休息一年 |
+| A whole year? What am I going to tell people? | 整整一年？我该怎么跟大家说？ |
+| That I am eighteen. | 就说我十八岁。 |
+| And if you forget how to play? | 要是你忘了怎么打球呢？ |
+| Then I can learn it again. That was the best part. | 那就再学一遍，学球的时候才最开心。 |
+| Juno turns off the lamps, the third one last, and puts the key under the mat. | 朱诺把灯一盏盏关掉，第三盏留到最后，然后把钥匙放在门垫底下。 |

@@ -449,3 +449,45 @@ TEST_CASE("Story: before a match again, and the other ending", "[story][telling]
     t.otherEnding();
     CHECK(t.page() == Page::EndChoice);
 }
+
+// ------------------------------------------------------------------------------------------- every match, to its end
+namespace {
+
+void playedOut(std::size_t which) {
+    const Story& s = stories().at(which);
+    for (int c = 0; c < kChapters; ++c) {
+        const Chapter& ch = s.chapters[static_cast<std::size_t>(c)];
+        for (int o = 0; o < static_cast<int>(ch.options.size()); ++o)
+            for (int b = 0; b < static_cast<int>(ch.options[static_cast<std::size_t>(o)].bouts.size()); ++b) {
+                CAPTURE(s.id, c + 1, o, b);
+                const At at{static_cast<int>(which), c, o, b};
+                const Bout& bout = *boutAt(at);
+                const MatchConfig config = matchFor(bout, bout.skill, 77 + static_cast<uint64_t>(c));
+                MatchController m;
+                m.resumeMatch(config, startOf(bout, config));
+                Watch watch{.at = at, .skill = bout.skill};
+                moments::MatchStats stats;
+                Hand hand(AIDifficulty::Medium, 900 + static_cast<uint64_t>(c));
+                bool shot = false;
+                int steps = 0;
+                for (; steps < 6000000 && m.phase() != TurnPhase::MatchOver; ++steps) {
+                    const bool mine = !m.isAITurn() && m.phase() == TurnPhase::Aiming;
+                    if (!shot && isFrameEndPhase(m.phase()) && !bout.rivalBreaks) FAIL("over before the player's first shot");
+                    hand.step(m, powerLimit(bout, m.rulesState()));
+                    shot = shot || (mine && m.phase() == TurnPhase::Simulating);
+                    watch.observe(stats.observe(m), stats);
+                }
+                REQUIRE(m.phase() == TurnPhase::MatchOver);
+                CHECK(watch.result(m, stats).won == (m.matchWinner() == 0));
+            }
+    }
+}
+
+} // namespace
+
+TEST_CASE("Story played out: Four Tables", "[story][play][long]") { playedOut(0); }
+TEST_CASE("Story played out: Night Shift", "[story][play][long]") { playedOut(1); }
+TEST_CASE("Story played out: No Name", "[story][play][long]") { playedOut(2); }
+TEST_CASE("Story played out: The Other Hand", "[story][play][long]") { playedOut(3); }
+TEST_CASE("Story played out: New Rules", "[story][play][long]") { playedOut(4); }
+TEST_CASE("Story played out: The Quiet Room", "[story][play][long]") { playedOut(5); }

@@ -102,6 +102,11 @@ add_library(pool_app_logic STATIC
     src/app/ui/story_model.cpp
     src/app/story/people.cpp
     src/app/story/four_tables.cpp
+    src/app/story/night_shift.cpp
+    src/app/story/no_name.cpp
+    src/app/story/other_hand.cpp
+    src/app/story/new_rules.cpp
+    src/app/story/quiet_room.cpp
     src/app/store/goods.cpp
     src/app/store/pay.cpp
     src/app/store/purse.cpp

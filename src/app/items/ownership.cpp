@@ -81,7 +81,7 @@ std::string howToGet(const Holdings& mine, const Need& need, const Thing& thing)
         case How::Story: {
             const auto& all = story::stories();
             const auto s = static_cast<std::size_t>(need.value);
-            return s < all.size() ? trf("Finish {0}", {tr(all[s].title)}) : tr("In a story soon");
+            return s < all.size() ? trf("Finish {0}", {tr(all[s].title)}) : std::string();
         }
     }
     return {};

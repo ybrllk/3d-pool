@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 
@@ -124,6 +125,126 @@ TEST_CASE("Stories: Four Tables as designed", "[story]") {
     CHECK((bout(5).rival == Who::Ruby && bout(5).length == 7 && bout(5).racks == std::array<int, 2>{0, 2}));
     CHECK((bout(6).rival == Who::Sable && bout(6).length == 5 && bout(6).clock == 20));
     CHECK((bout(7).rival == Who::Mei && bout(7).length == 7));
+}
+
+namespace {
+
+struct Told { // What the design's tables promise of one match
+    int chapter, option;
+    Who rival;
+    GameRulesetType game;
+    int length;
+    std::array<int, 2> racks{0, 0};
+    int clock = 0;
+    PocketSize pockets = PocketSize::Standard;
+    double power = 1.0;
+    std::array<int, 2> points{0, 0};
+};
+
+void asDesigned(std::string_view id, Who hero, const std::vector<Told>& table) {
+    const Story& s = byId(id);
+    CAPTURE(id);
+    CHECK(s.hero == hero);
+    std::map<std::pair<int, int>, std::size_t> met;
+    for (const Told& t : table) {
+        CAPTURE(t.chapter, t.option);
+        const auto& bouts = s.chapters.at(static_cast<std::size_t>(t.chapter - 1)).options.at(static_cast<std::size_t>(t.option)).bouts;
+        const Bout& b = bouts.at(met[{t.chapter, t.option}]++);
+        CHECK(b.rival == t.rival);
+        CHECK(b.game == t.game);
+        CHECK(b.length == t.length);
+        CHECK(b.racks == t.racks);
+        CHECK(b.clock == t.clock);
+        CHECK(b.pockets == t.pockets);
+        CHECK(b.power == t.power);
+        CHECK(b.points == t.points);
+    }
+    std::size_t all = 0;
+    for (const Chapter& c : s.chapters)
+        for (const Option& o : c.options) all += o.bouts.size();
+    CHECK(all == table.size()); // Nothing more than the design has
+}
+
+} // namespace
+
+TEST_CASE("Stories: all six are there", "[story]") {
+    REQUIRE(stories().size() == static_cast<std::size_t>(kStories));
+    const std::array<std::string_view, 6> ids{"four", "night", "noname", "hand", "rules", "quiet"};
+    for (std::size_t i = 0; i < ids.size(); ++i) CHECK(stories()[i].id == ids[i]); // As the prizes count them
+    for (const Story& s : stories())
+        for (const std::string_view prize : {s.prize, s.prizeTitle}) {
+            const auto item = card::itemNamed(prize);
+            CAPTURE(prize);
+            REQUIRE(item);
+            const items::Need need = card::itemsOf(item->first)[static_cast<std::size_t>(item->second)].need;
+            CHECK((need.how == items::How::Story && &stories()[static_cast<std::size_t>(need.value)] == &s));
+        }
+}
+
+TEST_CASE("Stories: the other five as designed", "[story]") {
+    using enum Who;
+    constexpr auto Eight = GameRulesetType::Heyball, Nine = GameRulesetType::NineBall, Points = GameRulesetType::ChineseNineBall, Snooker = GameRulesetType::Snooker;
+    constexpr PocketSize Wide = PocketSize::Standard, Tight = PocketSize::Club;
+    asDesigned("night", Odile, {{2, 0, Hal, Snooker, 1},
+                                {3, 0, Dora, Snooker, 1, {0, 0}, 0, Wide, 1.0, {0, 30}},
+                                {4, 0, Bram, Snooker, 3, {0, 0}, 25},
+                                {4, 1, Bram, Snooker, 3, {0, 0}, 0, Tight},
+                                {5, 0, Quill, Snooker, 3},
+                                {6, 0, Ines, Snooker, 3},
+                                {7, 0, Okoro, Snooker, 5}});
+    const Story& night = byId("night");
+    CHECK((night.chapters[0].alone == 20 && night.chapters[0].third.value == 30));
+    CHECK(night.chapters[2].options[0].bouts[0].start == Start::FiveReds);
+    CHECK(night.chapters[5].third.kind == Star::Kind::CleanFrame);
+
+    asDesigned("noname", Dell, {{1, 0, Carlo, Nine, 3, {0, 1}},
+                                {2, 0, Rosa, Nine, 3},
+                                {3, 0, Jet, Nine, 3},
+                                {4, 0, Ostrow, Nine, 5, {0, 1}},
+                                {4, 1, Ostrow, Nine, 3},
+                                {5, 0, Carlo, Nine, 1},
+                                {5, 0, Rosa, Nine, 1},
+                                {5, 0, Jet, Nine, 1},
+                                {6, 0, Brandt, Nine, 5},
+                                {7, 0, Locksmith, Nine, 7}});
+    const Story& noName = byId("noname");
+    CHECK(noName.chapters[1].options[0].bouts[0].breakPower == 0.5);
+    for (std::size_t c = 0; c < 7; ++c)
+        for (const Option& o : noName.chapters[c].options)
+            for (const Bout& b : o.bouts) CHECK(b.board.has_value() == (c < 6)); // The real name only in the last
+
+    asDesigned("hand", Tomas, {{1, 0, Benny, Eight, 1, {0, 0}, 0, Wide, 0.35},
+                               {2, 0, Fen, Eight, 3, {0, 0}, 0, Wide, 0.45},
+                               {3, 0, Marlow, Eight, 3, {0, 0}, 0, Wide, 0.45},
+                               {4, 0, Sable, Eight, 3, {0, 0}, 0, Wide, 0.60},
+                               {4, 1, Sable, Eight, 5, {0, 1}},
+                               {5, 0, Mei, Eight, 5, {0, 0}, 0, Wide, 0.75},
+                               {6, 0, Ruby, Eight, 5},
+                               {7, 0, Lin, Eight, 7}});
+    CHECK(byId("hand").chapters[0].options[0].bouts[0].rivalBreaks);
+
+    asDesigned("rules", Kofi, {{1, 0, Jet, Nine, 3},
+                               {2, 0, Dominic, Eight, 3, {0, 1}, 0, Tight},
+                               {3, 0, Fen, Eight, 3},
+                               {4, 0, Carlo, Points, 15},
+                               {4, 1, Marlow, Eight, 5},
+                               {5, 0, Ostrow, Points, 20},
+                               {6, 0, Rosa, Nine, 1},
+                               {6, 0, Mei, Eight, 1},
+                               {7, 0, Brandt, Points, 30}});
+
+    asDesigned("quiet", Juno, {{2, 0, Hal, Snooker, 1, {0, 0}, 0, Wide, 1.0, {0, 20}},
+                               {2, 1, Hal, Snooker, 1, {0, 0}, 25, Tight},
+                               {3, 0, Ruby, Eight, 3, {0, 0}, 30},
+                               {4, 0, Quill, Snooker, 3, {0, 1}},
+                               {4, 1, Quill, Snooker, 3, {0, 0}, 30},
+                               {5, 0, Ines, Snooker, 3},
+                               {6, 0, Lin, Eight, 5, {0, 0}, 45, Tight},
+                               {6, 1, Lin, Eight, 5, {1, 0}, 20},
+                               {7, 0, Okoro, Snooker, 5}});
+    const Story& quiet = byId("quiet");
+    CHECK((quiet.chapters[0].alone == 25 && quiet.chapters[0].third.value == 40));
+    CHECK(quiet.chapters[4].third.kind == Star::Kind::CleanFrame);
 }
 
 // ------------------------------------------------------------------------------------------- how far the player is
