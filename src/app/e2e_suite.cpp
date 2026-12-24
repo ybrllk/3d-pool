@@ -99,8 +99,11 @@ public:
             if (!app_.opts_.e2eStages.empty() && only.find(std::string(",") + name + ",") == std::string::npos) continue;
             std::printf("[e2e] %.0f s: %s\n", GetTime(), name);
             std::fflush(stdout);
+            const std::size_t from = app_.frameMs_.size();
             (this->*checks)();
             ++ran;
+            const auto slowest = std::max_element(app_.frameMs_.begin() + static_cast<std::ptrdiff_t>(from), app_.frameMs_.end());
+            if (slowest != app_.frameMs_.end() && *slowest > 500.0) std::printf("[e2e]   its frame %td took %.0f ms\n", slowest - app_.frameMs_.begin() - static_cast<std::ptrdiff_t>(from), *slowest);
         }
         check(mode_, ran > 0, "stages by these names");
         app_.scriptedInput_ = false;

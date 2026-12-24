@@ -95,7 +95,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     winReplays_ = !automated;
     wipesOn_ = !automated;
     scene_.waitForCues(automated);
-    cueViews_.setWait(automated);
+    cueViews_.setWait(!opts_.screenshot.empty()); // A picture shows them all; the checks see what a player does
     lags_ = !automated;
     keepMatches_ = !automated || !opts_.matchPath.empty();
     if (keepMatches_) {
