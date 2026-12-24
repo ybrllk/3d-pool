@@ -12,6 +12,7 @@ void add(Purse& purse, int chalk) { purse.chalk = chalk > kMostChalk - purse.cha
 int lost(const Rack& r) { // Winning pays double
     if (r.online) return 15;
     if (r.match.playMode != PlayMode::VsAI) return 0;
+    if (r.ranked) return *r.ranked < rank::Tier::Silver ? 10 : *r.ranked < rank::Tier::Diamond ? 15 : 20; // As good as Easy, Medium and Pro
     if (r.match.aiPersona) return 15;
     switch (r.match.aiDifficulty) {
         case AIDifficulty::Easy: return 10;
@@ -26,7 +27,7 @@ int lost(const Rack& r) { // Winning pays double
 Rack finishedRack(const MatchController& match, int seat, bool online, bool cleared) {
     const RulesState& r = match.rulesState();
     return {match.config(), online, r.frameWinner == seat, cleared, r.snooker.highestBreak[static_cast<std::size_t>(seat)], 0, false, false,
-            r.notice.id == NoticeId::Conceded || r.rackResult == RackResult::Conceded};
+            r.notice.id == NoticeId::Conceded || r.rackResult == RackResult::Conceded, std::nullopt};
 }
 
 RackPay payFor(const Rack& r) {

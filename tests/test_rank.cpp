@@ -127,6 +127,18 @@ TEST_CASE("Rank: the same terms for everyone", "[rank]") {
     }
 }
 
+TEST_CASE("Rank: a match left before it is booked is dealt the same again", "[rank]") {
+    Standing s{.points = 900, .inARow = 1, .played = 20, .won = 11, .last = 77};
+    const uint64_t next = nextSeed(s);
+    CHECK(next == nextSeed(s));
+    std::set<uint64_t> dealt{s.last, next};
+    for (int i = 0; i < 200; ++i) {
+        REQUIRE(book(s, nextSeed(s), i % 2 == 0)); // Every one counts
+        CHECK(dealt.insert(nextSeed(s)).second);
+    }
+    CHECK(nextSeed(Standing{}) != 0);
+}
+
 TEST_CASE("Rank: the file", "[rank]") {
     Standing s{1234, 2, 60, 40, 18446744073709551615ULL};
     CHECK(parse(serialize(s)) == s);

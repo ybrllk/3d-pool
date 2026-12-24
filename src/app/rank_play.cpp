@@ -36,7 +36,15 @@ void GameApp::startRankedMatch() {
     careerRival_ = -1;
     ranked_ = true;
     rankedAt_ = rank_.points;
-    openMatch(rank::matchFor(ui::playedMode(choice_), choice_.table, rank_.points, matchSeed()));
+    openMatch(rank::matchFor(ui::playedMode(choice_), choice_.table, rank_.points, rank::nextSeed(rank_)));
+    keepRankedFromHere();
+}
+
+// Once it is known who breaks, a ranked match waits when it is left, also before the first shot.
+void GameApp::keepRankedFromHere() {
+    if (!ranked_ || lagging()) return;
+    keeper_.begin(mc_, true);
+    keeper_.touch();
 }
 
 void GameApp::bookRank() {

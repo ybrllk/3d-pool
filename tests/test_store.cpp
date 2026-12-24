@@ -301,6 +301,19 @@ TEST_CASE("Chalk: losing on purpose earns nothing", "[store][chalk]") {
     CHECK(won(against(AIDifficulty::Medium), 0, false, false) == 30); // The computer throws nothing away
 }
 
+TEST_CASE("Chalk: a ranked rack pays by how good the rival is", "[store][chalk][rank]") {
+    const auto won = [](rank::Tier tier) {
+        const MatchConfig c = rank::matchFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, static_cast<int>(tier) * rank::kPerTier, 5);
+        return payFor({.match = c, .won = true, .balls = 8, .ranked = tier}).sum();
+    };
+    CHECK(won(rank::Tier::Chalk) == payFor({.match = against(AIDifficulty::Easy), .won = true}).sum()); // The rival is the same
+    CHECK(won(rank::Tier::Bronze) == 20);
+    CHECK(won(rank::Tier::Silver) == 30);
+    CHECK(won(rank::Tier::Jade) == 30);
+    CHECK(won(rank::Tier::Diamond) == 40);
+    CHECK(won(rank::Tier::BlackEight) == payFor({.match = against(AIDifficulty::Pro), .won = true}).sum());
+}
+
 TEST_CASE("Chalk: a rack that begins half played pays half", "[store][chalk]") {
     CHECK(payFor({.match = against(AIDifficulty::Medium), .won = true, .balls = 5, .shortened = true}).sum() == 15);
     CHECK(payFor({.match = against(AIDifficulty::Medium, GameRulesetType::Snooker), .won = true, .balls = 8, .shortened = true}).sum() == 45);

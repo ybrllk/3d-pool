@@ -29,6 +29,7 @@ void GameApp::payRack(const moments::News& news, bool cleared) {
     rack.byOwnPot = rack.won && news.decidingBall >= 0;
     if (storyMatch_)
         if (const story::Bout* bout = story::boutAt(storyMatch_->at)) rack.shortened = bout->start != story::Start::Rack;
+    if (ranked_) rack.ranked = rank::placeOf(rankedAt_).tier;
     rackChalk_ = store::payFor(rack);
     if (!store::bookRack(purse_, mc_.config().rngSeed, mc_.frameNumber(), rackChalk_.sum())) {
         rackChalk_ = {};

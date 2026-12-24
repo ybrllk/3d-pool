@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 
 // raylib keeps its OpenGL functions to itself; this is the loader inside it (see renderer/scene_target.cpp).
@@ -57,6 +58,12 @@ Image goldNine(int width) {
         }
     }
     return img;
+}
+
+Image paintBall(int number) {
+    constexpr int kWidth = 2048;
+    if (number == 0) return GenImageColor(4, 4, Color{196, 24, 32, 255});
+    return number == kGoldNine ? goldNine(kWidth) : renderer::proctex::poolBall(number, kWidth);
 }
 
 } // namespace
@@ -132,17 +139,29 @@ void WipeView::drop() {
 
 void WipeView::shutdown() {
     drop();
-    if (ball_.id != 0) UnloadTexture(ball_);
-    ball_ = {};
-    ballNumber_ = -1;
+    for (Ball& b : balls_) {
+        if (b.coming.valid()) UnloadImage(b.coming.get());
+        if (b.picture.id != 0) UnloadTexture(b.picture);
+        b = Ball{};
+    }
 }
 
 unsigned int WipeView::ball(int number) {
-    if (ballNumber_ == number) return ball_.id;
-    if (ball_.id != 0) UnloadTexture(ball_);
-    ball_ = renderer::proctex::upload(number == 0 ? GenImageColor(4, 4, Color{196, 24, 32, 255}) : number == kGoldNine ? goldNine(2048) : renderer::proctex::poolBall(number, 2048));
-    ballNumber_ = number;
-    return ball_.id;
+    const auto at = std::find(kBalls.begin(), kBalls.end(), number);
+    if (at == kBalls.end()) return 0;
+    Ball& b = balls_[static_cast<std::size_t>(at - kBalls.begin())];
+    if (b.picture.id == 0) b.picture = renderer::proctex::upload(b.coming.valid() ? b.coming.get() : paintBall(number));
+    return b.picture.id;
+}
+
+void WipeView::prepare() {
+    for (std::size_t i = 0; i < kBalls.size(); ++i) {
+        Ball& b = balls_[i];
+        if (b.picture.id != 0) continue;
+        if (!b.coming.valid()) b.coming = std::async(std::launch::async, paintBall, kBalls[i]);
+        else if (b.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready) ball(kBalls[i]);
+        return; // One at a time
+    }
 }
 
 void WipeView::draw(ImDrawList* dl, const Wipe& w) {

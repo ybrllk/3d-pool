@@ -79,6 +79,14 @@ std::optional<Change> book(Standing& s, uint64_t match, bool won) {
     return c;
 }
 
+uint64_t nextSeed(const Standing& s) {
+    uint64_t x = s.last + 0x9E37'79B9'7F4A'7C15ULL * (static_cast<uint64_t>(s.played) + 1);
+    x = (x ^ (x >> 30)) * 0xBF58'476D'1CE4'E5B9ULL;
+    x = (x ^ (x >> 27)) * 0x94D0'49BB'1331'11EBULL;
+    x ^= x >> 31;
+    return x == s.last || x == 0 ? x + 1 : x; // One that is booked already would not count
+}
+
 double skillAt(int points) { return 1.18 * std::clamp(static_cast<double>(points) / kTop, 0.0, 1.0); }
 
 AIPersona rivalAt(int points, uint64_t match) {

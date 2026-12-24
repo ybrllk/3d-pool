@@ -3,9 +3,12 @@
 // What playing pays in Chalk. Raylib-free and unit-tested.
 
 #include "app/career/progress.hpp"
+#include "app/rank/rank.hpp"
 #include "app/store/purse.hpp"
 #include "app/training/progress.hpp"
 #include "core/match_controller.hpp"
+
+#include <optional>
 
 namespace snooker::store {
 
@@ -20,6 +23,7 @@ struct Rack {
     bool byOwnPot = false; // Won with it, not by the other's foul
     bool shortened = false; // It began half played, as in some chapters
     bool givenUp = false;  // By either
+    std::optional<rank::Tier> ranked{}; // A ranked match, by the tier it is played in
 };
 Rack finishedRack(const MatchController& match, int seat, bool online, bool cleared);
 

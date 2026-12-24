@@ -50,6 +50,9 @@ struct Change {
     bool newTier() const { return placeOf(after).tier != placeOf(before).tier; }
     bool newDivision() const { return placeOf(after).tier != placeOf(before).tier || placeOf(after).division != placeOf(before).division; }
 };
+// What the next match is dealt from. The same until one is booked: whoever leaves before the first shot meets the same
+// rival and the same coin again.
+uint64_t nextSeed(const Standing& s);
 int forWin(int inARow);  // Points for a win that makes so many in a row
 int forLoss(Tier tier);  // Taken, but never below the first point of the tier
 std::optional<Change> book(Standing& s, uint64_t match, bool won); // Nothing for a match that has been booked

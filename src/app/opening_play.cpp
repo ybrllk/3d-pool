@@ -155,6 +155,7 @@ ui::Shown GameApp::shownNow() const {
 
 void GameApp::seeScreens(bool drawn) {
     if (drawn && framesRun_ == 5 && (opts_.overlay.starts_with("roll_") || opts_.overlay.starts_with("circle_"))) return poseWipe();
+    if (drawn && wipesOn_ && settings_.animations && !opening_) wipes_.prepare();
     const ui::Shown now = shownNow();
     // The game's own doing, or a key's, before anything was drawn: there is no picture of the old screen. A friend's
     // start is one of those, so in the room every picture is kept.

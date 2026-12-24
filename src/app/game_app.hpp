@@ -169,6 +169,7 @@ private:
     void bookCareer();
     void loadRank(bool automated);
     void startRankedMatch();
+    void keepRankedFromHere();
     void bookRank();
     bool drawRankNews();        // What a ranked match changed, before its result; true while it shows
     double emblemTime() const;  // For what moves round an emblem; still when nothing is to move

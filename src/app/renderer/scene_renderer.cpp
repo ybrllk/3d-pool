@@ -98,11 +98,24 @@ void SceneRenderer::setCues(const cues::CueSet& mine, const cues::CueSet& theirs
     cue_.poll();
 }
 
-void SceneRenderer::showCue(const cues::Choice& cue) {
-    if (cues_.back() == cue) return;
-    cues_.back() = cue;
-    makeCues();
+namespace {
+constexpr std::size_t kShown = 2 * cues::kTypes;
 }
+
+void SceneRenderer::showCue(const cues::Choice& cue) {
+    cue_.poll();
+    cues::Choice &shown = cues_[kShown], &asked = cues_.back();
+    if (asked != cue) {
+        if (cue_.ready(asked)) shown = asked;
+        asked = cue;
+        makeCues();
+    }
+    if (shown == asked || !cue_.ready(asked)) return; // The last one stays until this one is painted
+    shown = asked;
+    makeCues(); // Which lets go of the last one
+}
+
+const cues::Choice& SceneRenderer::cueOnShow() const { return cues_[kShown]; }
 
 void SceneRenderer::makeCues() { cue_.setCues(cues_); }
 
@@ -198,7 +211,7 @@ void SceneRenderer::renderShowroom(float turn, float bottom) {
     const float h = static_cast<float>(scaled ? target_.height() : GetRenderHeight());
     ClearBackground(hdr ? Color{6, 7, 14, 255} : Color{16, 18, 34, 255}); // The first is still to be tone mapped
     // Shorter cues lie closer, so that each takes the same room. The handle is nearest.
-    const cues::Choice& cue = cues_.back();
+    const cues::Choice& cue = cues_[kShown];
     const float len = static_cast<float>(cues::length(cue.type)), k = len / 1.47f;
     const Vector3 mid{0.0f, 0.75f, 0.0f};
     Camera3D cam{};

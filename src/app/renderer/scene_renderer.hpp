@@ -63,6 +63,7 @@ public:
     void setCues(const cues::CueSet& mine, const cues::CueSet& theirs);
     void showCue(const cues::Choice& cue);
     void waitForCues(bool wait) { cue_.setWait(wait); } // Else a new one is the house cue until it is painted
+    const cues::Choice& cueOnShow() const; // In the showroom: the last one until the one asked for is painted
     bool cuesReady() const;       // Every one of these has its picture
     int drawnStyle(const cues::Choice& cue) const { return cue_.drawnStyle(cue); } // The house cue's for one never asked for
     std::size_t cueBytes() const { return cue_.bytes(); }
@@ -98,7 +99,7 @@ private:
     int shaderCompiles_ = 0;
     TableStyle style_ = TableStyle::ClassicGold;
     career::ClothLook clothLook_ = career::cloths()[0];
-    std::array<cues::Choice, 2 * cues::kTypes + 1> cues_{}; // Mine, theirs and the one on show
+    std::array<cues::Choice, 2 * cues::kTypes + 2> cues_{}; // Mine, theirs, the one on show, and the one asked for in its place
 
     void makeCues();
     void unloadScene(); // Everything but the shader

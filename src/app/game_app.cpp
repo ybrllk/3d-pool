@@ -462,6 +462,7 @@ void GameApp::tossCoin(const MatchConfig& match) {
     cfg.firstBreaker = static_cast<int>(cfg.rngSeed >> 63);
     beginMatch(cfg);
     toast(trf("The coin says: {0} to break", {playerNames()[static_cast<std::size_t>(cfg.firstBreaker)]}), ui::ToastKind::Moment, 3.5);
+    keepRankedFromHere();
 }
 
 void GameApp::trackLag() {
@@ -2178,6 +2179,7 @@ void GameApp::drawUi() {
                 MatchConfig cfg = afterLag_;
                 cfg.firstBreaker = *a.firstBreaker;
                 beginMatch(cfg);
+                keepRankedFromHere();
             }
             if (a.foulChoiceMade) act(MatchAction::of(MatchAction::Kind::Foul, static_cast<int>(a.foulChoice)));
             if (a.pushOutChoiceMade) act(MatchAction::of(MatchAction::Kind::PushOutChoice, a.pushOutPlayFromHere ? 1 : 0));

@@ -355,6 +355,15 @@ private:
         frames(3);
         ok(a.ranked_ && rank::fits(a.mc_.config()) && a.playerNames()[1] == "Chalk I", "the rival is as good as the player's rank");
         ok(!a.canRestart() && !a.canOpenPositions(), "no second try at a rack, and no rehearsal");
+        const MatchConfig first = a.mc_.config();
+        a.toMainMenu();
+        frames(2);
+        ok(a.savedRanked_ && a.savedRanked_->config.rngSeed == first.rngSeed, "left before the first shot, it waits too");
+        a.savedRanked_.reset(); // As when it was left in the lag
+        a.startMatch(a.choice_);
+        a.enterTable();
+        frames(3);
+        ok(a.mc_.config().rngSeed == first.rngSeed && a.mc_.config().aiPersona->style == first.aiPersona->style, "and the rival cannot be changed for another");
         const bool there = a.playOn([&] { return a.humanPlacing() || a.humanCanShoot(); }, 400000);
         a.autoPlaceCueBall();
         ShotInput s{};
@@ -785,13 +794,12 @@ private:
             const double t0 = GetTime();
             a.scene_.showCue(slow);
             const double took = GetTime() - t0;
-            const bool house = a.scene_.drawnStyle(slow) == 0;
+            const bool house = a.scene_.drawnStyle(slow) == 0 && a.scene_.cueOnShow().style != slow.style;
             for (int i = 0; i < 4000 && !a.scene_.cuesReady(); ++i) {
                 WaitTime(0.005);
-                a.scene_.setCues(a.myCues(), a.theirCues());
-                a.scene_.showCue(slow);
+                a.scene_.showCue(slow); // Alone, as on the Cues screen, which draws no table
             }
-            ok(house && took < 0.1 && a.scene_.drawnStyle(slow) == slow.style, "a new one is painted meanwhile, " + std::to_string(took * 1000.0) + " ms");
+            ok(house && took < 0.1 && a.scene_.drawnStyle(slow) == slow.style && a.scene_.cueOnShow() == slow, "a new one is painted meanwhile, " + std::to_string(took * 1000.0) + " ms");
             a.scene_.waitForCues(true);
             a.scene_.showCue(crown);
         }

@@ -31,9 +31,9 @@ the figure. A chapter that begins with a rack half played pays half.
 
 | Rack | Lost | Won |
 |---|---|---|
-| Easy | 10 | 20 |
-| Medium, a friend online, career and stories | 15 | 30 |
-| Pro | 20 | 40 |
+| Easy, Ranked below Silver | 10 | 20 |
+| Medium, Ranked from Silver to Jade, a friend online, career and stories | 15 | 30 |
+| Pro, Ranked from Diamond | 20 | 40 |
 | A snooker frame | three times as much | three times as much |
 
 Once only: 15 for each career star (60), 10 for each lesson and drill star (7 and 36), 40 for each story chapter.
