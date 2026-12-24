@@ -127,6 +127,6 @@ bool saveProgress(const Progress& progress, const std::filesystem::path& path);
 // The saved career, else its backup, else a new one. `unreadable` reports that a file was there
 // but neither it nor the backup could be used; it is set aside as "<name>.damaged" so that the
 // next save does not destroy it (it may come from a newer version of the game).
-Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr);
+Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::career

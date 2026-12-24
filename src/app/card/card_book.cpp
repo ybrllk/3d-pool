@@ -106,8 +106,8 @@ std::filesystem::path bookFile(const std::filesystem::path& userDir) {
 
 bool saveBook(const Book& book, const std::filesystem::path& path) { return app::writeFileSafely(path, serializeBook(book)); }
 
-std::optional<Book> loadBook(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseBook(t).has_value(); }, unreadable);
+std::optional<Book> loadBook(const std::filesystem::path& path, bool* unreadable, bool* fromBackup) {
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseBook(t).has_value(); }, unreadable, fromBackup);
     return text ? parseBook(*text) : std::nullopt;
 }
 

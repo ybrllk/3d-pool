@@ -13,9 +13,9 @@ void GameApp::loadPurse(bool automated) {
     if (!opts_.chalkPath.empty()) pursePath_ = opts_.chalkPath;
     else if (!automated) pursePath_ = store::purseFile(userDataDir());
     if (pursePath_.empty()) return;
-    bool unreadable = false;
-    if (auto purse = store::loadPurse(pursePath_, &unreadable)) purse_ = std::move(*purse);
-    if (unreadable) toast(tr("Your Chalk file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
+    bool unreadable = false, fromBackup = false;
+    if (auto purse = store::loadPurse(pursePath_, &unreadable, &fromBackup)) purse_ = std::move(*purse);
+    sayRead(unreadable, fromBackup, "Your Chalk file could not be read. It was kept, and a new one started.");
     payOnceOnly("+{0} Chalk for what you have already done");
 }
 

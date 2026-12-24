@@ -114,8 +114,8 @@ std::filesystem::path purseFile(const std::filesystem::path& userDir) {
 
 bool savePurse(const Purse& purse, const std::filesystem::path& path) { return app::writeFileSafely(path, serializePurse(purse)); }
 
-std::optional<Purse> loadPurse(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parsePurse(t).has_value(); }, unreadable);
+std::optional<Purse> loadPurse(const std::filesystem::path& path, bool* unreadable, bool* fromBackup) {
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parsePurse(t).has_value(); }, unreadable, fromBackup);
     return text ? parsePurse(*text) : std::nullopt;
 }
 

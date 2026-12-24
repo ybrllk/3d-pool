@@ -29,8 +29,9 @@ std::optional<std::string> readFileOrBackup(const std::filesystem::path& path,
 
 // The same for a file that cannot be made again. `unreadable` reports that one was there but neither
 // it nor its backup could be used; it is then renamed "<name>.damaged", so that the next save does
-// not destroy it (it may come from a newer version of the game).
+// not destroy it (it may come from a newer version of the game). `fromBackup`: the file was there and is
+// renamed in the same way, but its backup served.
 std::optional<std::string> readFileOrSetAside(const std::filesystem::path& path,
-                                              const std::function<bool(const std::string&)>& valid, bool* unreadable);
+                                              const std::function<bool(const std::string&)>& valid, bool* unreadable, bool* fromBackup = nullptr);
 
 } // namespace snooker::app

@@ -33,6 +33,6 @@ std::optional<Progress> parseProgress(std::string_view text);
 std::filesystem::path progressFile(const std::filesystem::path& userDir);
 bool saveProgress(const Progress& progress, const std::filesystem::path& path);
 // As career::loadProgress: the file, else its backup, else a new start, with an unreadable one set aside.
-Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr);
+Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::training

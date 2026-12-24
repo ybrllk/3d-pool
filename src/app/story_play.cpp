@@ -18,9 +18,9 @@ void GameApp::loadStories(bool automated) {
     if (!opts_.storiesPath.empty()) storiesPath_ = opts_.storiesPath;
     else if (!automated) storiesPath_ = story::progressFile(userDataDir());
     if (storiesPath_.empty()) return;
-    bool unreadable = false;
-    stories_ = story::loadProgress(storiesPath_, &unreadable);
-    if (unreadable) toast(tr("Your stories file could not be read. It was kept, and new stories started."), ui::ToastKind::Warning, 8.0);
+    bool unreadable = false, fromBackup = false;
+    stories_ = story::loadProgress(storiesPath_, &unreadable, &fromBackup);
+    sayRead(unreadable, fromBackup, "Your stories file could not be read. It was kept, and new stories started.");
 }
 
 void GameApp::saveStories() {
@@ -253,6 +253,8 @@ void GameApp::putSoloAway() {
 
 void GameApp::bookStory(const story::At& at, const story::Result& result) {
     const story::News news = story::record(stories_, at.story, at.chapter, at.option, result);
+    storyBooked_ = at;
+    storyNews_ = news;
     storyResult_ = ui::storyResult(at, stories_, news, result.won);
     if (telling_.story() != at.story || telling_.chosen() != at.chapter) openStoryAt(at);
     if (news.next == story::News::Next::Won) telling_.won();

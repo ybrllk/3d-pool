@@ -107,16 +107,20 @@ std::optional<std::string> readFileOrBackup(const fs::path& path,
 }
 
 std::optional<std::string> readFileOrSetAside(const std::filesystem::path& path,
-                                              const std::function<bool(const std::string&)>& valid, bool* unreadable) {
-    auto text = readFileOrBackup(path, valid);
+                                              const std::function<bool(const std::string&)>& valid, bool* unreadable, bool* fromBackup) {
+    if (unreadable) *unreadable = false;
+    if (fromBackup) *fromBackup = false;
+    auto text = readAll(path);
+    const bool bad = text && !valid(*text);
+    if (!text || bad) text = readFileOrBackup(path, valid);
     std::error_code ec;
-    const bool lost = !text && std::filesystem::exists(path, ec);
-    if (lost) {
+    if (bad || (!text && std::filesystem::exists(path, ec))) {
         std::filesystem::path aside = path;
         aside += ".damaged";
         std::filesystem::rename(path, aside, ec);
+        if (unreadable) *unreadable = !text;
+        if (fromBackup) *fromBackup = text.has_value();
     }
-    if (unreadable) *unreadable = lost;
     return text;
 }
 

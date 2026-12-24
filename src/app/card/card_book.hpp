@@ -30,6 +30,6 @@ std::optional<Book> parseBook(std::string_view text); // Nothing when it is not 
 std::filesystem::path bookFile(const std::filesystem::path& userDir);
 bool saveBook(const Book& book, const std::filesystem::path& path);
 // The file's, else its backup's, else nothing, with an unreadable one set aside.
-std::optional<Book> loadBook(const std::filesystem::path& path, bool* unreadable = nullptr);
+std::optional<Book> loadBook(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::card

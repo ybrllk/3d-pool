@@ -18,10 +18,10 @@ void GameApp::loadCard(bool automated) {
     if (!opts_.cardPath.empty()) cardPath_ = opts_.cardPath;
     else if (!automated) cardPath_ = card::bookFile(userDataDir());
     if (cardPath_.empty()) return;
-    bool unreadable = false;
-    const auto book = card::loadBook(cardPath_, &unreadable);
+    bool unreadable = false, fromBackup = false;
+    const auto book = card::loadBook(cardPath_, &unreadable, &fromBackup);
     if (book) cardBook_ = *book;
-    if (unreadable) toast(tr("Your card file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
+    sayRead(unreadable, fromBackup, "Your card file could not be read. It was kept, and a new one started.");
     giveTitles(card::adopt(cardBook_, progress_, trained_, book ? nullptr : &records_));
     saveCard();
 }

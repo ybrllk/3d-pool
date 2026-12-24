@@ -39,6 +39,6 @@ std::optional<Records> parseRecords(std::string_view text);
 std::filesystem::path recordsFile(const std::filesystem::path& userDir);
 bool saveRecords(const Records& records, const std::filesystem::path& path);
 // As career::loadProgress: the file, else its backup, else a new start, with an unreadable one set aside.
-Records loadRecords(const std::filesystem::path& path, bool* unreadable = nullptr);
+Records loadRecords(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::moments

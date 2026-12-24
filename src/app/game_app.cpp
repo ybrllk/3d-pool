@@ -78,17 +78,17 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     if (!opts_.careerPath.empty()) careerPath_ = opts_.careerPath;
     else if (!automated) careerPath_ = career::progressFile(userDataDir());
     if (!careerPath_.empty()) {
-        bool unreadable = false;
-        progress_ = career::loadProgress(careerPath_, &unreadable);
-        if (unreadable) toast(tr("Your career file could not be read. It was kept, and a new career started."), ui::ToastKind::Warning, 8.0);
+        bool unreadable = false, fromBackup = false;
+        progress_ = career::loadProgress(careerPath_, &unreadable, &fromBackup);
+        sayRead(unreadable, fromBackup, "Your career file could not be read. It was kept, and a new career started.");
     }
     careerChoice_ = ui::careerStart(progress_);
     if (!opts_.recordsPath.empty()) recordsPath_ = opts_.recordsPath;
     else if (!automated) recordsPath_ = moments::recordsFile(userDataDir());
     if (!recordsPath_.empty()) {
-        bool unreadable = false;
-        records_ = moments::loadRecords(recordsPath_, &unreadable);
-        if (unreadable) toast(tr("Your records file could not be read. It was kept, and new records started."), ui::ToastKind::Warning, 8.0);
+        bool unreadable = false, fromBackup = false;
+        records_ = moments::loadRecords(recordsPath_, &unreadable, &fromBackup);
+        sayRead(unreadable, fromBackup, "Your records file could not be read. It was kept, and new records started.");
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
     winReplays_ = !automated;
@@ -107,9 +107,9 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     if (!opts_.trainingPath.empty()) trainingPath_ = opts_.trainingPath;
     else if (!automated) trainingPath_ = training::progressFile(userDataDir());
     if (!trainingPath_.empty()) {
-        bool unreadable = false;
-        trained_ = training::loadProgress(trainingPath_, &unreadable);
-        if (unreadable) toast(tr("Your training file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
+        bool unreadable = false, fromBackup = false;
+        trained_ = training::loadProgress(trainingPath_, &unreadable, &fromBackup);
+        sayRead(unreadable, fromBackup, "Your training file could not be read. It was kept, and a new one started.");
     }
     trainingChoice_ = ui::trainingOpensAt(trained_);
     loadStories(automated);
@@ -475,12 +475,19 @@ std::array<std::string, 2> GameApp::playerNames() const {
                              careerRival_ >= 0 ? tr(career::rivals()[static_cast<std::size_t>(careerRival_)].name) : nullptr);
 }
 
+// What came of a file of the player's.
+void GameApp::sayRead(bool unreadable, bool fromBackup, text::Key lost) {
+    if (unreadable) toast(tr(lost), ui::ToastKind::Warning, 8.0);
+    else if (fromBackup) toast(tr("A saved file could not be read. It was kept, and its backup is used."), ui::ToastKind::Warning, 8.0);
+}
+
 void GameApp::applyLanguage() {
     if (!newLanguage_) return;
     text::setLanguage(*newLanguage_);
     settings_.language = *newLanguage_ == text::Language::Chinese ? text::LanguageChoice::Chinese : text::LanguageChoice::English;
     newLanguage_.reset();
     toasts_.clear(); // Worded in the old one
+    if (storyResult_) storyResult_ = ui::storyResult(storyBooked_, stories_, storyNews_, storyResult_->won);
     settingsDirty_ = true;
     saveSettingsIfDirty();
 }
@@ -3470,6 +3477,15 @@ private:
             a.playOn([&] { return a.storyResult_.has_value(); }, 4000000, AIDifficulty::Pro);
         }
         ok(a.storyResult_ && a.storyResult_->chapter && a.stories_.at(0, 0).won, "won");
+        const std::string headline = a.storyResult_->headline, wish = a.storyResult_->goals[0], news = a.storyResult_->news;
+        const text::Language spoken = text::language();
+        a.newLanguage_ = spoken == text::Language::Chinese ? text::Language::English : text::Language::Chinese;
+        a.applyLanguage();
+        ok(a.storyResult_->headline == tr("Chapter won") && a.storyResult_->headline != headline && a.storyResult_->goals[0] != wish && a.storyResult_->news != news && a.storyResult_->won,
+           "the result speaks the other language at once");
+        a.newLanguage_ = spoken;
+        a.applyLanguage();
+        ok(a.storyResult_->headline == headline && a.storyResult_->news == news, "and back");
         ok(a.records_.played == records.played && a.records_.won == records.won, "records are not touched");
         ok(a.purse_.chapters == 1 && a.purse_.chalk >= store::kChapterChalk, "the chapter has paid");
         ok(story::loadProgress(file).places[0].page == Page::After, "closed at the result, the story goes on after the match");

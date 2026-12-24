@@ -43,6 +43,6 @@ std::optional<Purse> parsePurse(std::string_view text);
 std::filesystem::path purseFile(const std::filesystem::path& userDir);
 bool savePurse(const Purse& purse, const std::filesystem::path& path);
 // The file's, else its backup's, else nothing, with an unreadable one set aside.
-std::optional<Purse> loadPurse(const std::filesystem::path& path, bool* unreadable = nullptr);
+std::optional<Purse> loadPurse(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::store

@@ -87,6 +87,6 @@ std::string serializeProgress(const Progress& progress);
 std::optional<Progress> parseProgress(std::string_view text);
 std::filesystem::path progressFile(const std::filesystem::path& userDir); // stories.ini
 bool saveProgress(const Progress& progress, const std::filesystem::path& path);
-Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr);
+Progress loadProgress(const std::filesystem::path& path, bool* unreadable = nullptr, bool* fromBackup = nullptr);
 
 } // namespace snooker::story

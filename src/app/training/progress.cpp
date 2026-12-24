@@ -103,8 +103,8 @@ bool saveProgress(const Progress& progress, const std::filesystem::path& path) {
     return app::writeFileSafely(path, serializeProgress(progress));
 }
 
-Progress loadProgress(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseProgress(t).has_value(); }, unreadable);
+Progress loadProgress(const std::filesystem::path& path, bool* unreadable, bool* fromBackup) {
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseProgress(t).has_value(); }, unreadable, fromBackup);
     return text ? *parseProgress(*text) : Progress{};
 }
 

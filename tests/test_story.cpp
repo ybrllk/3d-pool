@@ -349,7 +349,8 @@ TEST_CASE("Story progress: the file", "[story]") {
     ease(p, 0, 3);
     goOn(p, 0, 3);
     record(p, 0, 4, 0, kLost);
-    p.at(5, 0) = {.bout = 2, .fouled = true, .starred = true};
+    for (int c = 0; c < 4; ++c) p.at(2, c).passed = true;
+    p.at(2, 4) = {.bout = 2, .fouled = true, .starred = true}; // Two of "Three names"
     const std::string good = serializeProgress(p);
     REQUIRE(parseProgress(good) == std::optional(p));
     CHECK(parseProgress(serializeProgress({})) == std::optional(Progress{}));
@@ -371,6 +372,14 @@ TEST_CASE("Story progress: the file", "[story]") {
         CAPTURE(bad);
         CHECK_FALSE(parseProgress(file(bad)));
     }
+    // A way or a match the chapter does not have: only what was in the middle is forgotten
+    for (const char* bad : {"four.1=1 1 0 0 1 0 0 0 0 0", "four.1=1 1 0 0 0 0 0 1 1 1", "four.1=1 1 0 0 1 2 0 9 0 0"}) {
+        CAPTURE(bad);
+        const auto read = parseProgress(file(bad));
+        REQUIRE(read);
+        const ChapterRecord& r = read->at(0, 0);
+        CHECK((r.won && r.clean && r.choice == 0 && r.bout == 0 && !r.fouled && !r.starred));
+    }
     CHECK_FALSE(parseProgress("[stories]\nversion=2\n[end]\n")); // From a newer game
     CHECK_FALSE(parseProgress("[stories]\n[end]\n"));
     CHECK_FALSE(parseProgress(""));
@@ -388,5 +397,18 @@ TEST_CASE("Story progress: the file", "[story]") {
     std::filesystem::remove(path.string() + ".bak");
     CHECK((loadProgress(path, &unreadable) == Progress{} && unreadable)); // Nothing given away, and it is said
     CHECK(std::distance(std::filesystem::directory_iterator(dir), std::filesystem::directory_iterator{}) >= 1); // Kept aside
+
+    // Of a newer game, with a backup this one can read: that serves, and the newer file is kept and spoken of
+    std::filesystem::remove(path.string() + ".damaged");
+    REQUIRE((saveProgress(p, path) && saveProgress(p, path)));
+    bool fromBackup = true;
+    CHECK((loadProgress(path, &unreadable, &fromBackup) == p && !unreadable && !fromBackup));
+    std::ofstream(path) << "[stories]\nversion=2\n[end]\n";
+    CHECK((loadProgress(path, &unreadable, &fromBackup) == p && !unreadable && fromBackup));
+    CHECK(std::filesystem::exists(path.string() + ".damaged"));
+    REQUIRE((saveProgress(p, path) && saveProgress(p, path)));
+    std::ifstream kept(path.string() + ".damaged");
+    std::string line;
+    CHECK((std::getline(kept, line) && std::getline(kept, line) && line == "version=2")); // However often the game saves
     std::filesystem::remove_all(dir);
 }

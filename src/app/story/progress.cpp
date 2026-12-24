@@ -219,6 +219,14 @@ std::optional<Progress> parseProgress(std::string_view text) {
     }
     for (std::size_t s = 0; s < p.chapters.size(); ++s)
         if (!possible(p.chapters[s], p.endings[s])) return std::nullopt;
+    for (std::size_t s = 0; s < stories().size(); ++s)
+        for (std::size_t c = 0; c < p.chapters[s].size(); ++c) { // A way or a match it does not have: it starts from its beginning
+            ChapterRecord& r = p.chapters[s][c];
+            const auto& ways = optionsOf(static_cast<int>(s), static_cast<int>(c));
+            if (r.choice < static_cast<int>(ways.size()) && (r.bout == 0 || r.bout < static_cast<int>(ways[static_cast<std::size_t>(r.choice)].bouts.size()))) continue;
+            r.choice = r.bout = 0;
+            r.fouled = r.starred = false;
+        }
     for (int s = 0; s < kStories; ++s)
         if (Place& at = p.places[static_cast<std::size_t>(s)]; s >= static_cast<int>(stories().size()) || !possible(p, s, at)) at = {};
     return ended && version ? std::optional(p) : std::nullopt;
@@ -230,8 +238,8 @@ std::filesystem::path progressFile(const std::filesystem::path& userDir) {
 
 bool saveProgress(const Progress& progress, const std::filesystem::path& path) { return app::writeFileSafely(path, serializeProgress(progress)); }
 
-Progress loadProgress(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseProgress(t).has_value(); }, unreadable);
+Progress loadProgress(const std::filesystem::path& path, bool* unreadable, bool* fromBackup) {
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseProgress(t).has_value(); }, unreadable, fromBackup);
     return text ? *parseProgress(*text) : Progress{};
 }
 

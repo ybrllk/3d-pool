@@ -110,8 +110,8 @@ bool saveRecords(const Records& records, const std::filesystem::path& path) {
     return app::writeFileSafely(path, serializeRecords(records));
 }
 
-Records loadRecords(const std::filesystem::path& path, bool* unreadable) {
-    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseRecords(t).has_value(); }, unreadable);
+Records loadRecords(const std::filesystem::path& path, bool* unreadable, bool* fromBackup) {
+    const auto text = app::readFileOrSetAside(path, [](const std::string& t) { return parseRecords(t).has_value(); }, unreadable, fromBackup);
     return text ? *parseRecords(*text) : Records{};
 }
 

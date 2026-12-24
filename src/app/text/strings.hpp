@@ -906,6 +906,7 @@ inline constexpr Entry kStrings[] = {
     {"Do Not Disturb", "请勿打扰"},
     {"Two sides", "两面"},
     {"Finish {0}", "完成“{0}”"},
+    {"A saved file could not be read. It was kept, and its backup is used.", "有一个存档文件无法读取。原文件已保留，现已改用备份。"},
     {"Your stories file could not be read. It was kept, and new stories started.", "剧情存档无法读取。原文件已保留，并已新建剧情存档。"},
     {"Your stories could not be saved", "剧情进度未能保存"},
     {"+{0} Chalk for your stories", "剧情奖励 +{0} 巧粉"},

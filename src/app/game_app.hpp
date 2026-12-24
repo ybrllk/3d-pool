@@ -140,6 +140,7 @@ private:
     uint64_t matchSeed() const;
     std::array<std::string, 2> playerNames() const;
     void applyLanguage(); // A change waits for the next frame, so none is half and half
+    void sayRead(bool unreadable, bool fromBackup, text::Key lost);
     void enterTable();   // From a menu to the match
     void openCareer();
     void openTraining();
@@ -339,6 +340,8 @@ private:
         story::Solo tries;
     };
     std::optional<StorySolo> solo_;          // Or the hero alone at the table
+    story::At storyBooked_{};   // What storyResult_ is about, to word it again in the other language
+    story::News storyNews_{};
     std::optional<ui::StoryResult> storyResult_;
     std::optional<story::At> laid_;          // Whose table is behind the pages
     story::Telling telling_;
