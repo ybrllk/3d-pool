@@ -928,3 +928,103 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Beat the Pro computer, best of 3 or longer. | 三局两胜或更长的比赛，战胜职业难度的电脑。 |
 | Win a match after being two racks behind. | 落后两局之后赢下比赛。 |
 | Win all 36 stars in the drills. | 集齐练习中的全部36颗星。 |
+
+## The people of the stories
+
+| English | Chinese |
+|---|---|
+| Wen Qiao | 文乔 |
+| Odile Marsh | 奥迪尔·马什 |
+| Dell Varga | 德尔·瓦加 |
+| Tomas Rell | 托马斯·雷尔 |
+| Kofi Lindqvist | 科菲·林奎斯特 |
+| Juno Vale | 朱诺·维尔 |
+| Hal Pottinger | 哈尔·波廷杰 |
+| Dora Finch | 朵拉·芬奇 |
+| Bram Teller | 布拉姆·泰勒 |
+| Rosa Quint | 罗莎·昆特 |
+| The reporter | 记者 |
+| The coach | 教练 |
+| The sponsor | 赞助商 |
+| Juno’s father | 朱诺的父亲 |
+
+## Four Tables
+
+| English | Chinese |
+|---|---|
+| Closing time | 打烊时分 |
+| The hall is above the ferry port. Four tables, one lamp over each. | 球馆在渡轮码头的楼上。四张球台，每张上面一盏灯。 |
+| Table three is level again. That makes two that are, and two that are not. | 三号台又平了。现在两张是平的，两张还不平。 |
+| Then come here and finish this rack with me. My tea is still warm. | 那就过来，陪我把这局打完。我的茶还热着。 |
+| You said that an hour ago. | 这话你一小时前就说过了。 |
+| Four balls each, and the 8. The loser washes the cups. | 每人还剩四颗，再加8号球。谁输谁洗杯子。 |
+| You play like your grandfather. Never in a hurry. | 你打球像你爷爷，从来不着急。 |
+| He mends the tables. I only play on them. | 修台的是他，我只是在上面打球。 |
+| The porters | 码头工人 |
+| When the night ferry is in, the porters come up the stairs. | 夜班渡轮靠岸后，码头工人就上楼来了。 |
+| Your grandfather mended this table with half a chair. It has not moved in nine years. | 你爷爷用半把椅子修好了这张台，九年都没动过。 |
+| Please don’t test it with your break. | 请别用你的开球来考验它。 |
+| I break the way I carry. All of it at once. | 我开球就像搬货，一次全上。 |
+| Best of three, then. And mind the lamp. | 那就三局两胜。小心那盏灯。 |
+| You should play in the City Cup. All the porters say so. | 你该去打城市杯。码头上的人都这么说。 |
+| The porters say that to everyone who beats them. | 谁赢了他们，他们都这么说。 |
+| Rent day | 交租的日子 |
+| Four tables, two of them crooked. The new owner wants the keys on New Year’s Day. | 四张台，两张是歪的。新业主元旦那天就要钥匙。 |
+| What new owner? Did you sell the building? | 什么新业主？你把楼卖了？ |
+| I sold the walls. The tables are yours. Take them where you like. | 我卖的是房子。球台是你们的，想搬去哪儿就搬去哪儿。 |
+| And if my name goes up on the City Cup board? | 要是我的名字写上城市杯的榜单呢？ |
+| Then I might have a reason to wait. But first, show me. | 那我也许有理由再等等。不过，先打给我看看。 |
+| My uncle’s name is on that board. People still greet me for it. | 我叔叔的名字就在那块榜上。到现在还有人因此跟我打招呼。 |
+| Then keep the keys until New Year. | 那钥匙你就留到新年。 |
+| The good cloth | 那卷好台呢 |
+| In the store room is one roll of tournament cloth. Grandfather has kept it for years. | 储物间里有一卷比赛用的台呢，爷爷留了很多年。 |
+| Put it on table one. People would come to play on that. I would. | 铺到一号台上吧。会有人专门来打的，我就会。 |
+| Or sell it to me. Today. Tomorrow I will have changed my mind. | 要不卖给我，就今天。明天我就改主意了。 |
+| The Cup wants its entry fee on Friday. And the hall wants a good table. | 城市杯周五要交报名费。球馆也需要一张好台。 |
+| One roll. It can only do one of the two. | 只有一卷，两件事只能做一件。 |
+| Put it on table one | 铺上一号台 |
+| The league pays the fee for the best player of each hall. In this hall, that is still me. | 联盟会替每家球馆的头号选手交报名费。在这儿，头号选手还是我。 |
+| It is yours, then. The cloth, and the place in the Cup. | 那就归你了。台呢是你的，城市杯的名额也是你的。 |
+| The cloth stays here. That was the idea. | 台呢留在这儿，本来就是这么打算的。 |
+| Sell the roll | 卖掉台呢 |
+| Paid, packed and gone. And look who you have in the first round: me. You are late, by the way. One rack. | 钱付了，货也搬走了。看看你第一轮碰上谁：就是我。对了，你迟到了，扣一局。 |
+| I should have played slower. Everybody tells me that. | 我该打慢一点的。人人都这么跟我说。 |
+| Look after the cloth. | 好好待那卷台呢。 |
+| City Cup | 城市杯 |
+| The Cup is played in a school sports hall. The ferry is late, and so is Wen. | 城市杯在一所学校的体育馆里打。渡轮晚点了，文乔也迟到了。 |
+| You missed two racks. I won them against an empty chair. | 你错过了两局。我赢的是一把空椅子。 |
+| There was fog. The ferry stood still for an hour. | 起雾了，渡轮停了一个小时。 |
+| Best of seven, and I have two already. They told me not to be sorry. | 七局四胜，我已经有两局了。他们叫我不用过意不去。 |
+| Don’t be. Whose break is it? | 不用过意不去。谁开球？ |
+| Next time I will wait for you. It would be easier. | 下次我等你来。那样还轻松些。 |
+| Next time I will take the early ferry. | 下次我坐早班渡轮。 |
+| All night | 整夜 |
+| The semi-final begins at eleven. At midnight the caretaker locks the school. | 半决赛十一点开始。午夜一到，管理员就要锁校门。 |
+| Twenty seconds a shot, says the referee. I have waited longer than that for a kettle. | 裁判说，一杆二十秒。我等水烧开都不止这么久。 |
+| They say you can wait all night for a mistake. | 听说你能等上一整夜，就为了对手的一个失误。 |
+| I can. The caretaker can’t. | 我能等，管理员可等不了。 |
+| Then we both have to play tonight. | 那今晚我们俩都得真打了。 |
+| Nobody has hurried me in thirty years. I did not enjoy it. | 三十年来没人催过我。这滋味可不好受。 |
+| You nearly won. | 你差一点就赢了。 |
+| New Year | 新年 |
+| The last day of the year. The school needs its floor back, so the final is moved: to a hall above the ferry port. | 一年的最后一天。学校要用体育馆，决赛换了地方：就在渡轮码头楼上的球馆。 |
+| There are people standing on the stairs. I have not seen that since my uncle. | 楼梯上都站满了人。从我叔叔那时候起，就再没见过这种场面。 |
+| I know this table. By the window it runs to the left. | 我熟悉这张台。靠窗那边，球会往左走。 |
+| It did. I mended it on Tuesday. | 以前会。我周二修好了。 |
+| Then I have to think again. Give me a moment. | 那我得重新想想。给我一点时间。 |
+| I was three balls ahead of you. You were one table ahead of me. | 我比你多想了三颗球，你却比我多懂一张台。 |
+| Somebody bring me the chalk. How do you write Qiao? | 谁给我拿支粉笔来。“乔”字怎么写？ |
+| Four Tables | 四张台 |
+| A repairer’s grandchild has until New Year to save the hall above the ferry port. | 修台师傅的孙辈要在新年之前，保住渡轮码头楼上的球馆。 |
+| Stay and keep the hall | 留下来，守住球馆 |
+| The lamp stays on | 灯还亮着 |
+| The new owner will wait a year. He would like his name on the stairs, though. | 新业主愿意再等一年。不过他想把自己的名字挂在楼梯口。 |
+| He can have the stairs. Table four needs a new leg. | 楼梯口给他。四号台该换条腿了。 |
+| I still have the other half of that chair. | 那把椅子的另一半还在我那儿。 |
+| Above the ferry port the lamp over table one stays on. On the board it says: Wen Qiao. | 渡轮码头的楼上，一号台的灯还亮着。榜上写着：文乔。 |
+| Go on tour | 去打巡回赛 |
+| The morning ferry | 早班渡轮 |
+| The morning ferry leaves at six. Wen has one bag and one cue. | 早班渡轮六点开。文乔只带了一个包、一支球杆。 |
+| We have the keys. Nobody will touch table one until you are back. | 钥匙在我们这儿。你回来之前，谁也不碰一号台。 |
+| Touch it. That’s what it is for. | 碰吧，球台就是给人打的。 |
+| Behind the harbour four lamps go out, one after the other. In the evening they are on again. | 港口后面，四盏灯一盏接一盏地熄了。到了晚上，它们又会亮起来。 |
