@@ -310,14 +310,14 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Micro-aim, live even while pulled back | 微调瞄准，拉杆时也有效 |
 | 0.15x precision aiming | 0.15倍精细瞄准 |
 | Shift + Scroll  ·  Up / Down | Shift + 滚轮  ·  上 / 下 |
-| Cue elevation | 抬高杆尾 |
+| Cue elevation; from 25° you hold the jump cue | 抬高杆尾；25°以上换成跳杆 |
 | Hold LMB, draw back | 按住左键向后拉 |
 | Stroke: release to shoot (Pull-Back & Release) | 出杆：松开击球（后拉松开） |
 | Push forward through the ball (Velocity Push-Through) | 向前推过母球（前推出杆） |
 | Space | 空格 |
 | Hold Space | 按住空格 |
 | While the balls roll: faster | 球滚动时：加速 |
-| Touchpad stroke (press, glide back, press); skip a wait or replay | 触控板出杆（按、后滑、再按）；跳过等待或回放 |
+| Touchpad stroke (press, glide, press); skip a wait or replay | 触控板出杆（按、后滑、再按）；跳过等待或回放 |
 | RMB  ·  Esc  ·  Cancel button | 右键  ·  Esc  ·  取消按钮 |
 | Cancel an armed stroke | 取消出杆 |
 | W A S D  ·  Spin dial | W A S D  ·  加塞盘 |

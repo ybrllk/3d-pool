@@ -13,6 +13,7 @@ typedef void (*PoolGlGetIntegerv)(unsigned int, int*);
 typedef void (*PoolGlRenderbufferStorageMultisample)(unsigned int, int, unsigned int, int, int);
 typedef void (*PoolGlFramebufferRenderbuffer)(unsigned int, unsigned int, unsigned int, unsigned int);
 typedef unsigned int (*PoolGlCheckFramebufferStatus)(unsigned int);
+typedef unsigned int (*PoolGlGetError)(void);
 typedef void (*PoolGlBlitFramebuffer)(int, int, int, int, int, int, int, int, unsigned int, unsigned int);
 extern PoolGlGenObjects glad_glGenFramebuffers;
 extern PoolGlGenObjects glad_glGenRenderbuffers;
@@ -25,6 +26,7 @@ extern PoolGlRenderbufferStorageMultisample glad_glRenderbufferStorageMultisampl
 extern PoolGlFramebufferRenderbuffer glad_glFramebufferRenderbuffer;
 extern PoolGlCheckFramebufferStatus glad_glCheckFramebufferStatus;
 extern PoolGlBlitFramebuffer glad_glBlitFramebuffer;
+extern PoolGlGetError glad_glGetError;
 }
 
 namespace snooker::renderer {
@@ -42,6 +44,13 @@ bool functionsLoaded() {
            glad_glBlitFramebuffer;
 }
 } // namespace
+
+unsigned int takeGlError() {
+    if (!glad_glGetError) return 0;
+    const unsigned int first = glad_glGetError();
+    for (int i = 0; i < 16 && glad_glGetError() != 0; ++i) {}
+    return first;
+}
 
 bool SceneTarget::init(int windowW, int windowH, const app::QualityPreset& preset) {
     shutdown();

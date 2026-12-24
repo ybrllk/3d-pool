@@ -14,7 +14,7 @@ Tournament-grade 3D billiards, public name "Black Eight" (working title). Chines
 - CMake targets: `pool_core` (pure core), `pool_app_logic` (Raylib-free app logic: camera, stroke, settings, audio synth, window policy, UI helpers), `3d-pool` (the app), `pool_tests` (Catch2). The C++ namespace stays `snooker`; the `SNOOKER_BUILD_APP` / `SNOOKER_BUILD_TESTS` option names are kept.
 - Controller: `src/app/input/gamepad.*` (sticks, triggers, menus), `pad_play.*` (layout), `pad_reader.*` (GLFW, app only), `vibration.*` (what is felt), `pad_motor.*` (sends it, Windows), `src/app/ui/pad_symbols.*` (button characters). A change of controls also goes in the Controls sheet and both `docs/MANUAL*.md`.
 - Online: `src/net/` (`friend_match.*` = the match between two copies, `relay_rooms.*` / `room_line.*` = rooms), `src/app/online_play.cpp`, server in `docs/RELAY.md`. Every action of the player goes through `GameApp::act`, and whose turn it is through `myTurn()` / `theirTurn()`, never straight to `mc_`.
-- App E2E: `build-linux/3d-pool --nomenu --no-audio --e2e-suite --telemetry-out t.json` (under `xvfb-run`), or `python3 scripts/run_e2e.py --capture-previews DIR` for both viewports + the 24-PNG gallery.
+- App E2E: `build-linux/3d-pool --nomenu --no-audio --e2e-suite --telemetry-out t.json` (under `xvfb-run`), or `python3 scripts/run_e2e.py --capture-previews DIR` for both viewports + the 25-PNG gallery.
 
 ## Rules of the codebase
 - `src/core/` is pure C++20: no Raylib/ImGui includes, headless-testable, deterministic (fixed 1/240 s step, double precision, SI meters, y=0 is slate top). Seeded RNG only.

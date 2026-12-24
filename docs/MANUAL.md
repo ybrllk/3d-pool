@@ -8,10 +8,11 @@
 4. [Aiming, spin and jump shots](#4-aiming-spin-and-jump-shots)
 5. [The games and their rules](#5-the-games-and-their-rules)
 6. [Career](#6-career)
-7. [Training and practice](#7-training-and-practice)
-8. [Playing a friend online](#8-playing-a-friend-online)
-9. [Settings](#9-settings)
-10. [If something goes wrong](#10-if-something-goes-wrong)
+7. [Cues](#7-cues)
+8. [Training and practice](#8-training-and-practice)
+9. [Playing a friend online](#9-playing-a-friend-online)
+10. [Settings](#10-settings)
+11. [If something goes wrong](#11-if-something-goes-wrong)
 
 ## 1. Your first match
 
@@ -19,7 +20,7 @@
 
 1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
-   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#8-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
+   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#9-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
@@ -229,9 +230,31 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 
 Twenty rivals in four stages, each with a style of their own. Beat one to open the next. Each match can earn three stars:
 one for winning, one for winning with no fouls, and one for four balls in a row. Beat the fifth rival of a stage for a
-new cloth and a new cue, which you can choose in the pause menu. You can replay anyone you have beaten.
+new cloth, which you can choose in the pause menu, and a new [cue](#7-cues). You can replay anyone you have beaten.
 
-## 7. Training and practice
+## 7. Cues
+
+![The Cues screen](manual/cues-en.jpg)
+
+Open **Cues** from the home screen, or from the pause menu under "Cloth and cue". There are fifteen styles, and every style
+comes as four cues: playing, break, jump and snooker. They only look different: every cue plays the same.
+
+| To do this | Mouse | Keyboard | Controller |
+|---|---|---|---|
+| See another style | The arrows, or a card | `←` `→` | D-pad left and right |
+| See another type | **Playing**, **Break**, **Jump**, **Snooker** | `↑` `↓` | D-pad up and down |
+| Use this cue | **Use this cue** | `Enter` | `✕` / `A` |
+| Use the style for all four | **Use all four** | `A` | `△` / `Y` |
+| Try it, even one you don't own | **Try on table** | `T` | `□` / `X` |
+| Go back | **Home** or **Back** | `Esc` | `○` / `B` |
+
+You can mix styles. In a match the right cue comes out by itself: the break cue for the break, the jump cue once you raise
+it to 25° or more, the snooker cue in snooker, and the playing cue for everything else.
+
+**How to get them:** everyone has the house cue. The boss of each career stage gives you one, and one is for winning every
+star. The rest will be in the store, which is not open yet.
+
+## 8. Training and practice
 
 ![The Training screen](manual/training-en.jpg)
 
@@ -268,7 +291,7 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 you press a picture there, your match waits on the home screen, as when you leave it for the main menu. It does not open in
 training, the lag or an online match.
 
-## 8. Playing a friend online
+## 9. Playing a friend online
 
 ![A room](manual/room-en.jpg)
 
@@ -296,7 +319,7 @@ next, left goes back, and `A` finishes.
 Matches against a friend do not count for your career or your records. You both need the same version of the game. What the
 two games send each other, your names and your shots, is not encrypted.
 
-## 9. Settings
+## 10. Settings
 
 Press `Esc`, or the pause button on a controller.
 
@@ -311,7 +334,7 @@ Press `Esc`, or the pause button on a controller.
 Everything is saved by itself. On Windows, your settings, career, training, records and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
-## 10. If something goes wrong
+## 11. If something goes wrong
 
 | Problem | Try this |
 |---|---|

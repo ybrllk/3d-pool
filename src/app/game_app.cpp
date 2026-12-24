@@ -3350,6 +3350,7 @@ private:
     // Every quality step takes effect at once, without a restart
     void qualities() {
         const GraphicsQuality before = app_.settings_.quality;
+        renderer::takeGlError(); // Whatever came before
         for (const GraphicsQuality q : {GraphicsQuality::Low, GraphicsQuality::High, GraphicsQuality::Low, before}) {
             app_.settings_.quality = q;
             app_.applyQuality();
@@ -3361,6 +3362,17 @@ private:
             check(mode_, app_.scene_.cuesReady(), name + ": every cue in use has its picture");
             check(mode_, app_.scene_.cueBytes() <= (q == GraphicsQuality::Low ? 13u : 50u) * 1024u * 1024u, name + ": graphics memory of the cues");
             check(mode_, app_.scene_.drawnStyle({cues::styleIndex("crown"), cues::Type::Jump}) == 0, name + ": a cue never asked for is drawn as the house cue");
+            for (int t = 0; t < cues::kTypes; ++t) { // Each type in hand while the quality changes
+                app_.trying_ = cues::Choice{cues::styleIndex("jade"), static_cast<cues::Type>(t)};
+                frames(1);
+                app_.applyQuality();
+                frames(1);
+                check(mode_, app_.cueInHand(false) == *app_.trying_ && app_.scene_.cuesReady() && app_.scene_.drawnStyle(*app_.trying_) == app_.trying_->style,
+                      name + ": cue type " + std::to_string(t) + " in hand");
+            }
+            app_.trying_.reset();
+            frames(1);
+            check(mode_, renderer::takeGlError() == 0, name + ": no graphics error");
             if (app_.scene_.hdrActive()) continue; // Ultra draws into its own HDR target
             const SceneSize want = sceneSize(p, GetRenderWidth(), GetRenderHeight());
             check(mode_, t.ready() && t.width() == want.width && t.height() == want.height, name + ": 3D scene size");

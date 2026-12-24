@@ -32,4 +32,6 @@ private:
     unsigned int fbo_ = 0, color_ = 0, depth_ = 0;
 };
 
+unsigned int takeGlError(); // The first error since the last call, 0 for none; for the E2E suite
+
 } // namespace snooker::renderer
