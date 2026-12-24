@@ -37,6 +37,9 @@ Spirit, not copy: no emblem, frame, name or layout of another game, and no looka
 - **Against cheating oneself:** a ranked match has a saved place of its own. Left, it waits, and Ranked goes on with it
   before another can start, whatever game is chosen; other matches can be played meanwhile. No restart of a rack, no
   saved positions (a shot could be rehearsed), giving up is a loss, and a match is booked once.
+- It waits from the moment it is known who breaks, not from the first shot, and the same rival and the same toss come
+  back until it is played: nobody can look for an easier one. A won rack pays Chalk by how strong the tier plays: Chalk
+  and Bronze as Easy, Silver to Jade as Medium, Diamond and above as Pro.
 - The icon: a ball in the tier's material inside a setting that grows with the tier (ring, wings, laurel, crown), its
   division as pips, and an aura that breathes and throws sparks from Gold up.
 - Shown: on the home screen while Ranked is chosen, on the card, at the entrance (the rival's too), after the match on a
@@ -58,5 +61,7 @@ Spirit, not copy: no emblem, frame, name or layout of another game, and no looka
   behind a command-line word until the owner picks one.
 
 ## 7. Check of the game
+- The window is never smaller than 1024 x 576, or panels do not fit.
+- A question that takes the place of another has its own first button marked, so a controller can answer it.
 - Saved files (edited, cut, swapped), Chalk farming, online trust, long play, and the shape of the code. What is wrong is
   fixed with a test first; what is a choice is reported.

@@ -755,7 +755,11 @@ def run_e2e_suite(
         except json.JSONDecodeError as exc:
             raise ValidationError(f"Viewport {w}x{h} produced invalid JSON in {tel_path}: {exc}") from exc
 
-        tel = validate_telemetry_dict(raw_json, max_p95_ms=max_p95_ms, max_frame_ms=max_frame_ms)
+        try:
+            tel = validate_telemetry_dict(raw_json, max_p95_ms=max_p95_ms, max_frame_ms=max_frame_ms)
+        except ValidationError as exc:
+            slow = "\n".join(line for line in output.splitlines() if line.startswith("[e2e]"))
+            raise ValidationError(f"Viewport {w}x{h}: {exc}\nWhere it was:\n{slow}") from exc
         print(
             f"[run_e2e] PASS {w}x{h}: frames={tel['frame_count']} fixed_steps={tel['fixed_steps_total']} "
             f"p50={float(tel['p50_ms']):.1f}ms p95={float(tel['p95_ms']):.1f}ms "

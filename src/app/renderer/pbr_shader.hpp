@@ -56,7 +56,8 @@ struct ClothParams {
 
 class PbrShader {
 public:
-    bool init();
+    bool init(bool roomLights); // With what a room of its own lights needs: lamps in the hall and in the balls
+    bool roomLights() const { return roomLights_; }
     void shutdown();
     bool ready() const { return shader_.id != 0; }
 
@@ -76,6 +77,7 @@ public:
     void setEmissive(Vector3 radiance);
 
 private:
+    bool roomLights_ = false;
     Shader shader_{};
     int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locEmissive_ = -1;
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;

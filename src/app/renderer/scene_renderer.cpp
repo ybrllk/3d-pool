@@ -40,11 +40,13 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
     preset_ = app::presetFor(quality);
     // One shader serves every table, mode and quality. Compiling it takes a second or more on
     // slow drivers, so it survives rebuilds.
-    if (!pbr_.ready()) {
-        ++shaderCompiles_;
-        if (!pbr_.init()) return false;
-    }
     light_ = lightIn(room_);
+    const bool roomLights = light_.mirrors || light_.glowCount > 0;
+    if (!pbr_.ready() || pbr_.roomLights() != roomLights) {
+        pbr_.shutdown();
+        ++shaderCompiles_;
+        if (!pbr_.init(roomLights)) return false;
+    }
     light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
     balls_.init(pbr_, preset_.level);
