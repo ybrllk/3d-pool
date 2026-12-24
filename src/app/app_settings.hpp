@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/cues/cue_styles.hpp"
 #include "app/text/language.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -80,9 +81,9 @@ struct AppSettings {
     bool shotOverview = true;        // Cue Aim: pull back over the table while the balls run
     bool winReplay = true;           // A rack won with a pot shows that shot again
     bool ballTrails = true;          // Fading lines on the cloth showing where each ball went
-    // Looks (career/looks.hpp); one that is not open yet shows as the first
-    int cloth = 0;
-    int cue = 0;
+    // Looks; one that is not the player's (yet) shows as the first
+    int cloth = 0;        // career/looks.hpp
+    cues::CueSet cues{};  // cues/cue_rack.hpp
     bool trainingOffered = false;    // The home screen's "New here?" card has had its answer
     // Audio
     bool muted = false;

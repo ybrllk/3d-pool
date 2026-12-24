@@ -93,6 +93,8 @@ add_library(pool_app_logic STATIC
     src/app/career/rivals.cpp
     src/app/career/progress.cpp
     src/app/career/looks.cpp
+    src/app/cues/cue_styles.cpp
+    src/app/cues/cue_rack.cpp
     src/app/ui/career_model.cpp
     src/app/moments/match_stats.cpp
     src/app/moments/records.cpp
@@ -249,6 +251,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_ai_turn.cpp
         tests/test_career.cpp
         tests/test_career_progress.cpp
+        tests/test_cues.cpp
         tests/test_camera_audio.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp

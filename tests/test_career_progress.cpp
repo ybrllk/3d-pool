@@ -351,9 +351,7 @@ TEST_CASE("Career looks: each boss opens one cloth and one cue", "[career][looks
     CHECK(lookBoss(0) == -1);
     app::AppSettings s;
     s.cloth = 3;
-    s.cue = 2;
     CHECK(app::parseSettings(app::serializeSettings(s)).cloth == 3);
-    CHECK(app::parseSettings(app::serializeSettings(s)).cue == 2);
     s.cloth = 99;
     CHECK(app::sanitized(s).cloth == kLooks - 1);
 }

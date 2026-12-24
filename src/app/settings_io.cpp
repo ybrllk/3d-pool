@@ -11,6 +11,7 @@
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <fstream>
 #include <sstream>
 
@@ -82,6 +83,23 @@ constexpr const char* kStroke[] = {"PullBackRelease", "VelocityPushThrough"};
 constexpr const char* kPockets[] = {"Pro", "Club", "Standard"};
 constexpr const char* kNineRules[] = {"American", "Chinese"};
 
+constexpr std::string_view kCueKeys[cues::kTypes] = {"cue_play", "cue_break", "cue_jump", "cue_snooker"};
+
+bool parseCue(std::string_view v, int& out) {
+    const std::string id = lower(v);
+    out = cues::styleIndex(id);
+    return cues::styles()[static_cast<std::size_t>(out)].id == id;
+}
+
+// Until December 2026 there was one cue, saved by its number.
+bool parseOldCue(std::string_view v, cues::CueSet& out) {
+    constexpr const char* kOld[] = {"house", "harbour", "rosewood", "carbon", "crown"};
+    int n = 0;
+    if (!parseInt(v, n) || n < 0 || n >= static_cast<int>(std::size(kOld))) return false;
+    out.fill(cues::styleIndex(kOld[n]));
+    return true;
+}
+
 const char* fmtFloat(float f, char (&buf)[32]) {
     std::snprintf(buf, sizeof(buf), "%.3f", static_cast<double>(f));
     return buf;
@@ -102,7 +120,8 @@ AppSettings sanitized(AppSettings s) {
     s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
     s.aiLevel = std::clamp(s.aiLevel, 0, 2);
     s.cloth = std::clamp(s.cloth, 0, career::kLooks - 1);
-    s.cue = std::clamp(s.cue, 0, career::kLooks - 1);
+    for (int& cue : s.cues)
+        if (cue < 0 || cue >= cues::kStyles) cue = 0;
     s.onlineName = net::cleanName(s.onlineName);
     if (!net::parseServer(s.onlineServer)) s.onlineServer.clear();
     return s;
@@ -135,7 +154,9 @@ std::string serializeSettings(const AppSettings& in) {
     o << "shot_overview=" << (s.shotOverview ? 1 : 0) << "\n";
     o << "winning_replay=" << (s.winReplay ? 1 : 0) << "\n";
     o << "ball_trails=" << (s.ballTrails ? 1 : 0) << "\n";
-    o << "\n[looks]\ncloth=" << s.cloth << "\ncue=" << s.cue << "\n";
+    o << "\n[looks]\ncloth=" << s.cloth << "\n";
+    for (std::size_t t = 0; t < s.cues.size(); ++t)
+        o << kCueKeys[t] << "=" << cues::styles()[static_cast<std::size_t>(s.cues[t])].id << "\n";
     o << "\n[training]\noffered=" << (s.trainingOffered ? 1 : 0) << "\n";
     o << "\n[audio]\n";
     o << "muted=" << (s.muted ? 1 : 0) << "\n";
@@ -199,7 +220,12 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "camera.winning_replay") ok = parseBool(val, s.winReplay);
         else if (key == "camera.ball_trails") ok = parseBool(val, s.ballTrails);
         else if (key == "looks.cloth") ok = parseInt(val, s.cloth);
-        else if (key == "looks.cue") ok = parseInt(val, s.cue);
+        else if (key == "looks.cue") ok = parseOldCue(val, s.cues);
+        else if (key.starts_with("looks.cue_")) {
+            const auto type = std::find(std::begin(kCueKeys), std::end(kCueKeys), key.substr(6));
+            if (type == std::end(kCueKeys)) warn("unknown key '" + key + "'");
+            else ok = parseCue(val, s.cues[static_cast<std::size_t>(type - std::begin(kCueKeys))]);
+        }
         else if (key == "training.offered") ok = parseBool(val, s.trainingOffered);
         else if (key == "audio.muted") ok = parseBool(val, s.muted);
         else if (key == "audio.volume") ok = parseFloat(val, s.masterVolume);

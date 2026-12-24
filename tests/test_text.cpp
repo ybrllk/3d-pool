@@ -1,6 +1,7 @@
 // The English and Chinese wording of everything the player reads.
 #include "app/career/looks.hpp"
 #include "app/career/rivals.hpp"
+#include "app/cues/cue_rack.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/match_text.hpp"
 #include "app/text/names.hpp"
@@ -257,6 +258,13 @@ TEST_CASE("Chinese reaches the menus, the career and the result panels", "[text]
         all.push_back(text::tr(career::cloths()[i].name));
         all.push_back(text::tr(career::cues()[i].name));
     }
+    for (int i = 0; i < cues::kStyles; ++i) {
+        const cues::Style& s = cues::styles()[static_cast<std::size_t>(i)];
+        all.push_back(text::tr(s.name));
+        if (s.family != cues::Family::None) all.push_back(cues::familyName(s.family));
+        if (s.how != cues::How::Free) all.push_back(cues::howToGet({}, i));
+    }
+    for (int t = 0; t < cues::kTypes; ++t) all.push_back(cues::typeName(static_cast<cues::Type>(t)));
     for (const RackResult r : {RackResult::BigGold, RackResult::SmallGold, RackResult::Win, RackResult::ThreeFouls, RackResult::Conceded})
         all.push_back(ui::rackResultText(r).name);
     for (const BreakChoice c : {BreakChoice::Play, BreakChoice::MakeBreakerPlay, BreakChoice::Rebreak, BreakChoice::MakeBreakerRebreak})

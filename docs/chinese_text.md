@@ -458,6 +458,29 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Rosewood | 红木 |
 | Carbon | 碳纤维 |
 | Champion's gold | 冠军金 |
+| Blue stain | 蓝染 |
+| Honey maple | 蜜枫 |
+| Ember | 余烬 |
+| Jade | 碧玉 |
+| Glacier | 冰川 |
+| Blue porcelain | 青花瓷 |
+| Red lacquer | 朱漆 |
+| Night drive | 夜行 |
+| Voltage | 电光 |
+| Orchid | 兰花 |
+| Champion's crown | 王者之冠 |
+| Club | 球房 |
+| Classic | 经典 |
+| Modern | 现代 |
+| Eastern craft | 东方工艺 |
+| Neon | 霓虹 |
+| Royal | 皇家 |
+| Playing | 击球杆 |
+| Break | 开球杆 |
+| Jump | 跳杆 |
+| Snooker | 斯诺克杆 |
+| Win every star | 集齐所有星星 |
+| In the store soon | 即将上架 |
 | Teacup Benny | 茶杯阿本 |
 | Plays for the company. A gentle first match. | 打球只为交朋友，轻松的第一战。 |
 | Loud Marlow | 大嗓门马洛 |

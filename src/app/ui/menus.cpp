@@ -45,7 +45,7 @@ bool segmented(const char* id, int& value, const char* const* labels, int count,
 }
 
 // Five round swatches and the name of the chosen (or pointed at) one. True when the choice changed.
-bool lookRow(const char* id, int& value, const career::Progress& progress, bool cloth, const ImGuiRaylibBackend& gui) {
+bool clothRow(const char* id, int& value, const career::Progress& progress, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale(), d = 40.0f * s, step = 50.0f * s;
     const int current = career::usableLook(progress, value);
     int shown = current;
@@ -65,16 +65,14 @@ bool lookRow(const char* id, int& value, const career::Progress& progress, bool 
         }
         if (ImGui::IsItemHovered() || (gui.pad() && ImGui::IsItemFocused())) shown = i;
         ImGui::PopID();
-        const career::Rgb col = cloth ? career::cloths()[n].swatch : career::cues()[n].forearm;
-        const career::Rgb in = cloth ? col : career::cues()[n].rings;
+        const career::Rgb col = career::cloths()[n].swatch;
         dl->AddCircleFilled(c, d * 0.5f, rgb(col.r, col.g, col.b, open ? 255 : 70));
-        if (!cloth) dl->AddCircleFilled(c, d * 0.2f, rgb(in.r, in.g, in.b, open ? 255 : 70));
         if (i == (changed ? value : current)) dl->AddCircle(c, d * 0.5f + 3.0f * s, kInk, 0, 3.0f * s);
         if (!open) dl->AddLine(ImVec2(c.x - d * 0.2f, c.y + d * 0.2f), ImVec2(c.x + d * 0.2f, c.y - d * 0.2f), kMuted, 3.0f * s);
     }
     ImGui::PopID();
     const auto n = static_cast<std::size_t>(shown);
-    const char* name = tr(cloth ? career::cloths()[n].name : career::cues()[n].name);
+    const char* name = tr(career::cloths()[n].name);
     const std::string line = career::lookUnlocked(progress, shown)
                                  ? std::string(name)
                                  : trf("Beat {0}", {tr(career::rivals()[static_cast<std::size_t>(career::lookBoss(shown))].name)});
@@ -434,8 +432,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::Checkbox(tr("Show FPS"), &st.showFps)) a.settingsChanged = true;
 
     heading(tr("Cloth and cue"), gui);
-    if (lookRow("cloth", st.cloth, progress, true, gui)) a.lookChanged = a.settingsChanged = true;
-    if (lookRow("cue", st.cue, progress, false, gui)) a.lookChanged = a.settingsChanged = true;
+    if (clothRow("cloth", st.cloth, progress, gui)) a.lookChanged = a.settingsChanged = true;
 
     heading(tr("Aim and stroke"), gui);
     int aim = static_cast<int>(st.aimAssist);

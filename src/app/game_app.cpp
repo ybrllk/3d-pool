@@ -1,4 +1,5 @@
 #include "app/game_app.hpp"
+#include "app/cues/cue_rack.hpp"
 
 #include "app/friend_bot.hpp"
 
@@ -327,7 +328,7 @@ void GameApp::rebuildScene() {
 
 void GameApp::applyLooks() {
     scene_.setLooks(career::cloths()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cloth))],
-                    career::cues()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cue))]);
+                    career::cues()[static_cast<std::size_t>(std::max(0, cues::styles()[static_cast<std::size_t>(cues::usable(progress_, settings_.cues)[0])].boss + 1) / career::kRivalsPerStage)]);
 }
 
 void GameApp::applyQuality() {
