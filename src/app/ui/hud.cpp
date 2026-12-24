@@ -119,6 +119,7 @@ float Hud::scoreBar(const HudModel& m, const ImGuiRaylibBackend& gui, float s, b
     const bool nine = isNineBall(m.mode);
     const int players = m.players[1].name.empty() ? 1 : 2;
     const ScoreBarLayout L = scoreBarLayout(disp.x, s, players, m.shotClockOn || snooker || nine);
+    if (m.resultShown) return L.bottom;
 
     for (int i = 0; i < players; ++i) {
         const PlayerPanel& p = m.players[static_cast<std::size_t>(i)];

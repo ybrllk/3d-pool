@@ -41,6 +41,10 @@ struct ScoreBarLayout {
     static constexpr float kInfoText = 20.0f, kInfoHeight = 38.0f; // The info line, unscaled
     static constexpr float kPromptText = 24.0f, kPromptHeight = 45.6f; // The prompt under it
 };
+// How many of a result's figures fit into the height left for them; the first two always show.
+int figuresThatFit(float room, float row, int all);
+inline constexpr float kResultEdge = 20.0f; // Free above and below a result, unscaled
+
 ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool disc);
 
 // Bottom-right cue gauge: its diameter and its gap to the window's edges.

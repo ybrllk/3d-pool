@@ -211,6 +211,6 @@ TEST_CASE("The entrance and the card beside the result fit every window", "[card
         const WinLayout win = winLayout(w, h, s, panel);
         CHECK(inside(win.card, 30.0f * s));
         CHECK(win.panelX - 0.5f * panel > win.card.right() + 25.0f * s);
-        CHECK(win.panelX + 0.5f * panel < w - 20.0f * s);
+        CHECK(win.panelX + 0.5f * panel < w - 105.0f * s); // Clear of the menu button
     }
 }

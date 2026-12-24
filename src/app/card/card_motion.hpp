@@ -27,6 +27,7 @@ struct Motion {
     std::span<const Glint> list() const { return {all.data(), static_cast<std::size_t>(count)}; }
 };
 Motion motionOf(const Look& look, rank::Tier tier, double t);
+float overWriting(cues::V2 at); // 1 behind the title or the name, where a bright star would spoil a letter; 0 away from them
 cues::V2 onRim(float share, float across = 0.0f); // Once round for 0 to 1; across: -1 its outer edge, 0 its middle, 1 its inner one
 
 } // namespace snooker::card

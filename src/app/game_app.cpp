@@ -2075,11 +2075,12 @@ void GameApp::drawUi() {
                            mc_.lastTipLimit(), uiDt);
         ui::HudModel m = buildHud();
         m.besideCard = cardAtResult() && !replaying();
+        m.resultShown = mc_.phase() == TurnPhase::MatchOver && !replaying() && !lagging();
         const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.opponentTurn && !m.placingCueBall;
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
         m.bannerAlpha = banner_.alpha();
-        if (m.opponentTurn || (isDecision(mc_.phase()) && overlayOpen())) m.banner.clear(); // They have a line of their own, a question has the reason in it
+        if (m.opponentTurn || m.resultShown || (isDecision(mc_.phase()) && overlayOpen())) m.banner.clear(); // They have a line of their own, a question has the reason in it, the result says who won
         hint_.update(humanShots_ - hintFrom_, uiDt);
         m.hint = overlayOpen() || hand_.active() ? std::string{} : ui::strokeHint(m.pushThrough, m.cursorLocked, gui_.pad());
         m.hintAlpha = cardAtSide() ? 1.0f : hint_.alpha();

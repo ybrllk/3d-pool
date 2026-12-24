@@ -2386,3 +2386,11 @@ TEST_CASE("Called pocket is named from where the player looks", "[app][called]")
     const Vec2 b = screenFarDirection(top);
     CHECK(b.x == Catch::Approx(1.0).margin(1e-9));
 }
+
+TEST_CASE("Result: the last figures give way when the panel would not fit the window", "[ui]") {
+    CHECK(ui::figuresThatFit(400.0f, 38.0f, 5) == 5);
+    CHECK(ui::figuresThatFit(5.0f * 38.0f, 38.0f, 5) == 5);
+    CHECK(ui::figuresThatFit(150.0f, 38.0f, 5) == 3);
+    CHECK(ui::figuresThatFit(-50.0f, 38.0f, 5) == 2); // The first two always show
+    CHECK(ui::figuresThatFit(400.0f, 38.0f, 1) == 1);
+}

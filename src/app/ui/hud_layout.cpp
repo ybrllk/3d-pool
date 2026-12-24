@@ -171,6 +171,10 @@ int powerBand(double power) {
     return 0;
 }
 
+int figuresThatFit(float room, float row, int all) {
+    return std::clamp(static_cast<int>(room / row), std::min(2, all), all);
+}
+
 ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool disc) {
     ScoreBarLayout l{};
     const float s = scale;

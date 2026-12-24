@@ -115,8 +115,9 @@ EntranceLayout entranceLayout(float width, float height, float scale, bool twoCa
 
 WinLayout winLayout(float width, float height, float scale, float panelWidth) {
     WinLayout l{};
-    const float gap = 64.0f * scale, cardW = std::min(690.0f * scale, width - panelWidth - gap - 90.0f * scale), cardH = cardW * 353.0f / 560.0f;
-    const float left = 0.5f * (width - cardW - gap - panelWidth);
+    const float menu = 112.0f * scale; // Its button stands in the top right corner
+    const float gap = 64.0f * scale, cardW = std::min(690.0f * scale, width - panelWidth - gap - 45.0f * scale - menu), cardH = cardW * 353.0f / 560.0f;
+    const float left = std::min(0.5f * (width - cardW - gap - panelWidth), width - menu - panelWidth - gap - cardW);
     l.card = {left, 0.5f * (height - cardH), cardW, cardH};
     l.panelX = left + cardW + gap + 0.5f * panelWidth;
     return l;

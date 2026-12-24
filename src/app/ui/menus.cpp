@@ -116,8 +116,9 @@ void titleBlock(const char* title, ImU32 bg, ImU32 fg, float height, ImDrawFlags
     ImGui::SetCursorPosY(height + ImGui::GetStyle().WindowPadding.y);
 }
 
-// What both players did, side by side, under their names. Returns its height.
-float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner, const ImGuiRaylibBackend& gui) {
+// What both players did, side by side, under their names. Returns its height. Below it come so many
+// rows of buttons; the last figures give way when the panel would not fit the window.
+float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner, const ImGuiRaylibBackend& gui, int buttonRows = 1) {
     const float s = gui.scale(), row = 38.0f * s, left = p.x + inner * 0.17f, right = p.x + inner * 0.83f;
     float y = p.y + 14.0f * s;
     const auto chalk = [&] {
@@ -142,7 +143,12 @@ float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner
         theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, inner * 0.32f, name), ImVec2(side == 0 ? left : right, y), 0.5f, kInk, name);
     }
     y += 32.0f * s;
-    for (std::size_t i = 0; i < d.stats.size(); ++i, y += row) {
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float below = (4.0f + (d.record.empty() ? 0.0f : 44.0f) + (d.chalk.empty() ? 0.0f : 50.0f)) * s +
+                        static_cast<float>(buttonRows) * (style.ItemSpacing.y + 56.0f * s) + style.WindowPadding.y;
+    const float taken = y - 0.5f * row - ImGui::GetWindowPos().y + below;
+    const int shown = figuresThatFit(ImGui::GetIO().DisplaySize.y - 2.0f * kResultEdge * s - taken, row, static_cast<int>(d.stats.size()));
+    for (std::size_t i = 0; i < static_cast<std::size_t>(shown); ++i, y += row) {
         const StatRow& r = d.stats[i];
         if (i % 2 == 0) dl->AddRectFilled(ImVec2(p.x, y - row * 0.5f), ImVec2(p.x + inner, y + row * 0.5f), kPaper, 12.0f * s);
         theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, inner * 0.44f, r.label.c_str()), ImVec2(p.x + inner * 0.5f, y), 0.5f, kMuted, r.label.c_str());
@@ -794,11 +800,11 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     titleBlock(resultHeadline(r).c_str(), r.outcome.won ? kGreen : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos();
-    const float plate = momentPlate(dl, d.moment, p, inner, gui);
-    p.y += plate;
-    const float cx = p.x + inner * 0.5f;
+    const float top = p.y, cx = p.x + inner * 0.5f;
+    p.y += momentPlate(dl, d.moment, p, inner, gui);
     const std::string against = trf("You - {0}", {tr(career::rivals()[static_cast<std::size_t>(r.rival)].name)});
-    theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, against.c_str());
+    if (d.stats.empty()) theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, against.c_str());
+    else p.y -= 28.0f * s; // The names stand over the figures
     char score[24];
     std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
     theme::text(dl, gui.display(110.0f * s), 110.0f * s, ImVec2(cx, p.y + 78.0f * s), 0.5f, kInk, score);
@@ -823,7 +829,7 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
         used = 346.0f * s;
     }
     used += matchFigures(dl, d, ImVec2(p.x, p.y + used), inner, gui);
-    ImGui::Dummy(ImVec2(inner, plate + used));
+    ImGui::Dummy(ImVec2(inner, p.y + used - top));
     const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     const auto primary = [&](const char* label) { return theme::button(label, ImVec2(half, bh), kInk, kInkHover, kWhite) || enter; };
     if (r.outcome.won) {
@@ -844,9 +850,10 @@ void Menus::storyResult(const DecisionModel& d, MenuActions& a, float W, const I
     titleBlock(r.headline.c_str(), r.won ? storyColour(r.story) : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 p = ImGui::GetCursorScreenPos();
-    const float plate = momentPlate(dl, d.moment, p, inner, gui), cx = p.x + inner * 0.5f;
-    p.y += plate;
-    theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, r.against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, r.against.c_str());
+    const float top = p.y, cx = p.x + inner * 0.5f;
+    p.y += momentPlate(dl, d.moment, p, inner, gui);
+    if (d.stats.empty()) theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, r.against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, r.against.c_str());
+    else p.y -= 28.0f * s; // The names stand over the figures
     theme::text(dl, gui.display(110.0f * s), 110.0f * s, ImVec2(cx, p.y + 78.0f * s), 0.5f, kInk, r.score.c_str());
     for (std::size_t i = 0; i < r.goals.size(); ++i) { // Filled once earned, in any match of the chapter
         const float x = cx + (static_cast<float>(i) - 1.0f) * inner * 0.32f, room = inner * 0.31f;
@@ -855,8 +862,8 @@ void Menus::storyResult(const DecisionModel& d, MenuActions& a, float W, const I
     }
     theme::text(dl, gui.bold(), fitSize(gui.bold(), 28.0f * s, inner, r.news.c_str()), ImVec2(cx, p.y + 258.0f * s), 0.5f, kInk, r.news.c_str());
     float used = 286.0f * s;
-    used += matchFigures(dl, d, ImVec2(p.x, p.y + used), inner, gui);
-    ImGui::Dummy(ImVec2(inner, plate + used));
+    used += matchFigures(dl, d, ImVec2(p.x, p.y + used), inner, gui, !r.won && (r.mayEase || r.mayGoOn) ? 2 : 1);
+    ImGui::Dummy(ImVec2(inner, p.y + used - top));
     const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
     const auto primary = [&](const char* label, float w) { return theme::button(label, ImVec2(w, bh), kInk, kInkHover, kWhite) || enter; };
     if (r.won) {
@@ -942,7 +949,7 @@ void Menus::rackResult(const DecisionModel& d, MenuActions& a, float W, const Im
             theme::text(dl, gui.body(), 24.0f * s, ImVec2(cx, y), 0.5f, kMuted, to.c_str());
             y += 14.0f * s;
         }
-        y += matchFigures(dl, d, ImVec2(p.x, y), inner, gui);
+        y += matchFigures(dl, d, ImVec2(p.x, y), inner, gui, d.online ? 2 : 1); // A friend's line takes a row
     }
     ImGui::Dummy(ImVec2(inner, y - p.y));
     if (d.online) {
@@ -1096,7 +1103,7 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
                 std::snprintf(score, sizeof(score), "%d - %d", d.frames[0], d.frames[1]);
                 theme::text(dl, gui.display(124.0f * s), 124.0f * s, ImVec2(p.x + inner * 0.5f, p.y + 88.0f * s), 0.5f, kInk,
                             score);
-                const float table = matchFigures(dl, d, ImVec2(p.x, p.y + 142.0f * s), inner, gui);
+                const float table = matchFigures(dl, d, ImVec2(p.x, p.y + 142.0f * s), inner, gui, d.online ? 2 : 1);
                 ImGui::Dummy(ImVec2(inner, plate + 142.0f * s + table));
                 if (d.online) {
                     onwards(d, a, inner, next, gui);

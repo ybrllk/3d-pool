@@ -35,6 +35,7 @@ public:
         const float half = g.kind == Kind::Streak || g.kind == Kind::Light ? 0.0f : 0.5f * g.size;
         const float room = std::min({g.x - half, kWide - half - g.x, g.y - half, kHigh - half - g.y}) - kRim;
         g.alpha *= std::clamp(room / 14.0f, 0.0f, 1.0f);
+        if (g.kind == Kind::Star || g.kind == Kind::Spark) g.alpha *= 1.0f - 0.85f * overWriting({g.x, g.y});
         if (g.alpha > 0.01f && g.size > 0.0f && out.count < static_cast<int>(out.all.size())) out.all[static_cast<std::size_t>(out.count++)] = g;
     }
     // Falling (or rising, with a negative way) across the card, swaying
@@ -119,6 +120,14 @@ void background(Mover& m, Motion& out, std::string_view id, rank::Tier tier) {
 }
 
 } // namespace
+
+float overWriting(V2 at) {
+    const auto near = [&](V2 lo, V2 hi) {
+        const float dx = std::max({lo.x - at.x, at.x - hi.x, 0.0f}), dy = std::max({lo.y - at.y, at.y - hi.y, 0.0f});
+        return 1.0f - std::clamp(std::hypot(dx, dy) / 16.0f, 0.0f, 1.0f);
+    };
+    return std::max(near({84.0f, 56.0f}, {390.0f, 94.0f}), near({36.0f, 270.0f}, {300.0f, 316.0f}));
+}
 
 V2 onRim(float share, float across) {
     const float inset = 0.5f * kRim * (1.0f + across), round = kOuterRound - inset, w = kWide - 2.0f * kOuterRound, h = kHigh - 2.0f * kOuterRound;
