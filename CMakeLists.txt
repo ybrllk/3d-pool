@@ -205,6 +205,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/card_play.cpp
+        src/app/store_play.cpp
         src/app/online_play.cpp
         src/app/ui/theme.cpp
         src/app/ui/fonts_data.cpp

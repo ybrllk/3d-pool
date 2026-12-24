@@ -90,6 +90,20 @@ void star(ImDrawList* dl, ImVec2 c, float r, ImU32 col) {
     dl->AddConcavePolyFilled(p, 10, col);
 }
 
+void chalkCube(ImDrawList* dl, ImVec2 c, float size) {
+    const float h = size * 0.5f;
+    dl->AddRectFilled(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), rgb(96, 164, 214), size * 0.16f);
+    dl->AddRectFilled(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y - h * 0.62f), rgb(140, 196, 232), size * 0.16f, ImDrawFlags_RoundCornersTop);
+    dl->AddCircleFilled(ImVec2(c.x, c.y + h * 0.12f), size * 0.23f, rgb(24, 66, 138)); // Where the tips have been
+}
+
+void goldenEight(ImDrawList* dl, ImFont* font, ImVec2 c, float r) {
+    dl->AddCircleFilled(c, r, kAmber);
+    dl->AddCircleFilled(ImVec2(c.x - r * 0.3f, c.y - r * 0.42f), r * 0.42f, withAlpha(kWhite, 0.3f));
+    dl->AddCircleFilled(c, r * 0.56f, rgb(249, 246, 238));
+    text(dl, font, r * 0.98f, c, 0.5f, kInk, "8");
+}
+
 void colourWheel(ImDrawList* dl, ImVec2 c, float r) {
     const BallColor colours[] = {BallColor::Yellow, BallColor::Green, BallColor::Brown,
                                  BallColor::Blue,   BallColor::Pink,  BallColor::Black};

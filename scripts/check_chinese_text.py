@@ -35,7 +35,7 @@ def bare_labels() -> list[str]:
             if re.match(r"(tr|trf)\(", call) or label in SAME or not re.search(r"[A-Z][a-z]|[a-z] [a-z]", label):
                 continue
             hits.append(f'{name}: "{label}"')
-    for name in ("src/app/game_app.cpp", "src/app/online_play.cpp", "src/app/card_play.cpp"):
+    for name in ("src/app/game_app.cpp", "src/app/online_play.cpp", "src/app/card_play.cpp", "src/app/store_play.cpp"):
         app = (ROOT / name).read_text(encoding="utf-8")
         hits += [f"{name}: {m.group(0)}" for m in re.finditer(r'(?:(?:toast|showFatalError)\((?:std::string\()?|n\.\w+ = )"[^"]*"', app)]
     return hits

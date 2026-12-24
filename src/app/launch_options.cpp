@@ -130,6 +130,8 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(o.careerPath)) return "--career-file needs a path";
         } else if (a == "--card-file") {
             if (!value(o.cardPath)) return "--card-file needs a path";
+        } else if (a == "--chalk-file") {
+            if (!value(o.chalkPath)) return "--chalk-file needs a path";
         } else if (a == "--match-file") {
             if (!value(o.matchPath)) return "--match-file needs a path";
         } else if (a == "--training-file") {

@@ -10,6 +10,8 @@
 #include "app/store/pay.hpp"
 #include "app/store/purse.hpp"
 #include "app/text/language.hpp"
+#include "app/launch_options.hpp"
+#include "app/ui/moments_model.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -438,4 +440,26 @@ TEST_CASE("Chalk: an unfinished match knows what it has paid", "[store][chalk]")
     CHECK((old->chalk == 0 && old->watch));
     m.watch.reset(); // A file from before there were cards
     CHECK(moments::unpackMatch(moments::packMatch(m))->chalk == 0);
+}
+
+TEST_CASE("Chalk: the line on the result", "[store][chalk]") {
+    const InEnglish english;
+    CHECK(ui::chalkLine({.rack = 30}, 30, false) == "+30 Chalk");
+    CHECK(ui::chalkLine({.rack = 30, .clearance = 25}, 55, false) == "+55 Chalk  ·  25 for clearing the table");
+    CHECK(ui::chalkLine({.rack = 45, .bigBreak = 50}, 95, false) == "+95 Chalk  ·  50 for the big break");
+    CHECK(ui::chalkLine({.rack = 30}, 75, true) == "+30 Chalk  ·  75 in this match");
+    CHECK(ui::chalkLine({.rack = 30}, 30, true) == "+30 Chalk"); // One rack: nothing to add up
+    CHECK(ui::chalkLine({}, 45, true) == "45 Chalk in this match"); // The last rack was given up
+    CHECK(ui::chalkLine({}, 0, true).empty());
+    CHECK(ui::chalkLine({}, 45, false).empty());
+    text::setLanguage(text::Language::Chinese);
+    CHECK(ui::chalkLine({.rack = 30}, 75, true) == "+30巧粉  ·  本场共75");
+}
+
+TEST_CASE("Chalk: a file by name for checks", "[store][chalk]") {
+    const char* args[] = {"3d-pool", "--chalk-file", "x.ini"};
+    app::LaunchOptions o{};
+    CHECK(app::parseLaunchOptions(3, const_cast<char**>(args), o).empty());
+    CHECK(o.chalkPath == "x.ini");
+    CHECK_FALSE(app::parseLaunchOptions(2, const_cast<char**>(args), o).empty());
 }

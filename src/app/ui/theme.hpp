@@ -45,6 +45,9 @@ ImU32 snookerBallColor(BallColor c);
 void ball(ImDrawList* dl, ImFont* font, ImVec2 c, float r, int number, ImU32 plain);
 // A five-pointed star.
 void star(ImDrawList* dl, ImVec2 c, float r, ImU32 col);
+// The two coins: a cube of chalk, `size` across, and a gold ball with an 8.
+void chalkCube(ImDrawList* dl, ImVec2 c, float size);
+void goldenEight(ImDrawList* dl, ImFont* font, ImVec2 c, float r);
 // Six wedges, for snooker's "any colour".
 void colourWheel(ImDrawList* dl, ImVec2 c, float r);
 

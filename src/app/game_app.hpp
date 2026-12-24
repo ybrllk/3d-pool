@@ -24,6 +24,8 @@
 #include "app/ui/card_view.hpp"
 #include "app/ui/menus.hpp"
 #include "app/card/card_book.hpp"
+#include "app/store/pay.hpp"
+#include "app/store/purse.hpp"
 #include "app/card/card_items.hpp"
 #include "app/card/titles.hpp"
 #include "app/career/progress.hpp"
@@ -79,7 +81,7 @@ private:
     void resumeSavedMatch();
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
-    items::Holdings holdings() const { return {progress_, cardBook_.deeds}; }
+    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought}; }
     void openCard();
     void drawCardScreen();
     cues::Type cardCue(GameRulesetType game) const { return game == GameRulesetType::Snooker ? cues::Type::Snooker : cues::Type::Play; }
@@ -99,6 +101,11 @@ private:
     void watchForCard(const moments::News& news);
     void giveTitles(uint32_t deeds);
     void saveCard();
+    // Chalk and the store (store_play.cpp)
+    void loadPurse(bool automated);
+    void payRack(bool cleared);                    // The rack that has just ended
+    void payOnceOnly(text::Key words);             // Stars and lessons that are new
+    void savePurse();
     void keepMatch();    // Writes an unfinished match down as it changes, and forgets it once it is over
     void saveMatch();
     void putMatchAway(); // The player leaves the table: a shot under way is played out first
@@ -262,6 +269,10 @@ private:
     card::Watch cardWatch_{};
     std::filesystem::path cardPath_;   // Empty: nothing is kept
     bool cardDirty_ = false;
+    store::Purse purse_{};
+    std::filesystem::path pursePath_;  // Empty: nothing is kept
+    store::RackPay rackChalk_{};       // Of the rack that has just ended
+    int matchChalk_ = 0;               // Of this match so far
     moments::PositionBook positions_;
     bool showPositions_ = false;
     bool keepMatches_ = true;          // Off in automated runs unless they ask for it

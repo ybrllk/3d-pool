@@ -52,6 +52,20 @@ std::string recordNewsLine(const moments::RecordNews& news, const moments::Recor
     return "";
 }
 
+std::string chalkLine(const store::RackPay& rack, int match, bool matchOver) {
+    const std::string sum = std::to_string(match);
+    if (rack.sum() == 0) return matchOver && match > 0 ? trf("{0} Chalk in this match", {sum}) : std::string{};
+    std::string line = "+" + trf("{0} Chalk", {std::to_string(rack.sum())});
+    const auto add = [&line](const std::string& more) { line += "  ·  " + more; };
+    if (matchOver) {
+        if (match > rack.sum()) add(trf("{0} in this match", {sum}));
+        return line;
+    }
+    if (rack.clearance > 0) add(trf("{0} for clearing the table", {std::to_string(rack.clearance)}));
+    if (rack.bigBreak > 0) add(trf("{0} for the big break", {std::to_string(rack.bigBreak)}));
+    return line;
+}
+
 std::vector<StatRow> recordRows(const moments::Records& r) {
     const auto row = [](const char* label, std::string value) { return StatRow{label, std::move(value), "", -1}; };
     return {row(tr("Matches won"), trf("{0} of {1}", {std::to_string(r.won), std::to_string(r.played)})),

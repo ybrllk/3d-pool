@@ -106,6 +106,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     }
     trainingChoice_ = ui::trainingOpensAt(trained_);
     loadCard(automated);
+    loadPurse(automated);
     if (automated) settings_.trainingOffered = opts_.overlay != "new_here"; // Not in the way of other pictures
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
@@ -566,6 +567,7 @@ void GameApp::trackTraining(double dt) {
                     toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
                 giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
                 saveCard();
+                payOnceOnly("+{0} Chalk for your training");
             }
             break;
         case training::Flow::Event::SetUp: setUpTry(); break;
@@ -606,13 +608,14 @@ void GameApp::resumeSavedMatch() {
     matchBegan(before);
     stats_ = saved_->stats;
     if (saved_->watch) cardWatch_ = *saved_->watch;
+    matchChalk_ = saved_->chalk;
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
     faceBallOn();
     keeper_.begin(mc_, true);
 }
 
 void GameApp::saveMatch() {
-    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_};
+    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_};
     matchFile_.save(moments::packMatch(*saved_));
 }
 
@@ -665,6 +668,8 @@ void GameApp::matchBegan(const MatchConfig& before) {
     matchSaveFailed_ = false;
     rackMoment_.clear();
     recordNews_.clear();
+    rackChalk_ = {};
+    matchChalk_ = 0;
     winShot_.reset();
     careerResult_.reset();
     entranceFor_ = -1.0;
@@ -738,6 +743,7 @@ void GameApp::bookCareer() {
         toast(tr("Your career could not be saved"), ui::ToastKind::Warning, 6.0);
     giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
     saveCard();
+    payOnceOnly("+{0} Chalk for your career stars");
 }
 
 void GameApp::saveSettingsIfDirty() {
@@ -1991,6 +1997,7 @@ void GameApp::drawUi() {
             d.target = r.targetPoints;
             d.practice = mc_.isPractice();
             d.moment = rackMoment_;
+            if (isFrameEndPhase(ph) && cardSeat() >= 0) d.chalk = ui::chalkLine(rackChalk_, matchChalk_, ph == TurnPhase::MatchOver);
             if (ph == TurnPhase::MatchOver) {
                 d.career = careerResult_;
                 d.names = names;
@@ -2071,6 +2078,7 @@ void GameApp::drawUi() {
                     mc_.restartFrame();
                     stats_.restartRack();
                     cardWatch_.restarted();
+                    rackChalk_ = {};
                     keeper_.touch();
                     winShot_.reset();
                     stroke_.resetForNewTurn(0.0);
@@ -2123,6 +2131,7 @@ void GameApp::drawUi() {
         d.target = 30;
         d.frames[0] = 21;
         d.frames[1] = 14;
+        d.chalk = ui::chalkLine({.rack = 30, .clearance = 25}, 55, false);
         menus_.drawDecision(d, gui_);
     }
     if (opts_.overlay == "training_result") menus_.drawTrainingResult({training::kLessons + 4, 4, 4, true}, gui_);
@@ -2251,6 +2260,7 @@ public:
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
+            {"chalk", &E2ESuite::chalk},
             {"moving balls", &E2ESuite::movingBalls},
             {"training", &E2ESuite::training},
             {"online", &E2ESuite::online},
@@ -3128,6 +3138,81 @@ private:
     }
 
     // A match left on the way, with its file: back from the home screen's card, and gone once it is over
+    // Chalk: paid for each rack, shown, kept, and never twice
+    void chalk() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "chalk: " + what); };
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-chalk";
+        std::filesystem::remove_all(dir, ec);
+        const auto file = store::purseFile(dir);
+        const auto kept = [&] {
+            const auto p = store::loadPurse(file);
+            return p ? p->chalk : -1;
+        };
+        GameApp& a = app_;
+        a.purse_ = {};
+        a.pursePath_ = file;
+        a.scriptedInput_ = true;
+        a.paused_ = false;
+        a.screen_ = GameApp::Screen::Playing;
+        const ui::StartChoice home = a.choice_;
+        ui::StartChoice c{};
+        c.play = PlayMode::VsAI;
+        c.ai = AIDifficulty::Easy;
+        c.bestOf = 3;
+        const auto rackEnds = [&] { return a.playOn([&] { return isFrameEndPhase(a.mc_.phase()); }, 400000, AIDifficulty::Pro); };
+        const auto due = [&](int before) { // What the rack just finished should have paid
+            const int extra = a.rackChalk_.clearance;
+            return before + (a.mc_.rulesState().frameWinner == 0 ? 20 : 10) + extra;
+        };
+        a.startMatch(c);
+        ok(rackEnds(), "a rack is played");
+        int have = due(0);
+        frames(3);
+        ok(a.purse_.chalk == have && kept() == have && a.matchChalk_ == have, "it pays, and it is written down");
+        ok(a.overlayOpen(), "with the result");
+        a.mc_.restartFrame(); // From the pause menu
+        a.stats_.restartRack();
+        a.cardWatch_.restarted();
+        ok(rackEnds() && a.purse_.chalk == have, "the same rack again pays nothing more");
+        const moments::SavedMatch old{a.mc_.config(), -1, a.mc_.standing(), a.stats_, a.cardWatch_, a.matchChalk_};
+        if (a.mc_.phase() == TurnPhase::FrameOver) {
+            a.act(MatchAction::of(MatchAction::Kind::NextRack));
+            ok(rackEnds(), "the next rack");
+            have = due(have);
+            ok(a.purse_.chalk == have && kept() == have, "pays too");
+            const int second = a.mc_.frameNumber();
+            a.startMatch(ui::StartChoice{}); // Two at one PC
+            ok(rackEnds() && a.purse_.chalk == have, "two players at one PC earn nothing");
+            a.saved_ = old; // The power went before the second rack was written down
+            a.resumeSavedMatch();
+            ok(a.matchChalk_ == old.chalk, "a continued match knows what it has paid");
+            a.act(MatchAction::of(MatchAction::Kind::NextRack));
+            ok(rackEnds() && a.mc_.frameNumber() == second && a.purse_.chalk == have, "a rack that was paid before the power went does not pay again");
+        }
+        c.ai = AIDifficulty::Medium;
+        a.purse_ = {};
+        a.startMatch(c);
+        a.act(MatchAction::of(MatchAction::Kind::Concede));
+        frames(3);
+        ok(isFrameEndPhase(a.mc_.phase()) && a.purse_.chalk == 0, "a rack given up pays nothing");
+
+        a.progress_.rivals[0] = {1, 1, true, true};
+        a.payOnceOnly("+{0} Chalk for your career stars");
+        ok(a.purse_.chalk == 45 && kept() == 45, "three stars pay once");
+        a.payOnceOnly("+{0} Chalk for your career stars");
+        ok(a.purse_.chalk == 45, "and not again");
+
+        std::filesystem::remove_all(dir, ec);
+        a.progress_ = {};
+        a.purse_ = {};
+        a.pursePath_.clear();
+        a.saved_.reset();
+        a.choice_ = home;
+        a.startMatch(a.choice_);
+        frames(2);
+    }
+
     void unfinishedMatch() {
         const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "unfinished match: " + what); };
         using input::PadButton;
@@ -4217,7 +4302,7 @@ int runApp(int argc, char** argv) {
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
             "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
-            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
+            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

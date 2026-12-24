@@ -4,6 +4,7 @@
 
 #include "app/moments/match_stats.hpp"
 #include "app/moments/records.hpp"
+#include "app/store/pay.hpp"
 
 #include <string>
 #include <vector>
@@ -25,6 +26,8 @@ std::vector<StatRow> statRows(GameRulesetType mode, const moments::PlayerStats& 
 
 // "New record: 9 balls in a row", "" when nothing was beaten.
 std::string recordNewsLine(const moments::RecordNews& news, const moments::Records& records);
+// What the rack just finished paid in Chalk, and the match so far once it is over; "" when neither did.
+std::string chalkLine(const store::RackPay& rack, int match, bool matchOver);
 // The pause drawer's list: label and figure.
 std::vector<StatRow> recordRows(const moments::Records& records);
 

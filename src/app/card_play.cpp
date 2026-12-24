@@ -84,8 +84,11 @@ int GameApp::cardSeat() const {
 void GameApp::watchForCard(const moments::News& news) {
     if (cardSeat() < 0) return;
     if (mc_.phase() == TurnPhase::Simulating) cardDirty_ = true;
-    giveTitles(cardWatch_.observe(mc_, stats_, news, cardBook_.shots));
-    if (news.rackOver) saveCard();
+    const uint32_t deeds = cardWatch_.observe(mc_, stats_, news, cardBook_.shots);
+    giveTitles(deeds);
+    if (!news.rackOver) return;
+    saveCard();
+    payRack((deeds & items::bit(items::Deed::RackRunner)) != 0);
 }
 
 void GameApp::giveTitles(uint32_t deeds) {

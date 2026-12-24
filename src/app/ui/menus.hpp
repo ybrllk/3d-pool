@@ -50,6 +50,7 @@ struct DecisionModel {
     std::array<std::string, 2> names;
     std::vector<StatRow> stats;         // Match over: what both did
     std::string record;                 // A record this match has beaten
+    std::string chalk;                  // What the rack paid
     std::optional<LagResult> lag;       // The lag for the break is over
     std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
     bool besideCard = false;            // Match over: the winner's card is on the left

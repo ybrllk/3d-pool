@@ -116,9 +116,21 @@ void titleBlock(const char* title, ImU32 bg, ImU32 fg, float height, ImDrawFlags
 
 // What both players did, side by side, under their names. Returns its height.
 float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner, const ImGuiRaylibBackend& gui) {
-    if (d.stats.empty()) return 0.0f;
     const float s = gui.scale(), row = 38.0f * s, left = p.x + inner * 0.17f, right = p.x + inner * 0.83f;
     float y = p.y + 14.0f * s;
+    const auto chalk = [&] {
+        if (d.chalk.empty()) return;
+        const float cube = 26.0f * s, room = inner - cube - 52.0f * s, size = fitSize(gui.bold(), 24.0f * s, room, d.chalk.c_str());
+        const float w = cube + 12.0f * s + textWidth(gui.bold(), size, d.chalk.c_str()), x = p.x + 0.5f * (inner - w);
+        dl->AddRectFilled(ImVec2(x - 18.0f * s, y - 4.0f * s), ImVec2(x + w + 18.0f * s, y + 38.0f * s), kPaper, 21.0f * s);
+        chalkCube(dl, ImVec2(x + 0.5f * cube, y + 17.0f * s), cube);
+        theme::text(dl, gui.bold(), size, ImVec2(x + cube + 12.0f * s, y + 17.0f * s), 0.0f, kInk, d.chalk.c_str());
+        y += 50.0f * s;
+    };
+    if (d.stats.empty()) {
+        chalk();
+        return d.chalk.empty() ? 0.0f : y - p.y;
+    }
     for (const int side : {0, 1}) {
         const char* name = d.names[static_cast<std::size_t>(side)].c_str();
         theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, inner * 0.32f, name), ImVec2(side == 0 ? left : right, y), 0.5f, kInk, name);
@@ -137,6 +149,7 @@ float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner
         chip(dl, gui.bold(), size, ImVec2(p.x + inner * 0.5f, y + 14.0f * s), 0.5f, kAmber, kInk, d.record.c_str());
         y += 44.0f * s;
     }
+    chalk();
     return y - p.y;
 }
 
