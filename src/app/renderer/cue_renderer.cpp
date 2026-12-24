@@ -21,21 +21,21 @@ using cues::Type;
 // The break cue shares the playing cue's picture.
 Type kindOf(Type t) { return t == Type::Break ? Type::Play : t; }
 
-// Parts of a cue with a picture round them: across the picture from `from` to `to`, down it once round, with the row that
-// faces up on the table where the patterns have theirs.
-void wrap(MeshBuilder& mb, std::span<const Part> parts, Part::What what, float from, float to, int segments) {
-    constexpr float kTurned = -0.125f;
+// The parts of a cue between `from` and `to` with a picture round them: across it from one to the other, down it once round.
+// (cues::pictureRow).
+void wrap(MeshBuilder& mb, std::span<const Part> parts, float from, float to, int segments) {
+    const auto down = [](float v) { return static_cast<float>(cues::pictureRow(v)); };
     const Surface s{WHITE, 0.3f, 0.0f};
     for (const Part& p : parts) {
-        if (p.what != what) continue;
         const float y0 = static_cast<float>(p.from), y1 = static_cast<float>(p.to), r0 = static_cast<float>(p.r0), r1 = static_cast<float>(p.r1);
+        if (y0 < from || y1 > to) continue;
         const float u0 = (y0 - from) / (to - from), u1 = (y1 - from) / (to - from);
         const Vector2 slope = Vector2Normalize({y1 - y0, r0 - r1}); // Out, and along
         for (int k = 0; k < segments; ++k) {
             const float v0 = static_cast<float>(k) / static_cast<float>(segments), v1 = static_cast<float>(k + 1) / static_cast<float>(segments);
             const auto at = [&](float v, float r, float y) { return Vector3{std::cos(v * 2.0f * PI) * r, y, std::sin(v * 2.0f * PI) * r}; };
             const auto normal = [&](float v) { return Vector3{std::cos(v * 2.0f * PI) * slope.x, slope.y, std::sin(v * 2.0f * PI) * slope.x}; };
-            const Vector2 a{u0, v0 + kTurned}, b{u1, v0 + kTurned}, c{u1, v1 + kTurned}, d{u0, v1 + kTurned};
+            const Vector2 a{u0, down(v0)}, b{u1, down(v0)}, c{u1, down(v1)}, d{u0, down(v1)};
             mb.triangle(at(v0, r0, y0), at(v0, r1, y1), at(v1, r1, y1), normal(v0), normal(v0), normal(v1), a, b, c, s);
             mb.triangle(at(v0, r0, y0), at(v1, r1, y1), at(v1, r0, y0), normal(v0), normal(v1), normal(v1), a, c, d, s);
         }
@@ -122,17 +122,18 @@ void CueRenderer::init(PbrShader& shader, int quality) {
     const int seg = quality >= 2 ? 32 : 16;
     const Surface chalk{{58, 96, 158, 255}, 0.95f, 0.0f}, hard{{216, 203, 168, 255}, 0.55f, 0.0f};
     const Surface ivory{{238, 232, 216, 255}, 0.28f, 0.0f}, brass{{210, 169, 72, 255}, 0.26f, 1.0f};
-    const Surface maple{{228, 199, 153, 255}, 0.32f, 0.0f}, rubber{{12, 12, 12, 255}, 0.9f, 0.0f};
+    const Surface maple{{228, 199, 153, 255}, 0.32f, 0.0f}, rubber{{9, 9, 9, 255}, 0.4f, 0.0f};
     for (int t = 0; t < cues::kTypes; ++t) {
         const Type type = static_cast<Type>(t);
         const auto parts = cues::parts(type);
         const bool snooker = type == Type::Snooker;
         Shape& shape = shapes_[static_cast<std::size_t>(t)];
-        MeshBuilder plain, handle, shaft;
+        MeshBuilder plain, wood, handle, ash, front;
         const auto disc = [&](float r0, float r1, float y, const Surface& s) { plain.lathe({0, 0, 0}, {{r0, y}, {r1, y}}, seg, s); };
         float shaft0 = 0.0f, shaft1 = 0.0f;
         for (const Part& p : parts) {
             const Surface* s = nullptr;
+            MeshBuilder& mesh = p.what == Part::What::Ferrule || p.what == Part::What::Shaft ? wood : plain;
             switch (p.what) {
                 case Part::What::Tip: s = type == Type::Break ? &hard : &chalk; break;
                 case Part::What::Ferrule: s = snooker ? &brass : &ivory; break;
@@ -145,16 +146,19 @@ void CueRenderer::init(PbrShader& shader, int quality) {
                     break;
             }
             const float y0 = static_cast<float>(p.from), y1 = static_cast<float>(p.to), r0 = static_cast<float>(p.r0), r1 = static_cast<float>(p.r1);
-            if (s) plain.lathe({0, 0, 0}, {{r0, y0}, {r1, y1}}, seg, *s);
+            if (s) mesh.lathe({0, 0, 0}, {{r0, y0}, {r1, y1}}, seg, *s);
         }
         disc(0.0f, static_cast<float>(parts.front().r0), 0.0f, type == Type::Break ? hard : chalk);
         disc(static_cast<float>(parts.back().r1), 0.0f, static_cast<float>(cues::length(type)), rubber);
-        wrap(handle, parts, Part::What::Handle, static_cast<float>(cues::handleStart(type)), static_cast<float>(cues::handleEnd(type)), seg);
+        wrap(handle, parts, static_cast<float>(cues::handleStart(type)), static_cast<float>(cues::handleEnd(type)), seg);
+        wrap(front, parts, static_cast<float>(parts.front().to), static_cast<float>(cues::handleStart(type)), seg);
         shape.plain = plain.upload();
         shape.handle = handle.upload();
+        shape.wood = wood.upload();
+        shape.front = front.upload();
         if (snooker) {
-            wrap(shaft, parts, Part::What::Shaft, shaft0, shaft1, seg);
-            shape.shaft = shaft.upload();
+            wrap(ash, parts, shaft0, shaft1, seg);
+            shape.ash = ash.upload();
         }
     }
     pictureWidth_ = quality >= 2 ? 2048 : 1024;
@@ -168,18 +172,23 @@ void CueRenderer::init(PbrShader& shader, int quality) {
 void CueRenderer::shutdown() {
     if (!loaded_) return;
     for (Shape& s : shapes_) {
-        UnloadMesh(s.plain);
-        UnloadMesh(s.handle);
-        if (s.shaft.vertexCount > 0) UnloadMesh(s.shaft);
+        for (const Mesh& m : {s.plain, s.handle, s.wood, s.ash, s.front})
+            if (m.vertexCount > 0) UnloadMesh(m);
         s = Shape{};
     }
-    for (Skin& s : skins_) UnloadTexture(s.picture);
+    for (Skin& s : skins_) unload(s);
     skins_.clear();
     UnloadTexture(ash_);
     ash_ = Texture2D{};
     material_.shader = Shader{};
     RL_FREE(material_.maps);
     loaded_ = false;
+}
+
+void CueRenderer::unload(Skin& s) {
+    UnloadTexture(s.picture);
+    if (s.front.id != 0) UnloadTexture(s.front);
+    s = Skin{};
 }
 
 void CueRenderer::setCues(std::span<const cues::Choice> wanted) {
@@ -192,12 +201,13 @@ void CueRenderer::setCues(std::span<const cues::Choice> wanted) {
             next.push_back(*had);
             skins_.erase(had);
         } else {
-            next.push_back({style, kind, upload(cues::paintHandle(style, kind, pictureWidth_))});
+            next.push_back({style, kind, upload(cues::paintHandle(style, kind, pictureWidth_)), Texture2D{}});
+            if (cues::ownFront(style)) next.back().front = upload(cues::paintFront(style, kind, pictureWidth_));
         }
     };
     for (const Type kind : {Type::Play, Type::Jump, Type::Snooker}) keep(0, kind);
     for (const cues::Choice& c : wanted) keep(c.style, kindOf(c.type));
-    for (Skin& s : skins_) UnloadTexture(s.picture);
+    for (Skin& s : skins_) unload(s);
     skins_ = std::move(next);
 }
 
@@ -211,7 +221,7 @@ bool CueRenderer::ready(const cues::Choice& cue) const { return loaded_ && skin(
 
 std::size_t CueRenderer::bytes() const {
     std::size_t n = bytesOf(ash_);
-    for (const Skin& s : skins_) n += bytesOf(s.picture);
+    for (const Skin& s : skins_) n += bytesOf(s.picture) + (s.front.id != 0 ? bytesOf(s.front) : 0);
     return n;
 }
 
@@ -222,17 +232,23 @@ void CueRenderer::draw(PbrShader& shader, const cues::Choice& cue, const Matrix&
     Texture2D& picture = material_.maps[MATERIAL_MAP_DIFFUSE].texture;
     const Texture2D none = picture;
     shader.setSurfaceOverride(false);
-    shader.setClearcoat(0.6f, 0.08f);
+    shader.setClearcoat(0.0f); // Chalk and rubber do not shine
     shader.setModel(ShadingModel::Standard);
+    const bool front = own && own->front.id != 0;
     DrawMesh(shape.plain, material_, at);
+    shader.setClearcoat(0.6f, 0.08f);
+    if (!front) DrawMesh(shape.wood, material_, at);
     shader.setModel(ShadingModel::Cue);
     if (own) {
         picture = own->picture;
         DrawMesh(shape.handle, material_, at);
     }
-    if (shape.shaft.vertexCount > 0) {
+    if (front) {
+        picture = own->front;
+        DrawMesh(shape.front, material_, at);
+    } else if (shape.ash.vertexCount > 0) {
         picture = ash_;
-        DrawMesh(shape.shaft, material_, at);
+        DrawMesh(shape.ash, material_, at);
     }
     picture = none;
     shader.setModel(ShadingModel::Standard);

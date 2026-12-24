@@ -60,4 +60,6 @@ double handleStart(Type t) {
 
 double handleEnd(Type t) { return parts(t).back().from; }
 
+double pictureRow(double turn) { return 0.625 + 0.75 - turn; }
+
 } // namespace snooker::cues

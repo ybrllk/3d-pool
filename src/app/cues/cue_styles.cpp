@@ -20,8 +20,9 @@ const std::array<Style, kStyles>& styles() {
         {"lacquer", "Red lacquer", Family::Eastern, How::Gold},
         {"nightdrive", "Night drive", Family::Neon, How::Gold},
         {"voltage", "Voltage", Family::Neon, How::Gold},
-        {"orchid", "Orchid", Family::Royal, How::AllStars},
+        {"orchid", "Orchid", Family::Royal, How::Stars, -1, 40},
         {"crown", "Champion's crown", Family::Royal, How::Boss, boss(3)},
+        {"dragon", "Golden dragon", Family::Eastern, How::Stars, -1, career::kRivals * 3},
     }};
     return list;
 }

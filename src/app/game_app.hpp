@@ -293,7 +293,7 @@ private:
     bool sceneReady_ = false;
     cues::Choice cueShown_{};      // On the Cues screen
     bool cuesFromTable_ = false;
-    float cueTurn_ = 0.0f;
+    float cueTurn_ = -0.8f; // The patterns towards the player
     renderer::CueViews cueViews_;
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::string showcase_;           // Fixed presentation view until the user takes the camera

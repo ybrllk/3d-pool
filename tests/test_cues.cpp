@@ -54,7 +54,7 @@ struct InEnglish {
 
 } // namespace
 
-TEST_CASE("Cues: fifteen styles, each complete", "[cues]") {
+TEST_CASE("Cues: sixteen styles, each complete", "[cues]") {
     std::set<std::string> ids, english, chinese;
     std::map<How, int> had;
     for (int i = 0; i < kStyles; ++i) {
@@ -67,6 +67,7 @@ TEST_CASE("Cues: fifteen styles, each complete", "[cues]") {
         ++had[s.how];
         CHECK((s.how == How::Free) == (i == 0));
         CHECK((s.how == How::Boss) == (s.boss >= 0));
+        CHECK((s.how == How::Stars) == (s.stars > 0));
         if (s.boss >= 0) CHECK(career::isBoss(s.boss));
         CHECK((s.family == Family::None) == (i == 0));
         CHECK((std::string(familyName(s.family)).empty()) == (i == 0));
@@ -78,7 +79,7 @@ TEST_CASE("Cues: fifteen styles, each complete", "[cues]") {
     CHECK(styleIndex("") == 0);
     CHECK(had[How::Gold] == 5); // The rest, two thirds, need no money
     CHECK(had[How::Boss] == career::kStages);
-    CHECK(had[How::AllStars] == 1);
+    CHECK(had[How::Stars] == 2);
     CHECK(had[How::Coins] == 4);
 }
 
@@ -105,15 +106,18 @@ TEST_CASE("Cues: what is owned", "[cues]") {
         CHECK(ownedSet(beatenUpTo(boss)) == want);
     }
     CHECK(withStars(59).stars() == 59);
-    CHECK_FALSE(owned(withStars(59), at("orchid"), Type::Play));
-    CHECK(owned(withStars(60), at("orchid"), Type::Play));
+    CHECK_FALSE(owned(withStars(39), at("orchid"), Type::Play));
+    CHECK(owned(withStars(40), at("orchid"), Type::Play));
+    CHECK_FALSE(owned(withStars(59), at("dragon"), Type::Play)); // The hardest to get: three stars against every rival
+    CHECK(owned(withStars(60), at("dragon"), Type::Play));
     CHECK_FALSE(owned({}, -1, Type::Play));
     CHECK_FALSE(owned({}, kStyles, Type::Play));
 
     CHECK(howToGet({}, at("house")).empty());
     CHECK(howToGet({}, at("harbour")) == "Beat The Landlord");
     CHECK(howToGet({}, at("crown")) == "Beat Grandmaster Yun");
-    CHECK(howToGet({}, at("orchid")) == "Win every star");
+    CHECK(howToGet({}, at("orchid")) == "Win 40 stars");
+    CHECK(howToGet({}, at("dragon")) == "Win every star");
     CHECK(howToGet({}, at("jade")) == "In the store soon");
     CHECK(howToGet({}, at("porcelain")) == "In the store soon");
     CHECK(howToGet(beatenUpTo(4), at("harbour")).empty());
@@ -210,6 +214,12 @@ TEST_CASE("Cues: none is drawn longer or wider than the one the game reckons wit
     CHECK(radius(Type::Play, 0.3) < radius(Type::Break, 0.3));   // The slim shaft
 }
 
+TEST_CASE("Cues: the picture goes round the right way", "[cues]") {
+    CHECK(pictureRow(0.75) == 50.0 / 80.0);          // On top: the row the patterns are painted on
+    CHECK(pictureRow(0.85) < pictureRow(0.75));      // Seen from the side with the tip on the left, what is painted above is above
+    CHECK(pictureRow(0.0) - pictureRow(1.0) == 1.0); // Once round
+}
+
 TEST_CASE("Cues: the painted handles", "[cues]") {
     constexpr int w = 512;
     for (const Type type : {Type::Play, Type::Jump, Type::Snooker}) {
@@ -232,7 +242,7 @@ TEST_CASE("Cues: the painted handles", "[cues]") {
             for (int y = 1; y < p.h; ++y) most = std::max(most, step(y - 1, y));
             CHECK(step(p.h - 1, 0) <= most + 2.0);
             std::size_t between = 0; // Finishes only mix at edges
-            for (std::size_t k = 3; k < p.rgba.size(); k += 4) between += p.rgba[k] != kLacquer && p.rgba[k] != kWrap && p.rgba[k] != kMetal;
+            for (std::size_t k = 3; k < p.rgba.size(); k += 4) between += p.rgba[k] != kLacquer && p.rgba[k] != kWrap && p.rgba[k] != kGilt && p.rgba[k] != kMetal;
             CHECK(between * 4 < p.rgba.size() / 5);
             for (const Picture& other : all) CHECK(difference(p, other) > 0.10);
             all.push_back(p);
@@ -240,12 +250,46 @@ TEST_CASE("Cues: the painted handles", "[cues]") {
     }
     CHECK(paintHandle(at("porcelain"), Type::Break, w).rgba == paintHandle(at("porcelain"), Type::Play, w).rgba);
     CHECK(metal(paintHandle(at("crown"), Type::Play, w)) > 0.20);
-    CHECK(metal(paintHandle(at("carbon"), Type::Play, w)) < 0.10); // The rings
+    CHECK(metal(paintHandle(at("carbon"), Type::Play, w)) == 0.0);
     const Picture ash = paintAsh(w);
     CHECK(ash.h == w / 8);
     CHECK(paintAsh(w).rgba == ash.rgba);
     CHECK(metal(ash) == 0.0);
     CHECK(paintHandle(-1, Type::Play, 64).rgba == paintHandle(0, Type::Play, 64).rgba); // Unknown: the house cue
+}
+
+TEST_CASE("Cues: two styles are painted up to the tip", "[cues]") {
+    constexpr int w = 512;
+    const auto share = [](const Picture& p, auto is) {
+        std::size_t n = 0;
+        for (std::size_t i = 0; i < p.rgba.size(); i += 4) n += is(p.rgba[i], p.rgba[i + 1], p.rgba[i + 2]);
+        return static_cast<double>(n) * 4.0 / static_cast<double>(p.rgba.size());
+    };
+    const auto black = [](int r, int g, int b) { return std::max({r, g, b}) <= 0x60 && std::max({r, g, b}) - std::min({r, g, b}) <= 12; };
+    const auto red = [](int r, int g, int b) { return r > 90 && g < r / 3 && b < r / 3; };
+    const auto gold = [](int r, int g, int b) { return r > 140 && g > r / 2 && b < g; };
+    for (int i = 0; i < kStyles; ++i) CHECK(ownFront(i) == (i == at("carbon") || i == at("dragon")));
+    CHECK_FALSE(ownFront(-1));
+    CHECK_FALSE(ownFront(kStyles));
+    for (const Type type : {Type::Play, Type::Break, Type::Jump, Type::Snooker}) {
+        CAPTURE(static_cast<int>(type));
+        const Picture carbon = paintFront(at("carbon"), type, w), dragon = paintFront(at("dragon"), type, w);
+        for (const Picture* p : {&carbon, &dragon}) {
+            CHECK(p->w == w);
+            CHECK(p->h == w / 8);
+        }
+        CHECK(paintFront(at("dragon"), type, w).rgba == dragon.rgba);
+        // Black all over, but not one flat black
+        CHECK(share(carbon, black) == 1.0);
+        CHECK(share(paintHandle(at("carbon"), type, w), black) == 1.0);
+        CHECK(share(carbon, [](int r, int, int) { return r < 0x14; }) > 0.10);
+        CHECK(share(carbon, [](int r, int, int) { return r > 0x24; }) > 0.10);
+        // The dragon lies on both parts, gold on red
+        for (const Picture& p : {dragon, paintHandle(at("dragon"), type, w)}) {
+            CHECK(share(p, red) > 0.30);
+            CHECK(share(p, gold) > 0.15);
+        }
+    }
 }
 
 TEST_CASE("Cues: the small pictures", "[cues]") {
@@ -281,6 +325,7 @@ TEST_CASE("Cues: what the others play with", "[cues]") {
         CAPTURE(i);
         const int style = rivalStyle(i);
         CHECK((style >= 0 && style < kStyles));
+        CHECK(style != at("dragon")); // Only the player can have it
         if (career::isBoss(i)) CHECK(style == bossPrize(career::stageOf(i)));
         else CHECK(styles()[static_cast<std::size_t>(style)].how != How::Boss); // Theirs are for the bosses
         if (i > 0) CHECK(style != rivalStyle(i - 1));

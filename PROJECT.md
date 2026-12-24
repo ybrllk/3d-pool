@@ -59,7 +59,7 @@ src/app/
   career/rivals.hpp/.cpp             # The 20 rivals: strength, style, game, length, pockets; matchFor() makes the match
   career/progress.hpp/.cpp           # MatchTracker (stars, runs, pots), unlocking, career.ini
   career/looks.hpp/.cpp              # Cloths opened by beating the bosses (looks only)
-  cues/cue_styles.* / cue_rack.*     # The 15 cue styles, who owns them, the player's four, which cue is in hand, the rivals' cues
+  cues/cue_styles.* / cue_rack.*     # The 16 cue styles, who owns them, the player's four, which cue is in hand, the rivals' cues
   cues/cue_shape.* / cue_art.*       # Size of the four types; the painter of the handles and the small views
   cues/cue_trial.*                   # The table a cue is tried on
   ui/cues_model.* / cues_screen.cpp  # The Cues screen; the cue itself is drawn by SceneRenderer::renderShowroom

@@ -36,12 +36,15 @@ wrong cue at the wrong moment.
 | Carbon | Modern | Beat Thunder Brandt (as today, new look) |
 | Blue porcelain 青花瓷, Red lacquer 朱漆 | Eastern craft | Bought coins |
 | Night drive 夜行, Voltage 电光 | Neon | Bought coins |
-| Orchid 兰花 | Royal | Three stars against every rival |
+| Orchid 兰花 | Royal | 40 career stars (three against every rival until the Golden dragon came) |
 | Champion's crown 王者之冠 | Royal | Beat Grandmaster Yun (was "Champion's gold") |
 
-Ten of the fifteen need no money. A prize is always the whole set of four. Nobody loses a cue they have won.
+| Golden dragon 金龙 | Eastern craft | Three stars against every rival: the hardest to get. Asked for by the owner on 2026-12-24 |
 
-The twelve look as in the drawing. The three it does not show are plain, with no pattern but wood grain:
+Eleven of the sixteen need no money. A prize is always the whole set of four. Nobody loses a cue they have won.
+
+The twelve look as in the drawing, except Carbon: the owner wants it all black forged carbon, the shaft too. The Golden dragon
+is red lacquer with a gold dragon wound from the handle over the joint onto the shaft. The three it does not show are plain, with no pattern but wood grain:
 
 | Style | Handle | Rings | Wrap |
 |---|---|---|---|

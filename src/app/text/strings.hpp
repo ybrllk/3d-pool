@@ -444,6 +444,7 @@ inline constexpr Entry kStrings[] = {
     {"Voltage", "电光"},
     {"Orchid", "兰花"},
     {"Champion's crown", "王者之冠"},
+    {"Golden dragon", "金龙"},
     {"cue|Club", "球房"},
     {"Classic", "经典"},
     {"Modern", "现代"},
@@ -455,6 +456,7 @@ inline constexpr Entry kStrings[] = {
     {"cue|Jump", "跳杆"},
     {"cue|Snooker", "斯诺克杆"},
     {"Win every star", "集齐所有星星"},
+    {"Win {0} stars", "集齐{0}颗星星"},
     {"In the store soon", "即将上架"},
     {"Cues", "球杆"},
     {"Playing cue", "击球杆"},
@@ -780,9 +782,9 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 95> kTitles{
+inline constexpr std::array<Key, 96> kTitles{
     "Saved positions", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",
-    "Blue porcelain", "Red lacquer", "Night drive", "Voltage", "Orchid", "Champion's crown",
+    "Blue porcelain", "Red lacquer", "Night drive", "Voltage", "Orchid", "Champion's crown", "Golden dragon",
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
     "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters",
     "Training", "Lessons", "Drills", "Start", "New here?", "Unfinished match", "Again", "Next drill", "Next lesson",

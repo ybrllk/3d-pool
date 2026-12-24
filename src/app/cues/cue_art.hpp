@@ -19,12 +19,15 @@ struct Picture {
 };
 
 // What a handle picture's fourth channel says of the surface.
-inline constexpr uint8_t kLacquer = 0, kWrap = 128, kMetal = 255;
+inline constexpr uint8_t kLacquer = 0, kWrap = 128, kGilt = 190, kMetal = 255; // Gilt: gold leaf, still gold in the shade
 
 // The handle unrolled: across the picture from the joint to the rubber, down it once round. Height: width / 8.
 // The playing and the break cue have the same one.
 Picture paintHandle(int style, Type type, int width);
-// The ash shaft of a snooker cue, with its arrows of grain. One for all styles. Height: width / 8.
+// Two styles are painted right up to the tip: this one is the ferrule and the shaft, from the tip's end to the joint.
+bool ownFront(int style);
+Picture paintFront(int style, Type type, int width); // Only for those
+// The ash shaft of a snooker cue, with its arrows of grain. One for all the others. Height: width / 8.
 Picture paintAsh(int width);
 // A shortened handle seen from the side, lit, on a clear ground, for the menus. Height: width / 8.
 Picture sideView(int style, Type type, int width);

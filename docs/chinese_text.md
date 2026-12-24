@@ -468,6 +468,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Voltage | 电光 |
 | Orchid | 兰花 |
 | Champion's crown | 王者之冠 |
+| Golden dragon | 金龙 |
 | Club | 球房 |
 | Classic | 经典 |
 | Modern | 现代 |
@@ -479,6 +480,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Jump | 跳杆 |
 | Snooker | 斯诺克杆 |
 | Win every star | 集齐所有星星 |
+| Win {0} stars | 集齐{0}颗星星 |
 | In the store soon | 即将上架 |
 | Cues | 球杆 |
 | Playing cue | 击球杆 |

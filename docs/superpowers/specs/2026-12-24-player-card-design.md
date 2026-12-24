@@ -1,6 +1,6 @@
 # Player card
 
-Part 2 of 4 (cues, **player card**, store, career stories). Not approved yet; nothing here is built.
+Part 2 of 4 (cues, **player card**, store, career stories). Approved by the owner on 2026-12-24 with the picks below; not built yet.
 
 **Why:** a player should have something that is theirs, that shows what they have done, and that a friend sees online.
 

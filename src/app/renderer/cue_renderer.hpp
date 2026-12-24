@@ -67,12 +67,14 @@ public:
 
 private:
     struct Shape {
-        Mesh plain{}, handle{}, shaft{}; // `shaft`: only where it has a picture of its own
+        Mesh plain{}, handle{};          // The tip and the rubber end; what a style's picture goes round
+        Mesh wood{}, ash{}, front{};     // Ferrule and shaft: as most have them (ash: snooker), or for a picture up to the tip
     };
     struct Skin {
         int style = 0;
         cues::Type kind = cues::Type::Play; // The break cue has the playing cue's
         Texture2D picture{};
+        Texture2D front{}; // Only for a style painted up to the tip
     };
     std::array<Shape, cues::kTypes> shapes_{};
     std::vector<Skin> skins_;
@@ -83,6 +85,7 @@ private:
     bool loaded_ = false;
 
     const Skin* skin(int style, cues::Type type) const;
+    static void unload(Skin& s);
     void draw(PbrShader& shader, const cues::Choice& cue, const Matrix& at) const;
 };
 

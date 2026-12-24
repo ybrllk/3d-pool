@@ -1,6 +1,6 @@
 # Career stories
 
-Part 4 of 4 (cues, player card, store, **career stories**). Not approved yet; nothing here is built.
+Part 4 of 4 (cues, player card, store, **career stories**). Approved by the owner on 2026-12-24 with the picks below; not built yet.
 
 **Why:** the career today is a ladder of 20 rivals. It has no person in it to care about. Stories give a reason to win a match.
 
@@ -14,7 +14,7 @@ Part 4 of 4 (cues, player card, store, **career stories**). Not approved yet; no
 - Before launch a few pool fans see the heroes. If they all name the same real player, the hero changes.
 
 ## My picks (change any of them)
-- **Six heroes**, one ball colour each. Build **three first**, one for each game; the rest follow if players like them.
+- **Six heroes**, one ball colour each. The owner wants **all six** built (2026-12-24).
 - **7 chapters** each, about two hours. A chapter is a short scene, one match with something special (one chapter has three short ones), a short ending.
 - One choice in the middle that changes the next match, and one at the end that decides between **two endings**. Both give the same prize.
 - People are drawn **flat, without faces**, in the game's colours: nobody can look like a real player, and no artist is needed.

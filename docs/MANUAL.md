@@ -236,7 +236,7 @@ new cloth, which you can choose in the pause menu, and a new [cue](#7-cues). You
 
 ![The Cues screen](manual/cues-en.jpg)
 
-Open **Cues** from the home screen, or from the pause menu under "Cloth and cue". There are fifteen styles, and every style
+Open **Cues** from the home screen, or from the pause menu under "Cloth and cue". There are sixteen styles, and every style
 comes as four cues: playing, break, jump and snooker. They only look different: every cue plays the same.
 
 | To do this | Mouse | Keyboard | Controller |
@@ -251,8 +251,8 @@ comes as four cues: playing, break, jump and snooker. They only look different: 
 You can mix styles. In a match the right cue comes out by itself: the break cue for the break, the jump cue once you raise
 it to 25° or more, the snooker cue in snooker, and the playing cue for everything else.
 
-**How to get them:** everyone has the house cue. The boss of each career stage gives you one, and one is for winning every
-star. The rest will be in the store, which is not open yet.
+**How to get them:** everyone has the house cue. The boss of each career stage gives you one. Orchid takes 40 career
+stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest will be in the store, which is not open yet.
 
 ## 8. Training and practice
 

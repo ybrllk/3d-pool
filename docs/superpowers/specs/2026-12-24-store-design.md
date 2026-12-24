@@ -1,6 +1,6 @@
 # Store
 
-Part 3 of 4 (cues, player card, **store**, career stories). Not approved yet; nothing here is built.
+Part 3 of 4 (cues, player card, **store**, career stories). Approved by the owner on 2026-12-24 with the picks below; not built yet.
 
 **Why:** players want something to play towards, and the game can earn a little after the sale. Black Eight is a paid game
 (about $5 to 10), so the store may never feel like the rest of the game is behind a till.
@@ -79,8 +79,8 @@ Every price in Golden Eights is a multiple of 20 and they are sold in steps of 2
   copied and come back on a new PC. The last known list is kept for playing offline.
 - **Chalk** is kept on the PC like the career, with a backup file. Someone could change that file. It only buys looks, so
   the game does not fight it.
-- **Steam needs one file of its own beside the exe.** That goes against the locked rule of one exe without other files. My pick: only the
-  Steam version has it; the plain exe stays as it is. **The owner decides.** Without that file there are no Golden Eights.
+- **Steam needs one file of its own beside the exe.** That goes against the locked rule of one exe without other files. The owner agreed on 2026-12-24: only the
+  Steam version has it; the plain exe stays as it is. Without that file there are no Golden Eights.
 - This plan builds the store with Chalk and a clean place for the Steam part. The Steam part gets its own plan once the account is there.
 - A refunded item goes back to the house cue or the plain card part. A match in progress is not disturbed.
 

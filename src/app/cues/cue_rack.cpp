@@ -10,7 +10,7 @@ bool owned(const career::Progress& p, int style, Type) { // A prize is all four 
     switch (s.how) {
         case How::Free: return true;
         case How::Boss: return p.stageCleared(career::stageOf(s.boss));
-        case How::AllStars: return p.stars() == career::kRivals * 3;
+        case How::Stars: return p.stars() >= s.stars;
         case How::Coins:
         case How::Gold: break;
     }
@@ -45,7 +45,8 @@ std::string howToGet(const career::Progress& p, int style) {
     if (style < 0 || style >= kStyles || owned(p, style, Type::Play)) return {};
     const Style& s = styles()[static_cast<std::size_t>(style)];
     if (s.how == How::Boss) return text::trf("Beat {0}", {text::tr(career::rivals()[static_cast<std::size_t>(s.boss)].name)});
-    return s.how == How::AllStars ? text::tr("Win every star") : text::tr("In the store soon");
+    if (s.how != How::Stars) return text::tr("In the store soon");
+    return s.stars == career::kRivals * 3 ? text::tr("Win every star") : text::trf("Win {0} stars", {std::to_string(s.stars)});
 }
 
 CueSet known(const CueSet& styles) {

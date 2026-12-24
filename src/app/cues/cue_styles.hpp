@@ -16,7 +16,7 @@ inline constexpr int kTypes = 4;
 enum class Family : uint8_t { None, Club, Classic, Modern, Eastern, Neon, Royal };
 
 // How a style is had. The last two wait for the store: coins earned by playing, or bought ones.
-enum class How : uint8_t { Free, Boss, AllStars, Coins, Gold };
+enum class How : uint8_t { Free, Boss, Stars, Coins, Gold };
 
 struct Style {
     std::string_view id; // For the settings file: never change one
@@ -24,9 +24,10 @@ struct Style {
     Family family;
     How how;
     int boss = -1; // Index into career::rivals()
+    int stars = 0; // Career stars it takes
 };
 
-inline constexpr int kStyles = 15;
+inline constexpr int kStyles = 16;
 const std::array<Style, kStyles>& styles(); // The first is the house cue, which everyone has
 int styleIndex(std::string_view id);        // The house cue for an unknown one
 

@@ -1,5 +1,9 @@
 #include "app/cues/cue_art.hpp"
 
+#include "app/cues/cue_canvas.hpp"
+#include "app/cues/cue_dragon.hpp"
+#include "app/cues/cue_shape.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -9,22 +13,6 @@
 namespace snooker::cues {
 
 namespace {
-
-constexpr float kPi = 3.14159265f;
-constexpr float kRound = 80.0f; // Once round the handle, in the painter's millimetres
-constexpr float kFront = 50.0f; // Of those, the line that faces the player in the menus; patterns have a row on it
-
-struct V2 {
-    float x = 0.0f, y = 0.0f; // Along the handle, and round it
-};
-
-constexpr Rgb hex(uint32_t c) {
-    return {static_cast<uint8_t>(c >> 16), static_cast<uint8_t>(c >> 8), static_cast<uint8_t>(c)};
-}
-constexpr Rgb kAsh = hex(0xe5cd9c), kAshGrain = hex(0xa9813f);
-constexpr Rgb kSteel = hex(0xc9ccd4), kSilver = hex(0xb9bcc6), kGold = hex(0xd6b062), kPaleGold = hex(0xf1d483);
-
-float wrapped(float y) { return y - kRound * std::round(y / kRound); } // The nearer way round
 
 // Where everything goes, in millimetres from the joint.
 struct Layout {
@@ -42,74 +30,6 @@ constexpr Layout kJumpHandle{572, 13, 24, 210, 221, 360, 371, 522, 533, 11, fals
 constexpr Layout kSnookerHandle{405, 0, 0, 165, 165, 165, 173, 365, 373, 8, true};
 constexpr Layout kSmall{290, 7, 13, 117, 124, 192, 199, 262, 269, 7, false}; // For the menus
 constexpr Layout kSmallSnooker{290, 0, 0, 120, 120, 120, 127, 262, 269, 7, true};
-
-// A picture to paint on in millimetres. Whatever crosses the seam comes in again on the other side.
-class Canvas {
-public:
-    Canvas(float length, int w, int h)
-        : pic{w, h, std::vector<uint8_t>(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4)},
-          sx(length / static_cast<float>(w)), sy(kRound / static_cast<float>(h)), px(0.5f * (sx + sy)) {}
-
-    Picture pic;
-
-    // `cover(p)` in 0..1 for each pixel between x0 and x1, painted with `colour(p)`.
-    template <class Cover, class Colour> void paint(float x0, float x1, Cover cover, Colour colour, uint8_t finish) {
-        const int c0 = std::max(0, static_cast<int>(std::floor(x0 / sx)) - 1), c1 = std::min(pic.w, static_cast<int>(std::ceil(x1 / sx)) + 1);
-        for (int row = 0; row < pic.h; ++row)
-            for (int c = c0; c < c1; ++c) put(c, row, cover, colour, finish);
-    }
-    // A shape by its distance (negative inside), about `at`: `distance(q)` with q from there.
-    template <class Distance> void shape(V2 at, V2 half, Distance distance, Rgb colour, uint8_t finish) {
-        const int c0 = std::max(0, static_cast<int>(std::floor((at.x - half.x) / sx)) - 1);
-        const int c1 = std::min(pic.w, static_cast<int>(std::ceil((at.x + half.x) / sx)) + 1);
-        const int rows = std::min(pic.h, static_cast<int>(2.0f * half.y / sy) + 4);
-        const int r0 = static_cast<int>(std::floor((at.y - half.y) / sy)) - 1;
-        const auto cover = [&](V2 p) { return std::clamp(0.5f - distance(V2{p.x - at.x, wrapped(p.y - at.y)}) / px, 0.0f, 1.0f); };
-        for (int i = 0; i < rows; ++i) {
-            const int row = ((r0 + i) % pic.h + pic.h) % pic.h;
-            for (int c = c0; c < c1; ++c) put(c, row, cover, [&](V2) { return colour; }, finish);
-        }
-    }
-    void band(float x0, float x1, Rgb colour, uint8_t finish) {
-        const auto cover = [&](V2 p) { return std::clamp(0.5f + std::min(p.x - x0, x1 - p.x) / px, 0.0f, 1.0f); };
-        paint(x0, x1, cover, [&](V2) { return colour; }, finish);
-    }
-
-    float pixel() const { return px; }
-
-private:
-    float sx, sy, px;
-
-    template <class Cover, class Colour> void put(int c, int row, Cover& cover, Colour&& colour, uint8_t finish) {
-        const V2 p{(static_cast<float>(c) + 0.5f) * sx, (static_cast<float>(row) + 0.5f) * sy};
-        const float a = cover(p);
-        if (a <= 0.0f) return;
-        const Rgb col = colour(p);
-        uint8_t* o = &pic.rgba[(static_cast<std::size_t>(row) * static_cast<std::size_t>(pic.w) + static_cast<std::size_t>(c)) * 4];
-        const auto mix = [a](uint8_t from, uint8_t to) {
-            return static_cast<uint8_t>(std::lround(static_cast<float>(from) + (static_cast<float>(to) - static_cast<float>(from)) * a));
-        };
-        o[0] = mix(o[0], col.r), o[1] = mix(o[1], col.g), o[2] = mix(o[2], col.b);
-        o[3] = mix(o[3], finish);
-    }
-};
-
-// ------------------------------------------------------------------------------------------- shapes
-float toSegment(V2 p, V2 a, V2 b) {
-    const float px = p.x - a.x, py = p.y - a.y, bx = b.x - a.x, by = b.y - a.y;
-    const float h = std::clamp((px * bx + py * by) / std::max(1e-9f, bx * bx + by * by), 0.0f, 1.0f);
-    return std::hypot(px - bx * h, py - by * h);
-}
-
-float toPolygon(V2 p, std::span<const V2> v) { // Negative inside
-    float d = 1e9f;
-    bool in = false;
-    for (std::size_t i = 0, j = v.size() - 1; i < v.size(); j = i++) {
-        d = std::min(d, toSegment(p, v[i], v[j]));
-        if ((v[i].y > p.y) != (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) in = !in;
-    }
-    return in ? -d : d;
-}
 
 void polygon(Canvas& c, V2 at, float k, std::span<const V2> v, Rgb colour, uint8_t finish) {
     V2 half{};
@@ -155,16 +75,6 @@ const std::array<std::vector<V2>, 3>& cloudStrokes() {
         return s;
     }();
     return strokes;
-}
-
-void cloud(Canvas& c, V2 at, float k, Rgb colour, uint8_t finish = kLacquer) {
-    const float half = 0.5f * std::max(3.4f * k, 1.4f * c.pixel());
-    c.shape(at, {48.0f * k, 26.0f * k}, [&](V2 q) {
-        float d = 1e9f;
-        for (const auto& s : cloudStrokes())
-            for (std::size_t i = 1; i < s.size(); ++i) d = std::min(d, toSegment({q.x / k, q.y / k}, s[i - 1], s[i]));
-        return d * k - half;
-    }, colour, finish);
 }
 
 void flower(Canvas& c, V2 at, float k, Rgb petal, Rgb heart, uint8_t finish = kLacquer) {
@@ -238,11 +148,6 @@ void thread(Canvas& c, float x0, float x1, Rgb colour, Rgb fleck, float strength
     c.paint(x0, x1, cover, [&](V2) { return fleck; }, finish);
 }
 
-Rgb blend(Rgb a, Rgb b, float t) {
-    const auto m = [t](uint8_t x, uint8_t y) { return static_cast<uint8_t>(std::lround(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t)); };
-    return {m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)};
-}
-
 // ------------------------------------------------------------------------------------------- the styles
 struct Look {
     Rgb base, wrap, fleck;
@@ -264,16 +169,17 @@ constexpr std::array<Look, kStyles> kLooks{{
     /* ember      */ {hex(0x6b1414), hex(0xf1ede2), hex(0x6e1414), 0.40f, hex(0xe8d9a8), hex(0x6b5a2c), hex(0x1a1a1d), true, false, hex(0x2c0606), 0.45f},
     /* jade       */ {hex(0x17171b), hex(0x0b3d2e), hex(0xf0ebd2), 0.24f, kGold, hex(0x5a4520)},
     /* glacier    */ {hex(0xe9eef6), hex(0xc7d0df), hex(0x1f4fd0), 0.25f, hex(0x1f4fd0), hex(0x112c78), hex(0x1f4fd0), false},
-    /* carbon     */ {hex(0x1d1e22), hex(0x0e0e10), hex(0xffffff), 0.08f, hex(0xee4d18), hex(0x3a1408)},
+    /* carbon     */ {hex(0x17181a), {}, {}, 0.0f, {}, {}},
     /* porcelain  */ {hex(0xf4f6f8), hex(0x1a3f9c), hex(0xffffff), 0.24f, hex(0x1a3f9c), hex(0xf4f6f8), hex(0x12307c), false},
     /* lacquer    */ {hex(0xa01420), hex(0x17110f), hex(0xe9bd55), 0.28f, hex(0xe9bd55), hex(0x6b1a14)},
     /* nightdrive */ {hex(0x7b3ff2), hex(0x14112a), hex(0x19c8ff), 0.34f, hex(0x17171b), hex(0x19c8ff), hex(0x1a1a1d), false},
     /* voltage    */ {hex(0x17171b), hex(0xf6e019), hex(0x1a1a00), 0.34f, hex(0xf6e019), hex(0x17171b), hex(0x1a1a1d), false},
     /* orchid     */ {hex(0x3d1670), hex(0x1d0e33), hex(0xd6b062), 0.40f, kGold, hex(0x2a0f4e)},
     /* crown      */ {hex(0x121214), hex(0xd9aa4c), hex(0x5a3a08), 0.45f, kPaleGold, hex(0x4a3408), hex(0xc9983a), true, true},
+    /* dragon     */ {hex(0x9a0f18), hex(0x9a0f18), kGold, 0.0f, kPaleGold, hex(0x6b1410), hex(0xc9983a), true, false},
 }};
 
-enum Id : int { House, BlueStain, Honey, Harbour, Rosewood, Ember, Jade, Glacier, Carbon, Porcelain, Lacquer, NightDrive, Voltage, Orchid, Crown };
+enum Id : int { House, BlueStain, Honey, Harbour, Rosewood, Ember, Jade, Glacier, Carbon, Porcelain, Lacquer, NightDrive, Voltage, Orchid, Crown, Dragon };
 
 // `n` places from a to b, clear of both ends, the same distance apart.
 template <class F> void along(float a, float b, float gap, F f) {
@@ -327,19 +233,6 @@ void forearm(Canvas& c, int style, float a, float b) {
             between(c, {m + 9.0f, 18.0f}, {m + 20.0f, 18.0f}, a, b, hex(0x58b1ee));
             break;
         }
-        case Carbon: {
-            const auto weave = [&](V2 p) {
-                const float u = p.x / 8.0f, v = p.y / 8.0f;
-                const bool over = ((static_cast<int>(std::floor(u)) + static_cast<int>(std::floor(v))) & 1) == 0;
-                const float fibre = over ? u - std::floor(u) : v - std::floor(v);
-                return (over ? 0.22f : 0.10f) * std::sin(kPi * fibre);
-            };
-            c.paint(a, b, weave, [](V2) { return Rgb{255, 255, 255}; }, kLacquer);
-            const float m = a + 0.45f * (b - a);
-            between(c, {m, -16.0f}, {m + 15.0f, -16.0f}, a, b, hex(0xee4d18));
-            between(c, {m + 21.0f, -16.0f}, {m + 26.0f, -16.0f}, a, b, hex(0xee4d18));
-            break;
-        }
         case Porcelain:
             scatter(a + 4.0f, b, 27.0f, 2, [&](V2 p, int i) { cloud(c, p, 0.34f, hex(0x1a3f9c)), flower(c, {p.x, p.y + kRound / 4.0f}, i % 2 == 0 ? 0.26f : 0.34f, hex(0x2f62c8), hex(0x12307c)); });
             break;
@@ -386,12 +279,6 @@ void sleeve(Canvas& c, int style, float a, float b) {
             between(c, {m - 22.0f, 18.0f}, {m + 22.0f, 18.0f}, a, b, hex(0x1f4fd0));
             break;
         }
-        case Carbon: {
-            const float m = 0.5f * (a + b) - 10.0f;
-            between(c, {m, -16.0f}, {m + 22.0f, -16.0f}, a, b, hex(0xee4d18));
-            between(c, {m + 28.0f, -16.0f}, {m + 34.0f, -16.0f}, a, b, hex(0xee4d18));
-            break;
-        }
         case Porcelain: scatter(a, b, 36.0f, 2, [&](V2 p, int) { cloud(c, p, 0.44f, hex(0x1a3f9c)); }); break;
         case Lacquer: ringOf(a, b, 32.0f, 3, [&](V2 p) { flower(c, p, 0.60f, hex(0xe9bd55), hex(0xa01420), kMetal); }); break;
         case NightDrive:
@@ -404,9 +291,44 @@ void sleeve(Canvas& c, int style, float a, float b) {
     }
 }
 
+// Forged carbon: short pieces of black tape, pressed together every which way.
+void forged(Canvas& c, float x0, float x1) {
+    c.band(x0 - 5.0f, x1 + 5.0f, hex(0x141517), kLacquer);
+    const int pieces = static_cast<int>((x1 - x0) * kRound / 22.0f);
+    uint32_t seed = 0x5eed;
+    const auto any = [&](float a, float b) { // Seeded: always the same cue
+        seed = seed * 1664525u + 1013904223u;
+        return a + (b - a) * static_cast<float>(seed >> 8) / 16777216.0f;
+    };
+    for (int i = 0; i < pieces; ++i) {
+        const V2 at{any(x0 - 6.0f, x1 + 6.0f), any(0.0f, kRound)};
+        const float turn = any(0.0f, kPi), half = any(4.5f, 10.0f), wide = any(1.8f, 4.2f), skew = any(-0.5f, 0.5f);
+        const float cs = std::cos(turn), sn = std::sin(turn);
+        const float light = any(0.0f, 1.0f); // How it catches the light
+        const auto shade = static_cast<uint8_t>(8.0f + 74.0f * light * light * light);
+        const float reach = half + wide;
+        c.shape(at, {reach, reach}, [&](V2 q) {
+            const float u = q.x * cs + q.y * sn, v = -q.x * sn + q.y * cs;
+            return std::max(std::fabs(u + v * skew) - half, std::fabs(v) - wide);
+        }, {shade, shade, static_cast<uint8_t>(shade + 2 + shade / 16)}, kLacquer);
+    }
+}
+
+// The whole dragon cue, in millimetres from the end of the tip; `joint` is where the handle begins.
+DragonCue dragonCue(Type type) {
+    const auto mm = [](double m) { return static_cast<float>(m * 1000.0); };
+    const float from = mm(parts(type).front().to), joint = mm(handleStart(type)) - from, end = mm(handleEnd(type)) - from;
+    return {joint, end, std::clamp(0.42f * joint, 150.0f, 480.0f), type == Type::Snooker ? 165.0f : 145.0f};
+}
+
 Picture paint(int style, const Layout& l, int width) {
     const Look& k = kLooks[static_cast<std::size_t>(style)];
     Canvas c(l.length, width, width / 8);
+    if (style == Carbon) { // Nothing but black, with a seam at the joint
+        forged(c, 0.0f, l.length);
+        c.band(-5.0f, l.joint, hex(0x0c0c0d), kLacquer);
+        return std::move(c.pic);
+    }
     const uint8_t rings = k.metalRings ? kMetal : kLacquer;
     const auto everywhere = [](V2) { return 1.0f; };
     const auto sunset = [&](V2 p) { // Pink to violet to cyan, along the whole handle
@@ -451,8 +373,34 @@ int known(int style) { return style < 0 || style >= kStyles ? 0 : style; }
 
 } // namespace
 
+void cloud(Canvas& c, V2 at, float k, Rgb colour, uint8_t finish) {
+    const float half = 0.5f * std::max(3.4f * k, 1.4f * c.pixel());
+    c.shape(at, {48.0f * k, 26.0f * k}, [&](V2 q) {
+        float d = 1e9f;
+        for (const auto& s : cloudStrokes())
+            for (std::size_t i = 1; i < s.size(); ++i) d = std::min(d, toSegment({q.x / k, q.y / k}, s[i - 1], s[i]));
+        return d * k - half;
+    }, colour, finish);
+}
+
 Picture paintHandle(int style, Type type, int width) {
+    if (style == Dragon) {
+        const DragonCue d = dragonCue(type);
+        Canvas c(d.end - d.joint, width, width / 8, d.joint);
+        paintDragon(c, d);
+        return std::move(c.pic);
+    }
     return paint(known(style), type == Type::Snooker ? kSnookerHandle : type == Type::Jump ? kJumpHandle : kPool, width);
+}
+
+bool ownFront(int style) { return style == Carbon || style == Dragon; }
+
+Picture paintFront(int style, Type type, int width) {
+    const DragonCue d = dragonCue(type);
+    Canvas c(d.joint, width, width / 8);
+    if (style == Dragon) paintDragon(c, d);
+    else forged(c, 0.0f, d.joint);
+    return std::move(c.pic);
 }
 
 Picture paintAsh(int width) {
@@ -470,6 +418,7 @@ Picture paintAsh(int width) {
 Rgb mainColour(int style) { return kLooks[static_cast<std::size_t>(known(style))].base; }
 
 Rgb glowColour(int style) {
+    if (style == Carbon) return hex(0x4f6a8c); // It has none: a steely one, for the black to stand out
     const Look& k = kLooks[static_cast<std::size_t>(known(style))];
     for (const Rgb& c : {k.base, k.wrap, k.ring})
         if (std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}) > 30) return c;
@@ -477,7 +426,14 @@ Rgb glowColour(int style) {
 }
 
 Picture sideView(int style, Type type, int width) {
-    const Picture skin = paint(known(style), type == Type::Snooker ? kSmallSnooker : kSmall, width * 2);
+    Picture skin;
+    if (style == Dragon) { // The whole animal on the short handle
+        Canvas c(kSmall.length, width * 2, width / 4);
+        paintDragon(c, {0.0f, kSmall.length, 34.0f, 120.0f});
+        skin = std::move(c.pic);
+    } else {
+        skin = paint(known(style), type == Type::Snooker ? kSmallSnooker : kSmall, width * 2);
+    }
     Picture out{width, width / 8, std::vector<uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(width / 8) * 4)};
     const float mid = 0.5f * static_cast<float>(out.h);
     for (int x = 0; x < out.w; ++x) {

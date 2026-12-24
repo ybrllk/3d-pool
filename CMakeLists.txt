@@ -98,6 +98,7 @@ add_library(pool_app_logic STATIC
     src/app/cues/cue_trial.cpp
     src/app/cues/cue_shape.cpp
     src/app/cues/cue_art.cpp
+    src/app/cues/cue_dragon.cpp
     src/app/ui/career_model.cpp
     src/app/ui/cues_model.cpp
     src/app/moments/match_stats.cpp
