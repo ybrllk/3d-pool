@@ -109,11 +109,13 @@ TEST_CASE("Rank UI: the aura grows from tier to tier and stays by its emblem", "
         const auto tier = static_cast<Tier>(t);
         CHECK(auraOf(tier, 0.0).light > light);
         light = auraOf(tier, 0.0).light;
-        for (double at = 0.0; at < 12.0; at += 0.37)
-            for (const Mote& m : auraOf(tier, at).list()) {
+        for (double at = 0.0; at < 12.0; at += 0.37) {
+            const Aura now = auraOf(tier, at);
+            for (const Mote& m : now.list()) {
                 CHECK(std::hypot(m.x, m.y) < 0.75f);
                 CHECK((m.alpha > 0.0f && m.alpha <= 1.0f));
             }
+        }
         const Aura a = auraOf(tier, 3.0), b = auraOf(tier, 3.0);
         CHECK(a.count == b.count);
         CHECK(a.turn == b.turn);

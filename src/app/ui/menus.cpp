@@ -992,7 +992,9 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
     if (d.besideCard) ImGui::SetNextWindowPos(ImVec2(winLayout(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y, s, W).panelX, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (question) // Beside the table: the answer depends on how the balls lie
         ImGui::SetNextWindowPos(ImVec2(kQuestionLeft * s, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.0f, 0.5f));
-    if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
+    // One panel for each question: one that takes the place of another starts with its own first button marked
+    const std::string name = "##decision/" + std::to_string(static_cast<int>(d.phase));
+    if (ImGui::Begin(name.c_str(), nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         const float inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
         const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
         const auto title = [&](const char* t, ImU32 bg, ImU32 fg) {
