@@ -286,7 +286,10 @@ void GameApp::toMainMenu() {
 // A friend who is gone or going, and the player's own way out. Over everything else at the table.
 bool GameApp::onlinePanelOpen() const {
     if (!online_ || screen_ != Screen::Playing) return false;
-    if (askLeave_) return true;
+    return askLeave_ || friendMissing();
+}
+
+bool GameApp::friendMissing() const {
     if (online_->stage() == FriendMatch::Stage::Over) return mc_.phase() != TurnPhase::MatchOver; // The result says so there
     return online_->lost() && !keepWaiting_;
 }

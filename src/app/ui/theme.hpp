@@ -63,6 +63,8 @@ struct MenuKeys {
     bool ok = false;
 };
 MenuKeys menuKeys();
+// The controller's X and Y. ImGui's own navigation acts on the real face keys, so these stand in for them.
+inline constexpr ImGuiKey kPadX = ImGuiKey_GamepadL3, kPadY = ImGuiKey_GamepadR3;
 
 // Applies the light ImGui style at the given UI scale.
 void applyStyle(float scale);

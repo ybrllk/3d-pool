@@ -208,6 +208,14 @@ bool isPlacing(TurnPhase p) {
     return p == TurnPhase::PlaceCueInD || p == TurnPhase::BallInHandBehindHeadString || p == TurnPhase::BallInHandAnywhere;
 }
 
+std::string matchLine(bool mine, TurnPhase phase, const std::string& name, const ShotClockState& clock) {
+    if (phase == TurnPhase::MatchOver) return tr("Match over");
+    const std::string who = mine ? std::string(tr("Your turn")) : friendLine(phase, name);
+    if (phase == TurnPhase::Simulating || isFrameEndPhase(phase) || who.empty()) return tr("The match goes on while this is open.");
+    if (!clock.enabled) return who;
+    return who + "  \u00b7  " + trf("{0} s", {std::to_string(static_cast<int>(std::ceil(clock.remainingSeconds)))});
+}
+
 std::string friendLine(TurnPhase phase, const std::string& name) {
     if (isPlacing(phase)) return trf("{0} is placing the cue ball", {name});
     switch (phase) {

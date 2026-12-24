@@ -465,6 +465,7 @@ inline constexpr Entry kStrings[] = {
     {"Use this cue", "使用此杆"},
     {"Use all four  (A)", "四支全用  (A)"},
     {"In use", "使用中"},
+    {"Your turn", "轮到你了"},
     {"New cues count from the next match", "新球杆从下一场比赛开始使用"},
     {"Teacup Benny", "茶杯阿本"},
     {"Plays for the company. A gentle first match.", "打球只为交朋友，轻松的第一战。"},

@@ -381,6 +381,7 @@ void FriendMatch::easeAim(double dt, MatchController& match) {
         ease(v.gap, to.gap), ease(v.power, to.power);
         ease(v.cueBall.x, to.cueBall.x), ease(v.cueBall.z, to.cueBall.z);
         v.pocket = to.pocket;
+        v.cue = to.cue;
     }
     // Where the ball and the call end up comes with the action itself
     if (shown_->placing) match.setCueBallPosition(shown_->cueBall);

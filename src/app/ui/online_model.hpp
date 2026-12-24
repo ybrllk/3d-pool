@@ -64,6 +64,8 @@ std::string clockText(double seconds); // "1:24"
 int connectionBars(int delayMs);       // 1..4, 0 while it is not known
 bool isPlacing(TurnPhase p); // The cue ball is in hand
 // What the friend is doing at the table.
+// Over a screen that hides a match going on: whose turn it is, and the time they have left.
+std::string matchLine(bool mine, TurnPhase phase, const std::string& name, const ShotClockState& clock);
 std::string friendLine(TurnPhase phase, const std::string& name);
 
 // The line at the end of a rack or a match against a friend: both have to want the next.

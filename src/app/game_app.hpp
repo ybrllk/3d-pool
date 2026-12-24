@@ -85,6 +85,7 @@ private:
     void openTraining();
     void openCues();     // From the home screen or the pause menu, and back to it
     void drawCuesScreen();
+    std::string cuesMatchLine() const; // Online: how the match behind that screen stands
     void pickCues(const cues::CueSet& set);
     void startExercise(int id);
     void setUpTry(); // The balls of the present try
@@ -129,6 +130,7 @@ private:
     void toMainMenu();            // From a match
     void drawOnlineScreens();
     bool onlinePanelOpen() const;
+    bool friendMissing() const; // Online: gone, or not there for now
     void drawOnlinePanel();
     void onlineHud(ui::HudModel& m) const;
     ui::FriendWait friendWait() const;
@@ -192,6 +194,7 @@ private:
     cues::Choice cueInHand(bool theirs) const;
     cues::CueSet myCues() const;
     cues::CueSet theirCues() const; // The other side's four
+    bool atTable() const { return screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_); }
     bool canTryCue() const;         // Not online, in a lesson or in the lag
     void tryCue(const cues::Choice& cue); // Puts the match away and opens Practice with it
     void syncCues();                // The scene has the cues now in use

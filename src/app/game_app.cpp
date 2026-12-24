@@ -358,13 +358,11 @@ void GameApp::syncCues() {
 }
 
 bool GameApp::canTryCue() const {
-    const bool atTable = screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_);
-    return !online_ && !(atTable && (exercise_ || lagging()));
+    return !online_ && !(atTable() && (exercise_ || lagging()));
 }
 
 void GameApp::tryCue(const cues::Choice& cue) {
     if (!canTryCue()) return;
-    if (screen_ == Screen::Cues && cuesFromTable_) screen_ = Screen::Playing; // The match there is put away
     putMatchAway();
     careerRival_ = -1;
     const moments::Position p = cues::trialTable(cue.type, ui::matchConfig(cues::trialChoice(cue.type, choice_), matchSeed()));
@@ -485,6 +483,10 @@ void GameApp::openCues() {
     menus_.openCues();
 }
 
+std::string GameApp::cuesMatchLine() const {
+    return cuesFromTable_ && online_ ? ui::matchLine(myTurn(), mc_.phase(), friendName(), mc_.shotClock()) : std::string{};
+}
+
 void GameApp::pickCues(const cues::CueSet& set) {
     settings_.cues = set;
     settingsDirty_ = true;
@@ -493,10 +495,17 @@ void GameApp::pickCues(const cues::CueSet& set) {
 }
 
 void GameApp::drawCuesScreen() {
+    if (cuesFromTable_ && online_ && friendMissing()) { // The table says so, and asks what to do
+        goBack();
+        paused_ = false;
+        return;
+    }
     ui::CuesScreen m{};
     m.fromTable = cuesFromTable_;
     m.canTry = canTryCue();
     m.nextMatch = cuesFromTable_ && online_ != nullptr;
+    m.match = cuesMatchLine();
+    m.hurry = myTurn() && mc_.phase() != TurnPhase::Simulating && mc_.shotClock().warning();
     m.pictures = cueViews_.of(cueShown_.type);
     const auto a = menus_.drawCues(progress_, settings_.cues, cueShown_, m, gui_);
     if (a.useCue) {
@@ -612,7 +621,7 @@ void GameApp::keepMatch() {
 }
 
 void GameApp::putMatchAway() {
-    if (!keepMatches_ || online_ || exercise_ || lagging() || screen_ != Screen::Playing) return;
+    if (!keepMatches_ || online_ || exercise_ || lagging() || !atTable()) return;
     // Leaving does not take a shot back
     for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
         mc_.update(1.0 / 60.0);
@@ -974,8 +983,7 @@ void GameApp::frame(double dt, bool deterministic) {
     updateOnline(dt);
     if (bot_) bot_->update(dt);
     // A friend does not wait for a menu: only the player's hands are off the table then
-    const bool atTable = screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_ && online_);
-    if (atTable && (!paused_ || online_)) {
+    if (atTable() && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
         if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen()) {
             updatePocketCall();
             if (!scriptedInput_) handleGameplayInput(dt);
@@ -2190,6 +2198,7 @@ public:
         const std::pair<const char*, void (E2ESuite::*)()> stages[] = {
             {"modes", &E2ESuite::modes},
             {"weak break", &E2ESuite::weakBreak},
+            {"foul question", &E2ESuite::foulQuestion},
             {"languages", &E2ESuite::languages},
             {"qualities", &E2ESuite::qualities},
             {"cameras", &E2ESuite::cameras},
@@ -2445,6 +2454,7 @@ private:
         a.settings_.lag = lagBefore;
         a.lags_ = false;
         a.saved_.reset();
+        a.positions_ = {};
         a.keepMatches_ = keepsBefore;
         a.choice_ = ui::StartChoice{};
         a.startMatch(a.choice_);
@@ -2813,6 +2823,22 @@ private:
         const auto read = app_.matchFile_.load();
         ok(read && net::pack(read->at.now) == left, "and the file holds the same table");
 
+        app_.startMatch(c); // The same from the Cues screen, as when the window is closed there
+        app_.enterTable();
+        frames(3);
+        const bool again = shoot();
+        frames(3);
+        app_.paused_ = true;
+        app_.openCues();
+        frames(2);
+        const bool rolling = app_.mc_.phase() == TurnPhase::Simulating;
+        app_.putMatchAway();
+        ok(again && rolling && app_.saved_ && app_.mc_.phase() != TurnPhase::Simulating && net::pack(app_.saved_->at.now) == net::pack(app_.mc_.snapshot()),
+           "closing the game on the Cues screen does not take a shot back");
+        app_.goBack();
+        app_.toMainMenu();
+        app_.saved_ = read;
+
         app_.startMatch(c); // Pressed by mistake
         app_.enterTable();
         frames(3);
@@ -2937,7 +2963,8 @@ private:
         ok((cue() - lay).length() > 0.05, "the ball is elsewhere");
         if (kept >= 0) app_.playPosition(kept);
         feed(2);
-        ok((cue() - lay).length() < 1e-9 && !app_.paused_ && app_.mc_.isPractice(), "the picture puts it back");
+        ok((cue() - lay).length() < 1e-9, "the picture puts it back (" + std::to_string((cue() - lay).length() * 1000.0) + " mm away)");
+        ok(!app_.paused_ && app_.mc_.isPractice(), "and play goes on in Practice");
 
         // From a match, which waits meanwhile
         app_.positions_ = {};
@@ -3172,12 +3199,24 @@ private:
         ok(cues::CueSet(a.bot_->line().friendCues()) == a.myCues(), "and they see the player's");
         ok(cueSeen, "the friend's cue is seen, and the player can not shoot then");
         ok(moved, "a menu does not stop the friend");
+        a.paused_ = true;
+        a.openCues();
+        frames(2);
+        ok(a.screen_ == GameApp::Screen::Cues && !a.cuesMatchLine().empty(), "the Cues screen says how the match stands");
+        a.goBack();
+        a.paused_ = false;
         ok(wait([&] { return a.mc_.phase() != TurnPhase::Simulating && a.bot_->match().phase() != TurnPhase::Simulating &&
                              net::pack(a.mc_.snapshot()) == net::pack(a.bot_->match().snapshot()); }, 30.0, kFast), "both tables are the same");
         ok(a.online_->corrections() == 0, "without a correction");
 
+        a.paused_ = true;
+        a.openCues();
         a.bot_.reset(); // As if their PC was switched off
         ok(wait([&] { return a.online_->lost(); }, 15.0), "a friend who is gone is noticed");
+        frames(2);
+        ok(a.screen_ == GameApp::Screen::Playing && !a.paused_, "also on the Cues screen, which makes way for the table");
+        a.screen_ = GameApp::Screen::Playing;
+        a.paused_ = false;
         frames(2);
         ok(a.onlinePanelOpen() && !a.myTurn(), "the match waits");
         a.scriptedInput_ = false;
@@ -3276,6 +3315,45 @@ private:
         frames(8);
         check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
         check(mode_, app_.scene_.shaderCompiles() == 1, "changing mode or table keeps the compiled shader (no freeze)");
+    }
+
+    // The second player's foul with a controller: Y is the camera, and must not answer the question too
+    void foulQuestion() {
+        ui::StartChoice c{};
+        c.mode = GameRulesetType::Snooker;
+        app_.paused_ = false;
+        app_.screen_ = GameApp::Screen::Playing;
+        app_.startMatch(c);
+        ShotInput s{};
+        s.aimYaw = 3.0; // Away from the reds: a miss
+        s.cueSpeed = 0.6;
+        const bool played = app_.playOn([&] { return app_.humanPlacing() || app_.humanCanShoot(); }, 40000);
+        app_.autoPlaceCueBall();
+        check(mode_, played && app_.mc_.executeShot(s) && app_.playOn([&] { return app_.mc_.phase() == TurnPhase::FoulDecision; }, 400000), "foul question: it is asked");
+        app_.scriptedInput_ = false;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto press = [&](input::PadButton b) {
+            for (const bool down : {true, false}) {
+                raw.set(b, down);
+                input::PadRaws all{};
+                all[0] = raw;
+                app_.scriptedPad_ = all;
+                frames(3);
+            }
+        };
+        press(input::PadButton::Down);
+        const auto view = app_.cam_.mode();
+        press(input::PadButton::Y);
+        press(input::PadButton::X);
+        check(mode_, app_.mc_.phase() == TurnPhase::FoulDecision && app_.cam_.mode() != view, "foul question: Y changes the camera and answers nothing");
+        press(input::PadButton::A);
+        check(mode_, app_.mc_.phase() != TurnPhase::FoulDecision, "foul question: A answers it");
+        app_.scriptedPad_.reset();
+        frames(2);
+        app_.paused_ = false; // Unplugging it pauses the game
+        app_.cam_.setMode(input::CameraMode::CueAim);
     }
 
     // A break that falls short: the panel opens, and choosing goes on with the match

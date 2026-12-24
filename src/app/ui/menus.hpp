@@ -117,6 +117,8 @@ struct CuesScreen {
     bool fromTable = false; // Opened from the pause menu, and goes back there
     bool canTry = false;
     bool nextMatch = false; // Online: a new cue waits for it
+    std::string match;      // Online: how the match behind it stands, amber while its clock runs out
+    bool hurry = false;
     std::array<unsigned int, cues::kStyles> pictures{}; // Textures of the small views; 0 for one still to come
 };
 

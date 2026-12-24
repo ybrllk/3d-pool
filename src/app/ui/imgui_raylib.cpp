@@ -351,8 +351,8 @@ void ImGuiRaylibBackend::updateInput() {
     io.AddKeyEvent(ImGuiKey_GamepadDpadRight, padKeys_.right);
     io.AddKeyEvent(ImGuiKey_GamepadFaceDown, padKeys_.ok);
     io.AddKeyEvent(ImGuiKey_GamepadFaceRight, padKeys_.back);
-    io.AddKeyEvent(ImGuiKey_GamepadFaceLeft, padKeys_.x);
-    io.AddKeyEvent(ImGuiKey_GamepadFaceUp, padKeys_.y);
+    io.AddKeyEvent(theme::kPadX, padKeys_.x);
+    io.AddKeyEvent(theme::kPadY, padKeys_.y);
     io.AddKeyEvent(ImGuiKey_GamepadL1, padKeys_.previous);
     io.AddKeyEvent(ImGuiKey_GamepadR1, padKeys_.next);
     io.ConfigNavCursorVisibleAlways = pad_.has_value(); // Someone without a pointer has to see where they are

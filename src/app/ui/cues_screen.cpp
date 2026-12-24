@@ -29,8 +29,8 @@ MenuActions Menus::drawCues(const career::Progress& progress, const cues::CueSet
         step(keys.right);
         shown.type = static_cast<cues::Type>(std::clamp(static_cast<int>(shown.type) + keys.down, 0, cues::kTypes - 1));
         use = keys.ok;
-        tryIt = ImGui::IsKeyPressed(ImGuiKey_T, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceLeft, false);
-        all = ImGui::IsKeyPressed(ImGuiKey_A, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceUp, false);
+        tryIt = ImGui::IsKeyPressed(ImGuiKey_T, false) || ImGui::IsKeyPressed(kPadX, false);
+        all = ImGui::IsKeyPressed(ImGuiKey_A, false) || ImGui::IsKeyPressed(kPadY, false);
     }
 
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
@@ -99,6 +99,10 @@ MenuActions Menus::drawCues(const career::Progress& progress, const cues::CueSet
         L = cuesLayout(w, io.DisplaySize.y, s, cueScroll_);
 
         // The stage
+        if (!m.match.empty()) {
+            const float size = 24.0f * s, cw = chipWidth(gui.body(), size, m.match.c_str());
+            chip(dl, gui.body(), size, ImVec2((w - cw) * 0.5f, L.home.y + L.home.h * 0.5f), 0.0f, m.hurry ? kAmber : kWhite, kInk, m.match.c_str());
+        }
         theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, kWhite, tr("Cues"));
         pill(L.home, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, gui.body(), 23.0f * s,
              keyed(m.fromTable ? tr("Back") : tr("Home"), PadSymbol::B));

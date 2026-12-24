@@ -564,3 +564,25 @@ TEST_CASE("Online: the cue in the friend's hand goes with their aim", "[online][
     v.cue = 4;
     CHECK_FALSE(net::unpackAim(net::pack(v)).has_value());
 }
+
+TEST_CASE("Online: the friend is seen changing to the jump cue and back", "[online][cues]") {
+    Pair p(settingsFor(GameRulesetType::NineBall));
+    REQUIRE(p.begin());
+    REQUIRE(p.settled());
+    const int who = p.side[0]->myTurn(p.match[0]) ? 0 : 1;
+    std::minstd_rand dice(5);
+    while (p.match[who].phase() != TurnPhase::Aiming) {
+        REQUIRE(p.side[who]->act(p.match[who], someAction(p.match[who], dice)));
+        REQUIRE(p.settled());
+    }
+    for (const auto& [raised, cue] : {std::pair{3.0, 0}, {40.0, 2}, {3.0, 0}}) { // Within one turn
+        net::AimView v{};
+        v.shot.elevationDeg = raised;
+        v.cue = cue;
+        for (int i = 0; i < 90; ++i) p.side[who]->show(v), p.tick();
+        const auto seen = p.side[1 - who]->friendAim();
+        REQUIRE(seen.has_value());
+        CHECK(std::abs(seen->shot.elevationDeg - raised) < 1.0);
+        CHECK(seen->cue == cue);
+    }
+}

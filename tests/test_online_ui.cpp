@@ -175,6 +175,17 @@ TEST_CASE("Words and signs at the table", "[online][ui]") {
     CHECK(ui::friendLine(TurnPhase::PlaceCueInD, "Kai") == "Kai is placing the cue ball");
     CHECK(ui::friendLine(TurnPhase::BreakDecision, "Kai") == "Kai is choosing");
     CHECK(ui::friendLine(TurnPhase::Simulating, "Kai").empty());
+
+    // The same over a screen that hides the table
+    ShotClockState clock{};
+    CHECK(ui::matchLine(true, TurnPhase::Aiming, "Kai", clock) == "Your turn");
+    CHECK(ui::matchLine(false, TurnPhase::Aiming, "Kai", clock) == "Kai is lining up");
+    CHECK(ui::matchLine(false, TurnPhase::Simulating, "Kai", clock) == "The match goes on while this is open.");
+    CHECK(ui::matchLine(true, TurnPhase::MatchOver, "Kai", clock) == "Match over");
+    clock.enabled = true, clock.remainingSeconds = 22.4;
+    CHECK(ui::matchLine(true, TurnPhase::Aiming, "Kai", clock) == "Your turn  \u00b7  23 s");
+    CHECK(ui::matchLine(false, TurnPhase::Aiming, "Kai", clock) == "Kai is lining up  \u00b7  23 s");
+    CHECK(ui::matchLine(false, TurnPhase::Simulating, "Kai", clock) == "The match goes on while this is open."); // It stands still then
     ui::FriendWait w{"Kai", false, false, false};
     CHECK(ui::waitText(w, true).empty());
     w.friendAsked = true;
