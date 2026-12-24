@@ -22,6 +22,10 @@ struct Entry {
 };
 
 inline constexpr Entry kStrings[] = {
+    // The opening
+    {"Press any key", "按任意键开始"},
+    {"Press any button", "按任意按钮开始"},
+    {"Screen animations", "画面动画"},
     // Home
     {"Chinese 8-Ball", "中式八球"},
     {"9-Ball", "九球"},

@@ -89,6 +89,8 @@ add_library(pool_app_logic STATIC
     src/app/ui/toast_queue.cpp
     src/app/ui/hud_layout.cpp
     src/app/ui/home_model.cpp
+    src/app/ui/wipe_model.cpp
+    src/app/opening/opening.cpp
     src/app/ui/pad_symbols.cpp
     src/app/career/rivals.cpp
     src/app/career/progress.cpp
@@ -218,6 +220,8 @@ if(SNOOKER_BUILD_APP)
         src/app/story_play.cpp
         src/app/ui/cues_screen.cpp
         src/app/ui/card_view.cpp
+        src/app/ui/wipe_view.cpp
+        src/app/opening_play.cpp
         src/app/ui/card_screen.cpp
         src/app/ui/store_screen.cpp
         src/app/ui/training_screen.cpp
@@ -297,6 +301,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_story_people.cpp
         tests/test_store_ui.cpp
         tests/test_card.cpp
+        tests/test_opening.cpp
         tests/test_card_titles.cpp
         tests/test_card_ui.cpp
         tests/test_cues.cpp

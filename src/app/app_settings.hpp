@@ -86,6 +86,7 @@ struct AppSettings {
     int cloth = 0;        // career/looks.hpp
     cues::CueSet cues{};  // cues/cue_rack.hpp
     card::Look card{};    // card/card_items.hpp
+    bool animations = true; // The opening, and how screens and panels come and go; off, everything is there at once
     bool entrances = true; // The card moves before a match and at a win
     bool trainingOffered = false;    // The home screen's "New here?" card has had its answer
     // Audio

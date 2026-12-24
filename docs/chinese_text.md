@@ -3,6 +3,14 @@
 For a Chinese reader to check. Written by `scripts/check_chinese_text.py --write` from `src/app/text/strings.hpp`,
 which is where to change it. `{0}` and `{1}` stand for a name or a number.
 
+## The opening
+
+| English | Chinese |
+|---|---|
+| Press any key | 按任意键开始 |
+| Press any button | 按任意按钮开始 |
+| Screen animations | 画面动画 |
+
 ## Home
 
 | English | Chinese |

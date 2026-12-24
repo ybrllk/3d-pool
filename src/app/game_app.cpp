@@ -92,6 +92,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
     winReplays_ = !automated;
+    wipesOn_ = !automated;
     lags_ = !automated;
     keepMatches_ = !automated || !opts_.matchPath.empty();
     if (keepMatches_) {
@@ -143,7 +144,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     onlineChoice_.match.shotClock = settings_.onlineClock;
     screen_ = opts_.noMenu || opts_.e2eSuite || opts_.exercise >= 0 ? Screen::Playing
               : opts_.overlay == "career"                            ? Screen::Career
-              : opts_.overlay == "cues"                              ? Screen::Cues
+              : opts_.overlay == "cues" || opts_.overlay == "circle_close" ? Screen::Cues
               : opts_.overlay.starts_with("card") && opts_.overlay != "card_win" ? Screen::Card
               : opts_.overlay == "training"                          ? Screen::Training
                                                                      : Screen::Start;
@@ -327,6 +328,13 @@ bool GameApp::initWindowAndRenderer() {
         paused_ = showPositions_ = true;
     }
     if (!exercise_ && !storyMatch_) aimAtRack();
+    if (opts_.overlay.starts_with("opening") || (!automated && !opts_.noMenu && opts_.overlay.empty() && settings_.animations && screen_ == Screen::Start)) startOpening();
+    if (automated && opening_) opening_->update(2.0); // The name has come up
+    if (opts_.overlay.starts_with("opening_")) { // Pictures of the way in
+        const double until = opts_.overlay == "opening_break" ? 0.42 : opts_.overlay == "opening_scatter" ? 1.05 : opening::kCoverFrom + 0.27;
+        opening_->press();
+        while (opening_->sinceHit() < until) opening_->update(1.0 / 240.0);
+    }
     cam_.snap(cameraContext());
     lastViewportW_ = GetRenderWidth();
     lastViewportH_ = GetRenderHeight();
@@ -340,6 +348,7 @@ void GameApp::shutdown() {
     if (!IsWindowReady()) return;
     cueViews_.shutdown();
     cards_.shutdown();
+    wipes_.shutdown();
     scene_.shutdown();
     gpuTimer_.shutdown();
     audio_.shutdown();
@@ -704,6 +713,7 @@ void GameApp::putMatchAway() {
 }
 
 void GameApp::matchBegan(const MatchConfig& before) {
+    ++tablesLaid_;
     const MatchConfig& cfg = mc_.config();
     trying_.reset();
     if (triedCloth_) {
@@ -1038,7 +1048,8 @@ void GameApp::frame(double dt, bool deterministic) {
     const bool wasPad = device_.pad();
     readPad(dt, deterministic);
     updateCursorLock(deterministic);
-    const bool pressed = GetKeyPressed() != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
+    const int firstKey = GetKeyPressed(); // Takes it: this is the only place that sees it
+    const bool pressed = firstKey != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
     device_.update(pad_.frame(), pressed,
                    std::hypot(GetMouseDelta().x, GetMouseDelta().y), suppressMouse_);
     if (pad_.frame().unplugged && wasPad) {
@@ -1076,7 +1087,10 @@ void GameApp::frame(double dt, bool deterministic) {
     padEditing_ = menusOpen() && ImGui::IsAnyItemActive(); // Asked now: the frame about to begin lets go of it on B
     gui_.beginFrame();
 
-    const bool skipped = updateEntrance(dt, pressed);
+    const bool title = opening_ != nullptr;
+    if (title) updateOpening(dt, wa.toggleDisplay ? 0 : firstKey, wa.toggleDisplay);
+    const bool wiped = !title && updateWipe(dt, pressed), waits = title || wipeHolds();
+    const bool skipped = wiped || waits || updateEntrance(dt, pressed);
     if (!skipped) {
         routeEscapeKey();
         handleGlobalKeys();
@@ -1085,7 +1099,7 @@ void GameApp::frame(double dt, bool deterministic) {
     updateOnline(dt);
     if (bot_) bot_->update(dt);
     // A friend does not wait for a menu: only the player's hands are off the table then
-    if (atTable() && (!entranceOn() || online_) && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
+    if (!waits && atTable() && (!entranceOn() || online_) && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
         if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen() && !entranceOn() && !letGoFirst_) {
             updatePocketCall();
             if (!scriptedInput_) handleGameplayInput(dt);
@@ -1114,7 +1128,7 @@ void GameApp::frame(double dt, bool deterministic) {
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
     updateVibration(dt);
     updateCamera(dt);
-    if (!entranceOn()) toasts_.update(dt); // Whose break it is waits until it can be read
+    if (!entranceOn() && !waits) toasts_.update(dt); // Whose break it is waits until it can be read
     trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
 
     fpsTimer_ += dt;
@@ -1129,6 +1143,7 @@ void GameApp::frame(double dt, bool deterministic) {
     sample_.logicMs = (tLogic - tStart) * 1000.0;
 
     BeginDrawing();
+    seeScreens(false);
     // The home screen covers the table, so drawing it there would only burn battery. The first few
     // frames still do, to have the shaders warm before the first match.
     const bool tableHidden = screen_ != Screen::Playing && !clothOnShow() && !storyTable() && framesRun_ > 3;
@@ -1140,17 +1155,22 @@ void GameApp::frame(double dt, bool deterministic) {
         scene_.showCue(cueInStore ? cues::Choice{ui::storeNumber(storeShown_), static_cast<cues::Type>(storeShown_.part)} : cueShown_);
         const float s = ui::uiScale(w, h), bottom = cueInStore ? ui::storeLayout(w, h, s, ui::StoreTab::Cues, 0, 0.0f).stage.bottom() : ui::cuesLayout(w, h, s, 0.0f).stage.bottom();
         scene_.renderShowroom(cueTurn_, bottom / h);
-    } else if (!wa.skipRender && !tableHidden) {
+    } else if (!wa.skipRender && (!tableHidden || opening_)) {
         gpuTimer_.begin();
-        renderScene();
+        opening_ ? renderOpening() : renderScene();
         gpuTimer_.end();
     } else {
         ClearBackground(BLACK);
     }
     const double tScene = GetTime();
     sample_.sceneCpuMs = (tScene - tLogic) * 1000.0;
-    drawUi();
+    opening_ ? drawOpening() : drawUi();
+    drawWipe();
+    if (std::exchange(goBackSoon_, false)) goBack();
+    gui_.setRising(wipesOn_ && settings_.animations);
     gui_.endFrame();
+    seeScreens(true);
+    if (openingEnds_) leaveOpening(true);
     const double tUi = GetTime();
     sample_.uiMs = (tUi - tScene) * 1000.0;
     if (!captureNow_.empty()) {
@@ -1214,7 +1234,7 @@ void GameApp::handlePadButtons() {
     switch (input::routePadBack(c, p.wasPressed(input::PadButton::B), p.wasPressed(input::PadButton::Menu))) {
         case input::PadBack::CloseControls: closeSheet(); return;
         case input::PadBack::Resume: paused_ = false; saveSettingsIfDirty(); return;
-        case input::PadBack::GoHome: goBack(); return;
+        case input::PadBack::GoHome: goBackSoon_ = true; return;
         case input::PadBack::StopReplay: skipReplay(); return;
         case input::PadBack::Pause:
             stroke_.cancelStroke();
@@ -1395,7 +1415,7 @@ void GameApp::routeEscapeKey() {
             if (askLeave_) askLeave_ = false; // Esc says no to the question
             else paused_ = true;
             break;
-        case input::EscAction::GoHome: goBack(); break;
+        case input::EscAction::GoHome: goBackSoon_ = true; break;
         case input::EscAction::StopMoving: ballHandBack(); break;
         case input::EscAction::CancelStroke: // The stroke controller cancels it this frame
         case input::EscAction::None: break;
@@ -2374,6 +2394,7 @@ public:
             {"cues screen", &E2ESuite::cuesScreen},
             {"card", &E2ESuite::cardScreen},
             {"entrances", &E2ESuite::entrances},
+            {"opening", &E2ESuite::openingStage},
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
@@ -2622,6 +2643,88 @@ private:
         GameApp& app_;
         GraphicsQuality was_;
     };
+
+    // The way in, and from one screen to the next
+    void openingStage() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "opening: " + what); };
+        using input::PadButton;
+        using Screen = GameApp::Screen;
+        using Kind = ui::Wipe::Kind;
+        GameApp& a = app_;
+        const PlainPictures plain(a);
+        CardHands hands(*this);
+        const ui::StartChoice home = a.choice_;
+        const bool on = std::exchange(a.settings_.animations, true), entrances = std::exchange(a.settings_.entrances, false);
+        a.scriptedInput_ = false;
+        a.choice_ = ui::StartChoice{};
+        a.toMainMenu();
+        frames(3);
+        hands.raw.connected = true;
+        hands.feed(2);
+        a.startOpening();
+        const int laid = a.tablesLaid_;
+        frames(40);
+        ok(a.opening_ && a.opening_->stage() == opening::Opening::Stage::Waiting, "it waits");
+        hands.press(PadButton::A);
+        ok(a.opening_ && a.opening_->stage() == opening::Opening::Stage::Breaking, "a button breaks the rack");
+        int n = 0;
+        while (a.opening_ && ++n < 400) frames(1);
+        ok(!a.opening_ && n > 60 && n < 170, "and the home screen follows by itself, after " + std::to_string(n) + " pictures");
+        ok(a.screen_ == Screen::Start && a.wipe_.kind == Kind::Open && a.tablesLaid_ == laid, "with nothing on it chosen, behind the 8");
+        frames(40);
+        ok(!a.wipe_.on(), "which goes away");
+        a.startOpening();
+        frames(3);
+        hands.press(PadButton::A);
+        hands.press(PadButton::A);
+        ok(!a.opening_ && a.screen_ == Screen::Start, "a second press ends it at once and chooses nothing");
+        frames(40);
+
+        a.wipesOn_ = true;
+        a.shown_ = a.shownNow();
+        a.openStore();
+        frames(1);
+        ok(a.wipe_.kind == Kind::None, "nothing moves for what the game did itself");
+        a.toMainMenu();
+        frames(1);
+        hands.raw.connected = true;
+        hands.feed(3);
+        for (int i = 0; i < 3; ++i) hands.press(PadButton::Up);
+        hands.press(PadButton::Down);
+        for (int i = 0; i < 20 && a.screen_ == Screen::Start; ++i) hands.press(i % 2 == 0 ? PadButton::A : PadButton::Down);
+        ok(a.screen_ == Screen::Playing && a.wipe_.kind == Kind::Ball && a.wipe_.ball == ui::Wipe::Ball::Eight, "the 8 rolls into a match");
+        const double yaw = a.stroke_.aimYaw();
+        hands.raw.set(PadButton::Right, true);
+        frames(10);
+        ok(a.wipe_.on() && a.stroke_.aimYaw() == yaw, "the table waits for it");
+        hands.raw.set(PadButton::Right, false);
+        hands.feed(1);
+        for (int i = 0; i < 90 && a.wipe_.on(); ++i) frames(1);
+        ok(!a.wipe_.on(), "and it goes by");
+        hands.press(PadButton::Menu);
+        ok(a.paused_, "then the menu opens as always");
+        a.paused_ = false;
+        a.startMatch(a.choice_);
+        frames(1);
+        ok(!a.wipe_.on(), "none for a match the game began");
+        a.wipe_ = ui::ballWipe(a.mc_.config().ruleset);
+        a.wipes_.takePicture();
+        frames(5);
+        hands.press(PadButton::Menu);
+        ok(!a.wipe_.on() && !a.paused_, "a button ends the ball and does nothing else");
+        a.settings_.animations = false;
+        a.toMainMenu();
+        frames(3);
+        for (int i = 0; i < 20 && a.screen_ == Screen::Start; ++i) hands.press(i % 2 == 0 ? PadButton::A : PadButton::Down);
+        ok(a.screen_ == Screen::Playing && !a.wipe_.on(), "none when it is switched off");
+        a.wipesOn_ = false;
+        a.settings_.animations = on;
+        a.settings_.entrances = entrances;
+        a.choice_ = home;
+        a.scriptedPad_.reset();
+        a.scriptedInput_ = true;
+        frames(2);
+    }
 
     void entrances() {
         const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "entrance: " + what); };

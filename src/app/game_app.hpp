@@ -14,6 +14,7 @@
 #include "app/input/placement_drag.hpp"
 #include "app/input/stroke_controller.hpp"
 #include "app/ball_trails.hpp"
+#include "app/opening/opening.hpp"
 #include "app/perf_stats.hpp"
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
@@ -41,6 +42,7 @@
 #include "app/ui/training_model.hpp"
 #include "app/ui/story_screens.hpp"
 #include "app/ui/toast_queue.hpp"
+#include "app/ui/wipe_view.hpp"
 #include "app/window_manager.hpp"
 #include "core/lag_rules.hpp"
 #include "core/match_action.hpp"
@@ -177,6 +179,20 @@ private:
     void openTable(); // The first match, at start-up
     void keepNothing(); // Sample pictures (--overlay) play with made-up things: none of it goes into the player's files
     void saveSettingsIfDirty();
+
+    // ---- the opening, and from one screen to the next (opening_play.cpp) ----
+    void startOpening();
+    void updateOpening(double dt, int key, bool windowKey);
+    void leaveOpening(bool withCircle);
+    void renderOpening();
+    void drawOpening();
+    ui::Shown shownNow() const;
+    void seeScreens(bool drawn); // Asked before and after a frame is drawn; begins a transition when it changed in between
+    static int rimOf(int screen);
+    bool wipeHolds() const;      // The table waits for it
+    bool updateWipe(double dt, bool pressed); // True when a press ended it, which is then used up
+    void drawWipe();
+    void poseWipe(); // For the pictures of them
 
     // ---- online (online_play.cpp) ----
     std::optional<net::ServerName> roomServer() const;
@@ -407,6 +423,15 @@ private:
     bool entranceDrawn_ = false;   // It is on the screen, and moving
     bool letGoFirst_ = false;      // What skipped the entrance is still held: it is not for the table
     double wonFor_ = 0.0;          // s the card has been beside the result
+    std::unique_ptr<opening::Opening> opening_; // The game has only just started
+    std::size_t openingHeard_ = 0;
+    bool openingEnds_ = false, openingPress_ = false; // The second for the E2E suite
+    ui::Wipe wipe_{};
+    ui::WipeView wipes_;
+    bool wipesOn_ = true;    // Off in automated runs unless they ask for it
+    ui::Shown shown_{};    // What the last picture was of
+    int tablesLaid_ = 0;     // Matches begun and racks set up since the start
+    bool goBackSoon_ = false; // Once the screen that is left has been drawn
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::optional<int> triedCloth_;     // The same for a cloth
     std::string showcase_;           // Fixed presentation view until the user takes the camera

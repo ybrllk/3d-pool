@@ -183,6 +183,7 @@ std::string serializeSettings(const AppSettings& in) {
     for (std::size_t p = 0; p < s.card.size(); ++p)
         o << kCardKeys[p] << "=" << card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(s.card[p])].id << "\n";
     o << "entrances=" << (s.entrances ? 1 : 0) << "\n";
+    o << "animations=" << (s.animations ? 1 : 0) << "\n";
     o << "\n[training]\noffered=" << (s.trainingOffered ? 1 : 0) << "\n";
     o << "\n[audio]\n";
     o << "muted=" << (s.muted ? 1 : 0) << "\n";
@@ -253,6 +254,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
             else ok = parseCue(val, s.cues[static_cast<std::size_t>(type - std::begin(kCueKeys))]);
         }
         else if (key == "card.entrances") ok = parseBool(val, s.entrances);
+        else if (key == "card.animations") ok = parseBool(val, s.animations);
         else if (key.starts_with("card.")) {
             const auto part = std::find(std::begin(kCardKeys), std::end(kCardKeys), key.substr(5));
             const auto p = part - std::begin(kCardKeys);

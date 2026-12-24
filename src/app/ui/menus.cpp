@@ -498,6 +498,7 @@ void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, cons
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Replay the winning shot"), &st.winReplay)) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("Screen animations"), &st.animations)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("My card moves in before a match and at a win"), &st.entrances)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Lag for the break (off: a coin toss)"), &st.lag)) a.settingsChanged = true;
 

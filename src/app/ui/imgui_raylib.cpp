@@ -10,6 +10,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/pad_symbols.hpp"
 #include "app/ui/theme.hpp"
+#include "app/ui/wipe_model.hpp"
 
 #include <imgui_internal.h> // ImTextCharFromUtf8
 #include <rlgl.h>
@@ -24,6 +25,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace snooker::ui {
@@ -381,7 +383,31 @@ void ImGuiRaylibBackend::beginFrame() {
 void ImGuiRaylibBackend::endFrame() {
     if (!initialized_) return;
     ImGui::Render();
+    movePanels(ImGui::GetDrawData());
     renderDrawData(ImGui::GetDrawData());
+}
+
+// Only the picture moves: a click goes where the panel will be.
+void ImGuiRaylibBackend::movePanels(ImDrawData* drawData) {
+    static constexpr std::array<std::string_view, 8> kPanels{"##pause", "##controls", "##positions", "##decision", "##notice", "##storeask", "##training_result", "##replay"};
+    std::array<bool, 8> there{};
+    for (ImDrawList* list : drawData->CmdLists) {
+        const std::string_view name = list->_OwnerName != nullptr ? list->_OwnerName : "";
+        for (std::size_t i = 0; i < kPanels.size(); ++i) {
+            if (!name.starts_with(kPanels[i]) || (name.size() > kPanels[i].size() && name[kPanels[i].size()] != '/')) continue; // Or what scrolls inside it
+            there[i] = true;
+            const float left = rising_ ? panelToGo(panelFor_[i]) : 0.0f;
+            if (left <= 0.0f) continue;
+            const float dx = i == 0 ? left * 260.0f * scale_ : 0.0f, dy = i == 0 ? 0.0f : left * 70.0f * scale_; // The menu comes from its side
+            for (ImDrawVert& v : list->VtxBuffer) {
+                v.pos.x += dx, v.pos.y += dy;
+                const auto alpha = static_cast<ImU32>(static_cast<float>(v.col >> 24) * (1.0f - left));
+                v.col = (v.col & 0x00FFFFFFu) | (alpha << 24);
+            }
+            for (ImDrawCmd& c : list->CmdBuffer) c.ClipRect = ImVec4(c.ClipRect.x + dx, c.ClipRect.y + dy, c.ClipRect.z + dx, c.ClipRect.w + dy);
+        }
+    }
+    for (std::size_t i = 0; i < there.size(); ++i) panelFor_[i] = there[i] ? panelFor_[i] + static_cast<double>(ImGui::GetIO().DeltaTime) : 0.0;
 }
 
 void ImGuiRaylibBackend::renderDrawData(ImDrawData* drawData) {

@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <raylib.h>
 
+#include <array>
 #include <string>
 
 namespace snooker::ui {
@@ -17,6 +18,7 @@ public:
     void shutdown();
     void beginFrame();
     void endFrame();
+    void setRising(bool on) { rising_ = on; } // Panels over the game slide in
 
     bool wantsMouse() const;
     // While the game locks the cursor for mouse-look, ImGui sees no pointer (no hover, no clicks).
@@ -61,6 +63,9 @@ private:
     ImGuiKey scriptedKey_ = ImGuiKey_None;
     bool scriptedAlt_ = false;
     bool enterTaken_ = false; // It went down with Alt, which is full screen, and chooses nothing until it is let go
+    bool rising_ = false;
+    std::array<double, 8> panelFor_{}; // s each of kPanels has been there
+    void movePanels(ImDrawData* drawData);
     Pad pad_{};
     input::PadMenuKeys padKeys_{};
     ImFont* body_ = nullptr;
