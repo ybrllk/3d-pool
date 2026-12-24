@@ -28,6 +28,8 @@ std::string itemName(Part part, int item);     // In the language in use
 bool isSkill(int title);                       // It was won: gold on the card
 int titleFor(items::Deed deed);
 const char* partName(Part part);
+items::Thing thing(Part part, int item);
+bool owned(const items::Holdings& mine, Part part, int item);
 
 using Look = std::array<int, kParts>; // An item for each part
 Look known(Look look);                                       // The plain item for a number that is none

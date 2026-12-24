@@ -47,6 +47,8 @@ career::Progress withStars(int stars) {
     return p;
 }
 
+const career::Progress kFresh{};
+
 struct InEnglish {
     text::Language was = text::language();
     InEnglish() { text::setLanguage(text::Language::English); }
@@ -88,8 +90,8 @@ TEST_CASE("Cues: what is owned", "[cues]") {
     const auto ownedSet = [](const career::Progress& p) {
         std::set<std::string> out;
         for (int i = 0; i < kStyles; ++i) {
-            const bool first = owned(p, i, Type::Play);
-            for (int t = 1; t < kTypes; ++t) CHECK(owned(p, i, static_cast<Type>(t)) == first); // A prize is all four
+            const bool first = owned({p}, i, Type::Play);
+            for (int t = 1; t < kTypes; ++t) CHECK(owned({p}, i, static_cast<Type>(t)) == first); // A prize is all four
             if (first) out.emplace(styles()[static_cast<std::size_t>(i)].id);
         }
         return out;
@@ -106,30 +108,30 @@ TEST_CASE("Cues: what is owned", "[cues]") {
         CHECK(ownedSet(beatenUpTo(boss)) == want);
     }
     CHECK(withStars(59).stars() == 59);
-    CHECK_FALSE(owned(withStars(39), at("orchid"), Type::Play));
-    CHECK(owned(withStars(40), at("orchid"), Type::Play));
-    CHECK_FALSE(owned(withStars(59), at("dragon"), Type::Play)); // The hardest to get: three stars against every rival
-    CHECK(owned(withStars(60), at("dragon"), Type::Play));
-    CHECK_FALSE(owned({}, -1, Type::Play));
-    CHECK_FALSE(owned({}, kStyles, Type::Play));
+    CHECK_FALSE(owned({withStars(39)}, at("orchid"), Type::Play));
+    CHECK(owned({withStars(40)}, at("orchid"), Type::Play));
+    CHECK_FALSE(owned({withStars(59)}, at("dragon"), Type::Play)); // The hardest to get: three stars against every rival
+    CHECK(owned({withStars(60)}, at("dragon"), Type::Play));
+    CHECK_FALSE(owned({kFresh}, -1, Type::Play));
+    CHECK_FALSE(owned({kFresh}, kStyles, Type::Play));
 
-    CHECK(howToGet({}, at("house")).empty());
-    CHECK(howToGet({}, at("harbour")) == "Beat The Landlord");
-    CHECK(howToGet({}, at("crown")) == "Beat Grandmaster Yun");
-    CHECK(howToGet({}, at("orchid")) == "Win 40 stars");
-    CHECK(howToGet({}, at("dragon")) == "Win every star");
-    CHECK(howToGet({}, at("jade")) == "In the store soon");
-    CHECK(howToGet({}, at("porcelain")) == "In the store soon");
-    CHECK(howToGet(beatenUpTo(4), at("harbour")).empty());
+    CHECK(howToGet({kFresh}, at("house"), Type::Play).empty());
+    CHECK(howToGet({kFresh}, at("harbour"), Type::Play) == "Beat The Landlord");
+    CHECK(howToGet({kFresh}, at("crown"), Type::Play) == "Beat Grandmaster Yun");
+    CHECK(howToGet({kFresh}, at("orchid"), Type::Play) == "Win 40 stars");
+    CHECK(howToGet({kFresh}, at("dragon"), Type::Play) == "Win every star");
+    CHECK(howToGet({kFresh}, at("jade"), Type::Play) == "200 Chalk");
+    CHECK(howToGet({kFresh}, at("porcelain"), Type::Play) == "20 Golden Eights");
+    CHECK(howToGet({beatenUpTo(4)}, at("harbour"), Type::Play).empty());
 }
 
 TEST_CASE("Cues: the player's four", "[cues]") {
     const int crown = at("crown"), harbour = at("harbour");
     const CueSet wish{crown, harbour, 0, crown};
-    CHECK(usable({}, wish) == CueSet{});
-    CHECK(usable(beatenUpTo(4), wish) == CueSet{0, harbour, 0, 0});
-    CHECK(usable(beatenUpTo(career::kRivals - 1), wish) == wish);
-    CHECK(usable({}, CueSet{-3, 99, 0, 0}) == CueSet{});
+    CHECK(usable({kFresh}, wish) == CueSet{});
+    CHECK(usable({beatenUpTo(4)}, wish) == CueSet{0, harbour, 0, 0});
+    CHECK(usable({beatenUpTo(career::kRivals - 1)}, wish) == wish);
+    CHECK(usable({kFresh}, CueSet{-3, 99, 0, 0}) == CueSet{});
     // The choice itself is kept, for when the career is back
     app::AppSettings s;
     s.cues = wish;

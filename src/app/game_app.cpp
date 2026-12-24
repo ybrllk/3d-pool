@@ -339,7 +339,7 @@ void GameApp::rebuildScene() {
 }
 
 void GameApp::applyLooks() {
-    scene_.setCloth(career::cloths()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cloth))]);
+    scene_.setCloth(career::cloths()[static_cast<std::size_t>(career::usableLook(holdings(), settings_.cloth))]);
     syncCues();
 }
 
@@ -348,13 +348,13 @@ cues::CueSet GameApp::theirCues() const {
     cues::CueSet all{};
     if (mc_.config().playMode == PlayMode::VsAI)
         all.fill(careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(mc_.config().aiDifficulty));
-    else all = cues::usable(progress_, settings_.cues); // Two at one PC share theirs
+    else all = cues::usable(holdings(), settings_.cues); // Two at one PC share theirs
     return all;
 }
 
 cues::CueSet GameApp::myCues() const {
     if (online_ && online_->matchesStarted() > 0) return online_->cues(); // As the friend sees them
-    return cues::usable(progress_, settings_.cues);
+    return cues::usable(holdings(), settings_.cues);
 }
 
 void GameApp::syncCues() {
@@ -482,7 +482,7 @@ void GameApp::openCareer() {
 void GameApp::openCues() {
     cuesFromTable_ = screen_ == Screen::Playing;
     cueShown_.type = cuesFromTable_ ? cueInHand(false).type : cues::Type::Play;
-    cueShown_.style = cues::usable(progress_, settings_.cues)[static_cast<std::size_t>(cueShown_.type)];
+    cueShown_.style = cues::usable(holdings(), settings_.cues)[static_cast<std::size_t>(cueShown_.type)];
     paused_ = false;
     screen_ = Screen::Cues;
     menus_.openCues();
@@ -512,13 +512,13 @@ void GameApp::drawCuesScreen() {
     m.match = cuesMatchLine();
     m.hurry = myTurn() && mc_.phase() != TurnPhase::Simulating && mc_.shotClock().warning();
     m.pictures = cueViews_.of(cueShown_.type);
-    const auto a = menus_.drawCues(progress_, settings_.cues, cueShown_, m, gui_);
+    const auto a = menus_.drawCues(holdings(), settings_.cues, cueShown_, m, gui_);
     if (a.useCue) {
         cues::CueSet set = settings_.cues;
         set[static_cast<std::size_t>(cueShown_.type)] = cueShown_.style;
         pickCues(set);
     }
-    if (a.useAllCues) pickCues(ui::useAllFour(progress_, settings_.cues, cueShown_.style));
+    if (a.useAllCues) pickCues(ui::useAllFour(holdings(), settings_.cues, cueShown_.style));
     if (a.tryCue) tryCue(cueShown_);
     else if (a.mainMenu) goBack();
 }
@@ -2037,7 +2037,7 @@ void GameApp::drawUi() {
         }
 
         if (paused_) {
-            const auto a = menus_.drawPause(settings_, progress_, records_, window_.display() == DisplayMode::BorderlessFullscreen,
+            const auto a = menus_.drawPause(settings_, holdings(), records_, window_.display() == DisplayMode::BorderlessFullscreen,
                                             mc_.config().ruleset == GameRulesetType::Snooker, canRestart(),
                                             !mc_.isPractice() && !lagging() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating,
@@ -2968,7 +2968,7 @@ private:
             for (int i = 0; i < cues::kStyles; ++i) {
                 fits(a.gui_.display(76.0f * s), 76.0f, at.name, tr(cues::styles()[static_cast<std::size_t>(i)].name));
                 fits(a.gui_.bold(), 25.0f, at.strip[static_cast<std::size_t>(i)], tr(cues::styles()[static_cast<std::size_t>(i)].name));
-                fits(a.gui_.bold(), 27.0f, at.use, cues::howToGet({}, i).c_str());
+                fits(a.gui_.bold(), 27.0f, at.use, cues::howToGet({career::Progress{}}, i, Type::Play).c_str());
             }
         }
         a.newLanguage_ = language;

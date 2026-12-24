@@ -38,7 +38,7 @@ ui::CardFace GameApp::myCard(GameRulesetType game) const {
     ui::CardFace f{};
     f.look = card::usable(holdings(), settings_.card);
     f.cue.type = cardCue(game);
-    f.cue.style = cues::usable(progress_, settings_.cues)[static_cast<std::size_t>(f.cue.type)];
+    f.cue.style = cues::usable(holdings(), settings_.cues)[static_cast<std::size_t>(f.cue.type)];
     f.name = gui_.canShow(onlineName()) ? onlineName() : tr("Player");
     return f;
 }

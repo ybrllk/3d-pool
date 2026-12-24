@@ -336,19 +336,17 @@ TEST_CASE("Conceding against the AI always costs the player, even in the AI's tu
 TEST_CASE("Career looks: each boss opens one cloth and one cue", "[career][looks]") {
     Progress p;
     for (int stage = 0; stage <= kStages; ++stage) {
-        for (int look = 0; look < kLooks; ++look) {
+        for (int look = 0; look < kLooks; ++look) { // The last four are the store's
             CAPTURE(stage, look);
-            CHECK(lookUnlocked(p, look) == (look <= stage));
-            CHECK(usableLook(p, look) == (look <= stage ? look : 0));
+            CHECK(lookUnlocked({p}, look) == (look <= stage));
+            CHECK(usableLook({p}, look) == (look <= stage ? look : 0));
         }
         if (stage == kStages) break;
-        CHECK(lookBoss(stage + 1) == (stage + 1) * kRivalsPerStage - 1);
-        CHECK(isBoss(lookBoss(stage + 1)));
+        CHECK(cloths()[static_cast<std::size_t>(stage + 1)].need.value == (stage + 1) * kRivalsPerStage - 1);
         for (int k = 0; k < kRivalsPerStage; ++k) recordMatch(p, stage * kRivalsPerStage + k, true, played(0, 1));
     }
-    CHECK_FALSE(lookUnlocked(p, -1));
-    CHECK_FALSE(lookUnlocked(p, kLooks));
-    CHECK(lookBoss(0) == -1);
+    CHECK_FALSE(lookUnlocked({p}, -1));
+    CHECK_FALSE(lookUnlocked({p}, kLooks));
     app::AppSettings s;
     s.cloth = 3;
     CHECK(app::parseSettings(app::serializeSettings(s)).cloth == 3);

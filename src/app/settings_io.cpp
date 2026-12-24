@@ -99,6 +99,19 @@ bool parseCue(std::string_view v, int& out) {
     return cues::styles()[static_cast<std::size_t>(out)].id == id;
 }
 
+// Until December 2026 there were five cloths, saved by their number.
+bool parseCloth(std::string_view v, int& out) {
+    int n = 0;
+    if (parseInt(v, n)) {
+        if (n < 0 || n > 4) return false;
+        out = n;
+        return true;
+    }
+    const std::string id = lower(v);
+    out = career::lookIndex(id);
+    return career::cloths()[static_cast<std::size_t>(out)].id == id;
+}
+
 // Until December 2026 there was one cue, saved by its number.
 bool parseOldCue(std::string_view v, cues::CueSet& out) {
     constexpr const char* kOld[] = {"house", "harbour", "rosewood", "carbon", "crown"};
@@ -163,7 +176,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "shot_overview=" << (s.shotOverview ? 1 : 0) << "\n";
     o << "winning_replay=" << (s.winReplay ? 1 : 0) << "\n";
     o << "ball_trails=" << (s.ballTrails ? 1 : 0) << "\n";
-    o << "\n[looks]\ncloth=" << s.cloth << "\n";
+    o << "\n[looks]\ncloth=" << career::cloths()[static_cast<std::size_t>(s.cloth)].id << "\n";
     for (std::size_t t = 0; t < s.cues.size(); ++t)
         o << kCueKeys[t] << "=" << cues::styles()[static_cast<std::size_t>(s.cues[t])].id << "\n";
     o << "\n[card]\n";
@@ -232,7 +245,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "camera.shot_overview") ok = parseBool(val, s.shotOverview);
         else if (key == "camera.winning_replay") ok = parseBool(val, s.winReplay);
         else if (key == "camera.ball_trails") ok = parseBool(val, s.ballTrails);
-        else if (key == "looks.cloth") ok = parseInt(val, s.cloth);
+        else if (key == "looks.cloth") ok = parseCloth(val, s.cloth);
         else if (key == "looks.cue") ok = parseOldCue(val, s.cues);
         else if (key.starts_with("looks.cue_")) {
             const auto type = std::find(std::begin(kCueKeys), std::end(kCueKeys), key.substr(6));

@@ -64,7 +64,7 @@ float cardScrollTo(int item, int items, float scroll, float width, float scale) 
 bool chooseCardItem(const items::Holdings& holdings, card::Look& mine, CardChoice& c, int item) {
     c.item = std::clamp(item, 0, static_cast<int>(card::itemsOf(c.part).size()) - 1);
     int& used = mine[static_cast<std::size_t>(c.part)];
-    if (used == c.item || !items::has(holdings, itemAt(c.part, c.item).need)) return false;
+    if (used == c.item || !card::owned(holdings, c.part, c.item)) return false;
     used = c.item;
     return true;
 }
@@ -83,7 +83,7 @@ CardItemView cardItem(const items::Holdings& holdings, const card::Look& mine, c
     CardItemView v{};
     const items::Need& need = itemAt(part, item).need;
     v.name = card::itemName(part, item);
-    v.how = items::howToGet(holdings, need);
+    v.how = items::howToGet(holdings, need, card::thing(part, item));
     if (need.how == items::How::Deed) v.rule = items::deedRule(static_cast<items::Deed>(need.value));
     v.inUse = card::usable(holdings, mine)[static_cast<std::size_t>(part)] == item;
     return v;

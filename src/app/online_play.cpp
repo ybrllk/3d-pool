@@ -148,7 +148,7 @@ void GameApp::updateOnline(double dt) {
     gui_.setNames(online_->friendName() + settings_.onlineName);
     const MatchConfig before = mc_.config();
     const TurnPhase phase = mc_.phase();
-    online_->setCues(cues::usable(progress_, settings_.cues));
+    online_->setCues(cues::usable(holdings(), settings_.cues));
     online_->setCard(cardWords());
     online_->update(dt, mc_);
     roomFor_ += dt;

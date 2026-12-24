@@ -60,24 +60,25 @@ CuesLayout cuesLayout(float width, float height, float scale, float scroll) {
     return l;
 }
 
-CuesView cuesView(const career::Progress& progress, const cues::CueSet& used, const cues::Choice& shown) {
+CuesView cuesView(const items::Holdings& mine, const cues::CueSet& used, const cues::Choice& shown) {
     static constexpr std::array<text::Key, cues::kTypes> kWhole{"Playing cue", "Break cue", "Jump cue", "Snooker cue"};
     CuesView v{};
     const cues::Style& style = cues::styles()[static_cast<std::size_t>(shown.style)];
     v.name = tr(style.name);
     v.family = cues::familyName(style.family);
     v.type = tr(kWhole[static_cast<std::size_t>(shown.type)]);
-    v.owned = cues::owned(progress, shown.style, shown.type);
-    v.how = cues::howToGet(progress, shown.style);
-    const cues::CueSet now = cues::usable(progress, used);
+    v.owned = cues::owned(mine, shown.style, shown.type);
+    v.how = cues::howToGet(mine, shown.style, shown.type);
+    const cues::CueSet now = cues::usable(mine, used);
     v.inUse = now[static_cast<std::size_t>(shown.type)] == shown.style;
     v.allInUse = std::all_of(now.begin(), now.end(), [&](int i) { return i == shown.style; });
+    v.canAll = cues::usable(mine, useAllFour(mine, used, shown.style)) != now;
     return v;
 }
 
-cues::CueSet useAllFour(const career::Progress& progress, cues::CueSet used, int style) {
+cues::CueSet useAllFour(const items::Holdings& mine, cues::CueSet used, int style) {
     for (int t = 0; t < cues::kTypes; ++t)
-        if (cues::owned(progress, style, static_cast<cues::Type>(t))) used[static_cast<std::size_t>(t)] = style;
+        if (cues::owned(mine, style, static_cast<cues::Type>(t))) used[static_cast<std::size_t>(t)] = style;
     return used;
 }
 

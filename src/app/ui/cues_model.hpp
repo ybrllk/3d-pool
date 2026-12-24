@@ -2,7 +2,6 @@
 
 // Raylib/ImGui-free half of the Cues screen: what it says and where everything goes.
 
-#include "app/career/progress.hpp"
 #include "app/cues/cue_rack.hpp"
 #include "app/ui/home_model.hpp"
 
@@ -34,9 +33,10 @@ struct CuesView {
     std::string name, family, type;
     std::string how; // How it is had; empty once it is
     bool owned = false, inUse = false, allInUse = false;
+    bool canAll = false; // Using all four would change something
 };
-CuesView cuesView(const career::Progress& progress, const cues::CueSet& used, const cues::Choice& shown);
+CuesView cuesView(const items::Holdings& mine, const cues::CueSet& used, const cues::Choice& shown);
 // The four once this style is put to all of them; what is not owned stays as it is.
-cues::CueSet useAllFour(const career::Progress& progress, cues::CueSet used, int style);
+cues::CueSet useAllFour(const items::Holdings& mine, cues::CueSet used, int style);
 
 } // namespace snooker::ui

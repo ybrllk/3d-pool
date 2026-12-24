@@ -2,7 +2,6 @@
 
 // Which cues a player has and uses. Raylib-free and unit-tested.
 
-#include "app/career/progress.hpp"
 #include "app/cues/cue_styles.hpp"
 
 #include <optional>
@@ -19,14 +18,15 @@ struct Choice {
 };
 
 // Asks items::has, the one place that says what a player has.
-bool owned(const career::Progress& p, int style, Type type);
+bool owned(const items::Holdings& mine, int style, Type type);
 // The chosen four, with the house cue for any that is not theirs (any more).
-CueSet usable(const career::Progress& p, CueSet chosen);
+CueSet usable(const items::Holdings& mine, CueSet chosen);
 int bossPrize(int stage); // The style that beating the stage's boss gives
 // A cue by its words, "porcelain:jump" (the type may be left out); nothing if either is unknown.
 std::optional<Choice> parseChoice(std::string_view words);
 // "Beat The Landlord"; empty for one that is owned.
-std::string howToGet(const career::Progress& p, int style);
+std::string howToGet(const items::Holdings& mine, int style, Type type);
+items::Thing thing(int style, Type type);
 
 CueSet known(const CueSet& styles); // The house cue for a number that is no style
 

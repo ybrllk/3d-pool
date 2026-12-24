@@ -126,6 +126,15 @@ const char* partName(Part part) {
     return "";
 }
 
+items::Thing thing(Part part, int item) {
+    static constexpr std::array<std::string_view, kParts> kWords{"frame", "background", "title", "ball", "entrance"}; // Saved: never change one
+    return {kWords[static_cast<std::size_t>(part)], itemsOf(part)[static_cast<std::size_t>(item)].id};
+}
+
+bool owned(const items::Holdings& mine, Part part, int item) {
+    return items::has(mine, itemsOf(part)[static_cast<std::size_t>(item)].need, thing(part, item));
+}
+
 Look known(Look look) {
     for (int p = 0; p < kParts; ++p)
         if (int& i = look[static_cast<std::size_t>(p)]; i < 0 || i >= static_cast<int>(itemsOf(static_cast<Part>(p)).size())) i = 0;
@@ -136,7 +145,7 @@ Look usable(const items::Holdings& mine, Look chosen) {
     chosen = known(chosen);
     for (int p = 0; p < kParts; ++p) {
         int& i = chosen[static_cast<std::size_t>(p)];
-        if (!items::has(mine, itemsOf(static_cast<Part>(p))[static_cast<std::size_t>(i)].need)) i = 0;
+        if (!owned(mine, static_cast<Part>(p), i)) i = 0;
     }
     return chosen;
 }

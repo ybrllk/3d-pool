@@ -453,6 +453,10 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Wine red | 酒红 |
 | Slate grey | 岩石灰 |
 | Champion's purple | 冠军紫 |
+| Olive | 橄榄绿 |
+| Sand | 沙色 |
+| Copper | 赤铜 |
+| Midnight | 午夜 |
 | House cue | 公杆 |
 | Harbour | 海港 |
 | Rosewood | 红木 |
@@ -481,7 +485,10 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Snooker | 斯诺克杆 |
 | Win every star | 集齐所有星星 |
 | Win {0} stars | 集齐{0}颗星星 |
-| In the store soon | 即将上架 |
+| {0} Chalk | {0}巧粉 |
+| {0} Golden Eights | {0}金八 |
+| Club regular | 球房常客 |
+| Neon nights | 霓虹之夜 |
 | Cues | 球杆 |
 | Playing cue | 击球杆 |
 | Break cue | 开球杆 |

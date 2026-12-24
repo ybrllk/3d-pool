@@ -159,7 +159,7 @@ TEST_CASE("Owning: one answer for every kind of thing", "[card]") {
     CHECK(items::howToGet({fresh}, {}).empty());
     CHECK(items::howToGet({fresh}, {How::Boss, 9}) == "Beat Captain Sable");
     CHECK(items::howToGet({city}, {How::Boss, 9}).empty());
-    CHECK(items::howToGet({fresh}, {How::Chalk, 100}) == "In the store soon");
+    CHECK(items::howToGet({fresh}, {How::Chalk, 100}) == "100 Chalk");
     CHECK(items::howToGet({fresh}, {How::Story}) == "In a story soon");
     CHECK(items::howToGet({fresh}, {How::Deed, deed(Deed::Champion)}) == "Beat Grandmaster Yun");
     for (int d = 0; d < items::kDeeds; ++d) {

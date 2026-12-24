@@ -7,10 +7,12 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace snooker::items {
 
-// The last three wait for the store and the stories.
+// Chalk is earned by playing, Gold is the Golden Eights of the Steam version. Story waits for the stories.
 enum class How : uint8_t { Free, Boss, Stars, Deed, Chalk, Gold, Story };
 
 struct Need {
@@ -23,14 +25,33 @@ enum class Deed : uint8_t { Champion, RackRunner, Century, CleanHands, BigGold, 
 inline constexpr int kDeeds = 8;
 constexpr uint32_t bit(Deed d) { return 1u << static_cast<unsigned>(d); }
 
-struct Holdings {
-    const career::Progress& career;
-    uint32_t deeds = 0; // A bit for each one done
+// Which item it is, by the words it is saved under: {"cue", "jade", "play"}, {"frame", "walnut"}.
+struct Thing {
+    std::string_view kind, id, type = {};
+};
+std::string word(const Thing& t); // "cue:jade:play"
+
+// What was bought, by those words.
+class Bought {
+public:
+    bool has(const Thing& t) const;
+    bool add(std::string word); // False when it was there
+    const std::vector<std::string>& words() const { return words_; }
+
+private:
+    std::vector<std::string> words_;
 };
 
-bool has(const Holdings& mine, const Need& need);
-// "Beat The Landlord"; empty for what is had.
-std::string howToGet(const Holdings& mine, const Need& need);
+struct Holdings {
+    const career::Progress& career;
+    uint32_t deeds = 0;             // A bit for each one done
+    const Bought* bought = nullptr; // With Chalk
+    const Bought* golden = nullptr; // With Golden Eights: the Steam version fills this in
+};
+
+bool has(const Holdings& mine, const Need& need, const Thing& thing = {});
+// "Beat The Landlord", "200 Chalk"; empty for what is had.
+std::string howToGet(const Holdings& mine, const Need& need, const Thing& thing = {});
 std::string deedRule(Deed d); // The whole of what it takes, in a sentence
 
 } // namespace snooker::items

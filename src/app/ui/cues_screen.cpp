@@ -15,7 +15,7 @@ namespace snooker::ui {
 using namespace theme;
 using text::tr;
 
-MenuActions Menus::drawCues(const career::Progress& progress, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui) {
+MenuActions Menus::drawCues(const items::Holdings& mine, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const ImGuiIO& io = ImGui::GetIO();
     const float s = gui.scale();
@@ -85,9 +85,9 @@ MenuActions Menus::drawCues(const career::Progress& progress, const cues::CueSet
         if (hit("all", L.useAll)) all = true;
         const bool allHot = ImGui::IsItemHovered();
 
-        const CuesView v = cuesView(progress, used, shown);
+        const CuesView v = cuesView(mine, used, shown);
         if (use && v.owned && !v.inUse) a.useCue = true;
-        if (all && v.owned && !v.allInUse) a.useAllCues = true;
+        if (all && v.canAll) a.useAllCues = true;
         if (tryIt && m.canTry) a.tryCue = true;
 
         // The strip follows the marker, or the wheel
@@ -139,13 +139,12 @@ MenuActions Menus::drawCues(const career::Progress& progress, const cues::CueSet
             const bool on = static_cast<int>(shown.type) == t;
             pill(L.types[static_cast<std::size_t>(t)], on ? kBlue : kPaper, on ? kWhite : kInk, gui.body(), 24.0f * s, cues::typeName(static_cast<cues::Type>(t)));
         }
-        const bool canAll = v.owned && !v.allInUse;
-        pill(L.useAll, !canAll ? kPaper : allHot ? kOrange : kInk, canAll ? kWhite : withAlpha(kMuted, 0.6f), gui.bold(), 24.0f * s, keyed(tr("Use all four  (A)"), PadSymbol::Y));
+        pill(L.useAll, !v.canAll ? kPaper : allHot ? kOrange : kInk, v.canAll ? kWhite : withAlpha(kMuted, 0.6f), gui.bold(), 24.0f * s, keyed(tr("Use all four  (A)"), PadSymbol::Y));
         for (int i = 0; i < cues::kStyles; ++i) {
             const auto n = static_cast<std::size_t>(i);
             const UiRect& r = L.strip[n];
             if (r.right() <= 0.0f || r.x >= w) continue;
-            const CuesView c = cuesView(progress, used, {i, shown.type});
+            const CuesView c = cuesView(mine, used, {i, shown.type});
             const float round = 22.0f * s, x = r.x + 18.0f * s, room = r.w - 36.0f * s;
             fill(r, i == hotCard && i != shown.style ? kPaperHover : kPaper, round);
             if (i == shown.style) dl->AddRect(ImVec2(r.x - 1.0f * s, r.y - 1.0f * s), ImVec2(r.right() + 1.0f * s, r.bottom() + 1.0f * s), kBlue, round, 0, 5.0f * s);

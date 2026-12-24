@@ -4,13 +4,20 @@
 
 namespace snooker::cues {
 
-bool owned(const career::Progress& p, int style, Type) { // A prize is all four types
-    return style >= 0 && style < kStyles && items::has({p}, styles()[static_cast<std::size_t>(style)].need);
+namespace {
+constexpr std::array<std::string_view, kTypes> kTypeWords{"play", "break", "jump", "snooker"}; // Saved: never change one
+const Style& styleAt(int style) { return styles()[static_cast<std::size_t>(style)]; }
+} // namespace
+
+items::Thing thing(int style, Type type) { return {"cue", styleAt(style).id, kTypeWords[static_cast<std::size_t>(type)]}; }
+
+bool owned(const items::Holdings& mine, int style, Type type) { // A prize is all four types, a sale one of them
+    return style >= 0 && style < kStyles && items::has(mine, styleAt(style).need, thing(style, type));
 }
 
-CueSet usable(const career::Progress& p, CueSet chosen) {
+CueSet usable(const items::Holdings& mine, CueSet chosen) {
     for (int t = 0; t < kTypes; ++t)
-        if (int& style = chosen[static_cast<std::size_t>(t)]; !owned(p, style, static_cast<Type>(t))) style = 0;
+        if (int& style = chosen[static_cast<std::size_t>(t)]; !owned(mine, style, static_cast<Type>(t))) style = 0;
     return chosen;
 }
 
@@ -21,19 +28,18 @@ int bossPrize(int stage) {
 }
 
 std::optional<Choice> parseChoice(std::string_view words) {
-    static constexpr std::array<std::string_view, kTypes> kNames{"play", "break", "jump", "snooker"};
     const auto colon = words.find(':');
     const std::string_view id = words.substr(0, colon);
     Choice c{styleIndex(id), Type::Play};
     if (styles()[static_cast<std::size_t>(c.style)].id != id) return std::nullopt;
     if (colon == std::string_view::npos) return c;
     for (int t = 0; t < kTypes; ++t)
-        if (kNames[static_cast<std::size_t>(t)] == words.substr(colon + 1)) return Choice{c.style, static_cast<Type>(t)};
+        if (kTypeWords[static_cast<std::size_t>(t)] == words.substr(colon + 1)) return Choice{c.style, static_cast<Type>(t)};
     return std::nullopt;
 }
 
-std::string howToGet(const career::Progress& p, int style) {
-    return style >= 0 && style < kStyles ? items::howToGet({p}, styles()[static_cast<std::size_t>(style)].need) : std::string{};
+std::string howToGet(const items::Holdings& mine, int style, Type type) {
+    return style >= 0 && style < kStyles ? items::howToGet(mine, styleAt(style).need, thing(style, type)) : std::string{};
 }
 
 CueSet known(const CueSet& styles) {

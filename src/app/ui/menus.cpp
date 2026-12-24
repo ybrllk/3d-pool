@@ -46,9 +46,9 @@ bool segmented(const char* id, int& value, const char* const* labels, int count,
 }
 
 // Five round swatches and the name of the chosen (or pointed at) one. True when the choice changed.
-bool clothRow(const char* id, int& value, const career::Progress& progress, const ImGuiRaylibBackend& gui) {
+bool clothRow(const char* id, int& value, const items::Holdings& mine, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale(), d = 40.0f * s, step = 50.0f * s;
-    const int current = career::usableLook(progress, value);
+    const int current = career::usableLook(mine, value);
     int shown = current;
     bool changed = false;
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -56,7 +56,7 @@ bool clothRow(const char* id, int& value, const career::Progress& progress, cons
     ImGui::PushID(id);
     for (int i = 0; i < career::kLooks; ++i) {
         const auto n = static_cast<std::size_t>(i);
-        const bool open = career::lookUnlocked(progress, i);
+        const bool open = career::lookUnlocked(mine, i);
         const ImVec2 c(p.x + d * 0.5f + step * static_cast<float>(i) + 6.0f * s, p.y + d * 0.5f + 4.0f * s);
         ImGui::SetCursorScreenPos(ImVec2(c.x - d * 0.5f, c.y - d * 0.5f));
         ImGui::PushID(i);
@@ -74,9 +74,7 @@ bool clothRow(const char* id, int& value, const career::Progress& progress, cons
     ImGui::PopID();
     const auto n = static_cast<std::size_t>(shown);
     const char* name = tr(career::cloths()[n].name);
-    const std::string line = career::lookUnlocked(progress, shown)
-                                 ? std::string(name)
-                                 : trf("Beat {0}", {tr(career::rivals()[static_cast<std::size_t>(career::lookBoss(shown))].name)});
+    const std::string how = career::howToGetLook(mine, shown), line = how.empty() ? std::string(name) : name + std::string("  ·  ") + how;
     const float x = p.x + step * static_cast<float>(career::kLooks) + 12.0f * s;
     const float room = p.x + ImGui::GetContentRegionAvail().x - x;
     theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room, line.c_str()), ImVec2(x, p.y + d * 0.5f + 4.0f * s), 0.0f, kInk, line.c_str());
@@ -417,7 +415,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
     return a;
 }
 
-void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
+void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
     const float inner = ImGui::GetContentRegionAvail().x;
     heading(tr("Language"), gui);
     int lang = static_cast<int>(text::language());
@@ -445,7 +443,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     if (ImGui::Checkbox(tr("Show FPS"), &st.showFps)) a.settingsChanged = true;
 
     heading(tr("Cloth and cue"), gui);
-    if (clothRow("cloth", st.cloth, progress, gui)) a.lookChanged = a.settingsChanged = true;
+    if (clothRow("cloth", st.cloth, mine, gui)) a.lookChanged = a.settingsChanged = true;
     if (ImGui::Button(tr("Cues"), ImVec2(inner, 0))) a.cues = true;
 
     heading(tr("Aim and stroke"), gui);
@@ -505,7 +503,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     }
 }
 
-MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
+MenuActions Menus::drawPause(app::AppSettings& settings, const items::Holdings& mine, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
                              std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
@@ -558,7 +556,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const career::Progress&
         if (ImGui::Button(named(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)"), "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
         if (positions && ImGui::Button(tr("Saved positions"), ImVec2(inner, 0))) a.positions = true;
         ImGui::PopStyleVar(2);
-        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, progress, records, fullscreen, a, gui);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, mine, records, fullscreen, a, gui);
         ImGui::EndChild();
         if (theme::button(tr("Quit game"), ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }

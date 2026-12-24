@@ -18,7 +18,7 @@ TEST_CASE("The Cues screen says what a cue is and how it is had", "[cues][ui]") 
     text::setLanguage(text::Language::English);
     career::Progress p{};
     const int house = 0, stain = cues::styleIndex("bluestain"), prize = cues::bossPrize(0);
-    const auto view = [&](const cues::CueSet& used, int style, Type t) { return cuesView(p, used, {style, t}); };
+    const auto view = [&](const cues::CueSet& used, int style, Type t) { return cuesView({p}, used, {style, t}); };
 
     CuesView v = view({0, 0, 0, 0}, house, Type::Break);
     CHECK(v.name == "House cue");
@@ -44,15 +44,15 @@ TEST_CASE("The Cues screen says what a cue is and how it is had", "[cues][ui]") 
 
     v = view({0, 0, 0, 0}, stain, Type::Snooker);
     CHECK(v.type == "Snooker cue");
-    CHECK(v.how == cues::howToGet(p, stain));
+    CHECK(v.how == cues::howToGet({p}, stain, Type::Play));
     for (int i = 0; i < cues::kStyles; ++i) CHECK(view({0, 0, 0, 0}, i, Type::Jump).owned == view({0, 0, 0, 0}, i, Type::Jump).how.empty());
 
-    CHECK(useAllFour(p, {0, 0, 0, 0}, prize) == cues::CueSet{prize, prize, prize, prize});
+    CHECK(useAllFour({p}, {0, 0, 0, 0}, prize) == cues::CueSet{prize, prize, prize, prize});
     int notMine = -1;
     for (int i = 0; i < cues::kStyles; ++i)
-        if (!cues::owned(p, i, Type::Play)) notMine = i;
+        if (!cues::owned({p}, i, Type::Play)) notMine = i;
     REQUIRE(notMine > 0);
-    CHECK(useAllFour(p, {prize, 0, 0, prize}, notMine) == cues::CueSet{prize, 0, 0, prize});
+    CHECK(useAllFour({p}, {prize, 0, 0, prize}, notMine) == cues::CueSet{prize, 0, 0, prize});
 }
 
 TEST_CASE("The Cues screen fits every window", "[cues][ui]") {

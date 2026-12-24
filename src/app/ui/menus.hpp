@@ -149,7 +149,7 @@ public:
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
     // `shown` is the cue on show, which the scene draws behind; useCue, useAllCues, tryCue or mainMenu may come back.
-    MenuActions drawCues(const career::Progress& progress, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui);
+    MenuActions drawCues(const items::Holdings& mine, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui);
     void openCues() { cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; }
     // The player's card. card, settingsChanged (the name) or mainMenu may come back.
     MenuActions drawCard(const CardScreen& m, CardChoice& shown, std::string& name, CardView& cards, const ImGuiRaylibBackend& gui);
@@ -171,7 +171,7 @@ public:
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
-    MenuActions drawPause(app::AppSettings& settings, const career::Progress& progress, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
+    MenuActions drawPause(app::AppSettings& settings, const items::Holdings& mine, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
                           std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
     // The places, `canKeep` when the balls on the table can go into an empty one.
     MenuActions drawPositions(bool* open, const moments::PositionBook& book, bool canKeep, bool practice, bool matchWaits, const ImGuiRaylibBackend& gui);
@@ -191,7 +191,7 @@ private:
     void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
-    void settingsBody(app::AppSettings& s, const career::Progress& progress, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+    void settingsBody(app::AppSettings& s, const items::Holdings& mine, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 
     enum class Typing : uint8_t { None, Code, Name };
     Typing typing_ = Typing::None;

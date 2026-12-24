@@ -3,6 +3,9 @@
 #include "app/career/rivals.hpp"
 #include "app/text/strings.hpp"
 
+#include <algorithm>
+#include <utility>
+
 namespace snooker::items {
 
 using text::tr;
@@ -28,29 +31,52 @@ std::string deedShort(Deed d) {
 
 } // namespace
 
-bool has(const Holdings& mine, const Need& need) {
+std::string word(const Thing& t) {
+    std::string w(t.kind);
+    for (const std::string_view part : {t.id, t.type})
+        if (!part.empty()) w.append(1, ':').append(part);
+    return w;
+}
+
+bool Bought::has(const Thing& t) const { // Asked every frame of a match, so nothing is put together here
+    const auto next = [](std::string_view& rest) {
+        const std::size_t colon = rest.find(':');
+        const std::string_view part = rest.substr(0, colon);
+        rest = colon == std::string_view::npos ? std::string_view{} : rest.substr(colon + 1);
+        return part;
+    };
+    return std::any_of(words_.begin(), words_.end(), [&](std::string_view w) { return next(w) == t.kind && next(w) == t.id && w == t.type; });
+}
+
+bool Bought::add(std::string word) {
+    if (std::find(words_.begin(), words_.end(), word) != words_.end()) return false;
+    words_.push_back(std::move(word));
+    return true;
+}
+
+bool has(const Holdings& mine, const Need& need, const Thing& thing) {
     switch (need.how) {
         case How::Free: return true;
         case How::Boss: return mine.career.stageCleared(career::stageOf(need.value));
         case How::Stars: return mine.career.stars() >= need.value;
         case How::Deed: return (mine.deeds & bit(static_cast<Deed>(need.value))) != 0;
-        case How::Chalk:
-        case How::Gold:
+        case How::Chalk: return mine.bought && mine.bought->has(thing);
+        case How::Gold: return mine.golden && mine.golden->has(thing);
         case How::Story: break;
     }
     return false;
 }
 
-std::string howToGet(const Holdings& mine, const Need& need) {
-    if (has(mine, need)) return {};
+std::string howToGet(const Holdings& mine, const Need& need, const Thing& thing) {
+    if (has(mine, need, thing)) return {};
     switch (need.how) {
         case How::Free: break;
         case How::Boss: return beat(need.value);
         case How::Stars:
             return need.value == career::kRivals * 3 ? tr("Win every star") : trf("Win {0} stars", {std::to_string(need.value)});
         case How::Deed: return deedShort(static_cast<Deed>(need.value));
-        case How::Chalk:
-        case How::Gold: return tr("In the store soon");
+        case How::Chalk: return trf("{0} Chalk", {std::to_string(need.value)});
+        case How::Gold: return trf("{0} Golden Eights", {std::to_string(need.value)});
         case How::Story: return tr("In a story soon");
     }
     return {};

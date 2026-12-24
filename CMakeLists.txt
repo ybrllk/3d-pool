@@ -94,6 +94,7 @@ add_library(pool_app_logic STATIC
     src/app/career/progress.cpp
     src/app/career/looks.cpp
     src/app/items/ownership.cpp
+    src/app/store/goods.cpp
     src/app/card/card_items.cpp
     src/app/card/how_you_play.cpp
     src/app/card/titles.cpp
@@ -268,6 +269,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_ai_turn.cpp
         tests/test_career.cpp
         tests/test_career_progress.cpp
+        tests/test_store.cpp
         tests/test_card.cpp
         tests/test_card_titles.cpp
         tests/test_card_ui.cpp
