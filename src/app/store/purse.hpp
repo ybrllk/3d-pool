@@ -28,7 +28,7 @@ struct Purse {
     // Paid already: racks of the last few matches, newest first (one can be put away while another is played)...
     std::array<PaidRack, 4> paid{};
     // ... and how many of what is paid once
-    int stars = 0, lessons = 0, drillStars = 0;
+    int stars = 0, lessons = 0, drillStars = 0, chapters = 0;
 };
 
 enum class Sale : uint8_t { Done, Owned, TooLittle, NotForChalk, NotSaved };

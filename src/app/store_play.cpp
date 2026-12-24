@@ -34,7 +34,7 @@ void GameApp::payRack(bool cleared) {
 }
 
 void GameApp::payOnceOnly(text::Key words) {
-    const int chalk = store::bookOnceOnly(purse_, progress_, trained_).sum();
+    const int chalk = store::bookOnceOnly(purse_, progress_, trained_, 0).sum();
     if (chalk == 0) return;
     toast(trf(words, {std::to_string(chalk)}), ui::ToastKind::Moment, 6.0);
     savePurse();

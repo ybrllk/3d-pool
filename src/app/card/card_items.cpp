@@ -21,7 +21,8 @@ constexpr std::array kFrames{
     Item{"rail", "Rail", {How::Chalk, 400}},
     Item{"silver", "Silver", {How::Boss, kSable}},
     Item{"gold", "Gold", {How::Boss, kYun}},
-    Item{"brass", "Brass lamp", {How::Story}},
+    Item{"brass", "Brass lamp", {How::Story, 0}},
+    Item{"mended", "Mended", {How::Story, 3}},
     Item{"porcelain", "Porcelain", {How::Gold, 20}},
     Item{"neon", "Neon tube", {How::Gold, 20}},
 };
@@ -32,7 +33,8 @@ constexpr std::array kBackgrounds{
     Item{"rack", "The rack", {How::Chalk, 300}},
     Item{"chalkdust", "Chalk dust", {How::Chalk, 300}},
     Item{"spotlight", "Spotlight", {How::Stars, career::kRivals * 3}},
-    Item{"firstlight", "First light", {How::Story}},
+    Item{"firstlight", "First light", {How::Story, 1}},
+    Item{"quietroom", "Quiet room", {How::Story, 5}},
     Item{"lanterns", "Lantern street", {How::Gold, 20}},
     Item{"city", "City at night", {How::Gold, 20}},
 };
@@ -46,6 +48,12 @@ constexpr std::array kTitleItems{
     Item{"giantkiller", "Giant Killer", by(Deed::GiantKiller)},
     Item{"comeback", "Comeback Kid", by(Deed::Comeback)},
     Item{"straightshooter", "Straight Shooter", by(Deed::StraightShooter)},
+    Item{"keeper", "Keeper of the Hall", {How::Story, 0}},
+    Item{"earlybird", "Early Bird", {How::Story, 1}},
+    Item{"nobody", "Nobody", {How::Story, 2}},
+    Item{"secondwind", "Second Wind", {How::Story, 3}},
+    Item{"localnow", "Local Now", {How::Story, 4}},
+    Item{"donotdisturb", "Do Not Disturb", {How::Story, 5}},
     Item{"nightowl", "Night Owl", {How::Chalk, 100}},
     Item{"chalkthief", "Chalk Thief", {How::Chalk, 100}},
     Item{"loudbreaker", "Loud Breaker", {How::Chalk, 100}},
@@ -64,7 +72,8 @@ constexpr std::array kBalls{ // The 8 first, the ball of the game's name
     Item{"moon", "Moon", {How::Chalk, 250}},
     Item{"black", "Snooker black", by(Deed::Century)},
     Item{"gold8", "Gold 8", {How::Boss, kYun}},
-    Item{"blank", "No number", {How::Story}},
+    Item{"blank", "No number", {How::Story, 2}},
+    Item{"twosides", "Two sides", {How::Story, 4}},
     Item{"porcelain", "Porcelain", {How::Gold, 20}},
 };
 constexpr std::array kEntrances{
@@ -105,7 +114,9 @@ std::string itemName(Part part, int item) {
 
 bool isSkill(int title) {
     const auto all = itemsOf(Part::Title);
-    return title >= 0 && title < static_cast<int>(all.size()) && all[static_cast<std::size_t>(title)].need.how == How::Deed;
+    if (title < 0 || title >= static_cast<int>(all.size())) return false;
+    const How how = all[static_cast<std::size_t>(title)].need.how;
+    return how == How::Deed || how == How::Story;
 }
 
 int titleFor(items::Deed deed) {

@@ -96,6 +96,7 @@ add_library(pool_app_logic STATIC
     src/app/items/ownership.cpp
     src/app/story/cast.cpp
     src/app/story/stories.cpp
+    src/app/story/progress.cpp
     src/app/story/four_tables.cpp
     src/app/store/goods.cpp
     src/app/store/pay.cpp

@@ -12,12 +12,12 @@
 
 namespace snooker::items {
 
-// Chalk is earned by playing, Gold is the Golden Eights of the Steam version. Story waits for the stories.
+// Chalk is earned by playing, Gold is the Golden Eights of the Steam version, Story the prize of a finished story.
 enum class How : uint8_t { Free, Boss, Stars, Deed, Chalk, Gold, Story };
 
 struct Need {
     How how = How::Free;
-    int value = 0; // The boss (index into career::rivals()), the career stars, the deed, or the price
+    int value = 0; // The boss (index into career::rivals()), the career stars, the deed, the price, or the story (index into story::stories())
 };
 
 // What the titles that claim skill are given for. Saved by name (card/card_book.cpp).
@@ -47,6 +47,7 @@ struct Holdings {
     uint32_t deeds = 0;             // A bit for each one done
     const Bought* bought = nullptr; // With Chalk
     const Bought* golden = nullptr; // With Golden Eights: the Steam version fills this in
+    uint32_t stories = 0;           // A bit for each one finished
 };
 
 bool has(const Holdings& mine, const Need& need, const Thing& thing = {});

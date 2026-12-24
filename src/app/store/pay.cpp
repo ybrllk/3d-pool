@@ -51,9 +51,9 @@ bool bookRack(Purse& purse, uint64_t match, int rack, int chalk) {
     return true;
 }
 
-OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained) {
+OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained, int storyChapters) {
     const auto fresh = [](int& paid, int now) { return std::max(0, now - std::exchange(paid, std::max(paid, now))); };
-    const OnceOnly news{fresh(purse.stars, career.stars()), fresh(purse.lessons, trained.lessonsDone()), fresh(purse.drillStars, trained.stars())};
+    const OnceOnly news{fresh(purse.stars, career.stars()), fresh(purse.lessons, trained.lessonsDone()), fresh(purse.drillStars, trained.stars()), fresh(purse.chapters, storyChapters)};
     add(purse, news.sum());
     return news;
 }

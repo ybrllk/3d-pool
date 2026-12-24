@@ -329,21 +329,37 @@ TEST_CASE("Chalk: the once-only rewards", "[store][chalk]") {
     Purse p;
     career::Progress career;
     training::Progress trained;
-    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    CHECK(bookOnceOnly(p, career, trained, 0).sum() == 0);
     career.rivals[0] = {1, 1, true, false};
-    CHECK(bookOnceOnly(p, career, trained).sum() == 30); // Two stars
-    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    CHECK(bookOnceOnly(p, career, trained, 0).sum() == 30); // Two stars
+    CHECK(bookOnceOnly(p, career, trained, 0).sum() == 0);
     for (auto& r : career.rivals) r = {1, 1, true, true};
     trained.done.fill(true);
     for (int d = 0; d < training::kDrills; ++d) trained.best[static_cast<std::size_t>(d)] = training::exercise(training::kLessons + d).starsAt[2];
-    const OnceOnly all = bookOnceOnly(p, career, trained); // An old player at the first start with a store
+    const OnceOnly all = bookOnceOnly(p, career, trained, 0); // An old player at the first start with a store
     CHECK((all.stars == 58 && all.lessons == 7 && all.drillStars == 36));
     CHECK(p.chalk == 60 * 15 + 7 * 10 + 36 * 10);
     CHECK(p.chalk == 1330);
+    CHECK(bookOnceOnly(p, career, trained, 3).sum() == 120); // Three chapters of the stories
+    CHECK(bookOnceOnly(p, career, trained, 3).sum() == 0);
+    p.chalk = 1330;
     career = {}; // The career file was lost
     career.rivals[0] = {1, 1, false, false};
-    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    CHECK(bookOnceOnly(p, career, trained, 0).sum() == 0);
     CHECK(p.chalk == 1330);
+}
+
+TEST_CASE("Purse: a file from before the stories still opens", "[store][purse]") {
+    Purse p;
+    p.chalk = 77;
+    p.chapters = 4;
+    std::string file = serializePurse(p);
+    CHECK(parsePurse(file)->chapters == 4);
+    const std::size_t at = file.find("paid_chapters=4\n");
+    REQUIRE(at != std::string::npos);
+    file.erase(at, 16);
+    REQUIRE(parsePurse(file));
+    CHECK((parsePurse(file)->chalk == 77 && parsePurse(file)->chapters == 0));
 }
 
 TEST_CASE("Purse: buying is all or nothing", "[store][purse]") {

@@ -64,12 +64,14 @@ std::string serializePurse(const Purse& p) {
     out += "\npaid_racks=";
     for (std::size_t i = 0; i < p.paid.size(); ++i) out += (i > 0 ? "," : "") + std::to_string(p.paid[i].match) + ':' + std::to_string(p.paid[i].rack);
     out += "\npaid_stars=" + std::to_string(p.stars) +
-           "\npaid_lessons=" + std::to_string(p.lessons) + "\npaid_drill_stars=" + std::to_string(p.drillStars);
+           "\npaid_lessons=" + std::to_string(p.lessons) + "\npaid_drill_stars=" + std::to_string(p.drillStars) +
+           "\npaid_chapters=" + std::to_string(p.chapters);
     return out + "\n\n[end]\n"; // A file without it was cut off
 }
 
 std::optional<Purse> parsePurse(std::string_view text) {
-    static constexpr std::array<std::string_view, 7> kKeys{"version", "chalk", "bought", "paid_racks", "paid_stars", "paid_lessons", "paid_drill_stars"};
+    static constexpr std::array<std::string_view, 8> kKeys{"version", "chalk", "bought", "paid_racks", "paid_stars", "paid_lessons", "paid_drill_stars", "paid_chapters"};
+    constexpr unsigned kAll = (1u << kKeys.size()) - 1u, kSinceStories = 1u << 7; // A file from before the stories has no chapters
     Purse out{};
     unsigned seen = 0;
     bool ended = false;
@@ -97,12 +99,13 @@ std::optional<Purse> parsePurse(std::string_view text) {
             case 4: good = readWhole(value, kMostChalk, out.stars); break;
             case 5: good = readWhole(value, kMostChalk, out.lessons); break;
             case 6: good = readWhole(value, kMostChalk, out.drillStars); break;
+            case 7: good = readWhole(value, kMostChalk, out.chapters); break;
             default: break;
         }
         if (!good || (seen >> k & 1u) != 0) return std::nullopt;
         seen |= 1u << k;
     }
-    return ended && seen == (1u << kKeys.size()) - 1u ? std::optional(std::move(out)) : std::nullopt;
+    return ended && (seen | kSinceStories) == kAll ? std::optional(std::move(out)) : std::nullopt;
 }
 
 std::filesystem::path purseFile(const std::filesystem::path& userDir) {

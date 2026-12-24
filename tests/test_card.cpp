@@ -81,7 +81,8 @@ TEST_CASE("Card: what each item takes", "[card]") {
     needs(Part::Frame, "rail", How::Chalk, 400);
     needs(Part::Frame, "silver", How::Boss, kSable);
     needs(Part::Frame, "gold", How::Boss, kYun);
-    needs(Part::Frame, "brass", How::Story);
+    needs(Part::Frame, "brass", How::Story, 0);
+    needs(Part::Frame, "mended", How::Story, 3);
     needs(Part::Frame, "porcelain", How::Gold, 20);
     needs(Part::Frame, "neon", How::Gold, 20);
     needs(Part::Background, "red", How::Free);
@@ -90,7 +91,8 @@ TEST_CASE("Card: what each item takes", "[card]") {
     needs(Part::Background, "rack", How::Chalk, 300);
     needs(Part::Background, "chalkdust", How::Chalk, 300);
     needs(Part::Background, "spotlight", How::Stars, 60);
-    needs(Part::Background, "firstlight", How::Story);
+    needs(Part::Background, "firstlight", How::Story, 1);
+    needs(Part::Background, "quietroom", How::Story, 5);
     needs(Part::Background, "lanterns", How::Gold, 20);
     needs(Part::Background, "city", How::Gold, 20);
     for (int n = 1; n <= 15; ++n) needs(Part::Ball, std::to_string(n), How::Free);
@@ -99,7 +101,8 @@ TEST_CASE("Card: what each item takes", "[card]") {
     needs(Part::Ball, "moon", How::Chalk, 250);
     needs(Part::Ball, "black", How::Deed, deed(Deed::Century));
     needs(Part::Ball, "gold8", How::Boss, kYun);
-    needs(Part::Ball, "blank", How::Story);
+    needs(Part::Ball, "blank", How::Story, 2);
+    needs(Part::Ball, "twosides", How::Story, 4);
     needs(Part::Ball, "porcelain", How::Gold, 20);
     needs(Part::Entrance, "shine", How::Free);
     needs(Part::Entrance, "ballfirst", How::Free);
@@ -119,11 +122,13 @@ TEST_CASE("Card: what each item takes", "[card]") {
     needs(Part::Title, "giantkiller", How::Deed, deed(Deed::GiantKiller));
     needs(Part::Title, "comeback", How::Deed, deed(Deed::Comeback));
     needs(Part::Title, "straightshooter", How::Deed, deed(Deed::StraightShooter));
-    CHECK(itemsOf(Part::Frame).size() == 8);
-    CHECK(itemsOf(Part::Background).size() == 9);
-    CHECK(itemsOf(Part::Ball).size() == 22);
+    int story = 0;
+    for (const char* id : {"keeper", "earlybird", "nobody", "secondwind", "localnow", "donotdisturb"}) needs(Part::Title, id, How::Story, story++);
+    CHECK(itemsOf(Part::Frame).size() == 9);
+    CHECK(itemsOf(Part::Background).size() == 10);
+    CHECK(itemsOf(Part::Ball).size() == 23);
     CHECK(itemsOf(Part::Entrance).size() == 7);
-    CHECK(itemsOf(Part::Title).size() == 17);
+    CHECK(itemsOf(Part::Title).size() == 23);
     CHECK(itemsOf(Part::Ball)[0].id == "8"); // The ball of the game's name for a new player
 }
 
@@ -133,7 +138,7 @@ TEST_CASE("Card: a title that claims skill is won, never sold", "[card]") {
     for (int i = 0; i < static_cast<int>(itemsOf(Part::Title).size()); ++i) {
         const Need& n = itemsOf(Part::Title)[static_cast<std::size_t>(i)].need;
         CHECK(n.how != How::Gold);
-        CHECK(isSkill(i) == (n.how == How::Deed));
+        CHECK(isSkill(i) == (n.how == How::Deed || n.how == How::Story));
         if (n.how == How::Deed) ++won, deeds.insert(n.value);
     }
     for (int d = 0; d < items::kDeeds; ++d) CHECK(itemsOf(Part::Title)[static_cast<std::size_t>(titleFor(static_cast<Deed>(d)))].need.value == d);
@@ -154,13 +159,15 @@ TEST_CASE("Owning: one answer for every kind of thing", "[card]") {
     CHECK_FALSE(items::has({all}, {How::Deed, deed(Deed::Century)}));
     CHECK(items::has({fresh, items::bit(Deed::Century)}, {How::Deed, deed(Deed::Century)}));
     CHECK_FALSE(items::has({fresh, items::bit(Deed::Century)}, {How::Deed, deed(Deed::Comeback)}));
-    for (const How how : {How::Chalk, How::Gold, How::Story}) CHECK_FALSE(items::has({stars, ~0u}, {how, 1})); // Nothing to have them from yet
+    for (const How how : {How::Chalk, How::Gold, How::Story}) CHECK_FALSE(items::has({stars, ~0u}, {how, 1})); // Nothing to have them from
+    CHECK(items::has({.career = fresh, .stories = 2u}, {How::Story, 1}));
+    CHECK_FALSE(items::has({.career = fresh, .stories = 2u}, {How::Story, 0}));
 
     CHECK(items::howToGet({fresh}, {}).empty());
     CHECK(items::howToGet({fresh}, {How::Boss, 9}) == "Beat Captain Sable");
     CHECK(items::howToGet({city}, {How::Boss, 9}).empty());
     CHECK(items::howToGet({fresh}, {How::Chalk, 100}) == "100 Chalk");
-    CHECK(items::howToGet({fresh}, {How::Story}) == "In a story soon");
+    CHECK(items::howToGet({fresh}, {How::Story, 0}) == "Finish Four Tables");
     CHECK(items::howToGet({fresh}, {How::Deed, deed(Deed::Champion)}) == "Beat Grandmaster Yun");
     for (int d = 0; d < items::kDeeds; ++d) {
         CHECK_FALSE(items::howToGet({fresh}, {How::Deed, d}).empty());

@@ -32,9 +32,9 @@ bool bookRack(Purse& purse, uint64_t match, int rack, int chalk);
 
 // What has come new of the rewards that are paid once.
 struct OnceOnly {
-    int stars = 0, lessons = 0, drillStars = 0;
-    int sum() const { return 15 * stars + 10 * (lessons + drillStars); }
+    int stars = 0, lessons = 0, drillStars = 0, chapters = 0;
+    int sum() const { return 15 * stars + 10 * (lessons + drillStars) + 40 * chapters; }
 };
-OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained);
+OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained, int storyChapters);
 
 } // namespace snooker::store

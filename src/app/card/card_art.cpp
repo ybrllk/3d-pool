@@ -232,7 +232,24 @@ void cityAtNight(Page& c) {
     }
 }
 
+// One lamp over a table, and nobody there.
+void quietRoom(Page& c) {
+    c.ground([](V2 p) { return along({{0.0f, hex(0x1d3a42)}, {0.55f, hex(0x122329)}, {1.0f, hex(0x0a1418)}}, glowFrom(p, {390.0f, 90.0f})); });
+    c.polygon({{372, 74}, {428, 74}, {520, 262}, {280, 262}}, hex(0xffe2a0), 0.10f);
+    c.polygon({{382, 74}, {418, 74}, {474, 262}, {326, 262}}, hex(0xffe2a0), 0.10f);
+    c.box({398, -5}, {402, 52}, hex(0x05090b));
+    c.polygon({{386, 50}, {414, 50}, {436, 76}, {364, 76}}, hex(0x2f7a5c));
+    c.box({364, 74}, {436, 78}, hex(0xffe2a0));
+    c.box({286, 254}, {514, 262}, hex(0x2f7a5c));
+    c.box({276, 262}, {524, 276}, hex(0x3b2417));
+    c.box({292, 276}, {304, 330}, hex(0x2a1910));
+    c.box({496, 276}, {508, 330}, hex(0x2a1910));
+    c.disc({372, 248}, 7.0f, kIvory);
+    c.box({-5, 330}, {565, 365}, hex(0x081013));
+}
+
 void background(Page& c, std::string_view id) {
+    if (id == "quietroom") return quietRoom(c);
     if (id == "rack") return rackOfBalls(c);
     if (id == "chalkdust") return chalkDust(c);
     if (id == "spotlight") return spotlight(c);
@@ -256,6 +273,7 @@ Rgb rimColour(std::string_view id, V2 p) {
     if (id == "gold") return along({{0.0f, hex(0xffe39a)}, {0.35f, hex(0xc98a1c)}, {0.50f, hex(0xfff0b8)}, {0.70f, hex(0xb87812)}, {1.0f, hex(0xffd97a)}}, across(p, 135.0f));
     if (id == "brass") return along({{0.0f, hex(0x7b5a1e)}, {0.45f, hex(0xd7b25a)}, {1.0f, hex(0x6b4a14)}}, across(p, 160.0f));
     if (id == "porcelain") return hex(0xf3f6fb);
+    if (id == "mended") return along({{0.0f, hex(0x4a525e)}, {0.5f, hex(0x2b313a)}, {1.0f, hex(0x3d4550)}}, across(p, 135.0f));
     if (id == "neon") return hex(0x0b0a18);
     return along({{0.0f, hex(0xe4e6ee)}, {1.0f, hex(0xb9bdcb)}}, across(p, 135.0f));
 }
@@ -269,6 +287,19 @@ void frame(Page& c, std::string_view id) {
         c.shape({}, kCorner, [&](V2 p) { return std::fabs(inside(p, at)) - 0.5f * width; }, colour);
     };
     if (id == "brass") edge(2.5f, hex(0x3a270a), 1.2f);
+    if (id == "mended") { // Broken in many places, and put together with gold
+        const Rgb gold = hex(0xf0c35a);
+        for (int i = 0; i < 26; ++i) {
+            const float t = (static_cast<float>(i) + 0.2f + 0.6f * hash(i * 5 + 1)) / 26.0f * (2.0f * (kWide + kHigh)), lean = 16.0f * (hash(i * 5 + 2) - 0.5f);
+            const bool top = t < kWide, right = !top && t < kWide + kHigh, bottom = !top && !right && t < 2.0f * kWide + kHigh;
+            const float at = top ? t : right ? t - kWide : bottom ? t - kWide - kHigh : t - 2.0f * kWide - kHigh;
+            const auto place = [&](float along, float in) {
+                return top ? V2{along, in} : bottom ? V2{along, kHigh - in} : right ? V2{kWide - in, along} : V2{in, along};
+            };
+            c.line({place(at, -2), place(at + 0.6f * lean, 0.35f * kRim), place(at - 0.3f * lean, 0.65f * kRim), place(at + lean, kRim + 2)}, 1.8f + 1.4f * hash(i * 5 + 3), gold);
+        }
+        edge(1.6f, gold, 0.8f);
+    }
     if (id == "rail") {
         const auto sight = [&](float x, float y) { c.polygon({{x, y - 3.6f}, {x + 3.6f, y}, {x, y + 3.6f}, {x - 3.6f, y}}, hex(0xf3ead0)); };
         for (int i = 1; i <= 7; ++i)
@@ -367,6 +398,10 @@ Picture paintBall(int ball, int size) {
             c.disc({x, y}, r, hex(0xa9a79f));
             c.disc({x + 0.12f * r, y + 0.14f * r}, 0.84f * r, hex(0xb7b5ac));
         }
+    } else if (id == "twosides") {
+        plain(hex(0x1f7ae0));
+        c.polygon({{100, -10}, {120, 110}, {10, 110}}, hex(0xffb52e));
+        c.polygon({{96, -10}, {104, -10}, {8, 110}, {0, 110}}, kIvory);
     } else if (id == "blank") {
         plain(hex(0x8f939f));
     } else if (id == "black") {
@@ -380,7 +415,7 @@ Picture paintBall(int ball, int size) {
     } else {
         plain(ballColour(number));
     }
-    if (number > 0 || id == "blank") c.disc({50, 50}, 21.0f, kIvory);
+    if (number > 0 || id == "blank" || id == "twosides") c.disc({50, 50}, 21.0f, kIvory);
     // Lit from the upper left
     const V2 light{34, 26};
     const auto far = [&](V2 p) { return std::hypot(p.x - light.x, p.y - light.y) / 85.0f; };

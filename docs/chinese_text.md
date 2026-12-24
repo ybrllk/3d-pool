@@ -929,6 +929,24 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Win a match after being two racks behind. | 落后两局之后赢下比赛。 |
 | Win all 36 stars in the drills. | 集齐练习中的全部36颗星。 |
 
+## Stories: prizes and the file
+
+| English | Chinese |
+|---|---|
+| Mended | 补痕 |
+| Quiet room | 安静的房间 |
+| Keeper of the Hall | 球馆守护人 |
+| Early Bird | 早起的人 |
+| Nobody | 无名氏 |
+| Second Wind | 第二春 |
+| Local Now | 本地人 |
+| Do Not Disturb | 请勿打扰 |
+| Two sides | 两面 |
+| Finish {0} | 完成“{0}” |
+| Your stories file could not be read. It was kept, and new stories started. | 剧情存档无法读取。原文件已保留，并已新建剧情存档。 |
+| Your stories could not be saved | 剧情进度未能保存 |
+| +{0} Chalk for your stories | 剧情奖励 +{0} 巧粉 |
+
 ## The people of the stories
 
 | English | Chinese |
