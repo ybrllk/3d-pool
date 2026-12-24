@@ -581,7 +581,8 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeChip(kFocusQuit, 1) == kFocusQuit);
     CHECK(stepHomeChip(kFocusControls, -1) == kFocusCues);
     CHECK(stepHomeChip(kFocusCues, -1) == kFocusCard);
-    CHECK(stepHomeChip(kFocusCard, -1) == kFocusLanguage);
+    CHECK(stepHomeChip(kFocusCard, -1) == kFocusStore);
+    CHECK(stepHomeChip(kFocusStore, -1) == kFocusLanguage);
     CHECK(stepHomeFocus(kFocusCard, 1, 4) == kFocusGames);
     CHECK(stepHomeFocus(f, 1, 4) == kFocusGames);
 

@@ -267,6 +267,16 @@ void GameApp::goBack() {
         openOnline();
         return;
     }
+    if (screen_ == Screen::Store) {
+        if (menus_.storeAsks()) menus_.stopAsking(); // Only the small window closes
+        else screen_ = storeFrom_;
+        return;
+    }
+    if (screen_ == Screen::Card && cardFromStore_) {
+        cardFromStore_ = false;
+        screen_ = Screen::Store;
+        return;
+    }
     if (screen_ == Screen::Cues && cuesFromTable_) {
         screen_ = Screen::Playing;
         paused_ = true;

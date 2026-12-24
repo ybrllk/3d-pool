@@ -33,6 +33,7 @@ struct CuesView {
     std::string name, family, type;
     std::string how; // How it is had; empty once it is
     bool owned = false, inUse = false, allInUse = false;
+    bool sold = false;   // In the store, and not had yet
     bool canAll = false; // Using all four would change something
 };
 CuesView cuesView(const items::Holdings& mine, const cues::CueSet& used, const cues::Choice& shown);

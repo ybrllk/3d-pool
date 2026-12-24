@@ -112,6 +112,7 @@ add_library(pool_app_logic STATIC
     src/app/ui/career_model.cpp
     src/app/ui/cues_model.cpp
     src/app/ui/card_model.cpp
+    src/app/ui/store_model.cpp
     src/app/moments/match_stats.cpp
     src/app/moments/records.cpp
     src/app/moments/saved_match.cpp
@@ -202,6 +203,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/cues_screen.cpp
         src/app/ui/card_view.cpp
         src/app/ui/card_screen.cpp
+        src/app/ui/store_screen.cpp
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/card_play.cpp
@@ -273,6 +275,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_store.cpp
+        tests/test_store_ui.cpp
         tests/test_card.cpp
         tests/test_card_titles.cpp
         tests/test_card_ui.cpp

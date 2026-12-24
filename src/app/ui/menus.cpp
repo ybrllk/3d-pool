@@ -207,6 +207,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             else if (focus_ == kFocusControls) a.showControls = true;
             else if (focus_ == kFocusCues) a.cues = true;
             else if (focus_ == kFocusCard) a.myCard = true;
+            else if (focus_ == kFocusStore) a.store = true;
             else if (focus_ == kFocusQuit) a.quit = true;
             else if (focus_ == kFocusOfferStart) (resumes ? a.resumeMatch : a.offerStart) = true;
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
@@ -258,7 +259,9 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const UiRect cuesChip{help.x - 10.0f * s - cuesW, quit.y, cuesW, chipH};
         const float cardW = chipWidth(gui.body(), chipSize, tr("My card"));
         const UiRect cardChip{cuesChip.x - 10.0f * s - cardW, quit.y, cardW, chipH};
-        const UiRect lang{cardChip.x - 10.0f * s - langW, quit.y, langW, chipH};
+        const float storeW = chipWidth(gui.body(), chipSize, tr("Store"));
+        const UiRect storeChip{cardChip.x - 10.0f * s - storeW, quit.y, storeW, chipH};
+        const UiRect lang{storeChip.x - 10.0f * s - langW, quit.y, langW, chipH};
         if (hit("quit", quit)) a.quit = true;
         const bool quitHot = ImGui::IsItemHovered() || focus_ == kFocusQuit;
         if (hit("controls", help)) a.showControls = true;
@@ -267,6 +270,8 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const bool cuesHot = ImGui::IsItemHovered() || focus_ == kFocusCues;
         if (hit("mycard", cardChip)) a.myCard = true;
         const bool cardHot = ImGui::IsItemHovered() || focus_ == kFocusCard;
+        if (hit("store", storeChip)) a.store = true;
+        const bool storeHot = ImGui::IsItemHovered() || focus_ == kFocusStore;
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
@@ -365,6 +370,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
              helpHot ? kWhite : kInk, tr("Controls"));
         chip(dl, gui.body(), chipSize, ImVec2(cuesChip.x, cuesChip.y + chipH * 0.5f), 0.0f, cuesHot ? kInk : kWhite, cuesHot ? kWhite : kInk, tr("Cues"));
         chip(dl, gui.body(), chipSize, ImVec2(cardChip.x, cardChip.y + chipH * 0.5f), 0.0f, cardHot ? kInk : kWhite, cardHot ? kWhite : kInk, tr("My card"));
+        chip(dl, gui.body(), chipSize, ImVec2(storeChip.x, storeChip.y + chipH * 0.5f), 0.0f, storeHot ? kInk : kWhite, storeHot ? kWhite : kInk, tr("Store"));
         chip(dl, gui.body(), chipSize, ImVec2(lang.x, lang.y + chipH * 0.5f), 0.0f, langHot ? kInk : kWhite,
              langHot ? kWhite : kInk, other);
 

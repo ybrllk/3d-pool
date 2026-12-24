@@ -89,7 +89,9 @@ TEST_CASE("Card screen: what is owned goes on the card at once, the rest can onl
     CHECK(cardShown(mine, look, c)[0] == 1); // Seen on the card all the same
     CardItemView v = cardItem(mine, look, Part::Frame, 1);
     CHECK((v.name == "Walnut" && !v.how.empty() && !v.inUse));
+    CHECK(v.sold); // Its button leads to the store
     v = cardItem(mine, look, Part::Frame, 0);
+    CHECK_FALSE(v.sold);
     CHECK((v.name == "Plain" && v.how.empty() && v.inUse));
 
     chooseCardPart(mine, look, c, Part::Background);

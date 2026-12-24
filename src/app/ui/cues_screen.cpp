@@ -14,6 +14,7 @@ namespace snooker::ui {
 
 using namespace theme;
 using text::tr;
+using text::trf;
 
 MenuActions Menus::drawCues(const items::Holdings& mine, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
@@ -86,7 +87,9 @@ MenuActions Menus::drawCues(const items::Holdings& mine, const cues::CueSet& use
         const bool allHot = ImGui::IsItemHovered();
 
         const CuesView v = cuesView(mine, used, shown);
+        const bool toStore = v.sold && !m.fromTable;
         if (use && v.owned && !v.inUse) a.useCue = true;
+        if (use && toStore) a.store = true;
         if (all && v.canAll) a.useAllCues = true;
         if (tryIt && m.canTry) a.tryCue = true;
 
@@ -129,7 +132,8 @@ MenuActions Menus::drawCues(const items::Holdings& mine, const cues::CueSet& use
 
         pill(L.tryIt, withAlpha(kWhite, !m.canTry ? 0.08f : tryHot ? 0.34f : 0.18f), withAlpha(kWhite, m.canTry ? 1.0f : 0.4f), gui.bold(), 27.0f * s,
              keyed(tr("Try on table  (T)"), PadSymbol::X));
-        if (!v.owned) pill(L.use, withAlpha(kInk, 0.82f), kAmber, gui.bold(), 27.0f * s, v.how);
+        if (toStore) pill(L.use, useHot ? kOrange : kWhite, useHot ? kWhite : kInk, gui.bold(), 27.0f * s, keyed(trf("Store: {0}", {v.how}).c_str(), PadSymbol::A));
+        else if (!v.owned) pill(L.use, withAlpha(kInk, 0.82f), kAmber, gui.bold(), 27.0f * s, v.how);
         else if (v.inUse) pill(L.use, kGreen, kWhite, gui.bold(), 27.0f * s, tr("In use"));
         else pill(L.use, useHot ? kOrange : kWhite, useHot ? kWhite : kInk, gui.bold(), 27.0f * s, keyed(tr("Use this cue"), PadSymbol::A));
 

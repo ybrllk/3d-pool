@@ -88,7 +88,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career", "cues", "card", "card_back", "card_backgrounds", "card_titles", "card_balls", "card_entrances", "card_win", "entrance", "friend_entrance", "weak_break", "rack_end", "placing", "move_balls", "positions", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "lag", "lag_turn", "lag_result", "unfinished", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "cues", "card", "card_back", "card_backgrounds", "card_titles", "card_balls", "card_entrances", "card_win", "store", "store_gold", "store_card", "store_tables", "store_sets", "store_ask", "store_short", "entrance", "friend_entrance", "weak_break", "rack_end", "placing", "move_balls", "positions", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "lag", "lag_turn", "lag_result", "unfinished", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--pad") {
             if (!value(v)) return "--pad needs a value";

@@ -73,7 +73,8 @@ void GameApp::drawCardScreen() {
         saveSettingsIfDirty();
         audio_.play(audio::Sfx::UiConfirm, 0.7);
     }
-    if (a.mainMenu) goBack();
+    if (a.store) openStore(ui::storeAt(ui::StoreTab::Card, static_cast<int>(cardShown_.part), cardShown_.item).value_or(ui::StoreChoice{}));
+    else if (a.mainMenu) goBack();
 }
 
 int GameApp::cardSeat() const {

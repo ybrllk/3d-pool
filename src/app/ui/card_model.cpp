@@ -54,6 +54,7 @@ CardLayout cardLayout(float width, float height, float scale, int items, float s
         x = r.right() + 10.0f * s;
     }
     l.note = {x + 14.0f * s, l.bar.y + 14.0f * s, right - x - 14.0f * s, 58.0f * s};
+    l.store = {right - 250.0f * s, pillY, 250.0f * s, pillH};
     for (int i = 0; i < items; ++i) l.strip.push_back(stripCard(i, kItem, s, scroll, l.bar.y + 84.0f * s, 158.0f * s));
     return l;
 }
@@ -85,6 +86,7 @@ CardItemView cardItem(const items::Holdings& holdings, const card::Look& mine, c
     v.name = card::itemName(part, item);
     v.how = items::howToGet(holdings, need, card::thing(part, item));
     if (need.how == items::How::Deed) v.rule = items::deedRule(static_cast<items::Deed>(need.value));
+    v.sold = !v.how.empty() && (need.how == items::How::Chalk || need.how == items::How::Gold);
     v.inUse = card::usable(holdings, mine)[static_cast<std::size_t>(part)] == item;
     return v;
 }

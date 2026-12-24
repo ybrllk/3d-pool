@@ -22,6 +22,7 @@ CardFigures cardFigures(const moments::Records& records);
 // The card on a dark stage, and under it a bar with the five parts and a strip of the items for one.
 struct CardLayout {
     UiRect stage, card, home, turnOver, rename, entrance, bar, note;
+    UiRect store; // Instead of the note, for what is sold
     std::array<UiRect, card::kParts> parts{};
     std::vector<UiRect> strip; // Runs off both sides of the window
 };
@@ -45,6 +46,7 @@ struct CardItemView {
     std::string how;  // In a few words, how it is had; empty once it is
     std::string rule; // The whole of it, for a title that is won
     bool inUse = false;
+    bool sold = false; // In the store, and not had yet
 };
 CardItemView cardItem(const items::Holdings& holdings, const card::Look& mine, card::Part part, int item);
 

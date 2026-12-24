@@ -70,7 +70,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Cues, Card, Career, Training, Online, Room, Playing };
+    enum class Screen { Start, Cues, Card, Store, Career, Training, Online, Room, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -230,6 +230,13 @@ private:
     bool atTable() const { return screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_); }
     bool canTryCue() const;         // Not online, in a lesson or in the lag
     void tryCloth(int look);
+    void openStore(ui::StoreChoice on = {}); // From the home screen, the cues or the card, and back to it
+    void drawStoreScreen();
+    void buyInStore(const ui::StoreAsk& ask);
+    void useFromStore();
+    void lookAtGood();                       // Tried at the table, or on the card
+    bool clothOnShow() const { return screen_ == Screen::Store && storeShown_.tab == ui::StoreTab::Tables; }
+    void setUpStorePicture();
     int clothOnTable() const;
     void tryCue(const cues::Choice& cue); // Puts the match away and opens Practice with it
     void syncCues();                // The scene has the cues now in use
@@ -339,6 +346,10 @@ private:
     float cueTurn_ = -0.8f; // The patterns towards the player
     renderer::CueViews cueViews_;
     ui::CardChoice cardShown_{};   // On the "My card" screen
+    ui::StoreChoice storeShown_{};
+    Screen storeFrom_ = Screen::Start; // Where Back leads from the store
+    bool cardFromStore_ = false;       // The card was opened there, to see an item on it
+    int clothDrawn_ = 0;
     std::string cardName_;         // The name while it is written there
     ui::CardView cards_;
     double entranceFor_ = -1.0;    // s; below zero while there is none

@@ -38,6 +38,27 @@ void endCardLayer() {
 
 } // namespace
 
+void cardItemPicture(ImDrawList* dl, const ImGuiRaylibBackend& gui, CardView& cards, card::Part part, int item, const UiRect& p) {
+    const float s = gui.scale();
+    if (part == card::Part::Title) {
+        dl->AddRectFilled(ImVec2(p.x, p.y), ImVec2(p.right(), p.bottom()), kInk, 12.0f * s);
+        const std::string words = card::itemName(part, item);
+        const float room = p.w - 20.0f * s;
+        float size = 25.0f * s;
+        while (size > 14.0f * s && paragraphHeight(gui.bold(), size, room, words.c_str()) > p.h - 14.0f * s) size -= 0.5f * s;
+        const float h = paragraphHeight(gui.bold(), size, room, words.c_str());
+        theme::paragraph(dl, gui.bold(), size, ImVec2(p.x + 10.0f * s, p.y + 0.5f * (p.h - h)), room, card::isSkill(item) ? rgb(255, 209, 102) : kWhite, words.c_str());
+    } else if (part == card::Part::Entrance) {
+        entranceSign(dl, item, p);
+    } else if (const unsigned int t = cards.small(part, item); t != 0) {
+        const bool ball = part == card::Part::Ball, frame = part == card::Part::Frame; // Its corner, large
+        const float pw = ball ? p.h : p.h * card::kWide / card::kHigh, px = p.x + 0.5f * (p.w - pw);
+        dl->AddImageRounded(static_cast<ImTextureID>(t), ImVec2(px, p.y), ImVec2(px + pw, p.bottom()), ImVec2(0, 0), frame ? ImVec2(0.42f, 0.42f) : ImVec2(1, 1), kWhite, ball || frame ? 0.0f : 9.0f * s);
+        if (const int n = ball ? card::ballNumber(item) : 0; n > 0)
+            theme::text(dl, gui.display(24.0f * s), (n > 9 ? 20.0f : 25.0f) * s, ImVec2(px + 0.5f * pw, p.y + 0.49f * p.h), 0.5f, kInk, std::to_string(n).c_str());
+    }
+}
+
 void Menus::openCard(bool turned) {
     typing_ = Typing::None;
     cardScroll_ = 0.0f, cardScrollTo_ = -1.0f;
@@ -74,7 +95,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
         typing_ = Typing::None;
     };
 
-    bool turn = false, play = false, write = false;
+    bool turn = false, play = false, write = false, buy = false;
     const bool writing = typing_ == Typing::Name;
     if (!covered_) {
         const MenuKeys k = menuKeys();
@@ -86,6 +107,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
             write = k.ok;
             turn = ImGui::IsKeyPressed(ImGuiKey_T, false) || ImGui::IsKeyPressed(kPadX, false);
             play = ImGui::IsKeyPressed(ImGuiKey_E, false) || ImGui::IsKeyPressed(kPadY, false);
+            buy = ImGui::IsKeyPressed(ImGuiKey_S, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false);
         }
     }
 
@@ -119,6 +141,8 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
         if (hit("entrance", L.entrance)) play = true;
         const bool playHot = ImGui::IsItemHovered();
         if (hit("thecard", L.card)) turn = true;
+        if (hit("store", L.store)) buy = true;
+        const bool buyHot = ImGui::IsItemHovered();
         for (int p = 0; p < card::kParts; ++p) {
             ImGui::PushID(p);
             if (hit("part", L.parts[static_cast<std::size_t>(p)])) part(p);
@@ -146,6 +170,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
             cardPlay_ = 0.0;
         }
         if (typing_ == Typing::Name) cardPlay_ = -1.0;
+        else if (buy && cardItem(m.holdings, m.mine, shown.part, shown.item).sold) a.store = true;
 
         // The strip follows the marker, or the wheel
         if (shown != cardWas_ || cardScrollTo_ < 0.0f) cardScrollTo_ = cardScrollTo(shown.item, itemCount(), std::max(0.0f, cardScrollTo_), w, s);
@@ -205,7 +230,8 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
         }
         const card::Look mine = a.card.value_or(m.mine);
         const CardItemView v = cardItem(m.holdings, mine, shown.part, shown.item);
-        if (const std::string& note = v.rule.empty() ? v.how : v.rule; !note.empty()) {
+        if (v.sold) pill(L.store, buyHot ? kOrange : kInk, kWhite, gui.bold(), 23.0f * s, keyed(tr("In the store  (S)"), PadSymbol::R1));
+        else if (const std::string& note = v.rule.empty() ? v.how : v.rule; !note.empty()) {
             float size = 22.0f * s;
             while (size > 13.0f * s && paragraphHeight(gui.body(), size, L.note.w, note.c_str()) > L.note.h) size -= 0.5f * s;
             theme::paragraph(dl, gui.body(), size, ImVec2(L.note.x, L.note.y + 0.5f * (L.note.h - paragraphHeight(gui.body(), size, L.note.w, note.c_str()))), L.note.w, kMuted, note.c_str());
@@ -220,22 +246,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
 
             const float pictureH = shown.part == card::Part::Title ? 104.0f * s : 88.0f * s;
             const UiRect p{x, r.y + 13.0f * s, room, pictureH};
-            if (shown.part == card::Part::Title) {
-                fill(p, kInk, 12.0f * s);
-                const std::string& words = c.name;
-                float size = 25.0f * s;
-                while (size > 14.0f * s && paragraphHeight(gui.bold(), size, room - 20.0f * s, words.c_str()) > pictureH - 14.0f * s) size -= 0.5f * s;
-                const float h = paragraphHeight(gui.bold(), size, room - 20.0f * s, words.c_str());
-                theme::paragraph(dl, gui.bold(), size, ImVec2(p.x + 10.0f * s, p.y + 0.5f * (p.h - h)), room - 20.0f * s, card::isSkill(i) ? rgb(255, 209, 102) : kWhite, words.c_str());
-            } else if (shown.part == card::Part::Entrance) {
-                entranceSign(dl, i, p);
-            } else if (const unsigned int t = cards.small(shown.part, i); t != 0) {
-                const bool ball = shown.part == card::Part::Ball, frame = shown.part == card::Part::Frame; // Its corner, large
-                const float pw = ball ? p.h : p.h * card::kWide / card::kHigh, px = p.x + 0.5f * (p.w - pw);
-                dl->AddImageRounded(static_cast<ImTextureID>(t), ImVec2(px, p.y), ImVec2(px + pw, p.bottom()), ImVec2(0, 0), frame ? ImVec2(0.42f, 0.42f) : ImVec2(1, 1), kWhite, ball || frame ? 0.0f : 9.0f * s);
-                if (const int n = ball ? card::ballNumber(i) : 0; n > 0)
-                    theme::text(dl, gui.display(24.0f * s), (n > 9 ? 20.0f : 25.0f) * s, ImVec2(px + 0.5f * pw, p.y + 0.49f * p.h), 0.5f, kInk, std::to_string(n).c_str());
-            }
+            cardItemPicture(dl, gui, cards, shown.part, i, p);
             if (shown.part != card::Part::Title)
                 theme::text(dl, gui.bold(), fitSize(gui.bold(), 21.0f * s, room, c.name.c_str()), ImVec2(x, r.y + 116.0f * s), 0.0f, kInk, c.name.c_str());
             const std::string note = c.inUse ? std::string(tr("In use")) : c.how.empty() ? std::string(tr("Yours")) : c.how;

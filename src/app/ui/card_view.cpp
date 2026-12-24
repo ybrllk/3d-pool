@@ -149,6 +149,12 @@ unsigned int CardView::small(card::Part part, int item) {
     return s.texture.id;
 }
 
+unsigned int CardView::cue(const cues::Choice& cue) {
+    Slot& s = slot(Kind::Cue, cue.style, static_cast<int>(cue.type), low_ ? 640 : 1024);
+    if (s.coming.valid() && (wait_ || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) s.texture = upload(s.coming.get());
+    return s.texture.id;
+}
+
 bool CardView::ready(const CardFace& f, float width) {
     bool all = true;
     const auto want = [&](Kind kind, int a, int b, int size) {

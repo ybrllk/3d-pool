@@ -133,6 +133,7 @@ struct HudActions {
 
 class Hud {
 public:
+    void menuToasts(const ToastQueue& toasts, const ImGuiRaylibBackend& gui) { toastsPanel(toasts, gui, 104.0f * gui.scale(), 0.0f, gui.scale()); } // Where there is no table
     HudActions draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRaylibBackend& gui);
     // Spin dial with the circle the tip holds in. Returns true while edited.
     static bool spinDial(const char* id, double& tipX, double& tipY, double safe, float radius, bool interactive,

@@ -44,6 +44,7 @@ public:
     // The card in its place. `key` tells two cards on one screen apart: each keeps its old picture until the new one is painted.
     void draw(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& face, const UiRect& place, const CardMove& move, int key = 0);
     unsigned int small(card::Part part, int item); // A frame, a background or a ball for the strip; 0 for one still to come
+    unsigned int cue(const cues::Choice& cue); // A whole one, 32 times as long as it is high; 0 while it is painted
     // Every picture draw() will need is painted, what flies about the card too. Asking starts it.
     bool ready(const CardFace& face, float width);
 
@@ -77,6 +78,8 @@ private:
 
 // A flat sign for an entrance, for the strip.
 void entranceSign(ImDrawList* dl, int entrance, const UiRect& r);
+// The picture of an item for a strip, in its place: a title on a plate, a ball in the middle.
+void cardItemPicture(ImDrawList* dl, const ImGuiRaylibBackend& gui, CardView& cards, card::Part part, int item, const UiRect& p);
 // A soft light: full in the middle, nothing at the rim.
 void softLight(ImDrawList* dl, ImVec2 middle, float rx, float ry, ImU32 col);
 

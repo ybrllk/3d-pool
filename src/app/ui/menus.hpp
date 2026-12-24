@@ -9,6 +9,7 @@
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
+#include "app/ui/store_model.hpp"
 #include "app/ui/positions_model.hpp"
 #include "app/ui/online_model.hpp"
 #include "app/ui/lag_model.hpp"
@@ -72,6 +73,9 @@ struct MenuActions {
     bool mainMenu = false;
     bool cues = false;         // The Cues screen
     bool useCue = false, useAllCues = false, tryCue = false; // The one on show there
+    bool store = false;        // The Store, from a screen on the item it shows
+    std::optional<StoreAsk> buy;
+    bool useGood = false, tryGood = false; // The one on show in the store
     bool myCard = false;       // The "My card" screen
     std::optional<card::Look> card; // Something else was put on it there
     bool quit = false;
@@ -142,6 +146,17 @@ struct CardScreen {
 class CardView;
 struct CardFace;
 
+// The Store, besides the item on show.
+struct StoreScreen {
+    items::Holdings holdings;
+    const app::AppSettings& used;
+    int chalk = 0;
+    bool canTry = false;
+    bool goesBack = false;          // To the screen it was opened from, not home
+    const CardFace* face = nullptr; // The player's card
+    std::array<std::array<unsigned int, cues::kStyles>, cues::kTypes> cues{}; // Textures of the small views; 0 for one still to come
+};
+
 class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
@@ -152,6 +167,13 @@ public:
     // `shown` is the cue on show, which the scene draws behind; useCue, useAllCues, tryCue or mainMenu may come back.
     MenuActions drawCues(const items::Holdings& mine, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui);
     void openCues() { cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; }
+    // buy, useGood, useAllCues, tryGood or mainMenu may come back.
+    MenuActions drawStore(const StoreScreen& m, StoreChoice& shown, CardView& cards, const ImGuiRaylibBackend& gui);
+    void openStore();
+    bool storeAsks() const { return storeAsk_.has_value(); } // Its small window is open
+    void stopAsking() { storeAsk_.reset(); }
+    void askFor(const StoreAsk& ask) { storeAsk_ = ask; }
+    static UiRect storeWindow(float width, float height, float scale);
     // The player's card. card, settingsChanged (the name) or mainMenu may come back.
     MenuActions drawCard(const CardScreen& m, CardChoice& shown, std::string& name, CardView& cards, const ImGuiRaylibBackend& gui);
     void openCard(bool turned = false);
@@ -200,6 +222,11 @@ private:
     void padLetters(std::string& written, const theme::MenuKeys& k, std::string_view letters, std::size_t most);
     int onlineFocus_ = kFocusNone;
     std::string onlineNews_, nameBefore_;
+
+    void askInStore(const StoreScreen& m, const theme::MenuKeys& keys, bool answers, MenuActions& a, const ImGuiRaylibBackend& gui);
+    std::optional<StoreAsk> storeAsk_;
+    float storeScroll_ = 0.0f, storeScrollTo_ = -1.0f;
+    double storePlay_ = -1.0; // s into the entrance on show
 
     bool covered_ = false;
     float cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; // Below zero: to the cue on show, once the width is known

@@ -69,6 +69,7 @@ CuesView cuesView(const items::Holdings& mine, const cues::CueSet& used, const c
     v.type = tr(kWhole[static_cast<std::size_t>(shown.type)]);
     v.owned = cues::owned(mine, shown.style, shown.type);
     v.how = cues::howToGet(mine, shown.style, shown.type);
+    v.sold = !v.owned && (style.need.how == items::How::Chalk || style.need.how == items::How::Gold);
     const cues::CueSet now = cues::usable(mine, used);
     v.inUse = now[static_cast<std::size_t>(shown.type)] == shown.style;
     v.allInUse = std::all_of(now.begin(), now.end(), [&](int i) { return i == shown.style; });

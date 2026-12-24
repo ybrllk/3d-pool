@@ -1,6 +1,7 @@
 #include "app/ui/imgui_raylib.hpp"
 
 #include "app/card/card_items.hpp"
+#include "app/career/looks.hpp"
 #include "app/career/rivals.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/fonts_charset.hpp"
@@ -90,20 +91,20 @@ void addHan(ImGuiIO& io, bool title, float size, float grow, float down, const I
                                              static_cast<int>(title ? fonts::kTitleSC_compressed_size : fonts::kTextSC_compressed_size),
                                              std::round(size * grow), &cfg, ranges);
 }
-// The controller's buttons are characters of the text font: shapes drawn here, with their letters
+// The controller's buttons are characters of the text font and the bold one: shapes drawn here, with their letters
 // cut out of them. Room is kept before the fonts are drawn; the letters come from the drawn bold font.
 struct PadGlyphs {
     std::array<int, static_cast<std::size_t>(kPadSymbols * kPadStyles)> rects{};
 };
-PadGlyphs reservePadGlyphs(ImGuiIO& io, ImFont* body, float scale) {
+PadGlyphs reservePadGlyphs(ImGuiIO& io, ImFont* font, float size, float scale) {
     PadGlyphs g{};
-    const float line = std::round(21.0f * scale), h = std::round(27.0f * scale);
+    const float line = std::round(size * scale), h = std::round(size * 9.0f / 7.0f * scale);
     for (int i = 0; i < kPadSymbols * kPadStyles; ++i) {
         const auto style = static_cast<input::PadStyle>(i / kPadSymbols);
         const auto sym = static_cast<PadSymbol>(i % kPadSymbols);
-        const float w = std::round(h * padSymbolWidth(sym, style)), side = std::round(1.5f * scale);
+        const float w = std::round(h * padSymbolWidth(sym, style)), side = std::round(size * scale / 14.0f);
         g.rects[static_cast<std::size_t>(i)] =
-            io.Fonts->AddCustomRectFontGlyph(body, static_cast<ImWchar>(padCodepoint(sym, style)), static_cast<int>(w), static_cast<int>(h),
+            io.Fonts->AddCustomRectFontGlyph(font, static_cast<ImWchar>(padCodepoint(sym, style)), static_cast<int>(w), static_cast<int>(h),
                                              w + side * 2.0f, ImVec2(side, std::round((line - h) * 0.5f)));
     }
     return g;
@@ -223,6 +224,9 @@ void ImGuiRaylibBackend::buildFonts() {
         titles = big;
         for (const text::Key k : text::kTitles) titles.push_back(name(k));
         for (const auto& r : career::rivals()) titles.push_back(name(r.name));
+        for (int p = 0; p < card::kParts; ++p) // On show in the store
+            for (const card::Item& i : card::itemsOf(static_cast<card::Part>(p))) titles.push_back(name(i.name));
+        for (const career::ClothLook& c : career::cloths()) titles.push_back(name(c.name));
     }
     // The ranges have to live until the texture is drawn, below
     const ImVector<ImWchar> bigRanges = rangesOf(big), titleRanges = rangesOf(titles), button = rangesOf({text::kChineseName}),
@@ -263,13 +267,13 @@ void ImGuiRaylibBackend::buildFonts() {
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
     hanzi_ = loadFont(io, fonts::kTitleSC_compressed_data, fonts::kTitleSC_compressed_size, 128.0f * scale_, results.Data);
     fontNames_ = names_;
-    const PadGlyphs pads = reservePadGlyphs(io, body_, scale_);
+    const PadGlyphs pads = reservePadGlyphs(io, body_, 21.0f, scale_), boldPads = reservePadGlyphs(io, bold_, 34.0f, scale_);
     fontScale_ = scale_;
     fontChinese_ = zh;
 
     unsigned char* pixels = nullptr;
     int width = 0, height = 0;
-    drawPadGlyphs(io, pads, bold_);
+    for (const PadGlyphs& p : {pads, boldPads}) drawPadGlyphs(io, p, bold_);
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
     Image img{};
     img.data = pixels;

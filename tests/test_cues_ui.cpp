@@ -29,6 +29,7 @@ TEST_CASE("The Cues screen says what a cue is and how it is had", "[cues][ui]") 
     v = view({0, 0, 0, 0}, prize, Type::Play); // Not won yet
     CHECK_FALSE((v.owned || v.inUse || v.allInUse));
     CHECK(v.how == "Beat The Landlord");
+    CHECK_FALSE(v.sold);
     CHECK(v.type == "Playing cue");
     CHECK_FALSE(v.family.empty());
     // Chosen once and lost with the career file: what is in use is the house cue
@@ -42,6 +43,11 @@ TEST_CASE("The Cues screen says what a cue is and how it is had", "[cues][ui]") 
     CHECK((v.owned && !v.inUse && !v.allInUse));
     CHECK(view({prize, prize, prize, prize}, prize, Type::Snooker).allInUse);
 
+    items::Bought bought;
+    CHECK(view({0, 0, 0, 0}, stain, Type::Snooker).sold); // Its button leads to the store
+    CHECK(view({0, 0, 0, 0}, cues::styleIndex("ember"), Type::Play).sold);
+    bought.add("cue:bluestain:snooker");
+    CHECK_FALSE(cuesView({p, 0, &bought}, {}, {stain, Type::Snooker}).sold);
     v = view({0, 0, 0, 0}, stain, Type::Snooker);
     CHECK(v.type == "Snooker cue");
     CHECK(v.how == cues::howToGet({p}, stain, Type::Play));

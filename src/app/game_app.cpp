@@ -34,6 +34,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <utility>
 
 namespace snooker::app {
@@ -200,6 +201,7 @@ bool GameApp::initWindowAndRenderer() {
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
     if (opts_.overlay.starts_with("card") || opts_.overlay == "entrance") setUpCardPicture();
+    if (opts_.overlay.starts_with("store")) setUpStorePicture();
     if (opts_.overlay == "online" || opts_.overlay == "room" || opts_.overlay.starts_with("friend_")) setUpOnlinePicture();
     if (opts_.overlay.starts_with("opponent")) {
         startCareerMatch(opts_.overlay == "opponent_pushout" ? 11 : 9); // Jet Moreno at 9-ball, Captain Sable at 8-ball
@@ -344,7 +346,8 @@ void GameApp::rebuildScene() {
 }
 
 void GameApp::applyLooks() {
-    scene_.setCloth(career::cloths()[static_cast<std::size_t>(clothOnTable())]);
+    clothDrawn_ = clothOnTable();
+    scene_.setCloth(career::cloths()[static_cast<std::size_t>(clothDrawn_)]);
     syncCues();
 }
 
@@ -525,6 +528,7 @@ void GameApp::drawCuesScreen() {
     }
     if (a.useAllCues) pickCues(ui::useAllFour(holdings(), settings_.cues, cueShown_.style));
     if (a.tryCue) tryCue(cueShown_);
+    else if (a.store) openStore(ui::storeAt(ui::StoreTab::Cues, static_cast<int>(cueShown_.type), cueShown_.style).value_or(ui::StoreChoice{}));
     else if (a.mainMenu) goBack();
 }
 
@@ -895,7 +899,7 @@ Camera3D GameApp::raylibCamera() const {
 }
 
 std::optional<Camera3D> GameApp::showcaseCamera() const {
-    if (showcase_.empty()) return std::nullopt;
+    if (showcase_.empty() && !clothOnShow()) return std::nullopt;
     const TableSpec& s = mc_.geometry().spec();
     const float k = static_cast<float>(s.outerLength * 0.5 / 1.41); // 1.0 on the JOY Q8 9-ft
     Camera3D c{};
@@ -903,7 +907,13 @@ std::optional<Camera3D> GameApp::showcaseCamera() const {
     c.fovy = 40.0f;
     c.projection = CAMERA_PERSPECTIVE;
     const float hx = static_cast<float>(s.halfWidth()), hz = static_cast<float>(s.halfLength());
-    if (showcase_ == "pocket") {
+    if (clothOnShow()) { // The whole table above the store's bar
+        const float wide = std::min(1.0f, static_cast<float>(GetScreenWidth()) / static_cast<float>(std::max(1, GetScreenHeight())) / 1.6f);
+        const float aside = 0.42f * k; // The name stands on the left
+        c.position = {2.85f * k / wide, 2.6f * k / wide, aside};
+        c.target = {0.30f * k, -0.62f * k, aside};
+        c.fovy = 42.0f;
+    } else if (showcase_ == "pocket") {
         c.position = {hx * 0.48f, 0.30f, hz - 0.47f};
         c.target = {hx - 0.01f, 0.02f, hz - 0.03f};
         c.fovy = 38.0f;
@@ -1063,12 +1073,15 @@ void GameApp::frame(double dt, bool deterministic) {
     BeginDrawing();
     // The home screen covers the table, so drawing it there would only burn battery. The first few
     // frames still do, to have the shaders warm before the first match.
-    const bool tableHidden = screen_ != Screen::Playing && framesRun_ > 3;
-    if (!wa.skipRender && screen_ == Screen::Cues) {
+    const bool tableHidden = screen_ != Screen::Playing && !clothOnShow() && framesRun_ > 3;
+    if (clothDrawn_ != clothOnTable()) applyLooks();
+    const bool cueInStore = screen_ == Screen::Store && storeShown_.tab == ui::StoreTab::Cues;
+    if (!wa.skipRender && (screen_ == Screen::Cues || cueInStore)) {
         cueTurn_ += opts_.screenshot.empty() ? static_cast<float>(dt) * 0.45f : 0.0f;
         const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
-        scene_.showCue(cueShown_);
-        scene_.renderShowroom(cueTurn_, ui::cuesLayout(w, h, ui::uiScale(w, h), 0.0f).stage.bottom() / h);
+        scene_.showCue(cueInStore ? cues::Choice{ui::storeNumber(storeShown_), static_cast<cues::Type>(storeShown_.part)} : cueShown_);
+        const float s = ui::uiScale(w, h), bottom = cueInStore ? ui::storeLayout(w, h, s, ui::StoreTab::Cues, 0, 0.0f).stage.bottom() : ui::cuesLayout(w, h, s, 0.0f).stage.bottom();
+        scene_.renderShowroom(cueTurn_, bottom / h);
     } else if (!wa.skipRender && !tableHidden) {
         gpuTimer_.begin();
         renderScene();
@@ -1871,6 +1884,7 @@ ui::HudModel GameApp::buildHud() const {
 void GameApp::drawUi() {
     cards_.next(settings_.quality == GraphicsQuality::Low, !opts_.screenshot.empty());
     menus_.setCovered(showControls_ || showPositions_);
+    if (screen_ != Screen::Playing) hud_.menuToasts(toasts_, gui_);
     if (screen_ == Screen::Start) {
         const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, gui_);
         if (a.startMatch) {
@@ -1894,6 +1908,7 @@ void GameApp::drawUi() {
         if (a.career) openCareer();
         if (a.cues) openCues();
         if (a.myCard) openCard();
+        if (a.store) openStore();
         if (a.online) openOnline();
         if (a.training || a.offerStart) openTraining();
         if (a.offerStart) {
@@ -1911,6 +1926,8 @@ void GameApp::drawUi() {
         drawCuesScreen();
     } else if (screen_ == Screen::Card) {
         drawCardScreen();
+    } else if (screen_ == Screen::Store) {
+        drawStoreScreen();
     } else if (screen_ == Screen::Training) {
         const auto a = menus_.drawTraining(trained_, trainingChoice_, gui_);
         if (a.startMatch) {
@@ -2159,7 +2176,8 @@ void GameApp::renderScene() {
     const auto showcase = showcaseCamera();
     f.camera = showcase.value_or(raylibCamera());
     f.table = &displayTable();
-    if (showcase_.empty()) {
+    if (clothOnShow()) f.hideCanopy = true;
+    else if (showcase_.empty()) {
         const auto& light = scene_.lighting();
         input::CanopyBox box{};
         box.underY = light.canopyCenter.y;
@@ -2269,6 +2287,7 @@ public:
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
             {"chalk", &E2ESuite::chalk},
+            {"store", &E2ESuite::storeScreen},
             {"moving balls", &E2ESuite::movingBalls},
             {"training", &E2ESuite::training},
             {"online", &E2ESuite::online},
@@ -2377,7 +2396,7 @@ private:
         hands.feed(3);
         for (int i = 0; i < 3; ++i) hands.press(PadButton::Up); // To the chips along the top
         for (int i = 0; i < 8; ++i) hands.press(PadButton::Left); // Wherever the marker was left the last time
-        hands.press(PadButton::Right);
+        for (int i = 0; i < 2; ++i) hands.press(PadButton::Right);
         hands.press(PadButton::A);
         ok(a.screen_ == Screen::Card && a.cardShown_ == ui::CardChoice{Part::Frame, 0}, "opens from the home screen on the frame in use");
         hands.press(PadButton::Right);
@@ -3221,6 +3240,216 @@ private:
         frames(2);
     }
 
+    void storeScreen() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "store: " + what); };
+        using card::Part;
+        using input::PadButton;
+        using ui::StoreTab;
+        using Screen = GameApp::Screen;
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-store";
+        std::filesystem::remove_all(dir, ec);
+        GameApp& a = app_;
+        CardHands hands(*this);
+        const AppSettings before = a.settings_;
+        const auto file = store::purseFile(dir);
+        const auto kept = [&] { return store::loadPurse(file).value_or(store::Purse{}); };
+        a.settings_.cues = {};
+        a.settings_.card = {};
+        a.settings_.cloth = 0;
+        a.purse_ = {};
+        a.purse_.chalk = 1000;
+        a.pursePath_ = file;
+        a.paused_ = false;
+        a.toasts_.clear();
+        a.toMainMenu();
+        a.scriptedInput_ = false;
+        const auto layout = [&] {
+            const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
+            const ui::StoreChoice& c = a.storeShown_;
+            return ui::storeLayout(w, h, ui::uiScale(w, h), c.tab, static_cast<int>(ui::storeStrip(c.tab, c.part).size()), 0.0f);
+        };
+        const int stain = cues::styleIndex("bluestain"), maple = cues::styleIndex("honey");
+
+        // With the controller, from the home screen
+        hands.feed(3);
+        for (int i = 0; i < 3; ++i) hands.press(PadButton::Up); // To the chips along the top
+        for (int i = 0; i < 8; ++i) hands.press(PadButton::Left);
+        hands.press(PadButton::Right);
+        hands.press(PadButton::A);
+        ok(a.screen_ == Screen::Store && a.storeShown_ == ui::StoreChoice{}, "opens from the home screen");
+        ok(ui::storeNumber(a.storeShown_) == stain, "on the first cue for Chalk");
+        ok(a.scene_.drawnStyle({stain, cues::Type::Play}) == stain, "which is drawn");
+        hands.press(PadButton::A);
+        ok(a.menus_.storeAsks() && a.purse_.chalk == 1000, "A asks before anything is spent");
+        hands.press(PadButton::Right);
+        ok(a.storeShown_.item == 0, "with everything else asleep");
+        hands.press(PadButton::B);
+        ok(!a.menus_.storeAsks() && a.screen_ == Screen::Store && a.purse_.chalk == 1000, "B closes only the small window");
+        hands.press(PadButton::A);
+        hands.press(PadButton::A);
+        ok(a.purse_.chalk == 800 && a.purse_.bought.has(store::find("cue:bluestain:play")->thing), "A again buys it");
+        ok(kept().chalk == 800 && kept().bought.has(store::find("cue:bluestain:play")->thing), "and it is written down");
+        ok(a.settings_.cues == cues::CueSet{}, "but it is not in use yet");
+        hands.press(PadButton::A);
+        ok(!a.menus_.storeAsks() && a.settings_.cues == cues::CueSet{stain, 0, 0, 0}, "the next press uses it");
+        hands.press(PadButton::A);
+        ok(a.purse_.chalk == 800 && !a.menus_.storeAsks(), "one in use has nothing more to press");
+        hands.press(PadButton::Right);
+        ok(ui::storeNumber(a.storeShown_) == maple, "right goes on");
+        hands.press(PadButton::Y);
+        hands.press(PadButton::A);
+        ok(a.purse_.chalk == 200 && a.purse_.bought.has(store::find("cue:honey:snooker")->thing), "Y buys all four for less");
+        hands.press(PadButton::Y);
+        ok(a.settings_.cues == cues::CueSet{maple, maple, maple, maple}, "and then uses all four");
+        hands.press(PadButton::Right);
+        hands.press(PadButton::Down);
+        ok(a.storeShown_ == ui::StoreChoice{StoreTab::Cues, 1, 2}, "down goes through the types");
+        hands.press(PadButton::Y);
+        ok(a.menus_.storeAsks(), "too little Chalk is told");
+        hands.press(PadButton::A);
+        ok(a.purse_.chalk == 200 && kept().chalk == 200, "and buys nothing");
+        if (a.menus_.storeAsks()) hands.press(PadButton::B);
+        ok(!a.menus_.storeAsks() && a.screen_ == Screen::Store, "and goes away");
+        a.storeShown_ = *ui::storeAt(StoreTab::Cues, 0, cues::styleIndex("ember"));
+        hands.press(PadButton::A);
+        hands.press(PadButton::Y);
+        ok(!a.menus_.storeAsks() && a.purse_.chalk == 200, "Golden Eights are not Chalk");
+        a.storeShown_ = *ui::storeAt(StoreTab::Cues, 0, cues::styleIndex("crown"));
+        hands.press(PadButton::A);
+        ok(!a.menus_.storeAsks() && a.settings_.cues[0] == maple, "what is won is not sold");
+
+        // The other tabs
+        hands.press(PadButton::R1);
+        ok(a.storeShown_ == ui::StoreChoice{StoreTab::Card, 0, 0}, "R1 goes to the next tab");
+        const card::Look plain = a.settings_.card;
+        hands.press(PadButton::X);
+        ok(a.screen_ == Screen::Card && a.cardShown_ == ui::CardChoice{Part::Frame, card::itemIndex(Part::Frame, "walnut")} && a.settings_.card == plain, "X shows it on the card");
+        hands.press(PadButton::B);
+        ok(a.screen_ == Screen::Store && a.storeShown_.tab == StoreTab::Card, "and B leads back to the store");
+        hands.press(PadButton::X);
+        hands.press(PadButton::Right); // From the frame to the next
+        hands.press(PadButton::R1);
+        ok(a.screen_ == Screen::Store && ui::storeNumber(a.storeShown_) == card::itemIndex(Part::Frame, "rail"), "R1 leads there too, on what the card showed");
+        hands.press(PadButton::R1);
+        frames(6);
+        ok(a.storeShown_.tab == StoreTab::Tables && a.clothDrawn_ == career::lookIndex("olive"), "the table wears the cloth on show");
+        hands.press(PadButton::Right);
+        ok(a.clothDrawn_ == career::lookIndex("sand"), "and the next one");
+        a.purse_.bought.add("cloth:sand");
+        hands.press(PadButton::A);
+        ok(a.settings_.cloth == career::lookIndex("sand"), "an owned one is used");
+        hands.press(PadButton::Right);
+        hands.press(PadButton::R1);
+        frames(2);
+        ok(a.storeShown_.tab == StoreTab::Sets && a.clothDrawn_ == career::lookIndex("sand"), "off the tab the table has its own again");
+        for (int i = 0; i < 3; ++i) hands.press(PadButton::L1);
+        ok(a.storeShown_.tab == StoreTab::Cues, "L1 goes back");
+        hands.press(PadButton::B);
+        ok(a.screen_ == Screen::Start, "B goes home");
+
+        // From the cues and from the card, with keys and the mouse
+        a.scriptedPad_.reset();
+        hands.raw.connected = false;
+        frames(3);
+        a.openCues();
+        frames(3);
+        a.cueShown_ = {cues::styleIndex("jade"), cues::Type::Break};
+        frames(2);
+        hands.key(ImGuiKey_Enter);
+        ok(a.screen_ == Screen::Store && a.storeShown_ == *ui::storeAt(StoreTab::Cues, 1, cues::styleIndex("jade")), "the cues lead to the one they show");
+        hands.key(ImGuiKey_Enter);
+        ok(a.menus_.storeAsks(), "Enter asks");
+        hands.click({4.0f, 4.0f, 2.0f, 2.0f});
+        ok(!a.menus_.storeAsks() && a.screen_ == Screen::Store, "a click beside the window closes it");
+        hands.click(layout().buy);
+        ok(a.menus_.storeAsks(), "the button asks");
+        const float w0 = static_cast<float>(GetScreenWidth()), h0 = static_cast<float>(GetScreenHeight()), s0 = ui::uiScale(w0, h0);
+        const ui::UiRect window = ui::Menus::storeWindow(w0, h0, s0);
+        const ui::UiRect yes{window.x + 60.0f * s0, window.bottom() - 80.0f * s0, 120.0f * s0, 40.0f * s0};
+        { std::ofstream(dir / "file") << "x"; }
+        a.pursePath_ = dir / "file" / "chalk.ini"; // In no folder: it cannot be written
+        hands.click(yes);
+        ok(a.purse_.chalk == 200 && !a.purse_.bought.has(store::find("cue:jade:break")->thing) && !a.toasts_.toasts().empty(), "what cannot be saved is not sold, and it is said");
+        a.pursePath_ = file;
+        hands.click(layout().buy);
+        hands.click(yes);
+        ok(a.purse_.chalk == 0 && a.purse_.bought.has(store::find("cue:jade:break")->thing), "and the window's buys it");
+        hands.click(layout().buy);
+        ok(a.settings_.cues[1] == cues::styleIndex("jade"), "now the button uses it");
+        hands.key(ImGuiKey_Tab);
+        hands.click(layout().parts[3]);
+        ok(a.storeShown_ == ui::StoreChoice{StoreTab::Card, 3, 0}, "a part by mouse");
+        hands.click(layout().tabs[3]);
+        ok(a.storeShown_.tab == StoreTab::Sets, "a tab by mouse");
+        hands.click(layout().strip[2]);
+        ok(a.storeShown_.item == 2, "an item by mouse");
+        hands.click(layout().home);
+        ok(a.screen_ == Screen::Cues, "Back leads to the cues it came from");
+        a.openStore(*ui::storeAt(StoreTab::Cues, 2, cues::styleIndex("ember")));
+        frames(2);
+        hands.key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Playing && a.trying_ == cues::Choice{cues::styleIndex("ember"), cues::Type::Jump} && a.mc_.isPractice(), "T tries a cue that is not owned");
+        a.toMainMenu();
+        a.openStore(*ui::storeAt(StoreTab::Tables, 0, career::lookIndex("midnight")));
+        frames(2);
+        hands.key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Playing && a.clothDrawn_ == career::lookIndex("midnight") && a.settings_.cloth == career::lookIndex("sand"), "and a cloth");
+        a.toMainMenu();
+        a.openCard();
+        frames(2);
+        hands.key(ImGuiKey_RightArrow);
+        hands.key(ImGuiKey_S);
+        ok(a.screen_ == Screen::Store && a.storeShown_ == ui::StoreChoice{StoreTab::Card, 0, 0}, "the card leads to the item it shows");
+        hands.key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Card, "T goes back to it");
+        a.goBack();
+        ok(a.screen_ == Screen::Start, "and from there it is one step home");
+
+        // Every label has room in a small window
+        const int w = GetScreenWidth(), h = GetScreenHeight();
+        const text::Language language = text::language();
+        SetWindowSize(1024, 576);
+        frames(40, 0.03);
+        for (const text::Language l : {text::Language::English, text::Language::Chinese}) {
+            a.newLanguage_ = l;
+            frames(3);
+            const float s = a.gui_.scale(), pad = 28.0f * s;
+            const auto fits = [&](ImFont* font, float size, float room, const char* label) {
+                ok(ui::theme::textWidth(font, size * s, label) <= room, std::string("room for \"") + label + "\" at 1024x576");
+            };
+            for (int t = 0; t < ui::kStoreTabs; ++t) {
+                a.storeShown_ = {static_cast<StoreTab>(t), 0, 0};
+                const ui::StoreLayout at = layout();
+                fits(a.gui_.body(), 23.0f, at.tabs[static_cast<std::size_t>(t)].w - pad, ui::storeTabName(static_cast<StoreTab>(t)));
+                fits(a.gui_.bold(), 25.0f, at.look.w - pad, t == 1 ? tr("See on my card  (T)") : tr("Try on table  (T)"));
+                fits(a.gui_.bold(), 27.0f, at.buy.w - pad, tr("With the Steam version"));
+                for (int p = 0; p < std::max(1, ui::storeParts(static_cast<StoreTab>(t))); ++p) {
+                    if (!at.parts.empty())
+                        fits(a.gui_.body(), 24.0f, at.parts[static_cast<std::size_t>(p)].w - pad, t == 0 ? cues::typeName(static_cast<cues::Type>(p)) : card::partName(static_cast<Part>(p)));
+                    for (const int n : ui::storeStrip(static_cast<StoreTab>(t), p)) {
+                        const ui::StoreView v = ui::storeView(a.holdings(), a.settings_, *ui::storeAt(static_cast<StoreTab>(t), p, n));
+                        fits(a.gui_.display(76.0f * s), 56.0f, at.name.w, v.name.c_str()); // The largest names shrink a little
+                        fits(a.gui_.bold(), 24.0f, at.buy.w - pad, v.use.c_str());
+                        fits(a.gui_.body(), 17.0f, at.strip[0].w - 32.0f * s, v.how.c_str());
+                    }
+                }
+            }
+        }
+        a.newLanguage_ = language;
+        SetWindowSize(w, h);
+        frames(40, 0.03);
+        std::filesystem::remove_all(dir, ec);
+        a.settings_ = before;
+        a.purse_ = {};
+        a.pursePath_.clear();
+        a.toasts_.clear();
+        a.scriptedInput_ = true;
+        a.startMatch(a.choice_);
+        a.enterTable();
+        frames(3);
+    }
+
     void unfinishedMatch() {
         const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "unfinished match: " + what); };
         using input::PadButton;
@@ -3872,7 +4101,8 @@ private:
             bool symbols = true;
             for (int s = 0; s < ui::kPadStyles; ++s)
                 for (int k = 0; k < ui::kPadSymbols; ++k)
-                    symbols = symbols && draws(app_.gui_.body(), ui::padText(static_cast<ui::PadSymbol>(k), static_cast<input::PadStyle>(s)).c_str());
+                    for (ImFont* f : {app_.gui_.body(), app_.gui_.bold()}) // What the buttons are written in
+                        symbols = symbols && draws(f, ui::padText(static_cast<ui::PadSymbol>(k), static_cast<input::PadStyle>(s)).c_str());
             check(mode_, symbols, name + ": every controller button can be drawn");
         }
         app_.newLanguage_ = before;
@@ -4309,7 +4539,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
