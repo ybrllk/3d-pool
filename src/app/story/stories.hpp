@@ -8,4 +8,6 @@ namespace snooker::story {
 
 Story fourTables();
 
+std::vector<text::Key> titles(); // Everything of them that is set in the lettering of titles
+
 } // namespace snooker::story

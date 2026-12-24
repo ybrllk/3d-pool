@@ -99,6 +99,7 @@ add_library(pool_app_logic STATIC
     src/app/story/progress.cpp
     src/app/story/play.cpp
     src/app/story/telling.cpp
+    src/app/ui/story_model.cpp
     src/app/story/people.cpp
     src/app/story/four_tables.cpp
     src/app/store/goods.cpp
@@ -207,6 +208,9 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
         src/app/ui/career_screen.cpp
+        src/app/ui/story_screen.cpp
+        src/app/ui/scene_screen.cpp
+        src/app/story_play.cpp
         src/app/ui/cues_screen.cpp
         src/app/ui/card_view.cpp
         src/app/ui/card_screen.cpp
@@ -284,6 +288,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_store.cpp
         tests/test_story.cpp
         tests/test_story_play.cpp
+        tests/test_story_ui.cpp
         tests/test_story_people.cpp
         tests/test_store_ui.cpp
         tests/test_card.cpp

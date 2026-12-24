@@ -299,3 +299,9 @@ TEST_CASE("Card picture: painted in a moment", "[card]") {
     INFO(ms << " ms");
     CHECK(ms < 400.0); // On a busy test machine; about a tenth of it alone
 }
+
+TEST_CASE("Card: an item by the words it is saved under", "[card]") {
+    CHECK(card::itemNamed("frame:brass") == std::pair{card::Part::Frame, card::itemIndex(card::Part::Frame, "brass")});
+    CHECK(card::itemNamed("title:keeper") == std::pair{card::Part::Title, card::itemIndex(card::Part::Title, "keeper")});
+    CHECK_FALSE(card::itemNamed("frame:nothing"));
+}

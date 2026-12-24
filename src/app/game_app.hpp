@@ -34,10 +34,12 @@
 #include "app/moments/positions.hpp"
 #include "app/moments/saved_match.hpp"
 #include "app/moments/winning_shot.hpp"
+#include "app/story/telling.hpp"
 #include "app/training/flow.hpp"
 #include "app/training/progress.hpp"
 #include "app/ui/career_model.hpp"
 #include "app/ui/training_model.hpp"
+#include "app/ui/story_screens.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/window_manager.hpp"
 #include "core/lag_rules.hpp"
@@ -70,7 +72,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Cues, Card, Store, Career, Training, Online, Room, Playing };
+    enum class Screen { Start, Cues, Card, Store, Career, Stories, Story, Training, Online, Room, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -81,7 +83,7 @@ private:
     void resumeSavedMatch();
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
-    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought}; }
+    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories()}; }
     void openCard();
     void drawCardScreen();
     cues::Type cardCue(GameRulesetType game) const { return game == GameRulesetType::Snooker ? cues::Type::Snooker : cues::Type::Play; }
@@ -98,6 +100,7 @@ private:
     bool anythingHeld() const;                    // A key, a button or a trigger
     void setUpCardPicture(); // Everything won, and a good look at it
     int cardSeat() const; // Of the player this PC keeps figures for; -1 in a match that does not count
+    int paySeat() const;  // Of the one who is paid Chalk: a story's match pays too
     void watchForCard(const moments::News& news);
     void giveTitles(uint32_t deeds);
     void saveCard();
@@ -106,6 +109,29 @@ private:
     void payRack(bool cleared);                    // The rack that has just ended
     void payOnceOnly(text::Key words);             // Stars and lessons that are new
     void savePurse();
+    // The stories (story_play.cpp)
+    void loadStories(bool automated);
+    void saveStories();
+    void openStories();         // The heroes
+    void openStory(int which);  // The path of one
+    void openStoryAt(const story::At& at);
+    void showStory();           // The page it is on
+    void drawStoriesScreen();
+    void drawStoryPage();
+    void keepPlace();
+    bool storyTable() const;    // The table is behind the page
+    void layStoryTable();
+    void startChapterAgain();
+    ui::CardFace storyPrize() const;
+    story::At nextStoryMatch() const;
+    const moments::SavedMatch* keptStoryMatch() const; // When it is the next one
+    void startStoryMatch(bool goOn);
+    void leaveStoryMatch();     // Another match begins
+    void trackSolo(double dt);
+    void bookStory(const story::At& at, const story::Result& result);
+    void storyActions(const ui::MenuActions& a); // After its match
+    void setUpStoryPicture();
+    bool drilling() const { return exercise_ || solo_; } // Alone at the table, one try after another
     void keepMatch();    // Writes an unfinished match down as it changes, and forgets it once it is over
     void saveMatch();
     void putMatchAway(); // The player leaves the table: a shot under way is played out first
@@ -139,7 +165,7 @@ private:
     void playWinningShot(double dt);
     bool replaying() const { return winShot_ || mc_.replay().isPlaying(); }
     // From the pause menu. A finished match has been booked; a career match is played as it falls.
-    bool canRestart() const { return !online_ && !lagging() && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
+    bool canRestart() const { return !online_ && !lagging() && !solo_ && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
     void skipReplay();
     const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
@@ -300,6 +326,24 @@ private:
     RulesState lagBefore_{};
     bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
+
+    story::Progress stories_{};
+    std::filesystem::path storiesPath_; // Empty: nothing is kept
+    bool storiesDirty_ = false;
+    std::optional<moments::SavedMatch> savedStory_; // The unfinished one of a chapter
+    moments::MatchFile storyFile_;
+    std::optional<story::Watch> storyMatch_; // The one being played
+    struct StorySolo {
+        story::At at{};
+        story::Solo tries;
+    };
+    std::optional<StorySolo> solo_;          // Or the hero alone at the table
+    std::optional<ui::StoryResult> storyResult_;
+    std::optional<story::At> laid_;          // Whose table is behind the pages
+    story::Telling telling_;
+    ui::StoryScreens storyScreens_;
+    int storyShown_ = 0;                     // Its hero is open on the screen
+    bool storyPrizeNew_ = false;
 
     std::unique_ptr<net::FriendMatch> online_; // A room or a match with a friend
     net::HostLine* hostLine_ = nullptr;        // Its line, in a room made here

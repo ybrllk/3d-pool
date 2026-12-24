@@ -30,10 +30,11 @@ RackPay payFor(const Rack& r); // Nothing in practice, with two at one PC, or fo
 // played again, or the match was continued from before its end.
 bool bookRack(Purse& purse, uint64_t match, int rack, int chalk);
 
+inline constexpr int kChapterChalk = 40;
 // What has come new of the rewards that are paid once.
 struct OnceOnly {
     int stars = 0, lessons = 0, drillStars = 0, chapters = 0;
-    int sum() const { return 15 * stars + 10 * (lessons + drillStars) + 40 * chapters; }
+    int sum() const { return 15 * stars + 10 * (lessons + drillStars) + kChapterChalk * chapters; }
 };
 OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained, int storyChapters);
 

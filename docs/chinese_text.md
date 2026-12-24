@@ -1032,6 +1032,72 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Then I have to think again. Give me a moment. | 那我得重新想想。给我一点时间。 |
 | I was three balls ahead of you. You were one table ahead of me. | 我比你多想了三颗球，你却比我多懂一张台。 |
 | Somebody bring me the chalk. How do you write Qiao? | 谁给我拿支粉笔来。“乔”字怎么写？ |
+| Stories | 剧情 |
+| The Ladder | 天梯 |
+| {0} points in one visit, in five tries | 五次机会，单杆打到{0}分 |
+| Match {0} of {1}: lose one and start again | 第{0}场，共{1}场：输一场就从头再来 |
+| Four balls each are left, and the 8 | 双方各剩四颗球，还有黑八 |
+| Five reds are left, and the colours | 台面还剩五颗红球和全部彩球 |
+| You start at {0} - {1} in racks | 开始时局分{0}比{1} |
+| You start at {0} - {1} in frames | 开始时局数{0}比{1} |
+| You start {0} points behind | 开始时落后{0}分 |
+| You start {0} points ahead | 开始时领先{0}分 |
+| {0} seconds a shot | 每杆{0}秒 |
+| Smaller pockets | 袋口较小 |
+| The smallest pockets | 袋口最小 |
+| At most {0}% power | 力度最多{0}% |
+| At most {0}% power on the break | 开球力度最多{0}% |
+| {0} breaks first | {0}先开球 |
+| On the scoreboard you are {0} | 记分牌上，你叫{0} |
+| Nothing special: only win | 没有特别规定：赢下来就行 |
+| Five tries | 五次机会 |
+| 1 rack | 一局定胜负 |
+| A break of {0} | 单杆{0}分 |
+| One frame without a foul | 一局零犯规 |
+| Your choice | 由你决定 |
+| {0} matches | {0}场比赛 |
+| Against | 对手 |
+| All of them | 全都来 |
+| Alone | 独自练习 |
+| Chapter {0} | 第{0}章 |
+| Chapter won | 本章胜利 |
+| One down | 拿下一场 |
+| Best visit | 最佳一杆 |
+| A new star | 新的一颗星 |
+| All three stars | 三星全得 |
+| Play it again for the other stars | 再打一次，拿下其余的星 |
+| Next: {0} | 下一位：{0} |
+| There is another way | 还有别的办法 |
+| Back to the first of them | 回到第一位对手 |
+| Nothing is lost. The chapter waits for you. | 进度不会丢，这一章随时等你。 |
+| {0} in one visit | 单杆{0}分 |
+| Try {0} of {1} | 第{0}次，共{1}次 |
+| Best so far {0} | 最佳{0}分 |
+| Start the story | 开始剧情 |
+| Go on with the story | 继续剧情 |
+| {0} chapters | 共{0}章 |
+| From the start | 从头开始 |
+| You are here | 你在这里 |
+| Space: next | 空格：继续 |
+| Hold: skip the scene | 长按：跳过这一幕 |
+| Press: next | 按下：继续 |
+| Starts at | 开始比分 |
+| The score | 当前比分 |
+| {0} in this visit | 这一杆{0}分 |
+| Next match | 下一场 |
+| Start the match | 开始比赛 |
+| Go on with the match | 继续比赛 |
+| Already paid | 已领取 |
+| Prize | 奖励 |
+| How does it end? | 结局如何？ |
+| {0}: finished | {0}：完结 |
+| You won | 你获得了 |
+| The other ending | 另一个结局 |
+| All stories | 全部剧情 |
+| Easier rival | 对手弱一点 |
+| Go on without it | 跳过这一章 |
+| The story | 剧情 |
+| {0} is a little easier now | {0}现在弱了一点 |
 | Four Tables | 四张台 |
 | A repairer's grandchild has until New Year to save the hall above the ferry port. | 修台师傅的孙辈要在新年之前，保住渡轮码头楼上的球馆。 |
 | Stay and keep the hall | 留下来，守住球馆 |

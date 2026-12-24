@@ -7,6 +7,7 @@
 #include "app/card/entrance.hpp"
 #include "app/card/how_you_play.hpp"
 #include "app/cues/cue_rack.hpp"
+#include "app/story/people.hpp"
 #include "app/ui/card_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 
@@ -45,6 +46,7 @@ public:
     void draw(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& face, const UiRect& place, const CardMove& move, int key = 0);
     unsigned int small(card::Part part, int item); // A frame, a background or a ball for the strip; 0 for one still to come
     unsigned int cue(const cues::Choice& cue); // A whole one, 32 times as long as it is high; 0 while it is painted
+    unsigned int person(story::Who who, float shown); // Of the stories, for one shown so many pixels high; 0 while they are painted
     // Every picture draw() will need is painted, what flies about the card too. Asking starts it.
     bool ready(const CardFace& face, float width);
 
@@ -54,7 +56,7 @@ public:
     void shutdown();
 
 private:
-    enum class Kind : uint8_t { Face, Ball, Cue, Frame, Background };
+    enum class Kind : uint8_t { Face, Ball, Cue, Frame, Background, Person };
     struct Slot {
         Kind kind{};
         int a = 0, b = 0, size = 0;

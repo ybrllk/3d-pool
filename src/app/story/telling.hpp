@@ -29,6 +29,8 @@ public:
     void next();                                      // A line on, or to what comes after the last one
     void skip();                                      // To what comes after the last line
     void choose(int which);                           // One of two ways, or of two endings
+    void atCard(int option);                          // Before the marked chapter's next match
+    void otherEnding();                               // From the end back to the two of them
     void won();                                       // The match of the marked chapter, or its last one
 
 private:

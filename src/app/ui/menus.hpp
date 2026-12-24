@@ -14,6 +14,7 @@
 #include "app/ui/online_model.hpp"
 #include "app/ui/lag_model.hpp"
 #include "app/ui/theme.hpp"
+#include "app/ui/story_model.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -51,6 +52,7 @@ struct DecisionModel {
     std::array<std::string, 2> names;
     std::vector<StatRow> stats;         // Match over: what both did
     std::string record;                 // A record this match has beaten
+    std::optional<StoryResult> story;   // Match over: a chapter's
     std::string chalk;                  // What the rack paid
     std::optional<LagResult> lag;       // The lag for the break is over
     std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
@@ -59,7 +61,8 @@ struct DecisionModel {
 
 struct MenuActions {
     bool startMatch = false;
-    bool career = false;
+    bool career = false, stories = false; // The two halves of the career
+    bool easierRival = false, goOnWithout = false, storyOn = false, storyPath = false; // After a chapter's match
     bool training = false;     // The Training screen
     bool offerStart = false, offerSkip = false; // "New here?"
     bool resumeMatch = false;  // The unfinished one
@@ -215,6 +218,7 @@ private:
     void rackResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
+    void storyResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void settingsBody(app::AppSettings& s, const items::Holdings& mine, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
 
     enum class Typing : uint8_t { None, Code, Name };

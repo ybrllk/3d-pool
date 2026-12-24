@@ -346,6 +346,14 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
             dl->PathArcTo(c, D * 0.5f - ringW * 0.5f, kTop, kTop + 6.2831853f * f);
             dl->PathStroke(bands[powerBand(m.power)], 0, ringW);
         }
+        if (m.powerLimit < 1.0) { // Closed from here on
+            constexpr float kTop = -1.5707963f;
+            const float from = kTop + 6.2831853f * static_cast<float>(m.powerLimit), mid = D * 0.5f - ringW * 0.5f;
+            dl->PathArcTo(c, mid, from, kTop + 6.2831853f);
+            dl->PathStroke(rgb(74, 77, 92), 0, ringW);
+            const ImVec2 out(std::cos(from), std::sin(from));
+            dl->AddLine(ImVec2(c.x + out.x * (mid - ringW * 0.5f), c.y + out.y * (mid - ringW * 0.5f)), ImVec2(c.x + out.x * D * 0.5f, c.y + out.y * D * 0.5f), kWhite, 5.0f * s);
+        }
         ImGui::SetCursorScreenPos(ImVec2(c.x - R, c.y - R));
         double tx = m.tipX, ty = m.tipY;
         if (spinDial("##spin", tx, ty, m.safeTip, R, !m.simulating && !m.opponentTurn, m.room, m.raisedDeg)) {

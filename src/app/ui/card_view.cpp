@@ -124,6 +124,7 @@ CardView::Slot& CardView::slot(Kind kind, int a, int b, int size) {
             case Kind::Cue: return cues::wholeCue(a, static_cast<cues::Type>(b), size);
             case Kind::Frame: return card::paintFrame(a, size);
             case Kind::Background: return card::paintBackground(a, size);
+            case Kind::Person: return story::paintPerson(static_cast<story::Who>(a), size);
         }
         return card::Picture{};
     });
@@ -153,6 +154,19 @@ unsigned int CardView::cue(const cues::Choice& cue) {
     Slot& s = slot(Kind::Cue, cue.style, static_cast<int>(cue.type), low_ ? 640 : 1024);
     if (s.coming.valid() && (wait_ || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) s.texture = upload(s.coming.get());
     return s.texture.id;
+}
+
+unsigned int CardView::person(story::Who who, float shown) {
+    const int size = story::personHeight(low_ ? shown * 0.6f : shown);
+    Slot& s = slot(Kind::Person, static_cast<int>(who), 0, size);
+    if (s.coming.valid() && (wait_ || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) s.texture = upload(s.coming.get());
+    if (s.texture.id != 0) return s.texture.id;
+    for (const auto& other : slots_) // Of another size, while the window changes
+        if (other->kind == Kind::Person && other->a == static_cast<int>(who) && other->texture.id != 0) {
+            other->idle = 0;
+            return other->texture.id;
+        }
+    return 0;
 }
 
 bool CardView::ready(const CardFace& f, float width) {

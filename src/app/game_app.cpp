@@ -19,6 +19,7 @@
 #include "app/settings_io.hpp"
 #include "app/text/match_text.hpp"
 #include "app/text/names.hpp"
+#include "app/story/stories.hpp"
 #include "app/text/strings.hpp"
 #include "app/user_files.hpp"
 #include "net/codec.hpp"
@@ -96,6 +97,11 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     if (keepMatches_) {
         matchFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath));
         saved_ = matchFile_.load();
+        if (saved_ && saved_->story) saved_.reset(); // Has a file of its own
+        std::filesystem::path own = opts_.matchPath.empty() ? moments::savedStoryMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath + ".story");
+        storyFile_ = moments::MatchFile(std::move(own));
+        savedStory_ = storyFile_.load();
+        if (savedStory_ && !savedStory_->story) savedStory_.reset();
     }
     if (!automated) positions_.open(userDataDir() / "positions");
     if (!opts_.trainingPath.empty()) trainingPath_ = opts_.trainingPath;
@@ -106,6 +112,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         if (unreadable) toast(tr("Your training file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
     }
     trainingChoice_ = ui::trainingOpensAt(trained_);
+    loadStories(automated);
     loadCard(automated);
     loadPurse(automated);
     if (automated) settings_.trainingOffered = opts_.overlay != "new_here"; // Not in the way of other pictures
@@ -201,6 +208,7 @@ bool GameApp::initWindowAndRenderer() {
 
     if (opts_.overlay.starts_with("card") || opts_.overlay == "entrance") setUpCardPicture();
     if (opts_.overlay.starts_with("store")) setUpStorePicture();
+    if (opts_.overlay.starts_with("story")) setUpStoryPicture();
     if (opts_.overlay == "online" || opts_.overlay == "room" || opts_.overlay.starts_with("friend_")) setUpOnlinePicture();
     if (opts_.overlay.starts_with("opponent")) {
         startCareerMatch(opts_.overlay == "opponent_pushout" ? 11 : 9); // Jet Moreno at 9-ball, Captain Sable at 8-ball
@@ -318,7 +326,7 @@ bool GameApp::initWindowAndRenderer() {
         if (mc_.isPractice() && place > 0) mc_.setUpPractice(positions_.at(0)->at);
         paused_ = showPositions_ = true;
     }
-    if (!exercise_) aimAtRack();
+    if (!exercise_ && !storyMatch_) aimAtRack();
     cam_.snap(cameraContext());
     lastViewportW_ = GetRenderWidth();
     lastViewportH_ = GetRenderHeight();
@@ -327,6 +335,7 @@ bool GameApp::initWindowAndRenderer() {
 
 void GameApp::shutdown() {
     leaveOnline();
+    saveStories();
     motor_.stop();
     if (!IsWindowReady()) return;
     cueViews_.shutdown();
@@ -350,11 +359,18 @@ void GameApp::applyLooks() {
     syncCues();
 }
 
+namespace {
+int rivalCue(story::Who who) { // Someone from the ladder has the same one here
+    const int rung = story::someone(who).ladder;
+    return rung >= 0 ? cues::rivalStyle(rung) : cues::computerStyle(AIDifficulty::Medium);
+}
+} // namespace
+
 cues::CueSet GameApp::theirCues() const {
     if (online_) return cues::known(online_->friendCues());
     cues::CueSet all{};
     if (mc_.config().playMode == PlayMode::VsAI)
-        all.fill(careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(mc_.config().aiDifficulty));
+        all.fill(storyMatch_ ? rivalCue(story::boutAt(storyMatch_->at)->rival) : careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(mc_.config().aiDifficulty));
     else all = cues::usable(holdings(), settings_.cues); // Two at one PC share theirs
     return all;
 }
@@ -370,7 +386,7 @@ void GameApp::syncCues() {
 }
 
 bool GameApp::canTryCue() const {
-    return !online_ && !(atTable() && (exercise_ || lagging()));
+    return !online_ && !(atTable() && (drilling() || lagging()));
 }
 
 void GameApp::tryCue(const cues::Choice& cue) {
@@ -449,6 +465,12 @@ std::array<std::string, 2> GameApp::playerNames() const {
         names[static_cast<std::size_t>(1 - online_->seat())] = friendName();
         return names;
     }
+    if (storyMatch_ || solo_) {
+        const story::At& at = storyMatch_ ? storyMatch_->at : solo_->at;
+        const story::Bout* b = story::boutAt(at);
+        const std::string hero = ui::storyHero(story::stories()[static_cast<std::size_t>(at.story)], b);
+        return {hero, b ? std::string(tr(story::someone(b->rival).name)) : hero};
+    }
     return text::playerNames(cfg.playMode, cfg.aiDifficulty,
                              careerRival_ >= 0 ? tr(career::rivals()[static_cast<std::size_t>(careerRival_)].name) : nullptr);
 }
@@ -472,9 +494,12 @@ void GameApp::openTable() {
 }
 
 void GameApp::keepNothing() {
-    for (auto* path : {&settingsPath_, &careerPath_, &recordsPath_, &trainingPath_, &cardPath_, &pursePath_}) path->clear();
+    for (auto* path : {&settingsPath_, &careerPath_, &recordsPath_, &trainingPath_, &cardPath_, &pursePath_, &storiesPath_}) path->clear();
     keepMatches_ = false;
     matchFile_ = moments::MatchFile();
+    storyFile_ = moments::MatchFile();
+    savedStory_.reset();
+    stories_ = {};
 }
 
 uint64_t GameApp::matchSeed() const {
@@ -613,6 +638,7 @@ void GameApp::skipLesson() {
 
 void GameApp::beginMatch(const MatchConfig& cfg) {
     if (!cfg.drill || cfg.lag) exercise_.reset();
+    leaveStoryMatch();
     const MatchConfig before = mc_.config();
     mc_.startMatch(cfg);
     matchBegan(before);
@@ -621,6 +647,7 @@ void GameApp::beginMatch(const MatchConfig& cfg) {
 void GameApp::resumeSavedMatch() {
     if (!saved_) return;
     exercise_.reset();
+    leaveStoryMatch();
     careerRival_ = saved_->rival;
     if (careerRival_ >= 0) careerChoice_ = careerRival_;
     choice_ = ui::choiceOf(*saved_, choice_);
@@ -636,25 +663,26 @@ void GameApp::resumeSavedMatch() {
 }
 
 void GameApp::saveMatch() {
-    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_};
-    matchFile_.save(moments::packMatch(*saved_));
+    std::optional<moments::SavedMatch>& kept = storyMatch_ ? savedStory_ : saved_;
+    kept = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_, storyMatch_};
+    (storyMatch_ ? storyFile_ : matchFile_).save(moments::packMatch(*kept));
 }
 
 void GameApp::keepMatch() {
-    if (!keepMatches_ || online_ || exercise_ || lagging()) return;
+    if (!keepMatches_ || online_ || drilling() || lagging()) return;
     switch (keeper_.observe(mc_)) {
         case moments::MatchKeeper::Do::Nothing: break;
         case moments::MatchKeeper::Do::Save: saveMatch(); break;
         case moments::MatchKeeper::Do::Forget:
-            saved_.reset();
-            matchFile_.forget();
+            (storyMatch_ ? savedStory_ : saved_).reset();
+            (storyMatch_ ? storyFile_ : matchFile_).forget();
             break;
     }
 }
 
 void GameApp::putMatchAway() {
     saveCard();
-    if (!keepMatches_ || online_ || exercise_ || lagging() || !atTable()) return;
+    if (!keepMatches_ || online_ || drilling() || lagging() || !atTable()) return;
     // Leaving does not take a shot back
     for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
         mc_.update(1.0 / 60.0);
@@ -703,8 +731,9 @@ void GameApp::matchBegan(const MatchConfig& before) {
 }
 
 void GameApp::trackMatch() {
-    if (exercise_ || lagging() || mc_.isPractice()) return;
+    if (drilling() || lagging() || mc_.isPractice()) return;
     const moments::News news = stats_.observe(mc_);
+    if (storyMatch_) storyMatch_->observe(news, stats_);
     watchForCard(news);
     if (news.breakMark > 0)
         toast(ui::breakMarkLine(playerNames()[static_cast<std::size_t>(news.breakBy)], news.breakMark), ui::ToastKind::Moment, 5.0);
@@ -713,6 +742,7 @@ void GameApp::trackMatch() {
     if (news.matchOver) {
         bookCareer();
         bookRecords();
+        if (storyMatch_) bookStory(storyMatch_->at, storyMatch_->result(mc_, stats_));
     }
     const bool person = mc_.config().playMode == PlayMode::Local2Player || news.winner != MatchController::kAIPlayer;
     if (person && news.decidingBall >= 0) showWinningShot(news.decidingBall);
@@ -786,11 +816,11 @@ const TableState& GameApp::displayTable() const {
 
 bool GameApp::humanCanShoot() const {
     return screen_ == Screen::Playing && mc_.phase() == TurnPhase::Aiming && myTurn() &&
-           !mc_.replay().isPlaying() && !(exercise_ && exercise_->waiting()) && !hand_.active();
+           !mc_.replay().isPlaying() && !(exercise_ && exercise_->waiting()) && !(solo_ && solo_->tries.waiting()) && !hand_.active();
 }
 
 bool GameApp::humanPlacing() const {
-    return screen_ == Screen::Playing && !exercise_ && isPlacement(mc_.phase()) && myTurn() && !mc_.replay().isPlaying() && !hand_.active();
+    return screen_ == Screen::Playing && !drilling() && isPlacement(mc_.phase()) && myTurn() && !mc_.replay().isPlaying() && !hand_.active();
 }
 
 void GameApp::autoPlaceCueBall() {
@@ -879,7 +909,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.simulating = mc_.phase() == TurnPhase::Simulating || replaying();
     c.opponentTurn = theirTurn();
     c.opponentCue = opponent && !c.simulating;
-    c.question = isDecision(mc_.phase()) && myTurn() && !exercise_ && !c.simulating;
+    c.question = isDecision(mc_.phase()) && myTurn() && !drilling() && !c.simulating;
     c.rackOver = isFrameEndPhase(mc_.phase());
     double wsum = 0.0;
     Vec3 focus{};
@@ -912,7 +942,7 @@ Camera3D GameApp::raylibCamera() const {
 }
 
 std::optional<Camera3D> GameApp::showcaseCamera() const {
-    if (showcase_.empty() && !clothOnShow()) return std::nullopt;
+    if (showcase_.empty() && !clothOnShow() && !storyTable()) return std::nullopt;
     const TableSpec& s = mc_.geometry().spec();
     const float k = static_cast<float>(s.outerLength * 0.5 / 1.41); // 1.0 on the JOY Q8 9-ft
     Camera3D c{};
@@ -926,6 +956,11 @@ std::optional<Camera3D> GameApp::showcaseCamera() const {
         c.position = {2.85f * k / wide, 2.6f * k / wide, aside};
         c.target = {0.30f * k, -0.62f * k, aside};
         c.fovy = 42.0f;
+    } else if (storyTable()) { // Low, between the people and above what they say
+        const float wide = std::min(1.0f, static_cast<float>(GetScreenWidth()) / static_cast<float>(std::max(1, GetScreenHeight())) / 1.6f);
+        c.position = {0.0f, 1.55f * k / wide, 3.15f * k / wide};
+        c.target = {0.0f, -0.62f * k, 0.55f * k};
+        c.fovy = 46.0f;
     } else if (showcase_ == "pocket") {
         c.position = {hx * 0.48f, 0.30f, hz - 0.47f};
         c.target = {hx - 0.01f, 0.02f, hz - 0.03f};
@@ -1064,8 +1099,10 @@ void GameApp::frame(double dt, bool deterministic) {
         keepMatch();
         processAudio(); // Before the next try clears the last shot's sounds
         trackTraining(dt);
+        trackSolo(dt);
     }
-    if (!matchFile_.settled(false) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
+    const bool written = matchFile_.settled(false), storyWritten = storyFile_.settled(false);
+    if ((!written || !storyWritten) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
     updateVibration(dt);
     updateCamera(dt);
@@ -1086,7 +1123,7 @@ void GameApp::frame(double dt, bool deterministic) {
     BeginDrawing();
     // The home screen covers the table, so drawing it there would only burn battery. The first few
     // frames still do, to have the shaders warm before the first match.
-    const bool tableHidden = screen_ != Screen::Playing && !clothOnShow() && framesRun_ > 3;
+    const bool tableHidden = screen_ != Screen::Playing && !clothOnShow() && !storyTable() && framesRun_ > 3;
     if (clothDrawn_ != clothOnTable()) applyLooks();
     const bool cueInStore = screen_ == Screen::Store && storeShown_.tab == ui::StoreTab::Cues;
     if (!wa.skipRender && (screen_ == Screen::Cues || cueInStore)) {
@@ -1123,6 +1160,7 @@ bool GameApp::overlayOpen() const {
     if (paused_ || showControls_ || showPositions_ || onlinePanelOpen() || entranceOn()) return true;
     if (replaying()) return false; // Seen without the panel it was started from
     if (exercise_) return trainingResult_.has_value();
+    if (solo_) return storyResult_.has_value();
     const TurnPhase ph = mc_.phase();
     if (ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) return true;
     return isDecision(ph) && myTurn();
@@ -1241,7 +1279,7 @@ void GameApp::toggleReplay() {
 }
 
 bool GameApp::canMoveBalls() const {
-    return screen_ == Screen::Playing && mc_.isPractice() && !exercise_ && mc_.phase() != TurnPhase::Simulating &&
+    return screen_ == Screen::Playing && mc_.isPractice() && !drilling() && mc_.phase() != TurnPhase::Simulating &&
            !isFrameEndPhase(mc_.phase()) && !mc_.replay().isPlaying();
 }
 
@@ -1440,6 +1478,7 @@ const AimPreview& GameApp::aimPreview() {
 }
 
 void GameApp::handleGameplayInput(double dt) {
+    stroke_.setPowerLimit(storyMatch_ ? story::powerLimit(*story::boutAt(storyMatch_->at), mc_.rulesState()) : 1.0);
     const bool overUi = gui_.wantsMouse();
     const bool kb = !gui_.wantsKeyboard();
     const Vector2 rawDelta = GetMouseDelta();
@@ -1596,7 +1635,7 @@ void GameApp::updateCamera(double dt) {
     cam_.update(cameraContext(), in, dt);
 }
 
-bool GameApp::canOpenPositions() const { return screen_ == Screen::Playing && !online_ && !exercise_ && !lagging(); }
+bool GameApp::canOpenPositions() const { return screen_ == Screen::Playing && !online_ && !drilling() && !lagging(); }
 
 bool GameApp::matchWaits() const { return keepMatches_ && canOpenPositions() && !mc_.isPractice() && keeper_.started() && moments::canKeep(mc_); }
 
@@ -1719,7 +1758,7 @@ void GameApp::postShotFeedback() {
     }
     prevTableOpen_ = r.tableOpen;
     // Practice keeps the aim, to try a shot again. With the balls in hand, the turn starts once the cue ball is down.
-    if (ph == TurnPhase::Aiming && prevPhase_ != ph && myTurn() && !mc_.isPractice() && !exercise_ && !lagging()) faceBallOn();
+    if (ph == TurnPhase::Aiming && prevPhase_ != ph && myTurn() && !mc_.isPractice() && !drilling() && !lagging()) faceBallOn();
     if ((ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver) && prevPhase_ != ph)
         audio_.play(audio::Sfx::UiConfirm, 0.8);
     prevPhase_ = ph;
@@ -1763,7 +1802,7 @@ ui::HudModel GameApp::buildHud() const {
             }
         }
         // A rival's name does not say that it is the computer
-        if (careerRival_ >= 0 && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? tr("AI") : p.tag + "  ·  " + tr("AI");
+        if ((careerRival_ >= 0 || storyMatch_) && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? tr("AI") : p.tag + "  ·  " + tr("AI");
         if (cfg.ruleset == GameRulesetType::NineBall && r.consecutiveFouls[static_cast<std::size_t>(i)] > 0) {
             const int fouls = r.consecutiveFouls[static_cast<std::size_t>(i)];
             p.tag = fouls == 1 ? tr("1 FOUL") : trf("{0} FOULS", {std::to_string(fouls)});
@@ -1809,6 +1848,7 @@ ui::HudModel GameApp::buildHud() const {
     m.canShoot = humanCanShoot();
     m.strokeArmed = stroke_.strokeArmed();
     m.power = stroke_.powerPreview();
+    m.powerLimit = theirTurn() ? 1.0 : stroke_.powerLimit();
     m.pushThrough = settings_.stroke == StrokeStyle::VelocityPushThrough;
     const ShotInput shown = stroke_.previewShot(); // With miscues off a hard stroke moves the tip in
     m.tipX = shown.tipOffsetX;
@@ -1849,7 +1889,7 @@ ui::HudModel GameApp::buildHud() const {
     }
     onlineHud(m);
     m.placingCueBall = humanPlacing();
-    m.dial = replaying() || exercise_ || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn()));
+    m.dial = replaying() || drilling() || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn()));
     if (hand_.active()) {
         m.moving = hand_.held() >= 0 ? (handRoom_ ? ui::Moving::Held : ui::Moving::NoRoom)
                    : hand_.over(mc_.table(), mc_.geometry().spec().ballRadius) >= 0 ? ui::Moving::Over : ui::Moving::Point;
@@ -1875,6 +1915,10 @@ ui::HudModel GameApp::buildHud() const {
     if (exercise_) {
         m.training = ui::trainingCard(*exercise_, gui_.pad());
         m.banner.clear(); // Nobody else's turn to announce
+    }
+    if (solo_) {
+        m.training = ui::soloCard(solo_->tries);
+        m.banner.clear();
     }
     if (lagging()) {
         m.training = ui::lagCard(mc_.rulesState(), playerNames());
@@ -1955,7 +1999,12 @@ void GameApp::drawUi() {
             enterTable();
             startEntrance(card::Begins::New);
         }
+        if (a.stories) openStories();
         if (a.mainMenu) screen_ = Screen::Start;
+    } else if (screen_ == Screen::Stories) {
+        drawStoriesScreen();
+    } else if (screen_ == Screen::Story) {
+        drawStoryPage();
     } else if (screen_ == Screen::Online || screen_ == Screen::Room) {
         drawOnlineScreens();
     } else {
@@ -2008,10 +2057,19 @@ void GameApp::drawUi() {
             }
         }
 
+        if (solo_ && storyResult_ && !paused_ && !mc_.replay().isPlaying()) {
+            ui::DecisionModel d{};
+            d.phase = TurnPhase::MatchOver;
+            d.story = storyResult_;
+            d.story->score = std::to_string(solo_->tries.best());
+            const auto a = menus_.drawDecision(d, gui_);
+            storyActions(a);
+        }
+
         // Decisions that belong to a human
         const TurnPhase ph = mc_.phase();
         const bool humanDecision = isDecision(ph) && myTurn();
-        if (!exercise_ && !replaying() && !onlinePanelOpen() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
+        if (screen_ == Screen::Playing && !drilling() && !replaying() && !onlinePanelOpen() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
             const auto& r = mc_.rulesState();
             const auto names = playerNames();
             ui::DecisionModel d{};
@@ -2035,9 +2093,11 @@ void GameApp::drawUi() {
             d.target = r.targetPoints;
             d.practice = mc_.isPractice();
             d.moment = rackMoment_;
-            if (isFrameEndPhase(ph) && cardSeat() >= 0) d.chalk = ui::chalkLine(rackChalk_, matchChalk_, ph == TurnPhase::MatchOver);
+            if (isFrameEndPhase(ph) && paySeat() >= 0) d.chalk = ui::chalkLine(rackChalk_, matchChalk_, ph == TurnPhase::MatchOver);
             if (ph == TurnPhase::MatchOver) {
                 d.career = careerResult_;
+                d.story = storyResult_;
+                if (d.story) d.story->score = std::to_string(d.frames[0]) + " - " + std::to_string(d.frames[1]);
                 d.names = names;
                 d.stats = ui::statRows(r.ruleset, stats_.player(0), stats_.player(1));
                 d.record = recordNews_;
@@ -2072,7 +2132,9 @@ void GameApp::drawUi() {
                 stroke_.resetForNewTurn(0.0);
                 aimAtRack();
             }
-            if (a.newMatch) {
+            if (storyMatch_ && ph == TurnPhase::MatchOver) {
+                storyActions(a);
+            } else if (a.newMatch) {
                 if (online_) online_->setReady(true);
                 else if (careerRival_ >= 0) startCareerMatch(careerRival_);
                 else startMatch(choice_);
@@ -2084,7 +2146,7 @@ void GameApp::drawUi() {
         if (paused_) {
             const auto a = menus_.drawPause(settings_, holdings(), records_, window_.display() == DisplayMode::BorderlessFullscreen,
                                             mc_.config().ruleset == GameRulesetType::Snooker, canRestart(),
-                                            !mc_.isPractice() && !lagging() && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
+                                            !mc_.isPractice() && !lagging() && !solo_ && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating,
                                             mc_.isPractice() ? std::optional(canMoveBalls()) : std::nullopt,
                                             canOpenPositions(), exercise_.has_value(), online_ != nullptr, m.cameraName, gui_);
@@ -2113,14 +2175,16 @@ void GameApp::drawUi() {
                 if (exercise_) {
                     startExercise(exercise_->session().id());
                 } else {
-                    mc_.restartFrame();
+                    if (storyMatch_) story::restartRack(mc_, *story::boutAt(storyMatch_->at)); // The first from the chapter's own start
+                    else mc_.restartFrame();
                     stats_.restartRack();
                     cardWatch_.restarted();
                     rackChalk_ = {};
                     keeper_.touch();
                     winShot_.reset();
                     stroke_.resetForNewTurn(0.0);
-                    aimAtRack();
+                    prevTableOpen_ = mc_.rulesState().tableOpen;
+                    faceBallOn();
                 }
                 paused_ = false;
             }
@@ -2189,7 +2253,7 @@ void GameApp::renderScene() {
     const auto showcase = showcaseCamera();
     f.camera = showcase.value_or(raylibCamera());
     f.table = &displayTable();
-    if (clothOnShow()) f.hideCanopy = true;
+    if (clothOnShow() || storyTable()) f.hideCanopy = true;
     else if (showcase_.empty()) {
         const auto& light = scene_.lighting();
         input::CanopyBox box{};
@@ -2266,7 +2330,7 @@ void GameApp::renderScene() {
         f.ringColor = Color{240, 210, 120, 200};
     }
     if (settings_.ballTrails && trails_.visible() && showcase_.empty()) f.trails = &trails_;
-    if (clothOnShow()) { // Nothing of the match that was left there
+    if (clothOnShow() || storyTable()) { // Nothing of the match that was left there
         f.showCue = f.showAim = f.showCall = f.showTarget = f.showBox = f.showRing = false;
         f.trails = nullptr;
     }
@@ -2305,6 +2369,7 @@ public:
             {"unfinished match", &E2ESuite::unfinishedMatch},
             {"chalk", &E2ESuite::chalk},
             {"store", &E2ESuite::storeScreen},
+            {"stories", &E2ESuite::storiesStage},
             {"moving balls", &E2ESuite::movingBalls},
             {"training", &E2ESuite::training},
             {"online", &E2ESuite::online},
@@ -2369,8 +2434,8 @@ private:
             }
         }
         void key(ImGuiKey k) {
-            for (const bool down : {true, false}) {
-                ImGui::GetIO().AddKeyEvent(k, down);
+            for (const ImGuiKey down : {k, ImGuiKey_None}) { // Only what the menus listen to gets through
+                e.app_.gui_.holdKey(down);
                 e.frames(2);
             }
         }
@@ -3221,7 +3286,7 @@ private:
         a.stats_.restartRack();
         a.cardWatch_.restarted();
         ok(rackEnds() && a.purse_.chalk == have, "the same rack again pays nothing more");
-        const moments::SavedMatch old{a.mc_.config(), -1, a.mc_.standing(), a.stats_, a.cardWatch_, a.matchChalk_};
+        const moments::SavedMatch old{a.mc_.config(), -1, a.mc_.standing(), a.stats_, a.cardWatch_, a.matchChalk_, {}};
         if (a.mc_.phase() == TurnPhase::FrameOver) {
             a.act(MatchAction::of(MatchAction::Kind::NextRack));
             ok(rackEnds(), "the next rack");
@@ -3262,6 +3327,231 @@ private:
         a.saved_.reset();
         a.choice_ = home;
         a.startMatch(a.choice_);
+        frames(2);
+    }
+
+    void storiesStage() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "stories: " + what); };
+        using input::PadButton;
+        using story::Page;
+        using Screen = GameApp::Screen;
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-stories";
+        std::filesystem::remove_all(dir, ec);
+        GameApp& a = app_;
+        CardHands hands(*this);
+        const auto file = story::progressFile(dir);
+        a.stories_ = {};
+        a.storiesPath_ = file;
+        a.keepMatches_ = true;
+        a.matchFile_ = moments::MatchFile(moments::savedMatchFile(dir));
+        a.storyFile_ = moments::MatchFile(moments::savedStoryMatchFile(dir));
+        a.saved_.reset();
+        a.savedStory_.reset();
+        a.purse_ = {};
+        a.pursePath_ = store::purseFile(dir);
+        a.paused_ = false;
+        a.scriptedInput_ = true;
+        const moments::Records records = a.records_;
+        const auto closeAndOpen = [&] { // As after the program was closed
+            a.saveStories();
+            a.stories_ = story::loadProgress(file);
+            a.storyFile_.settled();
+            a.savedStory_ = a.storyFile_.load();
+            a.telling_ = story::Telling();
+            a.leaveStoryMatch();
+        };
+        const auto pass = [&](double seconds) { // By the clock of the pages
+            for (const double until = ImGui::GetTime() + seconds; ImGui::GetTime() < until;) frames(1);
+        };
+        const auto wait = [&] { pass(story::Turning::kSettle + 0.1); }; // Until a page listens
+        const auto page = [&] { return a.telling_.page(); };
+
+        // A Ladder match is left on the way, and has to be there at the end
+        a.startCareerMatch(3);
+        a.enterTable();
+        a.playOn([&, shots = 0]() mutable { a.keepMatch(); return a.mc_.phase() == TurnPhase::Aiming && ++shots > 400 && a.mc_.isHumanTurn(); }, 400000);
+        a.toMainMenu();
+        const std::string ladder = a.saved_ ? moments::packMatch(*a.saved_) : "";
+        ok(a.saved_ && a.saved_->rival == 3, "a Ladder match waits");
+
+        // With the controller, from the career to the first scene
+        a.openCareer();
+        hands.feed(3);
+        hands.press(PadButton::R1);
+        ok(a.screen_ == Screen::Stories, "R1 goes from the Ladder to the stories");
+        hands.press(PadButton::R1);
+        ok(a.screen_ == Screen::Career, "and back");
+        a.scriptedPad_.reset();
+        hands.key(ImGuiKey_Tab);
+        ok(a.screen_ == Screen::Stories, "Tab does the same");
+        a.storyShown_ = 0;
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(a.screen_ == Screen::Story && page() == Page::Path && a.telling_.chosen() == 0, "Enter opens the story");
+        hands.key(ImGuiKey_RightArrow);
+        ok(a.telling_.chosen() == 0, "a closed chapter cannot be marked");
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::Path, "a key pressed twice does not start the chapter");
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::Scene && a.telling_.place().line == 0 && a.storyTable(), "the scene, with the table behind it");
+        wait();
+        hands.key(ImGuiKey_Space);
+        ok(page() == Page::Scene && a.telling_.place().line == 1, "Space goes on");
+        hands.key(ImGuiKey_Escape);
+        a.goBack();
+        ok(page() == Page::Path && a.telling_.goesOn(a.stories_), "left in the middle of a scene");
+        closeAndOpen();
+        a.openStory(0);
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::Scene && a.telling_.place().line == 1, "closed there, it goes on with that line");
+        wait();
+        a.gui_.holdKey(ImGuiKey_Space);
+        pass(story::Turning::kHold + 0.2);
+        ok(page() == Page::Card && a.screen_ == Screen::Story, "holding Space skips the scene, and starts nothing");
+        a.gui_.holdKey(ImGuiKey_None);
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(a.screen_ == Screen::Playing && a.storyMatch_ && a.mc_.phase() != TurnPhase::Simulating, "Enter starts the match, and does not shoot");
+        ok(a.playerNames()[0] == tr("Wen Qiao") && a.theirName() == tr("Teacup Benny"), "between the hero and the rival");
+        ok(!a.entranceOn() && a.cardSeat() < 0 && a.paySeat() == 0, "the player's card stays out of it");
+
+        // Left in the middle, closed, and gone on with
+        a.playOn([&, shots = 0]() mutable { a.keepMatch(); return a.mc_.phase() == TurnPhase::Aiming && ++shots > 300 && a.mc_.isHumanTurn(); }, 400000);
+        const auto left = a.mc_.table().cueBall().pos;
+        a.toMainMenu();
+        ok(a.savedStory_ && a.saved_ && moments::packMatch(*a.saved_) == ladder, "a story match does not touch the Ladder's");
+        closeAndOpen();
+        a.openStory(0);
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::Card && a.keptStoryMatch(), "the card says that the match goes on");
+        wait();
+        hands.key(ImGuiKey_Enter);
+        const auto back = a.mc_.table().cueBall().pos;
+        ok(a.storyMatch_ && back.x == left.x && back.z == left.z, "with the balls where they were");
+        ok(a.canRestart(), "the rack can be started again");
+
+        // Lost three times
+        const auto lose = [&] {
+            for (int i = 0; i < 9 && !a.storyResult_; ++i) {
+                a.winShot_.reset();
+                if (a.mc_.phase() == TurnPhase::FrameOver) a.mc_.startNextFrame();
+                a.playOn([&] { return a.mc_.isHumanTurn() && a.mc_.phase() != TurnPhase::Simulating; }, 400000);
+                if (!isFrameEndPhase(a.mc_.phase())) a.act(MatchAction::of(MatchAction::Kind::Concede));
+                frames(2);
+            }
+        };
+        for (int n = 1; n <= 3; ++n) {
+            lose();
+            ok(a.storyResult_ && !a.storyResult_->won && a.stories_.at(0, 0).losses == n, "lost " + std::to_string(n));
+            ok(a.storyResult_ && a.storyResult_->mayGoOn == (n == 3), n == 3 ? "help is offered" : "no help yet");
+            if (n < 3) {
+                frames(3);
+                hands.key(ImGuiKey_Enter);
+                ok(a.storyMatch_ && !a.storyResult_ && a.mc_.framesWon() == std::array<int, 2>{0, 0}, "Enter tries again");
+            }
+        }
+        ui::MenuActions easier{};
+        easier.easierRival = true;
+        const double skill = story::skillOf(*story::boutAt({}), a.stories_.at(0, 0));
+        a.storyActions(easier);
+        ok(a.storyMatch_ && (a.storyMatch_->skill < skill || skill == 0.0), "the easier rival is weaker");
+        a.winReplays_ = false;
+        for (int n = 0; n < 12 && !(a.storyResult_ && a.storyResult_->won); ++n) {
+            if (a.storyResult_) a.startStoryMatch(false);
+            a.playOn([&] { return a.storyResult_.has_value(); }, 4000000, AIDifficulty::Pro);
+        }
+        ok(a.storyResult_ && a.storyResult_->chapter && a.stories_.at(0, 0).won, "won");
+        ok(a.records_.played == records.played && a.records_.won == records.won, "records are not touched");
+        ok(a.purse_.chapters == 1 && a.purse_.chalk >= store::kChapterChalk, "the chapter has paid");
+        ok(story::loadProgress(file).places[0].page == Page::After, "closed at the result, the story goes on after the match");
+        frames(3);
+        hands.key(ImGuiKey_Enter);
+        ok(a.screen_ == Screen::Story && page() == Page::After, "Enter leads on to what they say");
+        a.telling_.skip();
+        a.keepPlace();
+        ok(page() == Page::Path && a.telling_.chosen() == 1, "and to the next chapter");
+        ok(!a.savedStory_, "a match that is over is not kept");
+
+        // The choice, and the two endings
+        for (int c = 1; c < 3; ++c) a.stories_.at(0, c).won = true;
+        a.openStory(0);
+        a.telling_.play(a.stories_);
+        a.telling_.skip();
+        a.keepPlace();
+        frames(3);
+        ok(page() == Page::Choice, "a choice");
+        wait();
+        hands.key(ImGuiKey_RightArrow);
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::Before && a.telling_.place().option == 1, "the second way is taken");
+        hands.click(ui::sceneLayout(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), a.gui_.scale()).back);
+        ok(page() == Page::Path, "the mouse on Back leads to the path");
+        for (int c = 3; c < story::kChapters; ++c) a.stories_.at(0, c).won = true;
+        a.stories_.places = {};
+        a.openStory(0);
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::EndChoice && !a.stories_.finished(0), "how does it end?");
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::EndScene, "the first way");
+        wait();
+        a.gui_.holdKey(ImGuiKey_Enter);
+        pass(story::Turning::kHold + 0.2);
+        a.gui_.holdKey(ImGuiKey_None);
+        ok(page() == Page::End && a.storyPrizeNew_ && story::loadProgress(file).finished(0), "the ending, kept");
+        ok(card::owned(a.holdings(), card::Part::Frame, card::itemIndex(card::Part::Frame, "brass")), "its prize is the player's");
+        wait();
+        hands.key(ImGuiKey_O);
+        ok(page() == Page::EndChoice, "the other ending can be seen too");
+        a.telling_.choose(1);
+        a.telling_.skip();
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(a.screen_ == Screen::Stories, "and on to all stories");
+        ok(a.saved_ && moments::packMatch(*a.saved_) == ladder, "the Ladder match still waits");
+
+        // Alone at the table
+        for (int s = 0; s < static_cast<int>(story::stories().size()); ++s)
+            for (int c = 0; c < story::kChapters; ++c) {
+                if (story::stories()[static_cast<std::size_t>(s)].chapters[static_cast<std::size_t>(c)].alone == 0) continue;
+                a.openStoryAt({s, c, 0, 0});
+                for (int k = 0; k < c; ++k) a.stories_.at(s, k).won = true;
+                a.openStoryAt({s, c, 0, 0});
+                a.startStoryMatch(true);
+                frames(3);
+                ok(a.solo_ && a.humanCanShoot() && !a.canOpenPositions() && !a.canRestart() && a.paySeat() < 0, "alone at the table");
+                for (int n = 0; n < story::Solo::kTries; ++n) {
+                    ShotInput soft{};
+                    soft.aimYaw = 3.0;
+                    soft.cueSpeed = 0.3;
+                    ok(a.mc_.executeShot(soft), "try " + std::to_string(n + 1));
+                    for (int i = 0; i < 1200 && a.solo_ && a.solo_->tries.tries() <= n; ++i) frames(1);
+                    ok(!a.humanCanShoot(), "is over, and nobody else plays");
+                    frames(180);
+                }
+                ok(a.storyResult_ && !a.storyResult_->won && a.stories_.at(s, c).losses == 1, "five tries, and the result");
+                a.leaveStoryMatch();
+            }
+
+        a.storyFile_.settled();
+        a.matchFile_.settled();
+        std::filesystem::remove_all(dir, ec);
+        a.stories_ = {};
+        a.storiesPath_.clear();
+        a.keepMatches_ = false;
+        a.matchFile_ = moments::MatchFile();
+        a.storyFile_ = moments::MatchFile();
+        a.saved_.reset();
+        a.savedStory_.reset();
+        a.purse_ = {};
+        a.pursePath_.clear();
+        a.startMatch(a.choice_);
+        a.enterTable();
         frames(2);
     }
 
@@ -4129,7 +4419,20 @@ private:
             for (const text::Key k : text::kBigTitles) titles = titles && draws(app_.gui_.display(big), tr(k)) && draws(app_.gui_.display(title), tr(k));
             for (const text::Key k : text::kTitles) titles = titles && draws(app_.gui_.display(title), tr(k));
             for (const auto& r : career::rivals()) titles = titles && draws(app_.gui_.display(title), tr(r.name));
+            for (const text::Key k : ::snooker::story::titles()) titles = titles && draws(app_.gui_.display(title), tr(k));
             check(mode_, labels, name + ": every label can be drawn");
+            float least = 1.0f;
+            const auto fit = [&](const std::vector<story::Line>& lines) {
+                for (const story::Line& line : lines) least = std::min(least, ui::StoryScreens::wordsFit(app_.gui_, tr(line.says)));
+            };
+            for (const story::Story& s : story::stories()) {
+                for (const story::Chapter& c : s.chapters) {
+                    fit(c.scene);
+                    for (const story::Option& o : c.options) fit(o.before), fit(o.after);
+                }
+                for (const story::Ending& e : s.endings) fit(e.scene);
+            }
+            check(mode_, least > 0.99f, name + ": everything said in the stories fits its box in full size, " + std::to_string(least));
             check(mode_, titles, name + ": every title can be drawn");
             check(mode_, draws(app_.gui_.body(), text::kChineseName), name + ": the language button can be drawn");
             bool symbols = true;

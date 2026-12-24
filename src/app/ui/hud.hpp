@@ -75,6 +75,7 @@ struct HudModel {
     bool canShoot = false;
     bool strokeArmed = false;
     double power = 0.0;              // 0..1
+    double powerLimit = 1.0;         // Of a story's match: the most the player's cue may do
     bool pushThrough = false;
     double tipX = 0.0, tipY = 0.0;   // Ball radii from the centre
     double safeTip = 0.6;            // ... inside which the tip holds

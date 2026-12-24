@@ -88,7 +88,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         } else if (a == "--overlay") {
             if (!value(v)) return "--overlay needs a value";
             v = lower(v);
-            if (!oneOf(v, {"pause", "controls", "perf", "career", "cues", "card", "card_back", "card_backgrounds", "card_titles", "card_balls", "card_entrances", "card_win", "store", "store_gold", "store_card", "store_tables", "store_sets", "store_ask", "store_short", "entrance", "friend_entrance", "weak_break", "rack_end", "placing", "move_balls", "positions", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "lag", "lag_turn", "lag_result", "unfinished", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
+            if (!oneOf(v, {"pause", "controls", "perf", "career", "cues", "card", "card_back", "card_backgrounds", "card_titles", "card_balls", "card_entrances", "card_win", "store", "store_gold", "store_card", "store_tables", "store_sets", "store_ask", "store_short", "entrance", "friend_entrance", "weak_break", "rack_end", "placing", "move_balls", "positions", "training", "new_here", "training_result", "opponent", "opponent_hit", "opponent_jump", "opponent_pushout", "jump_foul", "winning_shot", "match_result", "career_result", "match_point", "lag", "lag_turn", "lag_result", "unfinished", "story", "story_path", "story_scene", "story_choice", "story_card", "story_match", "story_result", "story_lost", "story_ending", "story_end", "online", "room", "friend_turn", "friend_lost", "friend_result"})) return "unknown --overlay '" + v + "'";
             o.overlay = v;
         } else if (a == "--pad") {
             if (!value(v)) return "--pad needs a value";
@@ -134,6 +134,16 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (!value(o.recordsPath)) return "--records-file needs a path";
         } else if (a == "--career-file") {
             if (!value(o.careerPath)) return "--career-file needs a path";
+        } else if (a == "--stories-file") {
+            if (!value(o.storiesPath)) return "--stories-file needs a path";
+        } else if (a == "--story") {
+            if (!value(v)) return "--story needs a number";
+            if (v.size() != 1 || v[0] < '1' || v[0] > '6') return "--story needs a number from 1 to 6";
+            o.story = v[0] - '1';
+        } else if (a == "--chapter") {
+            if (!value(v)) return "--chapter needs a number";
+            if (v.size() != 1 || v[0] < '1' || v[0] > '7') return "--chapter needs a number from 1 to 7";
+            o.chapter = v[0] - '0';
         } else if (a == "--card-file") {
             if (!value(o.cardPath)) return "--card-file needs a path";
         } else if (a == "--chalk-file") {

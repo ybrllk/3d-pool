@@ -7,9 +7,11 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace snooker::card {
 
@@ -29,6 +31,7 @@ bool isSkill(int title);                       // It was won: gold on the card
 int titleFor(items::Deed deed);
 const char* partName(Part part);
 items::Thing thing(Part part, int item);
+std::optional<std::pair<Part, int>> itemNamed(std::string_view word); // "frame:walnut"
 bool owned(const items::Holdings& mine, Part part, int item);
 
 using Look = std::array<int, kParts>; // An item for each part

@@ -6,6 +6,7 @@
 #include "app/cues/cue_rack.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
+#include "app/ui/story_screens.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -72,13 +73,11 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
             dl->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), col, rounding);
         };
 
-        // Top right, kept above the columns so clicks reach it first
-        const float cs = 22.0f * s, ch = cs * 1.9f;
-        const std::string homeLabel = gui.pad() ? keyLabel(tr("Home"), true, padText(PadSymbol::B, *gui.pad())) : std::string(tr("Home"));
-        const float homeW = chipWidth(gui.body(), cs, homeLabel.c_str());
-        const UiRect home{io.DisplaySize.x - 44.0f * s - homeW, 36.0f * s, homeW, ch};
-        if (hit("home", home)) a.mainMenu = true;
-        const bool homeHot = ImGui::IsItemHovered();
+        const CareerTabs tabs = careerTabs(io.DisplaySize.x, s);
+        const float cs = 22.0f * s;
+        const CareerTabPress tab = pressCareerTabs(false, covered_); // Above the columns, so clicks reach it first
+        a.stories = tab.pressed == 1;
+        if (tab.pressed == 2) a.mainMenu = true;
 
         for (int st = 0; st < career::kStages; ++st) {
             const auto si = static_cast<std::size_t>(st);
@@ -141,12 +140,19 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
             ImGui::PopID();
         }
 
-        theme::text(dl, gui.display(66.0f * s), 66.0f * s, ImVec2(44.0f * s, 58.0f * s), 0.0f, stageLook(0).fg, tr("Career"));
-        chip(dl, gui.body(), cs, ImVec2(home.x, home.y + ch * 0.5f), 0.0f, homeHot ? kInk : kWhite, homeHot ? kWhite : kInk, homeLabel.c_str());
         const CareerFigures f = careerFigures(progress);
-        float x = home.x - 10.0f * s;
-        for (const std::string& t : {trf("Pots {0}", {f.pots}), trf("Best run {0}", {f.bestRun}), trf("Won {0}", {f.won}), trf("Stars {0}", {f.stars})})
-            x -= chip(dl, gui.body(), cs, ImVec2(x, home.y + ch * 0.5f), 1.0f, withAlpha(kInk, 0.88f), kWhite, t.c_str()) + 8.0f * s;
+        drawCareerTabs(dl, gui, false, tab.hot);
+        // As many as there is room for, the stars first
+        std::vector<std::string> chips{trf("Stars {0}", {f.stars}), trf("Won {0}", {f.won}), trf("Best run {0}", {f.bestRun}), trf("Pots {0}", {f.pots})};
+        const auto wide = [&] {
+            float sum = 0.0f;
+            for (const std::string& t : chips) sum += chipWidth(gui.body(), cs, t.c_str()) + 8.0f * s;
+            return sum;
+        };
+        while (tabs.home.x - 10.0f * s - wide() < tabs.stories.right() + 12.0f * s) chips.pop_back();
+        float x = tabs.home.x - 10.0f * s;
+        for (auto t = chips.rbegin(); t != chips.rend(); ++t)
+            x -= chip(dl, gui.body(), cs, ImVec2(x, tabs.home.y + tabs.home.h * 0.5f), 1.0f, withAlpha(kInk, 0.88f), kWhite, t->c_str()) + 8.0f * s;
 
         // The chosen rival
         const auto& who = list[static_cast<std::size_t>(rival)];

@@ -79,10 +79,17 @@ void GameApp::drawCardScreen() {
 
 int GameApp::cardSeat() const {
     if (online_) return online_->seat();
-    return mc_.config().playMode == PlayMode::VsAI && !exercise_ && !lagging() ? 0 : -1;
+    return mc_.config().playMode == PlayMode::VsAI && !drilling() && !storyMatch_ && !lagging() ? 0 : -1;
 }
 
+int GameApp::paySeat() const { return storyMatch_ ? 0 : cardSeat(); }
+
 void GameApp::watchForCard(const moments::News& news) {
+    if (storyMatch_) { // Pays, but says nothing about how the player plays: the racks may start half won
+        card::ShotLog apart;
+        cardWatch_.observe(mc_, stats_, news, apart);
+        if (news.rackOver) payRack(cardWatch_.rackJustRun());
+    }
     if (cardSeat() < 0) return;
     if (mc_.phase() == TurnPhase::Simulating) cardDirty_ = true;
     giveTitles(cardWatch_.observe(mc_, stats_, news, cardBook_.shots));
@@ -154,7 +161,7 @@ bool GameApp::winCardReady() {
 }
 
 bool GameApp::cardAtResult() const {
-    return mc_.phase() == TurnPhase::MatchOver && !lagging() && !exercise_ && cardSeat() >= 0 && mc_.matchWinner() == cardSeat();
+    return mc_.phase() == TurnPhase::MatchOver && !lagging() && !drilling() && cardSeat() >= 0 && mc_.matchWinner() == cardSeat();
 }
 
 void GameApp::setUpCardPicture() {

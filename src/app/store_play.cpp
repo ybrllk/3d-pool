@@ -24,7 +24,7 @@ void GameApp::savePurse() {
 }
 
 void GameApp::payRack(bool cleared) {
-    rackChalk_ = store::payFor(store::finishedRack(mc_, cardSeat(), online_ != nullptr, cleared));
+    rackChalk_ = store::payFor(store::finishedRack(mc_, paySeat(), online_ != nullptr, cleared));
     if (!store::bookRack(purse_, mc_.config().rngSeed, mc_.frameNumber(), rackChalk_.sum())) {
         rackChalk_ = {};
         return;
@@ -34,7 +34,7 @@ void GameApp::payRack(bool cleared) {
 }
 
 void GameApp::payOnceOnly(text::Key words) {
-    const int chalk = store::bookOnceOnly(purse_, progress_, trained_, 0).sum();
+    const int chalk = store::bookOnceOnly(purse_, progress_, trained_, stories_.chaptersWon()).sum();
     if (chalk == 0) return;
     toast(trf(words, {std::to_string(chalk)}), ui::ToastKind::Moment, 6.0);
     savePurse();

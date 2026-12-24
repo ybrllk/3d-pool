@@ -102,6 +102,15 @@ void Telling::choose(int which) {
     }
 }
 
+void Telling::atCard(int option) {
+    place_.option = option;
+    turn(Page::Card);
+}
+
+void Telling::otherEnding() {
+    if (place_.page == Page::End) turn(Page::EndChoice);
+}
+
 void Telling::won() { turn(Page::After); }
 
 Turning::Does Turning::update(bool down, double dt) {

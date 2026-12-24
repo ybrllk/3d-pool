@@ -3,6 +3,7 @@
 #include "app/card/card_items.hpp"
 #include "app/career/looks.hpp"
 #include "app/career/rivals.hpp"
+#include "app/story/stories.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/fonts_charset.hpp"
 #include "app/ui/fonts_data.hpp"
@@ -29,6 +30,7 @@ namespace snooker::ui {
 
 namespace {
 ImGuiKey mapRaylibKey(int key) {
+    if (key >= KEY_A && key <= KEY_Z) return static_cast<ImGuiKey>(ImGuiKey_A + (key - KEY_A));
     switch (key) {
         case KEY_TAB:           return ImGuiKey_Tab;
         case KEY_LEFT:          return ImGuiKey_LeftArrow;
@@ -51,13 +53,6 @@ ImGuiKey mapRaylibKey(int key) {
         case KEY_RIGHT_CONTROL: return ImGuiKey_RightCtrl;
         case KEY_LEFT_ALT:      return ImGuiKey_LeftAlt;
         case KEY_RIGHT_ALT:     return ImGuiKey_RightAlt;
-        case KEY_A:             return ImGuiKey_A;
-        case KEY_C:             return ImGuiKey_C;
-        case KEY_T:             return ImGuiKey_T;
-        case KEY_V:             return ImGuiKey_V;
-        case KEY_X:             return ImGuiKey_X;
-        case KEY_Y:             return ImGuiKey_Y;
-        case KEY_Z:             return ImGuiKey_Z;
         default:                return ImGuiKey_None;
     }
 }
@@ -227,6 +222,7 @@ void ImGuiRaylibBackend::buildFonts() {
         for (int p = 0; p < card::kParts; ++p) // On show in the store
             for (const card::Item& i : card::itemsOf(static_cast<card::Part>(p))) titles.push_back(name(i.name));
         for (const career::ClothLook& c : career::cloths()) titles.push_back(name(c.name));
+        for (const text::Key k : story::titles()) titles.push_back(name(k));
     }
     // The ranges have to live until the texture is drawn, below
     const ImVector<ImWchar> bigRanges = rangesOf(big), titleRanges = rangesOf(titles), button = rangesOf({text::kChineseName}),
@@ -347,14 +343,13 @@ void ImGuiRaylibBackend::updateInput() {
         KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_PAGE_UP, KEY_PAGE_DOWN,
         KEY_HOME, KEY_END, KEY_INSERT, KEY_DELETE, KEY_BACKSPACE, KEY_SPACE, KEY_ENTER,
         KEY_ESCAPE, KEY_LEFT_SHIFT, KEY_RIGHT_SHIFT, KEY_LEFT_CONTROL, KEY_RIGHT_CONTROL,
-        KEY_LEFT_ALT, KEY_RIGHT_ALT, KEY_A, KEY_C, KEY_T, KEY_V, KEY_X, KEY_Y, KEY_Z
+        KEY_LEFT_ALT, KEY_RIGHT_ALT
     };
-    for (int k : kTrackedKeys) {
-        ImGuiKey ik = mapRaylibKey(k);
-        if (ik != ImGuiKey_None) {
-            io.AddKeyEvent(ik, IsKeyDown(k));
-        }
-    }
+    const auto pass = [&](int k) {
+        if (const ImGuiKey ik = mapRaylibKey(k); ik != ImGuiKey_None) io.AddKeyEvent(ik, IsKeyDown(k) || ik == scriptedKey_);
+    };
+    for (const int k : kTrackedKeys) pass(k);
+    for (int k = KEY_A; k <= KEY_Z; ++k) pass(k); // Any page may listen to any letter
 
     io.AddKeyEvent(ImGuiKey_GamepadDpadUp, padKeys_.up);
     io.AddKeyEvent(ImGuiKey_GamepadDpadDown, padKeys_.down);

@@ -6,6 +6,7 @@
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
+#include "app/ui/story_screens.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -818,6 +819,40 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     }
 }
 
+void Menus::storyResult(const DecisionModel& d, MenuActions& a, float W, const ImGuiRaylibBackend& gui) {
+    const StoryResult& r = *d.story;
+    const float s = gui.scale(), inner = W - ImGui::GetStyle().WindowPadding.x * 2.0f;
+    const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f, bh = 56.0f * s;
+    titleBlock(r.headline.c_str(), r.won ? storyColour(r.story) : kSlate, kWhite, 104.0f * s, ImDrawFlags_RoundCornersTop, gui);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    const float plate = momentPlate(dl, d.moment, p, inner, gui), cx = p.x + inner * 0.5f;
+    p.y += plate;
+    theme::text(dl, gui.bold(), fitSize(gui.bold(), 30.0f * s, inner, r.against.c_str()), ImVec2(cx, p.y + 14.0f * s), 0.5f, kMuted, r.against.c_str());
+    theme::text(dl, gui.display(110.0f * s), 110.0f * s, ImVec2(cx, p.y + 78.0f * s), 0.5f, kInk, r.score.c_str());
+    for (std::size_t i = 0; i < r.goals.size(); ++i) { // Filled once earned, in any match of the chapter
+        const float x = cx + (static_cast<float>(i) - 1.0f) * inner * 0.32f, room = inner * 0.31f;
+        theme::star(dl, ImVec2(x, p.y + 168.0f * s), 32.0f * s, r.got[i] ? kAmber : kPaperHover);
+        theme::text(dl, gui.body(), fitSize(gui.body(), 23.0f * s, room, r.goals[i].c_str()), ImVec2(x, p.y + 216.0f * s), 0.5f, r.got[i] ? kInk : kMuted, r.goals[i].c_str());
+    }
+    theme::text(dl, gui.bold(), fitSize(gui.bold(), 28.0f * s, inner, r.news.c_str()), ImVec2(cx, p.y + 258.0f * s), 0.5f, kInk, r.news.c_str());
+    float used = 286.0f * s;
+    used += matchFigures(dl, d, ImVec2(p.x, p.y + used), inner, gui);
+    ImGui::Dummy(ImVec2(inner, plate + used));
+    const bool enter = ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    const auto primary = [&](const char* label, float w) { return theme::button(label, ImVec2(w, bh), kInk, kInkHover, kWhite) || enter; };
+    if (r.won) {
+        if (primary(r.chapter ? tr("Continue") : tr("Next match"), inner)) a.storyOn = true;
+        return;
+    }
+    if (primary(tr("Try again"), half)) a.newMatch = true;
+    ImGui::SameLine();
+    if (ImGui::Button(tr("The story"), ImVec2(half, bh))) a.storyPath = true;
+    if (r.mayEase && ImGui::Button(tr("Easier rival"), ImVec2(r.mayGoOn ? half : inner, bh))) a.easierRival = true;
+    if (r.mayEase && r.mayGoOn) ImGui::SameLine();
+    if (r.mayGoOn && ImGui::Button(tr("Go on without it"), ImVec2(r.mayEase ? half : inner, bh))) a.goOnWithout = true;
+}
+
 // The buttons after a rack or match against a friend: what comes next takes both.
 void Menus::onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale(), h = 56.0f * s, half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
@@ -1012,6 +1047,10 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
             case TurnPhase::MatchOver: {
                 if (d.lag) {
                     lagOver(*d.lag, a, W, gui);
+                    break;
+                }
+                if (d.story) {
+                    storyResult(d, a, W, gui);
                     break;
                 }
                 if (d.target > 0 || d.result != RackResult::None) {

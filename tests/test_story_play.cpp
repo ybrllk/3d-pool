@@ -431,3 +431,21 @@ TEST_CASE("Story: a key held or pressed twice does nothing on the next page", "[
     for (int i = 0; i < 30; ++i) k.update(false, dt);
     CHECK(k.ready());
 }
+
+TEST_CASE("Story: before a match again, and the other ending", "[story][telling]") {
+    Progress p;
+    for (int c = 0; c < kChapters; ++c) p.at(0, c).won = true;
+    Telling t(0, p);
+    t.mark(p, 3);
+    t.atCard(1);
+    CHECK((t.page() == Page::Card && t.chosen() == 3 && t.place().option == 1));
+    t.otherEnding();
+    CHECK(t.page() == Page::Card); // Only from the end
+    t = Telling(0, p);
+    t.goOn(p);
+    t.choose(0);
+    t.skip();
+    REQUIRE(t.page() == Page::End);
+    t.otherEnding();
+    CHECK(t.page() == Page::EndChoice);
+}

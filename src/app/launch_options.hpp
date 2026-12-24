@@ -31,6 +31,8 @@ struct LaunchOptions {
     std::string cloth;              // The same for a cloth: midnight
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
+    std::string storiesPath;        // The same for the stories
+    int story = 0, chapter = 0;     // For pictures of them; chapters count from 1
     std::string cardPath;           // The same for the player's card
     std::string chalkPath;          // The same for the Chalk
     std::string trainingPath;       // The same for training.ini

@@ -27,6 +27,7 @@ public:
         bool down = false;
     };
     void scriptMouse(const std::optional<Mouse>& m) { scripted_ = m; }
+    void holdKey(ImGuiKey key) { scriptedKey_ = key; } // ImGuiKey_None lets it go
     // The controller in use, whose symbols the labels show, and what it does in the menus.
     void setPad(const Pad& pad, const input::PadMenuKeys& keys);
     const Pad& pad() const { return pad_; }
@@ -57,6 +58,7 @@ public:
 private:
     bool mouseCaptured_ = false;
     std::optional<Mouse> scripted_;
+    ImGuiKey scriptedKey_ = ImGuiKey_None;
     Pad pad_{};
     input::PadMenuKeys padKeys_{};
     ImFont* body_ = nullptr;

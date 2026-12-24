@@ -157,6 +157,7 @@ void GameApp::updateOnline(double dt) {
         onlineMatches_ = online_->matchesStarted();
         careerRival_ = -1;
         exercise_.reset();
+        leaveStoryMatch();
         paused_ = askLeave_ = false;
         matchBegan(before);
         if (screen_ != Screen::Playing) enterTable();
@@ -221,7 +222,7 @@ AITurn GameApp::theirCue() const {
 
 std::string GameApp::theirName() const {
     if (online_) return friendName();
-    return careerRival_ >= 0 ? playerNames()[1] : tr("AI");
+    return careerRival_ >= 0 || storyMatch_ ? playerNames()[1] : tr("AI");
 }
 
 bool GameApp::act(const MatchAction& action) { return online_ ? online_->act(mc_, action) : apply(mc_, action); }
@@ -270,6 +271,16 @@ void GameApp::goBack() {
     if (screen_ == Screen::Store) {
         if (menus_.storeAsks()) menus_.stopAsking(); // Only the small window closes
         else screen_ = storeFrom_;
+        return;
+    }
+    if (screen_ == Screen::Story) {
+        if (telling_.page() == story::Page::Path) {
+            openStories();
+        } else { // The place is kept, to go on there
+            keepPlace();
+            saveStories();
+            openStory(telling_.story());
+        }
         return;
     }
     if (screen_ == Screen::Card && cardFromStore_) {

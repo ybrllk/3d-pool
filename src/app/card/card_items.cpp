@@ -137,6 +137,15 @@ const char* partName(Part part) {
     return "";
 }
 
+std::optional<std::pair<Part, int>> itemNamed(std::string_view word) {
+    for (int p = 0; p < kParts; ++p) {
+        const auto part = static_cast<Part>(p);
+        for (int i = 0; i < static_cast<int>(itemsOf(part).size()); ++i)
+            if (items::word(thing(part, i)) == word) return std::pair{part, i};
+    }
+    return std::nullopt;
+}
+
 items::Thing thing(Part part, int item) {
     static constexpr std::array<std::string_view, kParts> kWords{"frame", "background", "title", "ball", "entrance"}; // Saved: never change one
     return {kWords[static_cast<std::size_t>(part)], itemsOf(part)[static_cast<std::size_t>(item)].id};
