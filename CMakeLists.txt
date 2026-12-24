@@ -95,6 +95,8 @@ add_library(pool_app_logic STATIC
     src/app/career/looks.cpp
     src/app/cues/cue_styles.cpp
     src/app/cues/cue_rack.cpp
+    src/app/cues/cue_shape.cpp
+    src/app/cues/cue_art.cpp
     src/app/ui/career_model.cpp
     src/app/moments/match_stats.cpp
     src/app/moments/records.cpp

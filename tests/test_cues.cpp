@@ -1,11 +1,16 @@
 #include "app/app_settings.hpp"
+#include "app/cues/cue_art.hpp"
 #include "app/cues/cue_rack.hpp"
+#include "app/cues/cue_shape.hpp"
 #include "app/cues/cue_styles.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/language.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <string>
@@ -147,4 +152,106 @@ TEST_CASE("Cues: settings", "[cues][settings]") {
     }
     s.cues = {99, -1, 2, 0};
     CHECK(app::sanitized(s).cues == CueSet{0, 0, 2, 0});
+}
+
+namespace {
+
+// Radius (m) of the cue as drawn until December 2026, at a distance from its tip. What stands behind the white is worked
+// out for a cue of this size (core/cue_room.hpp), so no other may be larger anywhere.
+double formerRadius(double x) {
+    constexpr double sections[][4] = {
+        {0.000, 0.011, 0.0063, 0.0064}, {0.011, 0.036, 0.0065, 0.0065}, {0.036, 0.740, 0.0065, 0.0104}, {0.740, 0.757, 0.0110, 0.0110},
+        {0.757, 1.020, 0.0110, 0.0124}, {1.020, 1.027, 0.0126, 0.0126}, {1.027, 1.268, 0.0127, 0.0127}, {1.268, 1.275, 0.0128, 0.0128},
+        {1.275, 1.380, 0.0128, 0.0138}, {1.380, 1.388, 0.0139, 0.0139}, {1.388, 1.455, 0.0139, 0.0145}, {1.455, 1.470, 0.0142, 0.0138}};
+    for (const auto& s : sections)
+        if (x <= s[1]) return s[2] + (s[3] - s[2]) * (x - s[0]) / (s[1] - s[0]);
+    return 0.0;
+}
+
+// Share of the pixels that differ clearly.
+double difference(const Picture& a, const Picture& b) {
+    REQUIRE(a.rgba.size() == b.rgba.size());
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < a.rgba.size(); i += 4)
+        n += std::abs(a.rgba[i] - b.rgba[i]) + std::abs(a.rgba[i + 1] - b.rgba[i + 1]) + std::abs(a.rgba[i + 2] - b.rgba[i + 2]) > 30;
+    return static_cast<double>(n) * 4.0 / static_cast<double>(a.rgba.size());
+}
+
+double metal(const Picture& p) {
+    std::size_t n = 0;
+    for (std::size_t i = 3; i < p.rgba.size(); i += 4) n += p.rgba[i] == kMetal;
+    return static_cast<double>(n) * 4.0 / static_cast<double>(p.rgba.size());
+}
+
+} // namespace
+
+TEST_CASE("Cues: none is drawn longer or wider than the one the game reckons with", "[cues]") {
+    for (int t = 0; t < kTypes; ++t) {
+        const Type type = static_cast<Type>(t);
+        CAPTURE(t);
+        CHECK(length(type) == (type == Type::Jump ? 1.04 : 1.47));
+        double worst = -1.0;
+        for (int mm = 0; mm <= 1500; ++mm) {
+            const double x = mm * 0.001;
+            worst = std::max(worst, radius(type, x) - formerRadius(x));
+            CHECK((radius(type, x) > 0.0) == (x <= length(type) + 1e-12));
+        }
+        CHECK(worst <= 1e-9);
+        double at = 0.0; // The parts follow each other without a gap
+        for (const Part& p : parts(type)) {
+            CHECK(p.from == at);
+            CHECK(p.to > p.from);
+            at = p.to;
+        }
+        CHECK(at == length(type));
+    }
+    CHECK(radius(Type::Snooker, 0.0) < radius(Type::Play, 0.0)); // The small tip
+    CHECK(radius(Type::Play, 0.3) < radius(Type::Break, 0.3));   // The slim shaft
+}
+
+TEST_CASE("Cues: the painted handles", "[cues]") {
+    constexpr int w = 512;
+    for (const Type type : {Type::Play, Type::Jump, Type::Snooker}) {
+        std::vector<Picture> all;
+        for (int i = 0; i < kStyles; ++i) {
+            CAPTURE(styles()[static_cast<std::size_t>(i)].id, static_cast<int>(type));
+            const Picture p = paintHandle(i, type, w);
+            REQUIRE(p.w == w);
+            REQUIRE(p.h == w / 8);
+            REQUIRE(p.rgba.size() == static_cast<std::size_t>(p.w) * static_cast<std::size_t>(p.h) * 4);
+            CHECK(paintHandle(i, type, w).rgba == p.rgba);
+            // It closes round the cue: the last row goes on into the first as any row does into the next
+            const auto step = [&](int a, int b) {
+                double sum = 0.0;
+                for (int x = 0; x < p.w * 4; ++x)
+                    if (x % 4 != 3) sum += std::abs(p.rgba[static_cast<std::size_t>(a * p.w * 4 + x)] - p.rgba[static_cast<std::size_t>(b * p.w * 4 + x)]);
+                return sum / (p.w * 3);
+            };
+            double most = 0.0;
+            for (int y = 1; y < p.h; ++y) most = std::max(most, step(y - 1, y));
+            CHECK(step(p.h - 1, 0) <= most + 2.0);
+            std::size_t between = 0; // Finishes only mix at edges
+            for (std::size_t k = 3; k < p.rgba.size(); k += 4) between += p.rgba[k] != kLacquer && p.rgba[k] != kWrap && p.rgba[k] != kMetal;
+            CHECK(between * 4 < p.rgba.size() / 5);
+            for (const Picture& other : all) CHECK(difference(p, other) > 0.10);
+            all.push_back(p);
+        }
+    }
+    CHECK(paintHandle(at("porcelain"), Type::Break, w).rgba == paintHandle(at("porcelain"), Type::Play, w).rgba);
+    CHECK(metal(paintHandle(at("crown"), Type::Play, w)) > 0.20);
+    CHECK(metal(paintHandle(at("carbon"), Type::Play, w)) < 0.10); // The rings
+    CHECK(paintHandle(-1, Type::Play, 64).rgba == paintHandle(0, Type::Play, 64).rgba); // Unknown: the house cue
+}
+
+TEST_CASE("Cues: the small pictures", "[cues]") {
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < kStyles; ++i)
+        for (const Type type : {Type::Play, Type::Snooker}) {
+            const Picture p = sideView(i, type, 256);
+            CHECK(p.w == 256);
+            CHECK(p.h == 32);
+            CHECK(p.rgba[3] == 0);                                                                      // A clear corner
+            CHECK(p.rgba[static_cast<std::size_t>((p.h / 2 * p.w + p.w / 2) * 4 + 3)] == 255);          // A solid middle
+        }
+    CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 1.0); // Thirty of them
 }
