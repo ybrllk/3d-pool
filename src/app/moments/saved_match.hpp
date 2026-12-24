@@ -67,5 +67,6 @@ private:
 
 std::filesystem::path savedMatchFile(const std::filesystem::path& userDir);
 std::filesystem::path savedStoryMatchFile(const std::filesystem::path& userDir); // A chapter's has a place of its own
+std::filesystem::path savedRankedMatchFile(const std::filesystem::path& userDir); // And a ranked one
 
 } // namespace snooker::moments

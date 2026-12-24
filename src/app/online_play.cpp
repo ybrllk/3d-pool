@@ -155,7 +155,7 @@ void GameApp::updateOnline(double dt) {
     copiedFor_ = std::max(0.0, copiedFor_ - dt);
     if (online_->matchesStarted() != onlineMatches_) {
         onlineMatches_ = online_->matchesStarted();
-        careerRival_ = -1;
+        careerRival_ = -1, ranked_ = false;
         exercise_.reset();
         leaveStoryMatch();
         paused_ = askLeave_ = false;
@@ -222,7 +222,7 @@ AITurn GameApp::theirCue() const {
 
 std::string GameApp::theirName() const {
     if (online_) return friendName();
-    return careerRival_ >= 0 || storyMatch_ ? playerNames()[1] : tr("AI");
+    return careerRival_ >= 0 || storyMatch_ || ranked_ ? playerNames()[1] : tr("AI");
 }
 
 bool GameApp::act(const MatchAction& action) { return online_ ? online_->act(mc_, action) : apply(mc_, action); }

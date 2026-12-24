@@ -35,6 +35,7 @@ struct LaunchOptions {
     int story = 0, chapter = 0;     // For pictures of them; chapters count from 1
     std::string cardPath;           // The same for the player's card
     std::string chalkPath;          // The same for the Chalk
+    std::string rankPath;           // The same for the rank
     std::string trainingPath;       // The same for training.ini
     std::string matchPath;          // The same for the unfinished match
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)

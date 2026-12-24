@@ -40,6 +40,8 @@ ui::CardFace GameApp::myCard(GameRulesetType game) const {
     f.cue.type = cardCue(game);
     f.cue.style = cues::usable(holdings(), settings_.cues)[static_cast<std::size_t>(f.cue.type)];
     f.name = gui_.canShow(onlineName()) ? onlineName() : tr("Player");
+    f.rank = myRank();
+    f.time = emblemTime();
     return f;
 }
 
@@ -51,13 +53,16 @@ ui::CardFace GameApp::friendCard(GameRulesetType game) const {
     f.cue.type = cardCue(game);
     f.cue.style = theirCues()[static_cast<std::size_t>(f.cue.type)];
     f.name = friendName();
+    f.rank = rank::placeNamed(words.back());
+    f.time = emblemTime();
     return f;
 }
 
 net::CardWords GameApp::cardWords() const {
     net::CardWords words{};
     const card::Look look = card::usable(holdings(), settings_.card);
-    for (std::size_t p = 0; p < words.size(); ++p) words[p] = card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(look[p])].id;
+    for (std::size_t p = 0; p < look.size(); ++p) words[p] = card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(look[p])].id;
+    if (const auto place = myRank()) words.back() = rank::word(*place);
     return words;
 }
 
@@ -113,7 +118,7 @@ void GameApp::saveCard() {
     if (!card::saveBook(cardBook_, cardPath_)) toast(tr("Your card could not be saved"), ui::ToastKind::Warning, 6.0);
 }
 
-static_assert(card::kEntrance == net::FriendMatch::kMeeting && card::kParts == std::tuple_size_v<net::CardWords>);
+static_assert(card::kEntrance == net::FriendMatch::kMeeting && card::kParts + 1 == std::tuple_size_v<net::CardWords>);
 
 void GameApp::startEntrance(card::Begins how) {
     if (card::hasEntrance(mc_.config(), how, online_ != nullptr, settings_.entrances)) entranceFor_ = 0.0;
@@ -147,6 +152,7 @@ void GameApp::drawEntrance() {
     ui::Menus::EntranceScreen m{mine, nullptr, {}, {}, std::string(text::modeName(played.ruleset)) + "  ·  " + ui::roomSettings(played), entranceFor_};
     m.name = playerNames()[1];
     if (careerRival_ >= 0) m.line = tr(career::rivals()[static_cast<std::size_t>(careerRival_)].intro);
+    if (ranked_) m.rank = rank::placeOf(rankedAt_);
     std::optional<ui::CardFace> theirs;
     if (online_) m.theirs = &theirs.emplace(friendCard(played.ruleset));
     const float width = ui::entranceLayout(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), gui_.scale(), online_ != nullptr).mine.w;

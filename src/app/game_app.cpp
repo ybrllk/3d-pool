@@ -1,6 +1,7 @@
 #include "app/game_app.hpp"
 
 #include "app/cues/cue_trial.hpp"
+#include "app/ui/rank_view.hpp"
 #include "app/ui/theme.hpp"
 #include "app/cues/cue_rack.hpp"
 
@@ -116,6 +117,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     loadStories(automated);
     loadCard(automated);
     loadPurse(automated);
+    loadRank(automated);
     if (automated) settings_.trainingOffered = opts_.overlay != "new_here"; // Not in the way of other pictures
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
@@ -208,6 +210,7 @@ bool GameApp::initWindowAndRenderer() {
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
     if (opts_.overlay.starts_with("card") || opts_.overlay == "entrance") setUpCardPicture();
+    if (opts_.overlay.starts_with("rank")) setUpRankPicture();
     if (opts_.overlay.starts_with("store")) setUpStorePicture();
     if (opts_.overlay.starts_with("story")) setUpStoryPicture();
     if (opts_.overlay == "online" || opts_.overlay == "room" || opts_.overlay.starts_with("friend_")) setUpOnlinePicture();
@@ -379,7 +382,7 @@ cues::CueSet GameApp::theirCues() const {
     if (online_) return cues::known(online_->friendCues());
     cues::CueSet all{};
     if (mc_.config().playMode == PlayMode::VsAI)
-        all.fill(storyMatch_ ? rivalCue(story::boutAt(storyMatch_->at)->rival) : careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(mc_.config().aiDifficulty));
+        all.fill(storyMatch_ ? rivalCue(story::boutAt(storyMatch_->at)->rival) : careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(ranked_ ? static_cast<AIDifficulty>(std::min(2, static_cast<int>(rank::placeOf(rankedAt_).tier) / 3)) : mc_.config().aiDifficulty));
     else all = cues::usable(holdings(), settings_.cues); // Two at one PC share theirs
     return all;
 }
@@ -401,7 +404,7 @@ bool GameApp::canTryCue() const {
 void GameApp::tryCue(const cues::Choice& cue) {
     if (!canTryCue()) return;
     putMatchAway();
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     const moments::Position p = cues::trialTable(cue.type, ui::matchConfig(cues::trialChoice(cue.type, choice_), matchSeed()));
     beginMatch(p.table);
     if (cue.type != cues::Type::Break) mc_.setUpPractice(p.at);
@@ -434,7 +437,8 @@ void GameApp::applyQuality() {
 }
 
 void GameApp::startMatch(const ui::StartChoice& c) {
-    careerRival_ = -1;
+    if (c.ranked && c.play == PlayMode::VsAI) return startRankedMatch();
+    careerRival_ = -1, ranked_ = false;
     openMatch(ui::matchConfig(c, matchSeed()));
 }
 
@@ -480,6 +484,7 @@ std::array<std::string, 2> GameApp::playerNames() const {
         const std::string hero = ui::storyHero(story::stories()[static_cast<std::size_t>(at.story)], b);
         return {hero, b ? std::string(tr(story::someone(b->rival).name)) : hero};
     }
+    if (ranked_) return text::playerNames(cfg.playMode, cfg.aiDifficulty, rank::placeName(rank::placeOf(rankedAt_)).c_str());
     return text::playerNames(cfg.playMode, cfg.aiDifficulty,
                              careerRival_ >= 0 ? tr(career::rivals()[static_cast<std::size_t>(careerRival_)].name) : nullptr);
 }
@@ -510,11 +515,14 @@ void GameApp::openTable() {
 }
 
 void GameApp::keepNothing() {
-    for (auto* path : {&settingsPath_, &careerPath_, &recordsPath_, &trainingPath_, &cardPath_, &pursePath_, &storiesPath_}) path->clear();
+    for (auto* path : {&settingsPath_, &careerPath_, &recordsPath_, &trainingPath_, &cardPath_, &pursePath_, &storiesPath_, &rankPath_}) path->clear();
     keepMatches_ = false;
     matchFile_ = moments::MatchFile();
     storyFile_ = moments::MatchFile();
     savedStory_.reset();
+    rankedFile_ = moments::MatchFile();
+    savedRanked_.reset();
+    rank_ = {};
     stories_ = {};
 }
 
@@ -526,6 +534,7 @@ uint64_t GameApp::matchSeed() const {
 
 void GameApp::startCareerMatch(int rival) {
     careerRival_ = careerChoice_ = rival;
+    ranked_ = false;
     openMatch(career::matchFor(rival, matchSeed()));
 }
 
@@ -604,7 +613,7 @@ void GameApp::startExercise(int id) {
 }
 
 void GameApp::setUpTry() {
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     beginMatch(exercise_->match());
     exercise_->begun(mc_);
     const auto& cue = mc_.table().cueBall().pos;
@@ -660,28 +669,34 @@ void GameApp::beginMatch(const MatchConfig& cfg) {
     matchBegan(before);
 }
 
-void GameApp::resumeSavedMatch() {
-    if (!saved_) return;
+void GameApp::resumeSavedMatch(bool ranked) {
+    if (!(ranked ? savedRanked_ : saved_)) return;
     exercise_.reset();
     leaveStoryMatch();
-    careerRival_ = saved_->rival;
+    ranked_ = ranked;
+    std::optional<moments::SavedMatch>& saved = kept();
+    careerRival_ = saved->rival;
     if (careerRival_ >= 0) careerChoice_ = careerRival_;
-    choice_ = ui::choiceOf(*saved_, choice_);
+    choice_ = ranked ? ui::rankedChoiceOf(*saved, choice_) : ui::choiceOf(*saved, choice_);
+    if (ranked) {
+        rankedAt_ = rank_.points;
+        saved->config.aiPersona = rank::rivalAt(rank_.points, saved->config.rngSeed); // Nothing has changed them since it began
+    }
     const MatchConfig before = mc_.config();
-    mc_.resumeMatch(saved_->config, saved_->at);
+    mc_.resumeMatch(saved->config, saved->at);
     matchBegan(before);
-    stats_ = saved_->stats;
-    if (saved_->watch) cardWatch_ = *saved_->watch;
-    matchChalk_ = saved_->chalk;
+    stats_ = saved->stats;
+    if (saved->watch) cardWatch_ = *saved->watch;
+    matchChalk_ = saved->chalk;
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
     faceBallOn();
     keeper_.begin(mc_, true);
 }
 
 void GameApp::saveMatch() {
-    std::optional<moments::SavedMatch>& kept = storyMatch_ ? savedStory_ : saved_;
-    kept = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_, storyMatch_};
-    (storyMatch_ ? storyFile_ : matchFile_).save(moments::packMatch(*kept));
+    std::optional<moments::SavedMatch>& to = kept();
+    to = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_, storyMatch_};
+    keptFile().save(moments::packMatch(*to));
 }
 
 void GameApp::keepMatch() {
@@ -690,8 +705,8 @@ void GameApp::keepMatch() {
         case moments::MatchKeeper::Do::Nothing: break;
         case moments::MatchKeeper::Do::Save: saveMatch(); break;
         case moments::MatchKeeper::Do::Forget:
-            (storyMatch_ ? savedStory_ : saved_).reset();
-            (storyMatch_ ? storyFile_ : matchFile_).forget();
+            kept().reset();
+            keptFile().forget();
             break;
     }
 }
@@ -743,6 +758,8 @@ void GameApp::matchBegan(const MatchConfig& before) {
     matchChalk_ = 0;
     winShot_.reset();
     careerResult_.reset();
+    rankChange_.reset();
+    rankSaid_ = true;
     entranceFor_ = -1.0;
     wonFor_ = 0.0;
     if (!online_) gui_.setNames(settings_.onlineName); // On the card at a win
@@ -759,6 +776,7 @@ void GameApp::trackMatch() {
     rackMoment_ = ui::momentTitle(news.moment);
     if (news.matchOver) {
         bookCareer();
+        bookRank();
         bookRecords();
         if (storyMatch_) bookStory(storyMatch_->at, storyMatch_->result(mc_, stats_));
     }
@@ -1123,8 +1141,8 @@ void GameApp::frame(double dt, bool deterministic) {
         trackTraining(dt);
         trackSolo(dt);
     }
-    const bool written = matchFile_.settled(false), storyWritten = storyFile_.settled(false);
-    if ((!written || !storyWritten) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
+    const bool written = matchFile_.settled(false), storyWritten = storyFile_.settled(false), rankedWritten = rankedFile_.settled(false);
+    if ((!written || !storyWritten || !rankedWritten) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
     updateVibration(dt);
     updateCamera(dt);
@@ -1663,7 +1681,7 @@ void GameApp::updateCamera(double dt) {
     cam_.update(cameraContext(), in, dt);
 }
 
-bool GameApp::canOpenPositions() const { return screen_ == Screen::Playing && !online_ && !drilling() && !lagging(); }
+bool GameApp::canOpenPositions() const { return screen_ == Screen::Playing && !ranked_ && !online_ && !drilling() && !lagging(); }
 
 bool GameApp::matchWaits() const { return keepMatches_ && canOpenPositions() && !mc_.isPractice() && keeper_.started() && moments::canKeep(mc_); }
 
@@ -1679,7 +1697,7 @@ void GameApp::playPosition(int place) {
     const auto p = positions_.at(place); // A copy: the match it may come from goes
     if (!p || !canOpenPositions()) return;
     putMatchAway();
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     beginMatch(p->table);
     mc_.setUpPractice(p->at);
     prevPhase_ = mc_.phase();
@@ -1830,7 +1848,7 @@ ui::HudModel GameApp::buildHud() const {
             }
         }
         // A rival's name does not say that it is the computer
-        if ((careerRival_ >= 0 || storyMatch_) && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? tr("AI") : p.tag + "  ·  " + tr("AI");
+        if ((careerRival_ >= 0 || storyMatch_ || ranked_) && i == MatchController::kAIPlayer) p.tag = p.tag.empty() ? tr("AI") : p.tag + "  ·  " + tr("AI");
         if (cfg.ruleset == GameRulesetType::NineBall && r.consecutiveFouls[static_cast<std::size_t>(i)] > 0) {
             const int fouls = r.consecutiveFouls[static_cast<std::size_t>(i)];
             p.tag = fouls == 1 ? tr("1 FOUL") : trf("{0} FOULS", {std::to_string(fouls)});
@@ -1967,11 +1985,13 @@ ui::HudModel GameApp::buildHud() const {
 }
 
 void GameApp::drawUi() {
+    uiDt_ = GetFrameTime();
+    uiClock_ += uiDt_;
     cards_.next(settings_.quality == GraphicsQuality::Low, !opts_.screenshot.empty());
     menus_.setCovered(showControls_ || showPositions_);
     if (screen_ != Screen::Playing) hud_.menuToasts(toasts_, gui_);
     if (screen_ == Screen::Start) {
-        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, gui_);
+        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, {rank_, savedRanked_ ? &*savedRanked_ : nullptr, emblemTime(), cards_}, gui_);
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
@@ -1986,7 +2006,7 @@ void GameApp::drawUi() {
             startEntrance(card::Begins::New);
         }
         if (a.resumeMatch) {
-            resumeSavedMatch();
+            resumeSavedMatch(choice_.ranked && choice_.play == PlayMode::VsAI);
             enterTable();
         }
         if (a.language) newLanguage_ = a.language;
@@ -2097,7 +2117,7 @@ void GameApp::drawUi() {
         // Decisions that belong to a human
         const TurnPhase ph = mc_.phase();
         const bool humanDecision = isDecision(ph) && myTurn();
-        if (screen_ == Screen::Playing && !drilling() && !replaying() && !onlinePanelOpen() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
+        if (screen_ == Screen::Playing && !drilling() && !replaying() && !onlinePanelOpen() && !drawRankNews() && (humanDecision || ph == TurnPhase::FrameOver || ph == TurnPhase::MatchOver)) {
             const auto& r = mc_.rulesState();
             const auto names = playerNames();
             ui::DecisionModel d{};
@@ -2129,6 +2149,7 @@ void GameApp::drawUi() {
                 d.names = names;
                 d.stats = ui::statRows(r.ruleset, stats_.player(0), stats_.player(1));
                 d.record = recordNews_;
+                if (ranked_ && rankChange_) d.rank = ui::rankLine(*rankChange_);
             }
             if (lagging()) {
                 const bool computer = mc_.config().playMode == PlayMode::VsAI && mc_.matchWinner() == MatchController::kAIPlayer;
@@ -2266,6 +2287,7 @@ void GameApp::drawUi() {
         d.chalk = ui::chalkLine({.rack = 30, .clearance = 25}, 55, false);
         menus_.drawDecision(d, gui_);
     }
+    if (opts_.overlay == "ranks") ui::drawAllRanks(cards_, gui_);
     if (opts_.overlay == "training_result") menus_.drawTrainingResult({training::kLessons + 4, 4, 4, true}, gui_);
     if (showControls_) menus_.drawControls(&showControls_, gui_);
     if (showPositions_) {
@@ -2395,6 +2417,7 @@ public:
             {"card", &E2ESuite::cardScreen},
             {"entrances", &E2ESuite::entrances},
             {"opening", &E2ESuite::openingStage},
+            {"ranked", &E2ESuite::rankedStage},
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
@@ -2643,6 +2666,91 @@ private:
         GameApp& app_;
         GraphicsQuality was_;
     };
+
+    // A ranked match: it waits when it is left, cannot be swapped or rehearsed, and counts once
+    void rankedStage() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "ranked: " + what); };
+        GameApp& a = app_;
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-ranked";
+        std::filesystem::remove_all(dir, ec);
+        const ui::StartChoice home = a.choice_;
+        a.keepMatches_ = true;
+        a.scriptedInput_ = true;
+        a.paused_ = false;
+        a.rankPath_ = rank::file(dir);
+        a.rankedFile_ = moments::MatchFile(moments::savedRankedMatchFile(dir));
+        a.savedRanked_.reset();
+        a.rank_ = {.points = 290, .inARow = 1, .played = 12, .won = 9, .last = 1};
+        const bool ordinary = a.saved_.has_value();
+        a.choice_ = {};
+        a.choice_.play = PlayMode::VsAI;
+        a.choice_.ranked = true;
+        a.startMatch(a.choice_);
+        a.enterTable();
+        frames(3);
+        ok(a.ranked_ && rank::fits(a.mc_.config()) && a.playerNames()[1] == "Chalk I", "the rival is as good as the player's rank");
+        ok(!a.canRestart() && !a.canOpenPositions(), "no second try at a rack, and no rehearsal");
+        const bool there = a.playOn([&] { return a.humanPlacing() || a.humanCanShoot(); }, 400000);
+        a.autoPlaceCueBall();
+        ShotInput s{};
+        s.aimYaw = a.stroke_.aimYaw();
+        s.cueSpeed = 3.0;
+        ok(there && a.mc_.executeShot(s), "a shot is played");
+        frames(3);
+        a.toMainMenu();
+        frames(3);
+        const net::Bytes left = net::pack(a.mc_.snapshot());
+        ok(a.savedRanked_ && a.saved_.has_value() == ordinary, "it waits in a place of its own");
+        a.rankedFile_.settled();
+        a.savedRanked_ = a.rankedFile_.load(); // As after starting the game again
+        ok(a.savedRanked_ && rank::fits(a.savedRanked_->config), "and is read back");
+        a.choice_.mode = GameRulesetType::Snooker;
+        a.startMatch(a.choice_);
+        a.enterTable();
+        ok(net::pack(a.mc_.snapshot()) == left && a.choice_.mode == GameRulesetType::Heyball && a.choice_.ranked, "another one cannot be started before it");
+        ok(a.mc_.config().aiPersona && a.mc_.config().aiPersona->skill == rank::skillAt(290), "against the same rival");
+        const bool over = a.playOn([&] {
+            a.trackMatch();
+            a.keepMatch();
+            return a.mc_.phase() == TurnPhase::MatchOver;
+        }, 400000, AIDifficulty::Pro);
+        const bool won = a.mc_.matchWinner() == 0;
+        ok(over && a.rank_.played == 13 && a.rank_.points == (won ? 325 : 290) && !a.savedRanked_, "it counts, and no longer waits");
+        ok(rank::load(a.rankPath_) == a.rank_, "the file has it");
+        a.rankChange_ = rank::Change{true, 290, 325, 2};
+        a.rankSaid_ = false;
+        a.rankFor_ = 0.0;
+        a.winShot_.reset();
+        frames(4);
+        ok(!a.rankSaid_ && a.rankFor_ > 0.0, "the rank is shown before the result");
+        a.rankFor_ = ui::kRankShow;
+        frames(2);
+        ok(a.rankSaid_, "and makes way for it");
+        a.startMatch(a.choice_);
+        ok(a.ranked_ && !a.rankChange_, "a rematch counts too");
+        const int before = a.rank_.points;
+        a.rank_.last = 1; // These runs deal every match alike
+        a.act(MatchAction::of(MatchAction::Kind::Concede));
+        for (int i = 0; i < 4 && a.mc_.phase() != TurnPhase::MatchOver; ++i) {
+            a.trackMatch();
+            a.act(MatchAction::of(MatchAction::Kind::NextRack));
+            a.act(MatchAction::of(MatchAction::Kind::Concede));
+        }
+        a.trackMatch();
+        ok(a.mc_.phase() == TurnPhase::MatchOver && a.rank_.inARow == 0 && a.rank_.points <= before && a.rank_.played == 14, "giving up is a loss");
+        a.rankedFile_.settled();
+        a.rankedFile_ = moments::MatchFile();
+        a.savedRanked_.reset();
+        a.rank_ = {};
+        a.rankPath_.clear();
+        a.keepMatches_ = false;
+        a.choice_ = home;
+        a.startMatch(a.choice_);
+        frames(2);
+        ok(!a.ranked_, "the next match is an ordinary one");
+        std::filesystem::remove_all(dir, ec);
+    }
 
     // The way in, and from one screen to the next
     void openingStage() {
@@ -5057,8 +5165,8 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
-            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
+            "               [--overlay opening[_break|_scatter|_eight]|roll_[eight|nine|gold|red]|circle_[open|close]|ranks|rank_[home|unfinished|entrance|up|new|lost]|pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
+            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--rank-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

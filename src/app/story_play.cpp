@@ -74,7 +74,7 @@ void GameApp::layStoryTable() {
     if (laid_ && laid_->story == at.story && laid_->chapter == at.chapter && (played || (*laid_ == at && !storyResult_))) return;
     const ui::ToastQueue said = toasts_;
     exercise_.reset();
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     leaveStoryMatch();
     const MatchConfig before = mc_.config();
     if (const story::Bout* b = story::boutAt(at)) {
@@ -183,7 +183,7 @@ void GameApp::startStoryMatch(bool goOn) {
     const story::Bout* b = story::boutAt(at);
     const moments::SavedMatch* kept = goOn && b ? keptStoryMatch() : nullptr;
     exercise_.reset();
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     leaveStoryMatch();
     const MatchConfig before = mc_.config();
     if (!b) {

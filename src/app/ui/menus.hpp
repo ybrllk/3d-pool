@@ -11,6 +11,7 @@
 #include "app/ui/moments_model.hpp"
 #include "app/ui/store_model.hpp"
 #include "app/ui/positions_model.hpp"
+#include "app/ui/rank_model.hpp"
 #include "app/ui/online_model.hpp"
 #include "app/ui/lag_model.hpp"
 #include "app/ui/theme.hpp"
@@ -54,6 +55,7 @@ struct DecisionModel {
     std::string record;                 // A record this match has beaten
     std::optional<StoryResult> story;   // Match over: a chapter's
     std::string chalk;                  // What the rack paid
+    std::string rank;                   // What the match did to the player's rank
     std::optional<LagResult> lag;       // The lag for the break is over
     std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
     bool besideCard = false;            // Match over: the winner's card is on the left
@@ -165,7 +167,13 @@ class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
     void setCovered(bool covered) { covered_ = covered; }
-    MenuActions drawStart(StartChoice& choice, bool newHere, const moments::SavedMatch* unfinished, const ImGuiRaylibBackend& gui);
+    struct HomeRank {
+        const rank::Standing& standing;
+        const moments::SavedMatch* unfinished = nullptr; // The ranked one
+        double t = 0.0;                                  // s, for what moves round the emblem
+        CardView& cards;
+    };
+    MenuActions drawStart(StartChoice& choice, bool newHere, const moments::SavedMatch* unfinished, const HomeRank& mine, const ImGuiRaylibBackend& gui);
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
     // `shown` is the cue on show, which the scene draws behind; useCue, useAllCues, tryCue or mainMenu may come back.
@@ -188,6 +196,7 @@ public:
         std::string name, line;           // The computer's
         std::string words;                // What is played
         double t = 0.0;                   // s since it began
+        std::optional<rank::Place> rank{}; // The computer's, in a ranked match
     };
     void drawEntrance(const EntranceScreen& m, CardView& cards, const ImGuiRaylibBackend& gui);
     void drawWinCard(const CardFace& face, double t, float panelWidth, CardView& cards, const ImGuiRaylibBackend& gui);

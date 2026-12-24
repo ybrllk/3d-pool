@@ -1,11 +1,13 @@
 #include "app/ui/menus.hpp"
 
+#include "app/ui/rank_view.hpp"
 #include "app/branding.hpp"
 #include "app/career/looks.hpp"
 #include "app/cues/cue_rack.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
+#include "app/ui/rank_view.hpp"
 #include "app/ui/story_screens.hpp"
 #include "app/ui/theme.hpp"
 
@@ -127,9 +129,13 @@ float matchFigures(ImDrawList* dl, const DecisionModel& d, ImVec2 p, float inner
         theme::text(dl, gui.bold(), size, ImVec2(x + cube + 12.0f * s, y + 17.0f * s), 0.0f, kInk, d.chalk.c_str());
         y += 50.0f * s;
     };
+    if (!d.rank.empty()) {
+        chip(dl, gui.bold(), fitSize(gui.bold(), 24.0f * s, inner - 40.0f * s, d.rank.c_str()), ImVec2(p.x + inner * 0.5f, y + 10.0f * s), 0.5f, kInk, kWhite, d.rank.c_str());
+        y += 56.0f * s;
+    }
     if (d.stats.empty()) {
         chalk();
-        return d.chalk.empty() ? 0.0f : y - p.y;
+        return y - p.y;
     }
     for (const int side : {0, 1}) {
         const char* name = d.names[static_cast<std::size_t>(side)].c_str();
@@ -179,7 +185,7 @@ ColumnLook columnLook(GameRulesetType mode) {
 
 } // namespace
 
-MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedMatch* unfinished, const ImGuiRaylibBackend& gui) {
+MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedMatch* unfinished, const HomeRank& mine, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const ImGuiIO& io = ImGui::GetIO();
     const float s = gui.scale();
@@ -188,7 +194,8 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
     std::vector<int> tiles = homeTiles(c);
     int nTiles = static_cast<int>(tiles.size());
     const text::Language otherLanguage = text::chinese() ? text::Language::English : text::Language::Chinese;
-    const HomeCard about = homeCard(newHere, unfinished, c.mode);
+    const bool ranked = c.ranked && c.play == PlayMode::VsAI;
+    const HomeCard about = ranked ? homeCard(false, mine.unfinished, c.mode) : homeCard(newHere, unfinished, c.mode);
     const bool offer = about.kind != HomeCard::Kind::None, resumes = about.kind == HomeCard::Kind::Unfinished;
     if (resumes && focus_ == kFocusOfferSkip) focus_ = kFocusOfferStart;
     if (!offer && focus_ <= kFocusOfferSkip) focus_ = gui.pad() ? kFocusGames : kFocusNone;
@@ -310,7 +317,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
 
             // Name (two lines when it has two words) and, for the chosen game, one line about it
             const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
-            const float x = r.x + 44.0f * s, room = (offer && i == chosenColumn ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
+            const float x = r.x + 44.0f * s, room = ((offer || ranked) && i == chosenColumn ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
             std::string word = text::modeName(mode), second;
             if (const auto sp = word.find(' '); sp != std::string::npos) {
                 second = word.substr(sp + 1);
@@ -336,7 +343,17 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
                             look.fg, 18.0f * s, 0, 5.0f * s);
             dl->PopClipRect();
         }
-        if (card) {
+        if (ranked && grow_[chosenColumn] >= kColumnWide && c.mode == kHomeModes[chosenColumn]) {
+            const RankCard rank = rankCard(mine.standing, mine.unfinished);
+            rankCardPicture(dl, gui, mine.cards, rank, L.offer, mine.t);
+            if (card) {
+                const float w = first.w;
+                theme::text(dl, gui.body(), fitSize(gui.body(), 19.0f * s, w, (rank.game + "  \u00b7  " + rank.score).c_str()), ImVec2(first.x, first.y - 13.0f * s), 0.0f, withAlpha(kWhite, 0.86f), (rank.game + "  \u00b7  " + rank.score).c_str());
+                fill(first, startHot ? rgb(20, 146, 87) : kGreen, first.h * 0.5f);
+                if (focus_ == kFocusOfferStart) dl->AddRect(ImVec2(first.x - 5.0f * s, first.y - 5.0f * s), ImVec2(first.right() + 5.0f * s, first.bottom() + 5.0f * s), kWhite, first.h * 0.5f + 5.0f * s, 0, 4.0f * s);
+                theme::text(dl, gui.bold(), fitSize(gui.bold(), 25.0f * s, first.w - 24.0f * s, tr("Continue")), ImVec2(first.x + first.w * 0.5f, first.y + first.h * 0.5f), 0.5f, kWhite, tr("Continue"));
+            }
+        } else if (card) {
             fill(L.offer, kWhite, 26.0f * s);
             const float x = L.offerStart.x, w = L.offer.right() - 26.0f * s - x;
             const char* title = resumes ? tr("Unfinished match") : tr("New here?");

@@ -10,7 +10,7 @@
 namespace snooker::net {
 
 using CueStyles = std::array<int, 4>; // The style of each type of cue a player has
-using CardWords = std::array<std::string, 5>; // The parts of a player's card by their names; empty for the plain one
+using CardWords = std::array<std::string, 6>; // The parts of a player's card by their names, empty for the plain one, and their rank, empty for none
 
 // What the player at the table is doing right now, for the friend to watch. Only for show.
 struct AimView {

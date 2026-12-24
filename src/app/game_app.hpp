@@ -35,6 +35,7 @@
 #include "app/moments/positions.hpp"
 #include "app/moments/saved_match.hpp"
 #include "app/moments/winning_shot.hpp"
+#include "app/rank/rank.hpp"
 #include "app/story/telling.hpp"
 #include "app/training/flow.hpp"
 #include "app/training/progress.hpp"
@@ -82,7 +83,7 @@ private:
     void startMatch(const ui::StartChoice& c);
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
-    void resumeSavedMatch();
+    void resumeSavedMatch(bool ranked = false);
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
     items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories()}; }
@@ -100,6 +101,7 @@ private:
     bool cardAtResult() const;
     bool winCardReady();                          // Its pictures are painted; asking starts it
     bool anythingHeld() const;                    // A key, a button or a trigger
+    void setUpRankPicture();
     void setUpCardPicture(); // Everything won, and a good look at it
     int cardSeat() const; // Of the player this PC keeps figures for; -1 in a match that does not count
     int paySeat() const;  // Of the one who is paid Chalk: a story's match pays too
@@ -164,12 +166,20 @@ private:
     bool inLesson() const { return exercise_ && training::isLesson(exercise_->session().id()); }
     void trackMatch();   // Figures and moments, shot by shot; books the match when it ends
     void bookCareer();
+    void loadRank(bool automated);
+    void startRankedMatch();
+    void bookRank();
+    bool drawRankNews();        // What a ranked match changed, before its result; true while it shows
+    double emblemTime() const;  // For what moves round an emblem; still when nothing is to move
+    std::optional<rank::Place> myRank() const; // None before the first ranked match
+    std::optional<moments::SavedMatch>& kept() { return storyMatch_ ? savedStory_ : ranked_ ? savedRanked_ : saved_; } // Where the match being played waits
+    moments::MatchFile& keptFile() { return storyMatch_ ? storyFile_ : ranked_ ? rankedFile_ : matchFile_; }
     void bookRecords();
     void showWinningShot(int ball); // Starts it, unless it is turned off or not the player's
     void playWinningShot(double dt);
     bool replaying() const { return winShot_ || mc_.replay().isPlaying(); }
     // From the pause menu. A finished match has been booked; a career match is played as it falls.
-    bool canRestart() const { return !online_ && !lagging() && !solo_ && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
+    bool canRestart() const { return !online_ && !lagging() && !solo_ && !ranked_ && (exercise_ || (careerRival_ < 0 && mc_.phase() != TurnPhase::MatchOver)); }
     void skipReplay();
     const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
@@ -344,6 +354,17 @@ private:
     RulesState lagBefore_{};
     bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
+
+    rank::Standing rank_{};
+    std::filesystem::path rankPath_;   // Empty: nothing is kept
+    bool ranked_ = false;              // The match being played counts for the rank
+    int rankedAt_ = 0;                 // Points when it began: how good its rival is
+    std::optional<moments::SavedMatch> savedRanked_; // The unfinished one
+    moments::MatchFile rankedFile_;
+    std::optional<rank::Change> rankChange_; // By the match that has just ended
+    double rankFor_ = 0.0;             // s it has been on the screen
+    bool rankSaid_ = true;
+    double uiClock_ = 0.0, uiDt_ = 0.0;
 
     story::Progress stories_{};
     std::filesystem::path storiesPath_; // Empty: nothing is kept

@@ -55,7 +55,7 @@ void GameApp::tryCloth(int look) {
     ui::StartChoice c = choice_;
     c.play = PlayMode::FreePractice;
     putMatchAway();
-    careerRival_ = -1;
+    careerRival_ = -1, ranked_ = false;
     beginMatch(ui::matchConfig(c, matchSeed()));
     triedCloth_ = look;
     applyLooks();

@@ -13,7 +13,7 @@ namespace snooker::net {
 
 // Both players need the same one. Raise it with any change to the messages, the rules or the physics
 // (the numbers in tests/test_same_everywhere.cpp tell of the last).
-inline constexpr int kOnlineVersion = 4; // 3: the players' cues go across; 4: their cards
+inline constexpr int kOnlineVersion = 5; // 3: the players' cues go across; 4: their cards; 5: their ranks
 
 // A match against a friend, from the room to the rematch. Both PCs play the same match from the same
 // list of actions (core/match_action.hpp). Whoever's turn it is adds to the list, so its order is never

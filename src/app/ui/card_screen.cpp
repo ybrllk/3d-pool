@@ -4,6 +4,7 @@
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/card_view.hpp"
+#include "app/ui/rank_view.hpp"
 #include "app/ui/theme.hpp"
 
 #include <imgui.h>
@@ -287,6 +288,7 @@ void Menus::drawEntrance(const EntranceScreen& m, CardView& cards, const ImGuiRa
         } else {
             theme::text(dl, gui.display(64.0f * u), 64.0f * u, ImVec2(L.vs.x, L.vs.y + 38.0f * u), 0.0f, withAlpha(kAmber, in), tr("vs"));
             theme::text(dl, big, fitSize(big, 74.0f * u, L.vs.w, m.name.c_str()), ImVec2(L.vs.x, L.vs.y + 128.0f * u), 0.0f, withAlpha(kWhite, in), m.name.c_str());
+            if (m.rank) rankEmblem(dl, gui, cards, *m.rank, ImVec2(L.vs.x + 0.72f * L.vs.w, L.vs.y - 40.0f * u), 300.0f * u, m.mine.time, {.alpha = in});
             theme::paragraph(dl, gui.body(), 28.0f * u, ImVec2(L.vs.x, L.vs.y + 184.0f * u), L.vs.w, withAlpha(rgb(232, 222, 200), in), m.line.c_str());
         }
         theme::text(dl, gui.body(), fitSize(gui.body(), 26.0f * u, L.words.w, m.words.c_str()), ImVec2(L.words.x, L.words.y + L.words.h * 0.5f), 0.0f, withAlpha(kWhite, in), m.words.c_str());

@@ -34,11 +34,13 @@ Spirit, not copy: no emblem, frame, name or layout of another game, and no looka
 - Eight tiers, each a ball: Chalk, Bronze, Silver, Gold, Jade, Diamond, Master, Black Eight. The first seven have
   divisions III, II, I of 100 points. A win gives 30, 5 more for each win in a row up to 45; a loss takes 0 in Chalk, 10 in
   Bronze and Silver, 15 in Gold and Jade, 20 above. A tier once reached is never lost.
-- **Against cheating oneself:** a ranked match that is left goes on from where it stood; starting something else instead
-  counts as a loss, and the game asks first. Conceding is a loss. A match is booked once.
+- **Against cheating oneself:** a ranked match has a saved place of its own. Left, it waits, and Ranked goes on with it
+  before another can start, whatever game is chosen; other matches can be played meanwhile. No restart of a rack, no
+  saved positions (a shot could be rehearsed), giving up is a loss, and a match is booked once.
 - The icon: a ball in the tier's material inside a setting that grows with the tier (ring, wings, laurel, crown), its
   division as pips, and an aura that breathes and throws sparks from Gold up.
-- Shown: on the home screen, on the card, at the entrance, on the result with the bar filling, and to a friend online.
+- Shown: on the home screen while Ranked is chosen, on the card, at the entrance (the rival's too), after the match on a
+  screen of its own where the points count and a new tier flashes in, and to a friend online.
 
 ## 4. Cards
 - Backgrounds and frames may move: drifting light, sparks, petals, snow, stars. The motion is drawn over the painting, so

@@ -23,6 +23,7 @@ struct StartChoice {
     int bestOf = 3;
     bool chineseNine = false; // 9-Ball by the Chinese tournament rules, first to `target` points
     int target = 30;
+    bool ranked = false;      // Against the computer the player's rank asks for; `ai` waits
 };
 
 // The rule set to play: the column's, or the one picked inside it.

@@ -1468,7 +1468,7 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
         return seen;
     };
     using V = std::vector<std::string>;
-    CHECK(walk(0) == V{"2 players", "Easy AI", "Medium AI", "Pro AI", "Practice"});
+    CHECK(walk(0) == V{"2 players", "Easy AI", "Medium AI", "Pro AI", "Ranked", "Practice"});
     CHECK(c.play == PlayMode::Local2Player); // Wrapped round
     c.bestOf = 1;
     CHECK(walk(1) == V{"1 frame", "Best of 3", "Best of 5", "Best of 9"});
@@ -1480,7 +1480,9 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     ui::stepHomeOption(c, 0, -1);
     CHECK(c.play == PlayMode::FreePractice);
     ui::stepHomeOption(c, 0, -1);
-    CHECK(c.play == PlayMode::VsAI);
+    CHECK((c.play == PlayMode::VsAI && c.ranked));
+    ui::stepHomeOption(c, 0, -1);
+    CHECK((c.play == PlayMode::VsAI && !c.ranked));
     CHECK(c.ai == AIDifficulty::Pro);
     c.pockets = PocketSize::Standard;
     CHECK(ui::homeOption(c, 2).label == "Pockets, 114 mm");

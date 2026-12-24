@@ -1,7 +1,9 @@
 #include "app/ui/card_view.hpp"
 
+#include "app/card/rank_art.hpp"
 #include "app/renderer/procedural_textures.hpp"
 #include "app/text/strings.hpp"
+#include "app/ui/rank_view.hpp"
 #include "app/ui/theme.hpp"
 
 #include <algorithm>
@@ -127,6 +129,7 @@ CardView::Slot& CardView::slot(Kind kind, int a, int b, int size) {
             case Kind::Frame: return card::paintFrame(a, size);
             case Kind::Background: return card::paintBackground(a, size);
             case Kind::Person: return story::paintPerson(static_cast<story::Who>(a), size);
+            case Kind::Emblem: return card::paintEmblem(static_cast<rank::Tier>(a), size);
         }
         return card::Picture{};
     });
@@ -165,6 +168,19 @@ unsigned int CardView::person(story::Who who, float shown) {
     if (s.texture.id != 0) return s.texture.id;
     for (const auto& other : slots_) // Of another size, while the window changes
         if (other->kind == Kind::Person && other->a == static_cast<int>(who) && other->texture.id != 0) {
+            other->idle = 0;
+            return other->texture.id;
+        }
+    return 0;
+}
+
+unsigned int CardView::emblem(rank::Tier tier, float shown) {
+    const int size = shown <= 120.0f ? 192 : shown <= 300.0f && !low_ ? 384 : low_ ? 384 : 768; // Few sizes, so that a growing one is not painted anew
+    Slot& s = slot(Kind::Emblem, static_cast<int>(tier), 0, size);
+    if (s.coming.valid() && (wait_ || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready)) s.texture = upload(s.coming.get());
+    if (s.texture.id != 0) return s.texture.id;
+    for (const auto& other : slots_)
+        if (other->kind == Kind::Emblem && other->a == static_cast<int>(tier) && other->texture.id != 0) {
             other->idle = 0;
             return other->texture.id;
         }
@@ -246,8 +262,10 @@ void CardView::front(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFa
     softLight(dl, at(ballX, ballY + 9.0f), 0.60f * across * u, 0.60f * across * u, withAlpha(rgb(0, 0, 0), 0.75f));
     ball(dl, gui, f.look[3], at(ballX, ballY), across * u, true);
     const std::string title = card::itemName(card::Part::Title, f.look[2]);
-    const float titleRoom = (ballX - 0.5f * across - 14.0f - kLeft) * u, titleSize = (large ? 29.1f : 23.5f) * u;
-    shadowed(dl, gui.medium(), fitSize(gui.medium(), titleSize, titleRoom, title.c_str()), at(kLeft, ballY), 0.0f, card::isSkill(f.look[2]) ? kGoldText : kWhite, title.c_str(), u);
+    const float titleX = f.rank ? kLeft + 0.80f * across : kLeft; // Beside the emblem
+    if (f.rank) rankEmblem(dl, gui, *this, *f.rank, at(kLeft + 0.30f * across, ballY), 1.12f * across * u, f.time, {.pips = true});
+    const float titleRoom = (ballX - 0.5f * across - 14.0f - titleX) * u, titleSize = (large ? 29.1f : 23.5f) * u;
+    shadowed(dl, gui.medium(), fitSize(gui.medium(), titleSize, titleRoom, title.c_str()), at(titleX, ballY), 0.0f, card::isSkill(f.look[2]) ? kGoldText : kWhite, title.c_str(), u);
 
     // Figures, from the right
     float x = kRight;

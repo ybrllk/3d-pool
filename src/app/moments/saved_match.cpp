@@ -156,4 +156,8 @@ std::filesystem::path savedStoryMatchFile(const std::filesystem::path& userDir) 
     return userDir.empty() ? std::filesystem::path("3d-pool-story.sav") : userDir / "story.sav";
 }
 
+std::filesystem::path savedRankedMatchFile(const std::filesystem::path& userDir) {
+    return userDir.empty() ? std::filesystem::path("3d-pool-ranked.sav") : userDir / "ranked.sav";
+}
+
 } // namespace snooker::moments

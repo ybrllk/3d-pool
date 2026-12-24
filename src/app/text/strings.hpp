@@ -26,6 +26,27 @@ inline constexpr Entry kStrings[] = {
     {"Press any key", "按任意键开始"},
     {"Press any button", "按任意按钮开始"},
     {"Screen animations", "画面动画"},
+    // The ranks
+    {"Ranked", "排位赛"},
+    {"Win +{0}", "胜 +{0}"},
+    {"Loss -{0}", "负 -{0}"},
+    {"{0} points", "{0} 分"},
+    {"New rank", "新段位"},
+    {"Up a division", "晋升一级"},
+    {"Ranked match won", "排位赛胜利"},
+    {"Ranked match lost", "排位赛失利"},
+    {"{0} wins in a row", "{0} 连胜"},
+    {"First, your unfinished ranked match", "先打完未结束的排位赛"},
+    {"Your rank could not be saved", "段位无法保存"},
+    {"Your rank file could not be read. It was kept, and a new one started.", "段位文件无法读取。原文件已保留，并新建了一份。"},
+    {"rank|Chalk", "巧粉"},
+    {"rank|Bronze", "青铜"},
+    {"rank|Silver", "白银"},
+    {"rank|Gold", "黄金"},
+    {"rank|Jade", "翡翠"},
+    {"rank|Diamond", "钻石"},
+    {"rank|Master", "大师"},
+    {"rank|Black Eight", "黑八"},
     // Home
     {"Chinese 8-Ball", "中式八球"},
     {"9-Ball", "九球"},
@@ -1507,7 +1528,7 @@ std::string trf(Key k, std::initializer_list<std::string> values);
 std::string sentence(const std::string& s);
 
 // Drawn at the largest title size, whose font only holds these characters.
-inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
+inline constexpr std::array<Key, 14> kBigTitles{"rank|Chalk", "rank|Bronze", "rank|Silver", "rank|Gold", "rank|Jade", "rank|Diamond", "rank|Master", "rank|Black Eight", "Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
 inline constexpr std::array<Key, 105> kTitles{
     "Saved positions", "Player card", "How you play", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",

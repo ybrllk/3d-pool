@@ -90,7 +90,10 @@ add_library(pool_app_logic STATIC
     src/app/ui/hud_layout.cpp
     src/app/ui/home_model.cpp
     src/app/ui/wipe_model.cpp
+    src/app/ui/rank_model.cpp
     src/app/opening/opening.cpp
+    src/app/rank/rank.cpp
+    src/app/card/rank_art.cpp
     src/app/ui/pad_symbols.cpp
     src/app/career/rivals.cpp
     src/app/career/progress.cpp
@@ -221,12 +224,14 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/cues_screen.cpp
         src/app/ui/card_view.cpp
         src/app/ui/wipe_view.cpp
+    src/app/ui/rank_view.cpp
         src/app/opening_play.cpp
         src/app/ui/card_screen.cpp
         src/app/ui/store_screen.cpp
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/card_play.cpp
+    src/app/rank_play.cpp
         src/app/store_play.cpp
         src/app/online_play.cpp
         src/app/ui/theme.cpp
@@ -302,6 +307,8 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_store_ui.cpp
         tests/test_card.cpp
         tests/test_opening.cpp
+        tests/test_rank.cpp
+        tests/test_rank_ui.cpp
         tests/test_card_titles.cpp
         tests/test_card_ui.cpp
         tests/test_cues.cpp

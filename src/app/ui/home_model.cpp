@@ -1,6 +1,7 @@
 #include "app/ui/home_model.hpp"
 
 #include "app/career/rivals.hpp"
+#include "app/rank/rank.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 
@@ -20,7 +21,8 @@ int wrap(int i, int n) { return ((i % n) + n) % n; }
 
 int opponentIndex(const StartChoice& c) {
     if (c.play == PlayMode::Local2Player) return 0;
-    if (c.play == PlayMode::FreePractice) return 4;
+    if (c.play == PlayMode::FreePractice) return 5;
+    if (c.ranked) return 4;
     return 1 + static_cast<int>(c.ai);
 }
 
@@ -29,6 +31,8 @@ int stepIndex(const std::array<int, 4>& steps, int value) {
     while (i + 1 < static_cast<int>(steps.size()) && steps[static_cast<std::size_t>(i)] < value) ++i;
     return i;
 }
+
+bool ranked(const StartChoice& c) { return c.ranked && c.play == PlayMode::VsAI; }
 
 bool toPoints(const StartChoice& c) { return playedMode(c) == GameRulesetType::ChineseNineBall; }
 
@@ -39,6 +43,7 @@ GameRulesetType playedMode(const StartChoice& c) {
 }
 
 MatchConfig matchConfig(const StartChoice& c, uint64_t seed) {
+    if (ranked(c)) return rank::matchFor(playedMode(c), c.table, 0, seed);
     MatchConfig cfg{};
     cfg.ruleset = playedMode(c);
     cfg.targetPoints = c.target;
@@ -58,6 +63,7 @@ StartChoice choiceOf(const moments::SavedMatch& match, StartChoice c) {
     c.chineseNine = m.ruleset == GameRulesetType::ChineseNineBall || (m.ruleset != GameRulesetType::NineBall && c.chineseNine);
     c.mode = m.ruleset == GameRulesetType::ChineseNineBall ? GameRulesetType::NineBall : m.ruleset;
     c.play = m.playMode;
+    c.ranked = false;
     c.ai = m.aiDifficulty;
     if (c.mode == GameRulesetType::Snooker) c.table = m.tableSize;
     else c.shotClock = m.shotClockEnabled;
@@ -161,14 +167,16 @@ const char* modeBlurb(GameRulesetType mode) {
 
 HomeOption homeOption(const StartChoice& c, int tile) {
     const bool practice = c.play == PlayMode::FreePractice;
+    const MatchConfig same = matchConfig(c, 0); // Ranked: the same terms for everyone
     switch (tile) {
         case 0: {
-            const std::array<const char*, 5> v{tr("2 players"), tr("Easy AI"), tr("Medium AI"), tr("Pro AI"), tr("Practice")};
+            const std::array<const char*, 6> v{tr("2 players"), tr("Easy AI"), tr("Medium AI"), tr("Pro AI"), tr("Ranked"), tr("Practice")};
             const int i = opponentIndex(c);
             return {tr("Opponent"), v[static_cast<std::size_t>(i)], i, static_cast<int>(v.size()), true};
         }
         case 1: {
             if (practice) return {tr("Match"), tr("Free play"), 0, 1, false};
+            if (ranked(c)) return {tr("Match"), toPoints(c) ? trf("First to {0}", {std::to_string(same.targetPoints)}) : matchLengthText(same.bestOfFrames), 0, 1, false};
             if (toPoints(c))
                 return {tr("Match"), trf("First to {0}", {std::to_string(c.target)}), stepIndex(kTargets, c.target),
                         static_cast<int>(kTargets.size()), true};
@@ -178,17 +186,17 @@ HomeOption homeOption(const StartChoice& c, int tile) {
         case 2: {
             // Corner opening for pool balls; snooker's pockets scale down with its smaller balls
             const std::array<const char*, 3> mm{"85", "100", "114"};
-            const int i = static_cast<int>(c.pockets);
+            const int i = static_cast<int>(ranked(c) ? same.pockets : c.pockets);
             const bool narrow = c.mode == GameRulesetType::NineBall; // Its fifth tile leaves no room for the size
             const std::string label = narrow || c.mode == GameRulesetType::Snooker ? tr("Pockets") : trf("Pockets, {0} mm", {mm[static_cast<std::size_t>(i)]});
-            return {label, text::pocketsName(c.pockets), i, static_cast<int>(mm.size()), true};
+            return {label, text::pocketsName(static_cast<PocketSize>(i)), i, static_cast<int>(mm.size()), !ranked(c)};
         }
         case 3: {
             if (c.mode == GameRulesetType::Snooker) {
                 const bool full = c.table == TableSizeOption::WPBSA_12ft;
                 return {tr("Table"), full ? tr("12-ft") : tr("9-ft"), full ? 1 : 0, 2, true};
             }
-            if (practice) return {tr("Shot clock"), tr("Off"), 0, 1, false};
+            if (practice || ranked(c)) return {tr("Shot clock"), tr("Off"), 0, 1, false};
             return {tr("Shot clock"), c.shotClock ? trf("{0} s", {"45"}) : tr("Off"), c.shotClock ? 1 : 0, 2, true};
         }
         case kRulesTile: return {tr("Rules"), c.chineseNine ? tr("Chinese") : tr("American"), c.chineseNine ? 1 : 0, 2, true};
@@ -202,8 +210,9 @@ void stepHomeOption(StartChoice& c, int tile, int dir) {
     const int i = wrap(o.index + dir, o.count);
     switch (tile) {
         case 0:
-            c.play = i == 0 ? PlayMode::Local2Player : (i == 4 ? PlayMode::FreePractice : PlayMode::VsAI);
-            if (c.play == PlayMode::VsAI) c.ai = static_cast<AIDifficulty>(i - 1);
+            c.play = i == 0 ? PlayMode::Local2Player : (i == 5 ? PlayMode::FreePractice : PlayMode::VsAI);
+            c.ranked = i == 4;
+            if (c.play == PlayMode::VsAI && !c.ranked) c.ai = static_cast<AIDifficulty>(i - 1);
             break;
         case 1:
             if (toPoints(c)) c.target = kTargets[static_cast<std::size_t>(i)];

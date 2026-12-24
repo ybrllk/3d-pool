@@ -11,6 +11,31 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Press any button | 按任意按钮开始 |
 | Screen animations | 画面动画 |
 
+## The ranks
+
+| English | Chinese |
+|---|---|
+| Ranked | 排位赛 |
+| Win +{0} | 胜 +{0} |
+| Loss -{0} | 负 -{0} |
+| {0} points | {0} 分 |
+| New rank | 新段位 |
+| Up a division | 晋升一级 |
+| Ranked match won | 排位赛胜利 |
+| Ranked match lost | 排位赛失利 |
+| {0} wins in a row | {0} 连胜 |
+| First, your unfinished ranked match | 先打完未结束的排位赛 |
+| Your rank could not be saved | 段位无法保存 |
+| Your rank file could not be read. It was kept, and a new one started. | 段位文件无法读取。原文件已保留，并新建了一份。 |
+| Chalk | 巧粉 |
+| Bronze | 青铜 |
+| Silver | 白银 |
+| Gold | 黄金 |
+| Jade | 翡翠 |
+| Diamond | 钻石 |
+| Master | 大师 |
+| Black Eight | 黑八 |
+
 ## Home
 
 | English | Chinese |
