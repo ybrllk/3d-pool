@@ -26,7 +26,7 @@ wrong cue at the wrong moment.
 
 | Style | Family | How |
 |---|---|---|
-| House cue 球房杆 | - | Everyone has it |
+| House cue 公杆 | - | Everyone has it |
 | Blue stain 蓝染, Honey maple 蜜枫 | Club | Earned coins |
 | Harbour | Club | Beat The Landlord (as today) |
 | Rosewood | Club | Beat Captain Sable (as today) |
