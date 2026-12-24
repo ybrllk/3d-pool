@@ -143,7 +143,7 @@ bool possible(const Progress& p, int story, const Place& at) {
     if (at.page == Page::After && !won) return false;
     if (at.page == Page::Choice && optionsOf(story, at.chapter).size() < 2) return false;
     if (at.page >= Page::EndChoice && !(won && last)) return false;
-    if (at.page >= Page::EndScene && !p.finished(story)) return false;
+    if (at.page == Page::End && !p.finished(story)) return false;
     const auto* lines = linesAt(story, at);
     return at.line == 0 || (lines && at.line < static_cast<int>(lines->size()));
 }

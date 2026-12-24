@@ -109,8 +109,14 @@ double powerLimit(const Bout& b, const RulesState& rules) { return rules.isBreak
 void Watch::observe(const moments::News& news, const moments::MatchStats& stats) {
     if (!news.rackOver) return;
     const int fouls = stats.player(0).fouls;
+    cleanBefore = cleanFrame;
     cleanFrame = cleanFrame || (news.winner == 0 && fouls == foulsBefore);
     foulsBefore = fouls;
+}
+
+void Watch::restarted(const moments::MatchStats& stats, bool over) {
+    if (over) cleanFrame = cleanBefore;
+    foulsBefore = stats.player(0).fouls;
 }
 
 Result Watch::result(const MatchController& match, const moments::MatchStats& stats) const {
@@ -164,8 +170,9 @@ Solo::Event Solo::observe(const MatchController& match, double dt, bool held) {
     const RulesState& r = match.rulesState();
     const bool scored = !r.lastFoul.occurred && r.snooker.highestBreak[0] > visit_; // Of this frame, which is this visit
     fouled_ = fouled_ || r.lastFoul.occurred;
+    const bool missing = !reached();
     if (scored) visit_ = r.snooker.highestBreak[0];
-    if (scored && now == TurnPhase::Aiming && r.activePlayer == 0) return Event::Scored;
+    if (scored && now == TurnPhase::Aiming && r.activePlayer == 0) return missing && reached() ? Event::Reached : Event::Scored;
     best_ = std::max(best_, visit_);
     ++tries_;
     pause_ = r.lastFoul.occurred ? kFoulPause : kPause;

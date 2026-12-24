@@ -337,7 +337,9 @@ void ImGuiRaylibBackend::updateInput() {
 
     io.AddKeyEvent(ImGuiMod_Shift, IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT));
     io.AddKeyEvent(ImGuiMod_Ctrl,  IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL));
-    io.AddKeyEvent(ImGuiMod_Alt,   IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT));
+    const bool alt = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT) || scriptedAlt_;
+    io.AddKeyEvent(ImGuiMod_Alt, alt);
+    enterTaken_ = (IsKeyDown(KEY_ENTER) || scriptedKey_ == ImGuiKey_Enter) && (alt || enterTaken_);
 
     constexpr int kTrackedKeys[] = {
         KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_PAGE_UP, KEY_PAGE_DOWN,
@@ -346,7 +348,7 @@ void ImGuiRaylibBackend::updateInput() {
         KEY_LEFT_ALT, KEY_RIGHT_ALT
     };
     const auto pass = [&](int k) {
-        if (const ImGuiKey ik = mapRaylibKey(k); ik != ImGuiKey_None) io.AddKeyEvent(ik, IsKeyDown(k) || ik == scriptedKey_);
+        if (const ImGuiKey ik = mapRaylibKey(k); ik != ImGuiKey_None) io.AddKeyEvent(ik, (IsKeyDown(k) || ik == scriptedKey_) && !(ik == ImGuiKey_Enter && enterTaken_));
     };
     for (const int k : kTrackedKeys) pass(k);
     for (int k = KEY_A; k <= KEY_Z; ++k) pass(k); // Any page may listen to any letter

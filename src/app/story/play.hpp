@@ -7,6 +7,8 @@
 #include "app/story/progress.hpp"
 #include "core/match_controller.hpp"
 
+#include <algorithm>
+
 namespace snooker::story {
 
 // Which match of which chapter.
@@ -33,8 +35,11 @@ struct Watch {
     double skill = 0.0;
     int foulsBefore = 0;     // Of the racks before this one
     bool cleanFrame = false; // One has been won without a foul
+    bool cleanBefore = false; // ... before the rack that is over
 
     void observe(const moments::News& news, const moments::MatchStats& stats);
+    // The rack is played again, with the figures as they were before it. `over`: it had already been won or lost.
+    void restarted(const moments::MatchStats& stats, bool over);
     Result result(const MatchController& match, const moments::MatchStats& stats) const;
 
     template <class A> void fields(A& a) {
@@ -42,6 +47,7 @@ struct Watch {
         a.real(skill, 2.0);
         a.whole(foulsBefore, 0, 1000000);
         a.flag(cleanFrame);
+        a.flag(cleanBefore);
     }
 };
 // A kept match is one the chapter could be in.
@@ -52,7 +58,7 @@ class Solo {
 public:
     static constexpr int kTries = 5;
     static constexpr double kPause = 1.6, kFoulPause = 2.4; // s the balls lie still before they are put up again
-    enum class Event : uint8_t { None, Scored, Missed, SetUp, Finished };
+    enum class Event : uint8_t { None, Scored, Reached, Missed, SetUp, Finished };
 
     Solo(int points, int third) : points_(points), third_(third) {}
     static MatchConfig match(uint64_t seed);
@@ -66,7 +72,8 @@ public:
     int tries() const { return tries_; } // Finished
     bool waiting() const { return pause_ > 0.0 || finished(); } // No shot may be played
     bool finished() const { return tries_ >= kTries || best_ >= points_; }
-    Result result() const { return {best_ >= points_, !fouled_, best_ >= third_}; }
+    bool reached() const { return std::max(best_, visit_) >= points_; } // Also in the middle of the visit
+    Result result() const { return {reached(), !fouled_, std::max(best_, visit_) >= third_}; }
 
 private:
     int points_, third_;

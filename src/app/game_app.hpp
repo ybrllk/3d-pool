@@ -128,6 +128,7 @@ private:
     void startStoryMatch(bool goOn);
     void leaveStoryMatch();     // Another match begins
     void trackSolo(double dt);
+    void putSoloAway();
     void bookStory(const story::At& at, const story::Result& result);
     void storyActions(const ui::MenuActions& a); // After its match
     void setUpStoryPicture();

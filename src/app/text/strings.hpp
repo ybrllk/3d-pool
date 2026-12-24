@@ -1027,6 +1027,7 @@ inline constexpr Entry kStrings[] = {
     {"Nothing is lost. The chapter waits for you.", "进度不会丢，这一章随时等你。"},
     {"{0} in one visit", "单杆{0}分"},
     {"Try {0} of {1}", "第{0}次，共{1}次"},
+    {"{0} points: the chapter is won. Now for {1}", "{0}分，本章已过！再冲{1}分"},
     {"Best so far {0}", "最佳{0}分"},
     {"{0} chapters", "共{0}章"},
     {"From the start", "从头开始"},

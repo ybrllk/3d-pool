@@ -98,6 +98,10 @@ TEST_CASE("Story screens: what the card promises is what the match is", "[story]
     b = plain();
     b.power = b.breakPower = 0.4;
     CHECK(said(b) == "At most 40% power"); // The break is no different
+    b.breakPower = 0.6;
+    CHECK(said(b) == "At most 40% power  ·  At most 60% power on the break");
+    b.breakPower = 1.0;
+    CHECK(said(b) == "At most 40% power"); // Nobody is told of a limit that is none
     b = plain();
     b.game = GameRulesetType::Snooker, b.start = Start::FiveReds, b.points = {0, 30}, b.length = 1;
     CHECK(said(b) == "Five reds are left, and the colours  ·  You start 30 points behind");

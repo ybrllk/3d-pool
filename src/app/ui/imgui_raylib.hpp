@@ -27,7 +27,7 @@ public:
         bool down = false;
     };
     void scriptMouse(const std::optional<Mouse>& m) { scripted_ = m; }
-    void holdKey(ImGuiKey key) { scriptedKey_ = key; } // ImGuiKey_None lets it go
+    void holdKey(ImGuiKey key, bool alt = false) { scriptedKey_ = key, scriptedAlt_ = alt; } // ImGuiKey_None lets it go
     // The controller in use, whose symbols the labels show, and what it does in the menus.
     void setPad(const Pad& pad, const input::PadMenuKeys& keys);
     const Pad& pad() const { return pad_; }
@@ -59,6 +59,8 @@ private:
     bool mouseCaptured_ = false;
     std::optional<Mouse> scripted_;
     ImGuiKey scriptedKey_ = ImGuiKey_None;
+    bool scriptedAlt_ = false;
+    bool enterTaken_ = false; // It went down with Alt, which is full screen, and chooses nothing until it is let go
     Pad pad_{};
     input::PadMenuKeys padKeys_{};
     ImFont* body_ = nullptr;

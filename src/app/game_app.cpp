@@ -682,6 +682,7 @@ void GameApp::keepMatch() {
 
 void GameApp::putMatchAway() {
     saveCard();
+    putSoloAway();
     if (!keepMatches_ || online_ || drilling() || lagging() || !atTable()) return;
     // Leaving does not take a shot back
     for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
@@ -2175,9 +2176,11 @@ void GameApp::drawUi() {
                 if (exercise_) {
                     startExercise(exercise_->session().id());
                 } else {
+                    const bool over = isFrameEndPhase(mc_.phase());
                     if (storyMatch_) story::restartRack(mc_, *story::boutAt(storyMatch_->at)); // The first from the chapter's own start
                     else mc_.restartFrame();
                     stats_.restartRack();
+                    if (storyMatch_) storyMatch_->restarted(stats_, over);
                     cardWatch_.restarted();
                     rackChalk_ = {};
                     keeper_.touch();
@@ -3353,6 +3356,8 @@ private:
         a.paused_ = false;
         a.scriptedInput_ = true;
         const moments::Records records = a.records_;
+        const GraphicsQuality quality = std::exchange(a.settings_.quality, GraphicsQuality::Low); // Many frames, and none looked at
+        a.applyQuality();
         const auto closeAndOpen = [&] { // As after the program was closed
             a.saveStories();
             a.stories_ = story::loadProgress(file);
@@ -3485,6 +3490,14 @@ private:
         frames(3);
         ok(page() == Page::Choice, "a choice");
         wait();
+        a.gui_.holdKey(ImGuiKey_Enter, true);
+        frames(3);
+        a.gui_.holdKey(ImGuiKey_Enter); // Alt is let go first
+        frames(3);
+        a.gui_.holdKey(ImGuiKey_None);
+        frames(2);
+        ok(page() == Page::Choice, "Alt+Enter is full screen, and no answer");
+        wait();
         hands.key(ImGuiKey_RightArrow);
         hands.key(ImGuiKey_Enter);
         ok(page() == Page::Before && a.telling_.place().option == 1, "the second way is taken");
@@ -3499,6 +3512,14 @@ private:
         wait();
         hands.key(ImGuiKey_Enter);
         ok(page() == Page::EndScene, "the first way");
+        wait();
+        hands.key(ImGuiKey_Space);
+        a.goBack();
+        closeAndOpen();
+        a.openStory(0);
+        wait();
+        hands.key(ImGuiKey_Enter);
+        ok(page() == Page::EndScene && a.telling_.place().line == 1, "closed in the ending, it goes on there");
         wait();
         a.gui_.holdKey(ImGuiKey_Enter);
         pass(story::Turning::kHold + 0.2);
@@ -3535,6 +3556,30 @@ private:
                     frames(180);
                 }
                 ok(a.storyResult_ && !a.storyResult_->won && a.stories_.at(s, c).losses == 1, "five tries, and the result");
+                const auto ballsBehind = [&] {
+                    int n = 0;
+                    for (const BallState& b : a.mc_.table().balls) n += b.inTable && !b.pocketed && b.id != 0;
+                    return n;
+                };
+                // Left in the visit that has won it
+                a.startStoryMatch(false);
+                a.solo_->tries = story::Solo(1, 200);
+                a.solo_->tries.begun(a.mc_);
+                AIPlayer hand;
+                hand.configure(AIDifficulty::Pro, 5);
+                for (int i = 0; i < 100000 && !a.solo_->tries.reached(); ++i) {
+                    if (a.humanCanShoot()) a.mc_.executeShot(hand.plan(a.mc_.ruleset(), a.mc_.physics(), a.mc_.rulesState(), a.mc_.table()).shot);
+                    frames(1);
+                }
+                ok(!a.storyResult_ && a.humanCanShoot() && !a.toasts_.toasts().empty(), "the points are there, it is said, and the visit goes on");
+                const int paid = a.purse_.chalk;
+                a.toMainMenu();
+                ok(a.stories_.at(s, c).won && a.purse_.chalk >= paid + store::kChapterChalk, "left now, the chapter is won all the same");
+                // Behind a scene the balls lie as they will, not as the last try left them
+                a.openStoryAt({s, c, 0, 0});
+                a.telling_.play(a.stories_);
+                a.showStory();
+                ok(!a.storyResult_ && a.laid_ && ballsBehind() == 11, "its table is laid again");
                 a.leaveStoryMatch();
             }
 
@@ -3550,6 +3595,8 @@ private:
         a.savedStory_.reset();
         a.purse_ = {};
         a.pursePath_.clear();
+        a.settings_.quality = quality;
+        a.applyQuality();
         a.startMatch(a.choice_);
         a.enterTable();
         frames(2);

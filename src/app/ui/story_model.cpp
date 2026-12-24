@@ -45,7 +45,7 @@ std::vector<std::string> storySpecials(const Chapter& chapter, const Option& opt
     if (b->pockets == PocketSize::Club) all.push_back(tr("Smaller pockets"));
     if (b->pockets == PocketSize::Pro) all.push_back(tr("The smallest pockets"));
     if (b->power < 1.0) all.push_back(trf("At most {0}% power", {percent(b->power)}));
-    if (b->breakPower < b->power) all.push_back(trf("At most {0}% power on the break", {percent(b->breakPower)}));
+    if (b->breakPower < 1.0 && b->breakPower != b->power) all.push_back(trf("At most {0}% power on the break", {percent(b->breakPower)}));
     if (b->rivalBreaks) all.push_back(trf("{0} breaks first", {rivalOf(*b)}));
     if (b->board) all.push_back(trf("On the scoreboard you are {0}", {tr(*b->board)}));
     return all;

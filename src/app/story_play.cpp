@@ -71,7 +71,7 @@ void GameApp::layStoryTable() {
     if (!storyTable()) return;
     const story::At at = nextStoryMatch();
     const bool played = telling_.page() >= Page::After; // As the match left it
-    if (laid_ && laid_->story == at.story && laid_->chapter == at.chapter && (played || laid_->option == at.option)) return;
+    if (laid_ && laid_->story == at.story && laid_->chapter == at.chapter && (played || (*laid_ == at && !storyResult_))) return;
     const ui::ToastQueue said = toasts_;
     exercise_.reset();
     careerRival_ = -1;
@@ -158,6 +158,7 @@ void GameApp::startChapterAgain() {
         savedStory_.reset();
         storyFile_.forget();
     }
+    laid_.reset(); // Its table too
     telling_.play(stories_);
 }
 
@@ -218,6 +219,13 @@ void GameApp::trackSolo(double dt) {
     switch (solo_->tries.observe(mc_, dt, mc_.replay().isPlaying())) {
         case story::Solo::Event::None: break;
         case story::Solo::Event::Scored: break;
+        case story::Solo::Event::Reached: {
+            const int points = solo_->tries.points(), third = story::chapterAt(solo_->at).third.value;
+            toast(solo_->tries.visit() >= third ? std::string(tr("Chapter won")) : trf("{0} points: the chapter is won. Now for {1}", {std::to_string(points), std::to_string(third)}),
+                  ui::ToastKind::Moment, 4.0);
+            audio_.play(audio::Sfx::UiConfirm, 0.7);
+            break;
+        }
         case story::Solo::Event::Missed:
             if (solo_->tries.visit() > 0) toast(trf("{0} in this visit", {std::to_string(solo_->tries.visit())}), ui::ToastKind::Info, 1.6);
             break;
@@ -233,6 +241,14 @@ void GameApp::trackSolo(double dt) {
         }
         case story::Solo::Event::Finished: bookStory(solo_->at, solo_->tries.result()); break;
     }
+}
+
+// The hero alone is left: tries are not kept, but a chapter that is won is.
+void GameApp::putSoloAway() {
+    if (!solo_ || storyResult_) return;
+    for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) mc_.update(1.0 / 60.0);
+    solo_->tries.observe(mc_, 0.0, true);
+    if (solo_->tries.reached()) bookStory(solo_->at, solo_->tries.result());
 }
 
 void GameApp::bookStory(const story::At& at, const story::Result& result) {

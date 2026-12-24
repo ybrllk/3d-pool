@@ -179,6 +179,39 @@ TEST_CASE("Story match: what the stars ask for", "[story][play]") {
     CHECK(w.cleanFrame);
 }
 
+TEST_CASE("Story match: a frame taken back takes its clean star with it", "[story][play]") {
+    const auto over = [](int winner) { return moments::News{.rackOver = true, .winner = winner}; };
+    moments::MatchStats before, foul;
+    MatchController m; // Two at one table: a ball hardly touched is a foul on the break
+    m.startMatch(MatchConfig{.ruleset = GameRulesetType::Snooker, .playMode = PlayMode::Local2Player});
+    foul.observe(m);
+    ShotInput soft{};
+    soft.cueSpeed = 0.2;
+    if (isPlacementPhase(m.phase())) Hand().step(m);
+    REQUIRE(m.executeShot(soft));
+    while (m.phase() == TurnPhase::Simulating) m.update(1.0 / 60.0), foul.observe(m);
+    REQUIRE(foul.player(0).fouls == 1);
+
+    Watch w{{0, 0}, 0.0};
+    w.observe(over(1), foul); // Lost with a foul, taken back, and won without one
+    w.restarted(before, true);
+    w.observe(over(0), before);
+    CHECK(w.cleanFrame);
+
+    w = {{0, 0}, 0.0};
+    w.observe(over(0), before); // Won without a foul, taken back, and won with one
+    CHECK(w.cleanFrame);
+    w.restarted(before, true);
+    CHECK_FALSE(w.cleanFrame);
+    w.observe(over(0), foul);
+    CHECK_FALSE(w.cleanFrame);
+
+    w = {{0, 0}, 0.0};
+    w.observe(over(0), before); // The next frame, taken back in the middle, leaves the first alone
+    w.restarted(before, false);
+    CHECK(w.cleanFrame);
+}
+
 TEST_CASE("Story match: the limit on power holds however the cue is moved", "[story][play][stroke]") {
     const TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
     TableState table = geom.createHeyballRack();
@@ -283,6 +316,27 @@ TEST_CASE("Story: a score alone in five tries", "[story][play]") {
     CHECK_FALSE((hopeless.result().won || hopeless.result().clean));
 }
 
+TEST_CASE("Story: a score alone is won with the ball that reaches it", "[story][play]") {
+    Hand hand(AIDifficulty::Pro);
+    MatchController m;
+    m.startMatch(Solo::match(1));
+    Solo solo(1, 200); // Any ball
+    solo.begun(m);
+    CHECK_FALSE((solo.reached() || solo.result().won));
+    int told = 0;
+    for (int i = 0; i < 200000 && !solo.finished(); ++i) {
+        const auto e = solo.observe(m, 1.0 / 60.0, false);
+        told += e == Solo::Event::Reached;
+        if (e == Solo::Event::Reached) CHECK((!solo.finished() && !solo.waiting() && solo.reached() && solo.result().won)); // The visit goes on, and the chapter is safe
+        if (e == Solo::Event::SetUp) m.startMatch(Solo::match(1)), solo.begun(m);
+        if (solo.waiting()) continue;
+        if (m.phase() == TurnPhase::Aiming) REQUIRE(m.executeShot(hand.ai.plan(m.ruleset(), m.physics(), m.rulesState(), m.table()).shot));
+        else m.update(1.0 / 60.0);
+    }
+    CHECK(told == 1);
+    CHECK(solo.result().won);
+}
+
 TEST_CASE("Story match: kept in a file of its own, with its rival and its start", "[story][play][saved]") {
     const Bout& b = *boutAt(kLate);
     const MatchConfig config = matchFor(b, 0.23, 77); // Made easier
@@ -292,12 +346,12 @@ TEST_CASE("Story match: kept in a file of its own, with its rival and its start"
     moments::MatchStats stats;
     for (int i = 0; i < 3000; ++i) hand.step(m), stats.observe(m);
     while (m.phase() == TurnPhase::Simulating) m.update(1.0 / 60.0);
-    moments::SavedMatch saved{m.config(), -1, m.standing(), stats, card::Watch{}, 30, Watch{kLate, 0.23, 1, true}};
+    moments::SavedMatch saved{m.config(), -1, m.standing(), stats, card::Watch{}, 30, Watch{kLate, 0.23, 1, true, true}};
     const std::string file = moments::packMatch(saved);
     const auto back = moments::unpackMatch(file);
     REQUIRE(back);
     REQUIRE(back->story);
-    CHECK((back->story->at == kLate && back->story->skill == 0.23 && back->story->foulsBefore == 1 && back->story->cleanFrame));
+    CHECK((back->story->at == kLate && back->story->skill == 0.23 && back->story->foulsBefore == 1 && back->story->cleanFrame && back->story->cleanBefore));
     CHECK((back->config.aiPersona && back->config.aiPersona->skill == 0.23 && back->config.aiPersona->style == AIStyle::Attacker));
     CHECK((back->chalk == 30 && back->at.framesWonBefore[1] >= 2));
 
@@ -399,6 +453,15 @@ TEST_CASE("Story: closed anywhere, it goes on there", "[story][telling]") {
     CHECK((last.chosen() == kChapters - 1 && last.goesOn(p)));
     last.goOn(p);
     CHECK(last.page() == Page::EndChoice);
+
+    // In the scene of an ending, which counts only once it has been seen
+    last.choose(1);
+    last.next();
+    REQUIRE((last.page() == Page::EndScene && last.place().line == 1 && !p.finished(0)));
+    p.places[0] = last.place();
+    kept = parseProgress(serializeProgress(p));
+    REQUIRE(kept);
+    CHECK(kept->places == p.places);
 
     // Places nobody can have been: only the place is forgotten
     for (const char* bad : {"four.left=5 1 0 0 0", "four.left=1 5 0 0 0", "four.left=1 1 0 99 0", "four.left=1 2 0 0 0", "four.left=1 7 0 0 0", "night.left=2 1 0 0 0"}) {
