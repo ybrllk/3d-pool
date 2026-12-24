@@ -182,9 +182,11 @@ MenuActions Menus::drawStore(const StoreScreen& m, StoreChoice& shown, CardView&
                     const float tilt = -5.0f * 3.14159265f / 180.0f, c = std::cos(tilt), n = std::sin(tilt);
                     const ImVec2 butt(r.right(), r.y + r.h * 0.5f + r.w * 0.5f * n); // The handles stand in a line
                     const auto put = [&](float along, float across, float down) { return ImVec2(butt.x + along * c - across * n, butt.y + along * n + across * c + down); };
-                    for (const auto& [down, col] : {std::pair{7.0f * s, withAlpha(rgb(0, 0, 0), 0.35f)}, std::pair{0.0f, kWhite}})
+                    for (const bool shadow : {true, false}) {
+                        const float down = shadow ? 7.0f * s : 0.0f;
                         dl->AddImageQuad(static_cast<ImTextureID>(picture), put(-len, -thick * 0.5f, down), put(0.0f, -thick * 0.5f, down), put(0.0f, thick * 0.5f, down), put(-len, thick * 0.5f, down),
-                                         ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1), ImVec2(0, 1), col);
+                                         ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1), ImVec2(0, 1), shadow ? withAlpha(rgb(0, 0, 0), 0.35f) : kWhite);
+                    }
                 }
             }
             if (storePlay_ >= 0.0) {

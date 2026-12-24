@@ -2532,6 +2532,8 @@ private:
             a.toMainMenu();
             hands.raw.connected = true;
             hands.feed(3);
+            for (int i = 0; i < 3; ++i) hands.press(PadButton::Up); // The marker may be on any of it: to the top, then onto the games
+            hands.press(PadButton::Down);
             for (int i = 0; i < 20 && a.screen_ == Screen::Start; ++i) hands.press(i % 2 == 0 ? PadButton::A : PadButton::Down);
         };
         const auto alone = [&] { // The controller put away

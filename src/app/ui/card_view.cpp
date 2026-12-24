@@ -410,7 +410,8 @@ void entranceSign(ImDrawList* dl, int entrance, const UiRect& r) {
         dl->AddConcavePolyFilled(crown, 7, kGoldText);
         dl->AddRectFilled(p(-30, 23), p(30, 29), rgb(201, 138, 28));
     } else if (name == "neon") {
-        for (const auto& [w, a] : {std::pair{12.0f, 0.14f}, {7.0f, 0.3f}, {2.6f, 1.0f}}) {
+        constexpr std::array<std::pair<float, float>, 3> kGlow{{{12.0f, 0.14f}, {7.0f, 0.3f}, {2.6f, 1.0f}}};
+        for (const auto& [w, a] : kGlow) {
             dl->AddRect(p(-36, -23), p(36, 23), withAlpha(rgb(255, 63, 164), a), 9.0f * k, 0, w * k);
             dl->AddLine(p(-16, 0), p(16, 0), withAlpha(rgb(25, 200, 255), a), w * k);
         }
