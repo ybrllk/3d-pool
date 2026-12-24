@@ -20,9 +20,9 @@ struct Book {
     ShotLog shots;
 };
 
-// Gives what the career and the drills deserve; returns what is new. `old`, only at the first start with a
+// What the career and the drills deserve that is not in the book yet. `old`, only at the first start with a
 // card: records from before there were titles.
-uint32_t adopt(Book& book, const career::Progress& career, const training::Progress& trained, const moments::Records* old);
+uint32_t adopt(const Book& book, const career::Progress& career, const training::Progress& trained, const moments::Records* old);
 
 std::string serializeBook(const Book& book);
 std::optional<Book> parseBook(std::string_view text); // Nothing when it is not a complete file

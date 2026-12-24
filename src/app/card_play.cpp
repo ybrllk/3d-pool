@@ -106,19 +106,28 @@ void GameApp::saveCard() {
 static_assert(card::kEntrance == net::FriendMatch::kMeeting && card::kParts == std::tuple_size_v<net::CardWords>);
 
 void GameApp::startEntrance(card::Begins how) {
-    if (!card::hasEntrance(mc_.config(), how, online_ != nullptr, settings_.entrances)) return;
-    entranceFor_ = 0.0;
-    if (!online_) gui_.setNames(settings_.onlineName);
+    if (card::hasEntrance(mc_.config(), how, online_ != nullptr, settings_.entrances)) entranceFor_ = 0.0;
+}
+
+bool GameApp::anythingHeld() const {
+    for (int key = KEY_SPACE; key <= KEY_KB_MENU; ++key)
+        if (IsKeyDown(key)) return true;
+    for (const int button : {MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE})
+        if (IsMouseButtonDown(button)) return true;
+    const input::PadFrame& pad = pad_.frame();
+    return pad.pull > 0.1 || pad.push > 0.1 || std::any_of(pad.down.begin(), pad.down.end(), [](bool down) { return down; });
 }
 
 bool GameApp::updateEntrance(double dt, bool pressed) {
+    if (letGoFirst_) letGoFirst_ = anythingHeld();
     if (!entranceOn()) return false;
     for (const bool down : pad_.frame().pressed) pressed = pressed || down;
     pressed = pressed || ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsKeyPressed(ImGuiKey_Space, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
-    entranceFor_ += dt;
+    if (entranceDrawn_) entranceFor_ += dt; // Not while it is still being painted
     const bool friendPlays = online_ && mc_.phase() == TurnPhase::Simulating;
     if (!pressed && !friendPlays && entranceFor_ < card::kEntrance) return false;
     entranceFor_ = -1.0;
+    letGoFirst_ = pressed;
     return pressed;
 }
 
@@ -130,7 +139,15 @@ void GameApp::drawEntrance() {
     if (careerRival_ >= 0) m.line = tr(career::rivals()[static_cast<std::size_t>(careerRival_)].intro);
     std::optional<ui::CardFace> theirs;
     if (online_) m.theirs = &theirs.emplace(friendCard(played.ruleset));
-    menus_.drawEntrance(m, cards_, gui_);
+    const float width = ui::entranceLayout(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), gui_.scale(), online_ != nullptr).mine.w;
+    const bool ready = cards_.ready(mine, width); // Both are asked, so that both are painted at once
+    entranceDrawn_ = (!theirs || cards_.ready(*theirs, width)) && ready;
+    if (entranceDrawn_) menus_.drawEntrance(m, cards_, gui_);
+}
+
+bool GameApp::winCardReady() {
+    const float s = gui_.scale();
+    return cards_.ready(myCard(mc_.config().ruleset), ui::winLayout(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), s, ui::Menus::resultWidth(true, s)).card.w);
 }
 
 bool GameApp::cardAtResult() const {

@@ -255,7 +255,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const bool helpHot = ImGui::IsItemHovered() || focus_ == kFocusControls;
         if (hit("cues", cuesChip)) a.cues = true;
         const bool cuesHot = ImGui::IsItemHovered() || focus_ == kFocusCues;
-        if (hit("my card", cardChip)) a.myCard = true;
+        if (hit("mycard", cardChip)) a.myCard = true;
         const bool cardHot = ImGui::IsItemHovered() || focus_ == kFocusCard;
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;

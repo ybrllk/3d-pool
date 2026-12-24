@@ -44,7 +44,8 @@ public:
     // The card in its place. `key` tells two cards on one screen apart: each keeps its old picture until the new one is painted.
     void draw(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& face, const UiRect& place, const CardMove& move, int key = 0);
     unsigned int small(card::Part part, int item); // A frame, a background or a ball for the strip; 0 for one still to come
-    void prepare(const CardFace& face, float width, int key = 0); // Starts painting what draw() will need
+    // Every picture draw() will need is painted, what flies about the card too. Asking starts it.
+    bool ready(const CardFace& face, float width);
 
     float nameSize() const { return nameSize_; } // As last written, on a card 560 wide
     // Once a frame. low: smaller pictures; wait: none is left for a later frame, for pictures of the game itself.

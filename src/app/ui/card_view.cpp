@@ -149,18 +149,32 @@ unsigned int CardView::small(card::Part part, int item) {
     return s.texture.id;
 }
 
-void CardView::prepare(const CardFace& f, float width, int) {
-    slot(Kind::Face, f.look[0], f.look[1], faceSize(width));
-    slot(Kind::Cue, f.cue.style, static_cast<int>(f.cue.type), low_ ? 640 : 1024);
-    slot(Kind::Ball, f.look[3], 0, 256);
+bool CardView::ready(const CardFace& f, float width) {
+    bool all = true;
+    const auto want = [&](Kind kind, int a, int b, int size) {
+        const Slot& s = slot(kind, a, b, size);
+        all = all && (wait_ || !s.coming.valid() || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
+    };
+    want(Kind::Face, f.look[0], f.look[1], faceSize(width));
+    want(Kind::Cue, f.cue.style, static_cast<int>(f.cue.type), low_ ? 640 : 1024);
+    want(Kind::Ball, f.look[3], 0, 256);
+    for (const double t : {0.3, 0.8, 1.5}) {
+        const card::Extras in = card::entranceExtras(f.look[4], t), win = card::winExtras(f.look[4], t);
+        for (const auto& extras : {in.list(), win.list()})
+            for (const card::Extra& x : extras)
+                if (x.kind == card::Extra::Kind::Ball && x.look != 0) want(Kind::Ball, card::itemIndex(card::Part::Ball, std::to_string(x.look)), 0, 128);
+    }
+    return all;
 }
 
 void CardView::next(bool low, bool wait) {
     low_ = low;
     wait_ = wait;
     smallMade_ = false;
-    std::erase_if(slots_, [](const std::unique_ptr<Slot>& s) {
+    std::erase_if(slots_, [this](const std::unique_ptr<Slot>& s) {
         if (++s->idle < 300 || (s->coming.valid() && s->coming.wait_for(std::chrono::seconds(0)) != std::future_status::ready)) return false;
+        for (unsigned int& last : last_)
+            if (last == s->texture.id) last = 0; // The number may be given to another picture
         if (s->texture.id != 0) UnloadTexture(s->texture);
         return true;
     });

@@ -565,6 +565,7 @@ void GameApp::trackTraining(double dt) {
                 if (trainingNews_ && !trainingPath_.empty() && !training::saveProgress(trained_, trainingPath_))
                     toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
                 giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
+                saveCard();
             }
             break;
         case training::Flow::Event::SetUp: setUpTry(); break;
@@ -639,6 +640,7 @@ void GameApp::putMatchAway() {
     winShot_.reset();
     // The time left, the pocket called, where the cue ball is held. The computer starts its turn again.
     if (keeper_.started() && moments::canKeep(mc_) && mc_.phase() != TurnPhase::Simulating && mc_.isHumanTurn()) saveMatch();
+    saveCard(); // With that last shot
 }
 
 void GameApp::matchBegan(const MatchConfig& before) {
@@ -667,6 +669,7 @@ void GameApp::matchBegan(const MatchConfig& before) {
     careerResult_.reset();
     entranceFor_ = -1.0;
     wonFor_ = 0.0;
+    if (!online_) gui_.setNames(settings_.onlineName); // On the card at a win
 }
 
 void GameApp::trackMatch() {
@@ -734,6 +737,7 @@ void GameApp::bookCareer() {
     if (!careerPath_.empty() && !career::saveProgress(progress_, careerPath_))
         toast(tr("Your career could not be saved"), ui::ToastKind::Warning, 6.0);
     giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
+    saveCard();
 }
 
 void GameApp::saveSettingsIfDirty() {
@@ -1002,7 +1006,7 @@ void GameApp::frame(double dt, bool deterministic) {
     if (bot_) bot_->update(dt);
     // A friend does not wait for a menu: only the player's hands are off the table then
     if (atTable() && (!entranceOn() || online_) && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
-        if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen() && !entranceOn() && !skipped) {
+        if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen() && !entranceOn() && !letGoFirst_) {
             updatePocketCall();
             if (!scriptedInput_) handleGameplayInput(dt);
         }
@@ -1933,6 +1937,7 @@ void GameApp::drawUi() {
             m.hint = ui::fasterHint(faster_.on(), gui_.pad());
             m.hintAlpha = faster_.on() ? 1.0f : hint_.alpha();
         }
+        if (cardSeat() >= 0 && m.matchPoint.player[static_cast<std::size_t>(cardSeat())]) winCardReady(); // Painted ahead of time
         if (onlinePanelOpen()) entranceFor_ = -1.0; // The friend is gone: that comes first
         if (entranceOn()) return drawEntrance(); // Nothing else is on yet
         const auto h = hud_.draw(m, toasts_, gui_);
@@ -1997,8 +2002,8 @@ void GameApp::drawUi() {
                 d.lag = ui::lagResult(r, names, computer, computerBreaks(afterLag_));
             }
             if (online_) d.online = friendWait();
-            if (cardAtResult()) {
-                d.besideCard = true;
+            d.besideCard = cardAtResult();
+            if (d.besideCard && winCardReady()) {
                 wonFor_ = settings_.entrances ? wonFor_ + uiDt : card::kWin; // Still when it is not to move
                 menus_.drawWinCard(myCard(r.ruleset), wonFor_, ui::Menus::resultWidth(!d.stats.empty(), gui_.scale()), cards_, gui_);
             }
@@ -2420,6 +2425,14 @@ private:
         hands.key(ImGuiKey_UpArrow);
         ok(a.cardShown_.part == Part::Title && a.cardShown_.item == runner, "up goes back to the title in use");
 
+        // Titles out of the career and the drills
+        a.cardBook_.deeds = 0;
+        a.toasts_.clear();
+        for (auto& r : a.progress_.rivals) r.won = 1;
+        a.giveTitles(card::adopt(a.cardBook_, a.progress_, a.trained_, nullptr));
+        ok((a.cardBook_.deeds & items::bit(items::Deed::Champion)) != 0 && !a.toasts_.toasts().empty() && a.cardDirty_, "a title is announced and will be saved");
+        a.toasts_.clear();
+
         // Every label has room in a small window, and so has a name of the most letters
         const int w = GetScreenWidth(), h = GetScreenHeight();
         const text::Language language = text::language();
@@ -2510,26 +2523,43 @@ private:
         alone();
         hands.click({0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())});
         ok(!a.entranceOn() && !a.stroke_.strokeArmed() && a.mc_.phase() != TurnPhase::Simulating, "and so does a click");
+        for (int i = 0; i < 12 && (i == 0 || !a.myTurn()); ++i) play(); // Until the player breaks
+        const auto held = [&] { return std::array{a.stroke_.aimYaw(), a.mc_.table().cueBall().pos.x, a.mc_.table().cueBall().pos.z}; };
+        const auto was = held();
+        hands.raw.set(PadButton::Right, true);
+        hands.feed(20);
+        ok(!a.entranceOn() && a.myTurn() && held() == was, "one held down moves neither the aim nor the white");
+        hands.raw.set(PadButton::Right, false);
+        hands.feed(3);
+        hands.raw.set(PadButton::Right, true);
+        hands.feed(20);
+        ok(held() != was, "until it is pressed again");
+        hands.raw.set(PadButton::Right, false);
         play();
         alone();
-        frames(static_cast<int>(card::kEntrance * 60.0) + 2);
-        ok(!a.entranceOn(), "left alone it ends by itself");
+        const auto ends = [&] { // The card may still be on its way to the screen
+            for (int i = 0; i < 900 && a.entranceOn(); ++i) frames(1);
+            return !a.entranceOn();
+        };
+        ok(ends(), "left alone it ends by itself");
         frames(30);
         ok(a.mc_.shotClockRemaining() < clock || a.mc_.isAITurn() || a.humanPlacing(), "and the match goes on");
 
         a.lags_ = true;
         play();
         ok(a.entranceOn() && a.lagging(), "it comes before the lag");
-        frames(200);
-        ok(!a.entranceOn(), "");
+        ok(ends(), "and ends");
         a.beginMatch(a.afterLag_);
         frames(2);
         ok(!a.entranceOn(), "and not again after it");
         a.lags_ = false;
 
         a.settings_.entrances = false;
+        const std::string named = std::exchange(a.settings_.onlineName, "王小明"); // Not in the game's own words
         play();
         ok(a.screen_ == Screen::Playing && !a.entranceOn(), "none when it is switched off");
+        ok(a.myCard(a.choice_.mode).name == "王小明", "the name is ready for the win all the same");
+        a.settings_.onlineName = named;
         a.settings_.entrances = true;
         for (const PlayMode mode : {PlayMode::FreePractice, PlayMode::Local2Player}) {
             a.choice_.play = mode;
@@ -2555,7 +2585,7 @@ private:
             return false;
         };
         if (!until(0)) ok(false, "a match is won");
-        frames(3);
+        for (int i = 0; i < 300 && a.wonFor_ == 0.0; ++i) frames(1);
         ok(a.cardAtResult() && a.wonFor_ > 0.0 && a.wonFor_ < card::kWin, "a match won brings it in beside the result");
         hands.raw.connected = true;
         hands.feed(3);

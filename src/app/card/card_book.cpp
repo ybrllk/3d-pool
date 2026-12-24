@@ -52,14 +52,12 @@ bool readShots(std::string_view digits, ShotLog& log) {
 
 } // namespace
 
-uint32_t adopt(Book& book, const career::Progress& career, const training::Progress& trained, const moments::Records* old) {
+uint32_t adopt(const Book& book, const career::Progress& career, const training::Progress& trained, const moments::Records* old) {
     uint32_t deserved = 0;
     if (career.champion()) deserved |= bit(Deed::Champion);
     if (trained.stars() >= 3 * training::kDrills) deserved |= bit(Deed::StraightShooter);
     if (old && old->highBreak >= 100) deserved |= bit(Deed::Century);
-    const uint32_t fresh = deserved & ~book.deeds;
-    book.deeds |= fresh;
-    return fresh;
+    return deserved & ~book.deeds;
 }
 
 std::string serializeBook(const Book& book) {

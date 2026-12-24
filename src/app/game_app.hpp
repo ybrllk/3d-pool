@@ -92,6 +92,8 @@ private:
     bool updateEntrance(double dt, bool pressed); // True when a press ended it, which is then used up
     void drawEntrance();
     bool cardAtResult() const;
+    bool winCardReady();                          // Its pictures are painted; asking starts it
+    bool anythingHeld() const;                    // A key, a button or a trigger
     void setUpCardPicture(); // Everything won, and a good look at it
     int cardSeat() const; // Of the player this PC keeps figures for; -1 in a match that does not count
     void watchForCard(const moments::News& news);
@@ -327,6 +329,8 @@ private:
     std::string cardName_;         // The name while it is written there
     ui::CardView cards_;
     double entranceFor_ = -1.0;    // s; below zero while there is none
+    bool entranceDrawn_ = false;   // It is on the screen, and moving
+    bool letGoFirst_ = false;      // What skipped the entrance is still held: it is not for the table
     double wonFor_ = 0.0;          // s the card has been beside the result
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::string showcase_;           // Fixed presentation view until the user takes the camera

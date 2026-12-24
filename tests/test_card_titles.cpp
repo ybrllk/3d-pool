@@ -450,24 +450,31 @@ TEST_CASE("Titles: an old career is given what it deserves, once", "[card]") {
     moments::Records records;
     training::Progress trained;
     Book b{};
-    CHECK(adopt(b, career, trained, &records) == 0);
+    // What is new is only told: whoever announces it books it
+    const auto given = [&](const moments::Records* old) {
+        const uint32_t before = b.deeds, fresh = adopt(b, career, trained, old);
+        CHECK(b.deeds == before);
+        b.deeds |= fresh;
+        return fresh;
+    };
+    CHECK(given(&records) == 0);
     records.highBreak = 99;
     records.racksCleared = 12; // Kept too loosely to say
-    CHECK(adopt(b, career, trained, &records) == 0);
+    CHECK(given(&records) == 0);
     records.highBreak = 100;
-    CHECK(adopt(b, career, trained, nullptr) == 0); // Not a first start: matches say so themselves
-    CHECK(adopt(b, career, trained, &records) == bit(Deed::Century));
-    CHECK(adopt(b, career, trained, &records) == 0);
+    CHECK(given(nullptr) == 0); // Not a first start: matches say so themselves
+    CHECK(given(&records) == bit(Deed::Century));
+    CHECK(given(&records) == 0);
     for (int i = 0; i < career::kRivals; ++i) {
-        CHECK(adopt(b, career, trained, nullptr) == 0);
+        CHECK(given(nullptr) == 0);
         career.rivals[static_cast<std::size_t>(i)] = {1, 1, false, false};
     }
-    CHECK(adopt(b, career, trained, nullptr) == bit(Deed::Champion));
+    CHECK(given(nullptr) == bit(Deed::Champion));
     for (int id = training::kLessons; id < training::kExercises; ++id) {
-        CHECK(adopt(b, career, trained, nullptr) == 0);
+        CHECK(given(nullptr) == 0);
         trained.best[static_cast<std::size_t>(id - training::kLessons)] = training::exercise(id).most;
     }
     REQUIRE(trained.stars() == 36);
-    CHECK(adopt(b, career, trained, nullptr) == bit(Deed::StraightShooter));
+    CHECK(given(nullptr) == bit(Deed::StraightShooter));
     CHECK(b.deeds == (bit(Deed::Champion) | bit(Deed::Century) | bit(Deed::StraightShooter)));
 }

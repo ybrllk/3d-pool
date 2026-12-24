@@ -118,7 +118,7 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
         const bool turnHot = ImGui::IsItemHovered();
         if (hit("entrance", L.entrance)) play = true;
         const bool playHot = ImGui::IsItemHovered();
-        if (hit("the card", L.card)) turn = true;
+        if (hit("thecard", L.card)) turn = true;
         for (int p = 0; p < card::kParts; ++p) {
             ImGui::PushID(p);
             if (hit("part", L.parts[static_cast<std::size_t>(p)])) part(p);
@@ -290,7 +290,7 @@ void Menus::drawEntrance(const EntranceScreen& m, CardView& cards, const ImGuiRa
 void Menus::drawWinCard(const CardFace& face, double t, float panelWidth, CardView& cards, const ImGuiRaylibBackend& gui) {
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     const WinLayout L = winLayout(size.x, size.y, gui.scale(), panelWidth);
-    if (beginCardLayer("##win card")) {
+    if (beginCardLayer("##wincard")) {
         const card::Extras extras = card::winExtras(face.look[4], t);
         CardMove move{};
         move.pose = card::winPose(face.look[4], t);
