@@ -2606,11 +2606,29 @@ private:
         frames(2);
     }
 
+    // For a stage of many frames that judges what happens and not how it looks: they are drawn in a fraction of the time.
+    class PlainPictures {
+    public:
+        explicit PlainPictures(GameApp& app) : app_(app), was_(app.settings_.quality) { use(GraphicsQuality::Low); }
+        ~PlainPictures() { use(was_); }
+        PlainPictures(const PlainPictures&) = delete;
+        PlainPictures& operator=(const PlainPictures&) = delete;
+
+    private:
+        void use(GraphicsQuality q) {
+            app_.settings_.quality = q;
+            app_.applyQuality();
+        }
+        GameApp& app_;
+        GraphicsQuality was_;
+    };
+
     void entrances() {
         const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "entrance: " + what); };
         using input::PadButton;
         using Screen = GameApp::Screen;
         GameApp& a = app_;
+        const PlainPictures plain(a);
         CardHands hands(*this);
         const ui::StartChoice home = a.choice_;
         const bool on = a.settings_.entrances;
@@ -3363,8 +3381,7 @@ private:
         a.paused_ = false;
         a.scriptedInput_ = true;
         const moments::Records records = a.records_;
-        const GraphicsQuality quality = std::exchange(a.settings_.quality, GraphicsQuality::Low); // Many frames, and none looked at
-        a.applyQuality();
+        const PlainPictures plain(a);
         const auto closeAndOpen = [&] { // As after the program was closed
             a.saveStories();
             a.stories_ = story::loadProgress(file);
@@ -3567,9 +3584,9 @@ private:
                     soft.aimYaw = 3.0;
                     soft.cueSpeed = 0.3;
                     ok(a.mc_.executeShot(soft), "try " + std::to_string(n + 1));
-                    for (int i = 0; i < 1200 && a.solo_ && a.solo_->tries.tries() <= n; ++i) frames(1);
+                    for (int i = 0; i < 400 && a.solo_ && a.solo_->tries.tries() <= n; ++i) frames(1, 0.05);
                     ok(!a.humanCanShoot(), "is over, and nobody else plays");
-                    frames(180);
+                    frames(60, 0.05);
                 }
                 ok(a.storyResult_ && !a.storyResult_->won && a.stories_.at(s, c).losses == 1, "five tries, and the result");
                 const auto ballsBehind = [&] {
@@ -3585,7 +3602,7 @@ private:
                 hand.configure(AIDifficulty::Pro, 5);
                 for (int i = 0; i < 100000 && !a.solo_->tries.reached(); ++i) {
                     if (a.humanCanShoot()) a.mc_.executeShot(hand.plan(a.mc_.ruleset(), a.mc_.physics(), a.mc_.rulesState(), a.mc_.table()).shot);
-                    frames(1);
+                    frames(1, 0.05);
                 }
                 ok(!a.storyResult_ && a.humanCanShoot() && !a.toasts_.toasts().empty(), "the points are there, it is said, and the visit goes on");
                 const int paid = a.purse_.chalk;
@@ -3611,8 +3628,6 @@ private:
         a.savedStory_.reset();
         a.purse_ = {};
         a.pursePath_.clear();
-        a.settings_.quality = quality;
-        a.applyQuality();
         a.startMatch(a.choice_);
         a.enterTable();
         frames(2);
