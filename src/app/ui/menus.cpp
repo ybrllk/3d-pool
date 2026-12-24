@@ -483,7 +483,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     ImGui::SetNextItemWidth(inner * 0.5f);
     if (ImGui::SliderFloat(tr("Volume"), &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
 
-    heading(tr("Records against the computer"), gui);
+    heading(tr("Your records"), gui);
     if (ImGui::BeginTable("##records", 2)) {
         ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableSetupColumn("figure", ImGuiTableColumnFlags_WidthFixed);

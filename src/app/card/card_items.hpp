@@ -26,6 +26,7 @@ std::span<const Item> itemsOf(Part part); // The first is the plain one, which e
 int itemIndex(Part part, std::string_view id); // The plain one for an unknown word
 std::string itemName(Part part, int item);     // In the language in use
 bool isSkill(int title);                       // It was won: gold on the card
+int titleFor(items::Deed deed);
 const char* partName(Part part);
 
 using Look = std::array<int, kParts>; // An item for each part

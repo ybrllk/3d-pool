@@ -108,6 +108,12 @@ bool isSkill(int title) {
     return title >= 0 && title < static_cast<int>(all.size()) && all[static_cast<std::size_t>(title)].need.how == How::Deed;
 }
 
+int titleFor(items::Deed deed) {
+    const auto all = itemsOf(Part::Title);
+    const auto it = std::find_if(all.begin(), all.end(), [deed](const Item& i) { return i.need.how == How::Deed && i.need.value == static_cast<int>(deed); });
+    return it == all.end() ? 0 : static_cast<int>(it - all.begin());
+}
+
 const char* partName(Part part) {
     using text::tr;
     switch (part) {

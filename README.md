@@ -36,7 +36,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   rival's own pace. From Medium up it uses side spin, jumps over a ball in its way, and calls push-outs in American
   9-ball. `Space` skips the wait.
 - **Match moments:** the winning shot again in slow motion (skippable, with an off switch), both players' figures at the
-  end of a match, big moments called out, a match point sign, and records against the computer in `records.ini`.
+  end of a match, big moments called out, a match point sign, and the player's records in `records.ini`.
 - **Who breaks:** a lag, as in a tournament (`src/core/lag_rules.*`), whose winner chooses, in every mode and in the career.
   `N` tosses a coin instead, and a setting turns it off. Online matches still draw at random.
 - **Continue match:** an unfinished match (against the computer, career included, or two players here) is saved after every

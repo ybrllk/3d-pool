@@ -3,6 +3,7 @@
 // An unfinished match, kept so that it can go on after the game was closed. There is one, on this PC:
 // against the computer (the career too) or between two players here. Raylib-free and unit-tested.
 
+#include "app/card/titles.hpp"
 #include "app/moments/match_stats.hpp"
 #include "core/match_controller.hpp"
 
@@ -18,6 +19,7 @@ struct SavedMatch {
     int rival = -1; // Of a career match
     MatchStanding at{};
     MatchStats stats;
+    std::optional<card::Watch> watch; // None in a file from before there were cards
 };
 
 // Practice, training and online play are not kept, nor is a match that is over.

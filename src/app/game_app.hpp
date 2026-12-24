@@ -22,6 +22,9 @@
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/menus.hpp"
+#include "app/card/card_book.hpp"
+#include "app/card/card_items.hpp"
+#include "app/card/titles.hpp"
 #include "app/career/progress.hpp"
 #include "app/moments/match_stats.hpp"
 #include "app/moments/records.hpp"
@@ -73,6 +76,13 @@ private:
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
     void resumeSavedMatch();
+    // The player's card (card_play.cpp)
+    void loadCard(bool automated);
+    items::Holdings holdings() const { return {progress_, cardBook_.deeds}; }
+    int cardSeat() const; // Of the player this PC keeps figures for; -1 in a match that does not count
+    void watchForCard(const moments::News& news);
+    void giveTitles(uint32_t deeds);
+    void saveCard();
     void keepMatch();    // Writes an unfinished match down as it changes, and forgets it once it is over
     void saveMatch();
     void putMatchAway(); // The player leaves the table: a shot under way is played out first
@@ -232,6 +242,10 @@ private:
     moments::Records records_{};
     std::filesystem::path recordsPath_; // Empty: nothing is kept
     std::string recordNews_;
+    card::Book cardBook_{};            // Titles won and the last 200 shots
+    card::Watch cardWatch_{};
+    std::filesystem::path cardPath_;   // Empty: nothing is kept
+    bool cardDirty_ = false;
     moments::PositionBook positions_;
     bool showPositions_ = false;
     bool keepMatches_ = true;          // Off in automated runs unless they ask for it

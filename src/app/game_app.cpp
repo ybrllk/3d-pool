@@ -105,6 +105,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         if (unreadable) toast(tr("Your training file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
     }
     trainingChoice_ = ui::trainingOpensAt(trained_);
+    loadCard(automated);
     if (automated) settings_.trainingOffered = opts_.overlay != "new_here"; // Not in the way of other pictures
     if (!opts_.quality.empty()) {
         const std::string& q = opts_.quality;
@@ -559,6 +560,7 @@ void GameApp::trackTraining(double dt) {
                 trainingNews_ = training::record(trained_, exercise_->session());
                 if (trainingNews_ && !trainingPath_.empty() && !training::saveProgress(trained_, trainingPath_))
                     toast(tr("Your training could not be saved"), ui::ToastKind::Warning, 6.0);
+                giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
             }
             break;
         case training::Flow::Event::SetUp: setUpTry(); break;
@@ -598,13 +600,14 @@ void GameApp::resumeSavedMatch() {
     mc_.resumeMatch(saved_->config, saved_->at);
     matchBegan(before);
     stats_ = saved_->stats;
+    if (saved_->watch) cardWatch_ = *saved_->watch;
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
     faceBallOn();
     keeper_.begin(mc_, true);
 }
 
 void GameApp::saveMatch() {
-    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_};
+    saved_ = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_};
     matchFile_.save(moments::packMatch(*saved_));
 }
 
@@ -621,6 +624,7 @@ void GameApp::keepMatch() {
 }
 
 void GameApp::putMatchAway() {
+    saveCard();
     if (!keepMatches_ || online_ || exercise_ || lagging() || !atTable()) return;
     // Leaving does not take a shot back
     for (int i = 0; i < 60 * 60 && mc_.phase() == TurnPhase::Simulating; ++i) {
@@ -650,6 +654,7 @@ void GameApp::matchBegan(const MatchConfig& before) {
     viewBeforeMoving_.reset();
     toasts_.clear();
     stats_.reset();
+    cardWatch_.begin(mc_, std::max(0, cardSeat()), cardBook_.shots);
     keeper_.begin(mc_, false);
     matchSaveFailed_ = false;
     rackMoment_.clear();
@@ -661,6 +666,7 @@ void GameApp::matchBegan(const MatchConfig& before) {
 void GameApp::trackMatch() {
     if (exercise_ || lagging() || mc_.isPractice()) return;
     const moments::News news = stats_.observe(mc_);
+    watchForCard(news);
     if (news.breakMark > 0)
         toast(ui::breakMarkLine(playerNames()[static_cast<std::size_t>(news.breakBy)], news.breakMark), ui::ToastKind::Moment, 5.0);
     if (!news.rackOver) return;
@@ -674,8 +680,9 @@ void GameApp::trackMatch() {
 }
 
 void GameApp::bookRecords() {
-    if (mc_.config().playMode != PlayMode::VsAI) return;
-    recordNews_ = ui::recordNewsLine(moments::record(records_, stats_.player(0), mc_.matchWinner() == 0), records_);
+    const int me = cardSeat();
+    if (me < 0) return;
+    recordNews_ = ui::recordNewsLine(moments::record(records_, stats_.player(me), mc_.matchWinner() == me), records_);
     if (!recordsPath_.empty() && !moments::saveRecords(records_, recordsPath_))
         toast(tr("Your records could not be saved"), ui::ToastKind::Warning, 6.0);
 }
@@ -720,6 +727,7 @@ void GameApp::bookCareer() {
     if (outcome.unlockedRival >= 0) careerChoice_ = outcome.unlockedRival;
     if (!careerPath_.empty() && !career::saveProgress(progress_, careerPath_))
         toast(tr("Your career could not be saved"), ui::ToastKind::Warning, 6.0);
+    giveTitles(card::adopt(cardBook_, progress_, trained_, nullptr));
 }
 
 void GameApp::saveSettingsIfDirty() {
@@ -2033,6 +2041,7 @@ void GameApp::drawUi() {
                 } else {
                     mc_.restartFrame();
                     stats_.restartRack();
+                    cardWatch_.restarted();
                     keeper_.touch();
                     winShot_.reset();
                     stroke_.resetForNewTurn(0.0);
@@ -3856,7 +3865,7 @@ int runApp(int argc, char** argv) {
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
             "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
-            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
+            "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;

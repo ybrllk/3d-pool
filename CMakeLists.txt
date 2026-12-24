@@ -95,6 +95,9 @@ add_library(pool_app_logic STATIC
     src/app/career/looks.cpp
     src/app/items/ownership.cpp
     src/app/card/card_items.cpp
+    src/app/card/how_you_play.cpp
+    src/app/card/titles.cpp
+    src/app/card/card_book.cpp
     src/app/cues/cue_styles.cpp
     src/app/cues/cue_rack.cpp
     src/app/cues/cue_trial.cpp
@@ -193,6 +196,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/cues_screen.cpp
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
+        src/app/card_play.cpp
         src/app/online_play.cpp
         src/app/ui/theme.cpp
         src/app/ui/fonts_data.cpp
@@ -260,6 +264,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_card.cpp
+        tests/test_card_titles.cpp
         tests/test_cues.cpp
         tests/test_cues_ui.cpp
         tests/test_camera_audio.cpp

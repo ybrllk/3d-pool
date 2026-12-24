@@ -97,7 +97,7 @@ TEST_CASE("A saved match goes on exactly as it would have", "[saved]") {
             racksOver += straight.mc.phase() == TurnPhase::FrameOver;
             if (++shots % k.every != 0 && straight.mc.phase() != TurnPhase::FrameOver) continue;
             if (straight.mc.phase() == TurnPhase::MatchOver) break;
-            const auto saved = unpackMatch(packMatch({reopened->mc.config(), -1, reopened->mc.standing(), reopened->stats}));
+            const auto saved = unpackMatch(packMatch({reopened->mc.config(), -1, reopened->mc.standing(), reopened->stats, {}}));
             REQUIRE(saved);
             reopened = std::make_unique<Game>(); // The game was closed and opened again
             reopened->mc.resumeMatch(saved->config, saved->at);
@@ -128,7 +128,7 @@ TEST_CASE("Snooker: a foul and a miss can still be replayed after the match was 
     const auto asked = [&] { return g.mc.phase() == TurnPhase::FoulDecision && g.mc.rulesState().lastFoul.replayAvailable; };
     for (int i = 0; i < 400 && !asked(); ++i) step(hand, {&g});
     REQUIRE(asked());
-    const auto saved = unpackMatch(packMatch({g.mc.config(), -1, g.mc.standing(), g.stats}));
+    const auto saved = unpackMatch(packMatch({g.mc.config(), -1, g.mc.standing(), g.stats, {}}));
     REQUIRE(saved);
     MatchController again;
     again.resumeMatch(saved->config, saved->at);
@@ -170,7 +170,7 @@ TEST_CASE("A restarted rack in a reopened match keeps what was won before it", "
     hand.configure(1.0, AIStyle::Balanced, 5);
     while (g.mc.frameNumber() < 2 || g.mc.rulesState().isBreakShot) step(hand, {&g});
     REQUIRE(g.mc.framesWon()[0] + g.mc.framesWon()[1] == 1);
-    const auto saved = unpackMatch(packMatch({g.mc.config(), -1, g.mc.standing(), g.stats}));
+    const auto saved = unpackMatch(packMatch({g.mc.config(), -1, g.mc.standing(), g.stats, {}}));
     REQUIRE(saved);
     MatchController again;
     again.resumeMatch(saved->config, saved->at);
@@ -192,7 +192,7 @@ TEST_CASE("The computer goes on as strong as it was, and the same however often 
         if (mc.isAITurn()) break;
     }
     REQUIRE(mc.isAITurn());
-    const std::string file = packMatch({mc.config(), -1, mc.standing(), {}});
+    const std::string file = packMatch({mc.config(), -1, mc.standing(), {}, {}});
     std::optional<ShotInput> first;
     for (int i = 0; i < 2; ++i) {
         const auto saved = unpackMatch(file);
@@ -215,7 +215,7 @@ TEST_CASE("The computer goes on as strong as it was, and the same however often 
 TEST_CASE("A career match comes back with its rival", "[saved]") {
     MatchController mc;
     mc.startMatch(career::matchFor(7, 99));
-    const auto saved = unpackMatch(packMatch({mc.config(), 7, mc.standing(), {}}));
+    const auto saved = unpackMatch(packMatch({mc.config(), 7, mc.standing(), {}, {}}));
     REQUIRE(saved);
     CHECK(saved->rival == 7);
     REQUIRE(saved->config.aiPersona);
@@ -224,7 +224,7 @@ TEST_CASE("A career match comes back with its rival", "[saved]") {
     // A rival of another game than the balls on the table
     int other = 0;
     while (career::rivals()[static_cast<std::size_t>(other)].game == career::rivals()[7].game) ++other;
-    CHECK_FALSE(unpackMatch(packMatch({mc.config(), other, mc.standing(), {}})));
+    CHECK_FALSE(unpackMatch(packMatch({mc.config(), other, mc.standing(), {}, {}})));
 }
 
 TEST_CASE("The shot clock goes on where it stood", "[saved]") {
@@ -234,7 +234,7 @@ TEST_CASE("The shot clock goes on where it stood", "[saved]") {
     mc.startMatch(c);
     for (int i = 0; i < 600; ++i) mc.update(1.0 / 60.0);
     mc.requestShotClockExtension();
-    const auto saved = unpackMatch(packMatch({mc.config(), -1, mc.standing(), {}}));
+    const auto saved = unpackMatch(packMatch({mc.config(), -1, mc.standing(), {}, {}}));
     REQUIRE(saved);
     MatchController on;
     on.resumeMatch(saved->config, saved->at);
@@ -245,7 +245,7 @@ TEST_CASE("The shot clock goes on where it stood", "[saved]") {
 TEST_CASE("Only whole files are opened", "[saved]") {
     MatchController mc;
     mc.startMatch(match(GameRulesetType::Snooker));
-    const std::string file = packMatch({mc.config(), -1, mc.standing(), {}});
+    const std::string file = packMatch({mc.config(), -1, mc.standing(), {}, {}});
     REQUIRE(unpackMatch(file));
     CHECK_FALSE(unpackMatch(""));
     CHECK_FALSE(unpackMatch("[career]\nversion=1\n"));
@@ -309,9 +309,9 @@ TEST_CASE("The file of an unfinished match", "[saved]") {
     const auto path = savedMatchFile(dir.path);
     MatchController mc;
     mc.startMatch(match(GameRulesetType::NineBall));
-    const std::string one = packMatch({mc.config(), -1, mc.standing(), {}});
+    const std::string one = packMatch({mc.config(), -1, mc.standing(), {}, {}});
     REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(true, false, mc.table())));
-    const std::string two = packMatch({mc.config(), -1, mc.standing(), {}});
+    const std::string two = packMatch({mc.config(), -1, mc.standing(), {}, {}});
 
     MatchFile file(path);
     CHECK_FALSE(file.load());

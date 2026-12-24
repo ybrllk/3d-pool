@@ -133,6 +133,7 @@ TEST_CASE("Card: a title that claims skill is won, never sold", "[card]") {
         CHECK(isSkill(i) == (n.how == How::Deed));
         if (n.how == How::Deed) ++won, deeds.insert(n.value);
     }
+    for (int d = 0; d < items::kDeeds; ++d) CHECK(itemsOf(Part::Title)[static_cast<std::size_t>(titleFor(static_cast<Deed>(d)))].need.value == d);
     CHECK(won == items::kDeeds);
     CHECK(deeds.size() == static_cast<std::size_t>(items::kDeeds)); // Every deed has its title
     CHECK_FALSE(isSkill(-1));

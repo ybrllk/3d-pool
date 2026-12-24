@@ -101,7 +101,7 @@ How each side is worked out (0 to 100):
 | Break | breaks, not at snooker | balls down fairly, two or more = 100, one = 50 |
 | Position | fair pots that did not end the rack | the next shot potted too |
 | Safety | no pot, no foul, not a break | the other player did not pot next |
-| Nerve | not a break, either player at match point | potted fairly |
+| Nerve | a try at a pot, either player at match point | potted fairly |
 
 Deeds: Rack Runner = the rack won by the player's own pot, with none of the balls it takes (own seven and the 8; at 9-ball 1 to 9)
 down before that visit. Clean Hands = best of 3 or longer (or a points match) won with 0 fouls. Giant Killer = Pro, not a career

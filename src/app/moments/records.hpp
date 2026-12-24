@@ -1,6 +1,6 @@
 #pragma once
 
-// The player's own records against the computer, career included. Kept in a file of their own, like
+// The player's own records against the computer and friends online, career included. Kept in a file of their own, like
 // the career. Raylib-free and unit-tested.
 
 #include "app/moments/match_stats.hpp"

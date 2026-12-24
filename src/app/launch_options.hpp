@@ -30,6 +30,7 @@ struct LaunchOptions {
     std::string cue;                // Screenshot aid: this cue in hand, owned or not: porcelain:play | :break | :jump | :snooker
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
+    std::string cardPath;           // The same for the player's card
     std::string trainingPath;       // The same for training.ini
     std::string matchPath;          // The same for the unfinished match
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)

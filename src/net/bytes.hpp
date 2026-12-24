@@ -80,6 +80,7 @@ public:
         at_ += n;
     }
     bool ok() const { return ok_; }
+    bool more() const { return ok_ && at_ < in_.size(); }
     bool done() const { return ok_ && at_ == in_.size(); } // Nothing wrong and nothing left
 
 private:

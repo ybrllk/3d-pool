@@ -329,7 +329,7 @@ Press `Esc`, or the pause button on a controller.
 - **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, and the replay of the winning shot.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, **cloth and cue**, and **sound**.
-- **Records against the computer**: matches won, best run, highest snooker break and racks cleared, career included.
+- **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
 Everything is saved by itself. On Windows, your settings, career, training, records and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
