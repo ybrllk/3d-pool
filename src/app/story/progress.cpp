@@ -136,6 +136,18 @@ bool possible(const std::array<ChapterRecord, kChapters>& chapters, uint8_t endi
     return !chapters.back().passed && (endings == 0 || chapters.back().won);
 }
 
+// A place in a story that can be there, seen from what has been done. If not it is only forgotten.
+bool possible(const Progress& p, int story, const Place& at) {
+    if (at.page == Page::Path || !p.open(story, at.chapter) || at.option >= static_cast<int>(optionsOf(story, at.chapter).size())) return false;
+    const bool won = p.at(story, at.chapter).won, last = at.chapter == kChapters - 1;
+    if (at.page == Page::After && !won) return false;
+    if (at.page == Page::Choice && optionsOf(story, at.chapter).size() < 2) return false;
+    if (at.page >= Page::EndChoice && !(won && last)) return false;
+    if (at.page >= Page::EndScene && !p.finished(story)) return false;
+    const auto* lines = linesAt(story, at);
+    return at.line == 0 || (lines && at.line < static_cast<int>(lines->size()));
+}
+
 } // namespace
 
 std::string serializeProgress(const Progress& p) {
@@ -149,6 +161,11 @@ std::string serializeProgress(const Progress& p) {
             out.back() = '\n';
         }
         if (p.endings[s] != 0) out += std::string(kIds[s]) + ".endings=" + std::to_string(p.endings[s]) + '\n';
+        if (const Place& at = p.places[s]; at.page != Page::Path) {
+            out += std::string(kIds[s]) + ".left=";
+            for (const int v : {at.chapter + 1, static_cast<int>(at.page), at.option, at.line, at.ending}) out += std::to_string(v) + ' ';
+            out.back() = '\n';
+        }
     }
     return out + "\n[end]\n"; // A file without it was cut off
 }
@@ -182,6 +199,15 @@ std::optional<Progress> parseProgress(std::string_view text) {
             p.endings[s] = static_cast<uint8_t>(n);
             continue;
         }
+        if (part == "left") {
+            int chapter = 0, page = 0;
+            Place& at = p.places[s];
+            if (!readNumber(value, kChapters, chapter) || chapter < 1 || !readNumber(value, static_cast<int>(Page::End), page) || !readNumber(value, 1, at.option) ||
+                !readNumber(value, 99, at.line) || !readNumber(value, 1, at.ending) || !value.empty())
+                return std::nullopt;
+            at.chapter = chapter - 1, at.page = static_cast<Page>(page);
+            continue;
+        }
         if (!readNumber(part, kChapters, n) || n < 1 || !part.empty()) return std::nullopt;
         const bool good = fields(p.chapters[s][static_cast<std::size_t>(n - 1)], [&](auto& v, int most) {
             int read = 0;
@@ -193,6 +219,8 @@ std::optional<Progress> parseProgress(std::string_view text) {
     }
     for (std::size_t s = 0; s < p.chapters.size(); ++s)
         if (!possible(p.chapters[s], p.endings[s])) return std::nullopt;
+    for (int s = 0; s < kStories; ++s)
+        if (Place& at = p.places[static_cast<std::size_t>(s)]; s >= static_cast<int>(stories().size()) || !possible(p, s, at)) at = {};
     return ended && version ? std::optional(p) : std::nullopt;
 }
 

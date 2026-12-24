@@ -31,9 +31,21 @@ struct ChapterRecord {
     bool operator==(const ChapterRecord&) const = default;
 };
 
+// The pages of a story besides the table.
+enum class Page : uint8_t { Path, Scene, Choice, Before, Card, After, EndChoice, EndScene, End };
+// Where a story was left. On its path there is nothing to go back to.
+struct Place {
+    int chapter = 0;
+    Page page = Page::Path;
+    int option = 0, line = 0, ending = 0;
+    bool operator==(const Place&) const = default;
+};
+const std::vector<Line>* linesAt(int story, const Place& place); // What is said there, if anything (telling.cpp)
+
 struct Progress {
     std::array<std::array<ChapterRecord, kChapters>, kStories> chapters{};
     std::array<uint8_t, kStories> endings{}; // A bit for each one seen
+    std::array<Place, kStories> places{};    // Where to go on
 
     ChapterRecord& at(int story, int chapter) { return chapters[static_cast<std::size_t>(story)][static_cast<std::size_t>(chapter)]; }
     const ChapterRecord& at(int story, int chapter) const { return chapters[static_cast<std::size_t>(story)][static_cast<std::size_t>(chapter)]; }

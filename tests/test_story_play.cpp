@@ -1,5 +1,5 @@
 // From a chapter to a match and back: its special start, its stars, the limit on power, the hero alone, and a match kept.
-#include "app/story/play.hpp"
+#include "app/story/telling.hpp"
 
 #include "app/input/stroke_controller.hpp"
 #include "app/moments/saved_match.hpp"
@@ -322,4 +322,112 @@ TEST_CASE("Story: which match of a chapter comes next", "[story][play]") {
     CHECK(boutAt({0, 9, 0, 0}) == nullptr);
     CHECK(boutAt({9, 0, 0, 0}) == nullptr);
     CHECK(boutAt({0, 0, 1, 0}) == nullptr);
+}
+
+TEST_CASE("Story: from the path through scene, choice and match to the ending", "[story][telling]") {
+    Progress p;
+    Telling t(0, p);
+    CHECK((t.page() == Page::Path && t.chosen() == 0));
+    t.mark(p, 1);
+    CHECK(t.chosen() == 0); // Not open yet
+    const auto readOn = [&] {
+        std::size_t lines = t.lines()->size();
+        for (const Page page = t.page(); t.page() == page; t.next()) {
+            REQUIRE(t.line() == &(*t.lines())[t.lines()->size() - lines]);
+            --lines;
+        }
+        CHECK(lines == 0);
+    };
+    for (int c = 0; c < kChapters; ++c) {
+        CAPTURE(c);
+        CHECK(t.chosen() == c);
+        t.play(p);
+        CHECK(t.page() == Page::Scene);
+        readOn();
+        if (t.chapter().options.size() > 1) {
+            CHECK(t.page() == Page::Choice);
+            t.next();
+            t.skip();
+            CHECK(t.page() == Page::Choice); // Going on is no answer
+            t.choose(1);
+            CHECK(t.place().option == 1);
+        }
+        if (t.page() == Page::Before) readOn();
+        CHECK(t.page() == Page::Card);
+        t.skip();
+        CHECK(t.page() == Page::Card);
+        record(p, 0, c, t.place().option, {true, true, true});
+        t.won();
+        CHECK(t.page() == Page::After);
+        if (c % 2 == 0) readOn();
+        else t.skip();
+        CHECK(t.page() == (c == kChapters - 1 ? Page::EndChoice : Page::Path));
+    }
+    t.choose(1);
+    CHECK(t.page() == Page::EndScene);
+    CHECK(end(p, 0, 1));
+    readOn();
+    CHECK(t.page() == Page::End);
+    t.next();
+    CHECK((t.page() == Page::Path && t.chosen() == kChapters - 1));
+}
+
+TEST_CASE("Story: closed anywhere, it goes on there", "[story][telling]") {
+    Progress p;
+    for (int c = 0; c < 3; ++c) record(p, 0, c, 0, {true, false, false});
+    Telling t(0, p);
+    REQUIRE(t.chosen() == 3);
+    CHECK_FALSE(t.goesOn(p));
+    t.play(p);
+    t.next(), t.next();
+    p.places[0] = t.place();
+    auto kept = parseProgress(serializeProgress(p));
+    REQUIRE(kept);
+    CHECK(kept->places == p.places);
+    Telling later(0, *kept);
+    CHECK((later.page() == Page::Path && later.chosen() == 3 && later.goesOn(*kept)));
+    later.goOn(*kept);
+    CHECK((later.page() == Page::Scene && later.place().line == 2));
+    later.toPath(*kept);
+    later.mark(*kept, 0);
+    CHECK_FALSE(later.goesOn(*kept)); // Another chapter starts from its scene
+
+    // All won, but the end not chosen yet
+    for (int c = 3; c < kChapters; ++c) record(p, 0, c, 0, {true, false, false});
+    p.places[0] = {};
+    Telling last(0, p);
+    CHECK((last.chosen() == kChapters - 1 && last.goesOn(p)));
+    last.goOn(p);
+    CHECK(last.page() == Page::EndChoice);
+
+    // Places nobody can have been: only the place is forgotten
+    for (const char* bad : {"four.left=5 1 0 0 0", "four.left=1 5 0 0 0", "four.left=1 1 0 99 0", "four.left=1 2 0 0 0", "four.left=1 7 0 0 0", "night.left=2 1 0 0 0"}) {
+        const auto read = parseProgress(std::string("[stories]\nversion=1\n") + bad + "\n[end]\n");
+        REQUIRE(read);
+        CHECK(*read == Progress{});
+    }
+    CHECK_FALSE(parseProgress("[stories]\nversion=1\nfour.left=1 77 0 0 0\n[end]\n"));
+}
+
+TEST_CASE("Story: a key held or pressed twice does nothing on the next page", "[story][telling]") {
+    using Does = Turning::Does;
+    Turning k;
+    const double dt = 1.0 / 60.0;
+    k.turned();
+    for (int i = 0; i < 200; ++i) CHECK(k.update(true, dt) == Does::Nothing); // Still held from before
+    CHECK_FALSE(k.ready());
+    k.update(false, dt);
+    CHECK(k.ready());
+    CHECK(k.update(true, dt) == Does::Next);
+    int skips = 0;
+    for (int i = 0; i < 200; ++i) skips += k.update(true, dt) == Does::Skip;
+    CHECK(skips == 1);
+    k.turned(); // The choice comes, the key still down
+    CHECK(k.update(true, dt) == Does::Nothing);
+    k.update(false, dt);
+    k.update(true, dt); // Pressed once more at once
+    CHECK_FALSE(k.ready());
+    k.update(false, dt);
+    for (int i = 0; i < 30; ++i) k.update(false, dt);
+    CHECK(k.ready());
 }
