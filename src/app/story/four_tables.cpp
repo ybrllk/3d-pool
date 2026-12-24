@@ -10,7 +10,7 @@ Story fourTables() {
         .title = "Four Tables",
         .hero = Wen,
         .games = "Chinese 8-Ball",
-        .pitch = "A repairer’s grandchild has until New Year to save the hall above the ferry port.",
+        .pitch = "A repairer's grandchild has until New Year to save the hall above the ferry port.",
         .chapters = {
         {.title = "Closing time",
          .scene = {
@@ -29,7 +29,7 @@ Story fourTables() {
          .scene = {
              {Nobody, "When the night ferry is in, the porters come up the stairs."},
              {Marlow, "Your grandfather mended this table with half a chair. It has not moved in nine years."},
-             {Wen, "Please don’t test it with your break."},
+             {Wen, "Please don't test it with your break."},
              {Marlow, "I break the way I carry. All of it at once."},
              {Wen, "Best of three, then. And mind the lamp."},
          },
@@ -41,7 +41,7 @@ Story fourTables() {
          .third = {Star::Kind::Run, 5}},
         {.title = "Rent day",
          .scene = {
-             {Landlord, "Four tables, two of them crooked. The new owner wants the keys on New Year’s Day."},
+             {Landlord, "Four tables, two of them crooked. The new owner wants the keys on New Year's Day."},
              {Wen, "What new owner? Did you sell the building?"},
              {Landlord, "I sold the walls. The tables are yours. Take them where you like."},
              {Wen, "And if my name goes up on the City Cup board?"},
@@ -49,7 +49,7 @@ Story fourTables() {
          },
          .options = {{.bouts = {{.rival = Landlord, .skill = 0.22, .length = 3}},
               .after = {
-                  {Landlord, "My uncle’s name is on that board. People still greet me for it."},
+                  {Landlord, "My uncle's name is on that board. People still greet me for it."},
                   {Wen, "Then keep the keys until New Year."},
               }}}},
         {.title = "The good cloth",
@@ -84,7 +84,7 @@ Story fourTables() {
              {Ruby, "You missed two racks. I won them against an empty chair."},
              {Wen, "There was fog. The ferry stood still for an hour."},
              {Ruby, "Best of seven, and I have two already. They told me not to be sorry."},
-             {Wen, "Don’t be. Whose break is it?"},
+             {Wen, "Don't be. Whose break is it?"},
          },
          .options = {{.bouts = {{.rival = Ruby, .skill = 0.38, .length = 7, .racks = {0, 2}}},
               .after = {
@@ -96,7 +96,7 @@ Story fourTables() {
              {Nobody, "The semi-final begins at eleven. At midnight the caretaker locks the school."},
              {Sable, "Twenty seconds a shot, says the referee. I have waited longer than that for a kettle."},
              {Wen, "They say you can wait all night for a mistake."},
-             {Sable, "I can. The caretaker can’t."},
+             {Sable, "I can. The caretaker can't."},
              {Wen, "Then we both have to play tonight."},
          },
          .options = {{.bouts = {{.rival = Sable, .skill = 0.48, .length = 5, .clock = 20}},
@@ -131,7 +131,7 @@ Story fourTables() {
              .scene = {
                  {Nobody, "The morning ferry leaves at six. Wen has one bag and one cue."},
                  {Marlow, "We have the keys. Nobody will touch table one until you are back."},
-                 {Wen, "Touch it. That’s what it is for."},
+                 {Wen, "Touch it. That's what it is for."},
                  {Nobody, "Behind the harbour four lamps go out, one after the other. In the evening they are on again."},
              }}}},
         .prize = "frame:brass",

@@ -30,7 +30,7 @@ const Someone& someone(Who who) {
         {"Dora Finch", PositionPlayer, -1, true},
         {"Bram Teller", Attacker, -1, true},
         {"Rosa Quint", PositionPlayer, -1, true},
-        {"The reporter"}, {"The coach"}, {"The sponsor"}, {"Juno’s father"},
+        {"The reporter"}, {"The coach"}, {"The sponsor"}, {"Juno's father"},
     }};
     return kAll[static_cast<std::size_t>(who)];
 }

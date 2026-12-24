@@ -52,7 +52,7 @@ def main():
     args = args.parse_args()
 
     strings = (ROOT / "src/app/text/strings.hpp").read_text(encoding="utf-8")
-    chars = sorted({c for c in strings if ord(c) >= 0x2E80})
+    chars = sorted({c for c in strings if ord(c) >= 0x2E80 or c in "“”…"}) # Chinese quotation marks and dots are wide
     cut(args.title, chars, "Black Eight Title SC", ROOT / "assets/fonts/BlackEightTitleSC-Bold.ttf")
     cut(args.text, chars, "Black Eight Text SC", ROOT / "assets/fonts/BlackEightTextSC-Medium.ttf")
 

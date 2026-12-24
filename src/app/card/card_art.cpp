@@ -400,7 +400,7 @@ Picture paintBall(int ball, int size) {
         }
     } else if (id == "twosides") {
         plain(hex(0x1f7ae0));
-        c.polygon({{100, -10}, {120, 110}, {10, 110}}, hex(0xffb52e));
+        c.polygon({{100, -10}, {120, 110}, {4, 110}}, hex(0xffb52e));
         c.polygon({{96, -10}, {104, -10}, {8, 110}, {0, 110}}, kIvory);
     } else if (id == "blank") {
         plain(hex(0x8f939f));

@@ -964,7 +964,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | The reporter | 记者 |
 | The coach | 教练 |
 | The sponsor | 赞助商 |
-| Juno’s father | 朱诺的父亲 |
+| Juno's father | 朱诺的父亲 |
 
 ## Four Tables
 
@@ -981,18 +981,18 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | The porters | 码头工人 |
 | When the night ferry is in, the porters come up the stairs. | 夜班渡轮靠岸后，码头工人就上楼来了。 |
 | Your grandfather mended this table with half a chair. It has not moved in nine years. | 你爷爷用半把椅子修好了这张台，九年都没动过。 |
-| Please don’t test it with your break. | 请别用你的开球来考验它。 |
+| Please don't test it with your break. | 请别用你的开球来考验它。 |
 | I break the way I carry. All of it at once. | 我开球就像搬货，一次全上。 |
 | Best of three, then. And mind the lamp. | 那就三局两胜。小心那盏灯。 |
 | You should play in the City Cup. All the porters say so. | 你该去打城市杯。码头上的人都这么说。 |
 | The porters say that to everyone who beats them. | 谁赢了他们，他们都这么说。 |
 | Rent day | 交租的日子 |
-| Four tables, two of them crooked. The new owner wants the keys on New Year’s Day. | 四张台，两张是歪的。新业主元旦那天就要钥匙。 |
+| Four tables, two of them crooked. The new owner wants the keys on New Year's Day. | 四张台，两张是歪的。新业主元旦那天就要钥匙。 |
 | What new owner? Did you sell the building? | 什么新业主？你把楼卖了？ |
 | I sold the walls. The tables are yours. Take them where you like. | 我卖的是房子。球台是你们的，想搬去哪儿就搬去哪儿。 |
 | And if my name goes up on the City Cup board? | 要是我的名字写上城市杯的榜单呢？ |
 | Then I might have a reason to wait. But first, show me. | 那我也许有理由再等等。不过，先打给我看看。 |
-| My uncle’s name is on that board. People still greet me for it. | 我叔叔的名字就在那块榜上。到现在还有人因此跟我打招呼。 |
+| My uncle's name is on that board. People still greet me for it. | 我叔叔的名字就在那块榜上。到现在还有人因此跟我打招呼。 |
 | Then keep the keys until New Year. | 那钥匙你就留到新年。 |
 | The good cloth | 那卷好台呢 |
 | In the store room is one roll of tournament cloth. Grandfather has kept it for years. | 储物间里有一卷比赛用的台呢，爷爷留了很多年。 |
@@ -1013,14 +1013,14 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | You missed two racks. I won them against an empty chair. | 你错过了两局。我赢的是一把空椅子。 |
 | There was fog. The ferry stood still for an hour. | 起雾了，渡轮停了一个小时。 |
 | Best of seven, and I have two already. They told me not to be sorry. | 七局四胜，我已经有两局了。他们叫我不用过意不去。 |
-| Don’t be. Whose break is it? | 不用过意不去。谁开球？ |
+| Don't be. Whose break is it? | 不用过意不去。谁开球？ |
 | Next time I will wait for you. It would be easier. | 下次我等你来。那样还轻松些。 |
 | Next time I will take the early ferry. | 下次我坐早班渡轮。 |
 | All night | 整夜 |
 | The semi-final begins at eleven. At midnight the caretaker locks the school. | 半决赛十一点开始。午夜一到，管理员就要锁校门。 |
 | Twenty seconds a shot, says the referee. I have waited longer than that for a kettle. | 裁判说，一杆二十秒。我等水烧开都不止这么久。 |
 | They say you can wait all night for a mistake. | 听说你能等上一整夜，就为了对手的一个失误。 |
-| I can. The caretaker can’t. | 我能等，管理员可等不了。 |
+| I can. The caretaker can't. | 我能等，管理员可等不了。 |
 | Then we both have to play tonight. | 那今晚我们俩都得真打了。 |
 | Nobody has hurried me in thirty years. I did not enjoy it. | 三十年来没人催过我。这滋味可不好受。 |
 | You nearly won. | 你差一点就赢了。 |
@@ -1033,7 +1033,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | I was three balls ahead of you. You were one table ahead of me. | 我比你多想了三颗球，你却比我多懂一张台。 |
 | Somebody bring me the chalk. How do you write Qiao? | 谁给我拿支粉笔来。“乔”字怎么写？ |
 | Four Tables | 四张台 |
-| A repairer’s grandchild has until New Year to save the hall above the ferry port. | 修台师傅的孙辈要在新年之前，保住渡轮码头楼上的球馆。 |
+| A repairer's grandchild has until New Year to save the hall above the ferry port. | 修台师傅的孙辈要在新年之前，保住渡轮码头楼上的球馆。 |
 | Stay and keep the hall | 留下来，守住球馆 |
 | The lamp stays on | 灯还亮着 |
 | The new owner will wait a year. He would like his name on the stairs, though. | 新业主愿意再等一年。不过他想把自己的名字挂在楼梯口。 |
@@ -1044,5 +1044,5 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | The morning ferry | 早班渡轮 |
 | The morning ferry leaves at six. Wen has one bag and one cue. | 早班渡轮六点开。文乔只带了一个包、一支球杆。 |
 | We have the keys. Nobody will touch table one until you are back. | 钥匙在我们这儿。你回来之前，谁也不碰一号台。 |
-| Touch it. That’s what it is for. | 碰吧，球台就是给人打的。 |
+| Touch it. That's what it is for. | 碰吧，球台就是给人打的。 |
 | Behind the harbour four lamps go out, one after the other. In the evening they are on again. | 港口后面，四盏灯一盏接一盏地熄了。到了晚上，它们又会亮起来。 |
