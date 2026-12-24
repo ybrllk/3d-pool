@@ -10,10 +10,11 @@
 6. [Career](#6-career)
 7. [Cues](#7-cues)
 8. [Player card](#8-player-card)
-9. [Training and practice](#9-training-and-practice)
-10. [Playing a friend online](#10-playing-a-friend-online)
-11. [Settings](#11-settings)
-12. [If something goes wrong](#12-if-something-goes-wrong)
+9. [Chalk and the store](#9-chalk-and-the-store)
+10. [Training and practice](#10-training-and-practice)
+11. [Playing a friend online](#11-playing-a-friend-online)
+12. [Settings](#12-settings)
+13. [If something goes wrong](#13-if-something-goes-wrong)
 
 ## 1. Your first match
 
@@ -21,7 +22,7 @@
 
 1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
-   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#10-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
+   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#11-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
@@ -253,7 +254,8 @@ You can mix styles. In a match the right cue comes out by itself: the break cue 
 it to 25° or more, the snooker cue in snooker, and the playing cue for everything else.
 
 **How to get them:** everyone has the house cue. The boss of each career stage gives you one. Orchid takes 40 career
-stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest will be in the store, which is not open yet.
+stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest are in the
+[store](#9-chalk-and-the-store): the button of one you don't own yet leads there.
 
 ## 8. Player card
 
@@ -276,12 +278,43 @@ What you own is on the card as soon as you choose it. The rest you can look at.
 shots, break, position, safety and nerve. It fills in after some matches.
 
 **Titles:** the ones in gold are won by doing what they say, and never sold. The line above the strip tells you how. Fun titles
-and some other things will be in the store, which is not open yet.
+and many other things are in the [store](#9-chalk-and-the-store): choose one you don't own yet and press **In the store** (`S`, or `R1` / `RB`).
 
 **Before a match** against the computer or a friend, your card comes in for three seconds; any key, click or button skips it,
 and no clock runs meanwhile. When you win, it is beside the result. You can turn the movement off in the settings, under "Camera".
 
-## 9. Training and practice
+## 9. Chalk and the store
+
+![The store](manual/store-en.jpg)
+
+**Chalk** is earned by playing, against the computer or a friend online:
+
+| | Lose the rack | Win it |
+|---|---|---|
+| Easy | 10 | 20 |
+| Medium, a career rival or a friend online | 15 | 30 |
+| Pro | 20 | 40 |
+
+A frame of snooker pays three times as much. Clearing the table in one visit adds 25, and a break of 50 or more at snooker adds 50.
+A rack that is given up pays nothing, and neither do practice and two players at one PC. Your first time pays once more: 15 for every career star,
+10 for every lesson and every star in the drills. What you had done before the store opened counts too.
+
+**Store** on the home screen sells looks only. Nothing in it makes you play better, and there are no random boxes.
+
+| To do this | Mouse | Keyboard | Controller |
+|---|---|---|---|
+| Go to cues, player card, tables or sets | Its button along the top | `Tab` | `L1` `R1` / `LB` `RB` |
+| See another item | The arrows, or a card | `←` `→` | D-pad left and right |
+| See another type of cue, or part of the card | Its button above the strip | `↑` `↓` | D-pad up and down |
+| Buy it, or use it once it is yours | The big button | `Enter` | `✕` / `A` |
+| Buy or use all four cues of a style | **All four** | `A` | `△` / `Y` |
+| Try it on the table, or see it on your card | **Try on table**, **See on my card** | `T` | `□` / `X` |
+| Go back | **Home** or **Back** | `Esc` | `○` / `B` |
+
+You are always asked before Chalk is spent. Four cues of a style cost less together, and a **set** costs less than its parts;
+what you already own comes off the price. The items in gold cost **Golden Eights**, which will come with the Steam version. You can look at them and try them already.
+
+## 10. Training and practice
 
 ![The Training screen](manual/training-en.jpg)
 
@@ -318,7 +351,7 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 you press a picture there, your match waits on the home screen, as when you leave it for the main menu. It does not open in
 training, the lag or an online match.
 
-## 10. Playing a friend online
+## 11. Playing a friend online
 
 ![A room](manual/room-en.jpg)
 
@@ -347,7 +380,7 @@ Matches against a friend do not count for your career. They do count for your re
 before the first match. You both need the same version of the game. What the
 two games send each other, your names, cards and shots, is not encrypted.
 
-## 11. Settings
+## 12. Settings
 
 Press `Esc`, or the pause button on a controller.
 
@@ -359,10 +392,10 @@ Press `Esc`, or the pause button on a controller.
 - **Language**, **cloth and cue**, and **sound**.
 - **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career, training, records, card and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, training, records, card, Chalk and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
-## 12. If something goes wrong
+## 13. If something goes wrong
 
 | Problem | Try this |
 |---|---|

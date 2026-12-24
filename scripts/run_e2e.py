@@ -205,6 +205,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--quality", "high", "--overlay", "entrance"),
         "The player's card before a match",
     ),
+    PreviewSpec(
+        "28_store.png",
+        ("--overlay", "store", "--quality", "high"),
+        "The Store screen",
+    ),
 )
 
 
