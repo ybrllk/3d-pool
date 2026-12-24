@@ -2,6 +2,7 @@
 
 #include "app/career/looks.hpp"
 #include "app/cues/cue_rack.hpp"
+#include "app/rooms/room_looks.hpp"
 
 #include "core/training.hpp"
 #include "net/room_line.hpp"
@@ -107,6 +108,11 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (career::cloths()[static_cast<std::size_t>(career::lookIndex(v))].id != v) return "unknown --cloth '" + v + "'";
             o.cloth = v;
+        } else if (a == "--room") {
+            if (!value(v)) return "--room needs a value";
+            v = lower(v);
+            if (!rooms::roomNamed(v)) return "unknown --room '" + v + "'";
+            o.room = v;
         } else if (a == "--table-style") {
             if (!value(v)) return "--table-style needs a value";
             v = lower(v);

@@ -27,10 +27,6 @@ Image nameplate(const std::string& text, int width, int height);
 // Cream leather with a fine grain (pocket hoods).
 Image leather(int size);
 
-// Signed distance (glyph units; height 1.0) to a stroke glyph for 0-9, J, O, Y, Q.
-float glyphDistance(char c, float x, float y);
-// Distance to a whole string laid out with the given advance; returns width in out param.
-float textDistance(const std::string& text, float x, float y, float* totalWidth = nullptr);
 
 Color poolBallColor(int number);
 

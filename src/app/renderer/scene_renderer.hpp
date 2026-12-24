@@ -54,6 +54,8 @@ public:
     void setTable(const TableGeometry& geom, GameRulesetType mode);
     // Cabinet style; takes effect on the next setTable / init.
     void setTableStyle(TableStyle style) { style_ = style; }
+    // The room it stands in; takes effect on the next init.
+    void setRoom(rooms::Room room) { room_ = room; }
     // At once when the scene is up.
     void setCloth(const career::ClothLook& cloth);
     // The cues in use, by either side, and the one on show in the showroom. Any change makes the pictures that are
@@ -87,6 +89,7 @@ private:
     ClubScene club_;
     PostProcess post_;
     SceneTarget target_;
+    rooms::Room room_ = rooms::Room::Plain;
     SceneLighting light_{};
     ClothParams cloth_{};
     app::QualityPreset preset_{};

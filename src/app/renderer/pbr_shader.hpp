@@ -28,6 +28,11 @@ struct SceneLighting {
     Vector3 fillDir{0.35f, 0.80f, 0.48f};    // Hall rig fill (toward the light)
     Vector3 fillColor{0.55f, 0.52f, 0.48f};
     float exposure = 1.0f;
+    int lamp = 0;         // rooms::Lamp: what the balls mirror
+    bool mirrors = false; // Balls and lacquer show the lamp, the cloth and each other
+    std::array<Vector4, 8> glows{}; // Lights in the hall: x, y, z, size
+    std::array<Vector3, 8> glowColors{};
+    int glowCount = 0;
 };
 
 // Table and markings data for the cloth shader.
@@ -62,6 +67,7 @@ public:
                     int quality, bool tonemap, Vector2 resolution, float timeSeconds);
     // Up to 24 balls (x, y, z, radius) used for contact shadows and occlusion.
     void setBallOccluders(const Vector4* balls, int count);
+    void setBallColors(const Vector3* colors, int count); // Linear, in the same order: what they look like in each other
 
     void setModel(ShadingModel m);
     // Overrides texcoord2 roughness/metallic for meshes without per-vertex surface data.
@@ -75,7 +81,8 @@ private:
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
-    int locBalls_ = -1, locBallCount_ = -1;
+    int locBalls_ = -1, locBallCount_ = -1, locBallColor_ = -1;
+    int locLamp_ = -1, locMirrors_ = -1, locGlows_ = -1, locGlowColor_ = -1, locGlowCount_ = -1;
     int locTable_ = -1, locClothColor_ = -1, locClothEight_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
     int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1, locRailTop_ = -1, locRailCaps_ = -1;
 };

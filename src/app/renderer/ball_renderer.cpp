@@ -9,6 +9,11 @@
 
 namespace snooker::renderer {
 
+namespace {
+constexpr std::array<Color, 8> kSnookerColors{{{248, 246, 240, 255}, {176, 16, 22, 255}, {242, 200, 28, 255}, {18, 118, 58, 255},
+                                  {104, 58, 26, 255},   {24, 70, 170, 255}, {232, 122, 150, 255}, {16, 16, 18, 255}}};
+} // namespace
+
 Mesh genBallSphere(int rings, int slices) {
     Mesh m{};
     const int vc = (rings + 1) * (slices + 1);
@@ -59,9 +64,7 @@ void BallRenderer::init(PbrShader& shader, int quality) {
     const int texW = quality >= 2 ? 1024 : 512;
     cue_ = proctex::upload(proctex::cueBall(texW));
     for (int n = 1; n <= 15; ++n) pool_[n] = proctex::upload(proctex::poolBall(n, texW));
-    const Color snookerCols[8] = {{248, 246, 240, 255}, {176, 16, 22, 255}, {242, 200, 28, 255}, {18, 118, 58, 255},
-                                  {104, 58, 26, 255},   {24, 70, 170, 255}, {232, 122, 150, 255}, {16, 16, 18, 255}};
-    for (int c = 1; c < 8; ++c) snooker_[c] = proctex::upload(proctex::plainBall(snookerCols[c], 64));
+    for (int c = 1; c < 8; ++c) snooker_[c] = proctex::upload(proctex::plainBall(kSnookerColors[static_cast<std::size_t>(c)], 64));
     loaded_ = true;
 }
 
@@ -99,6 +102,22 @@ int BallRenderer::collectOccluders(const TableState& table, double radius, Vecto
         if (!b.inTable || b.pocketed) continue;
         out[n++] = Vector4{static_cast<float>(b.pos.x), static_cast<float>(b.pos.y), static_cast<float>(b.pos.z),
                            static_cast<float>(radius)};
+    }
+    return n;
+}
+
+int BallRenderer::collectColors(const TableState& table, Vector3* out, int maxCount) {
+    int n = 0;
+    const auto linear = [](unsigned char v) { return std::pow(static_cast<float>(v) / 255.0f, 2.2f); };
+    for (const auto& b : table.balls) {
+        if (n >= maxCount) break;
+        if (!b.inTable || b.pocketed) continue;
+        Color c{240, 236, 224, 255};
+        const bool numbered = b.group == BallGroup::Solid || b.group == BallGroup::Stripe || b.group == BallGroup::Eight || b.group == BallGroup::Nine;
+        const auto tone = static_cast<std::size_t>(b.color);
+        if (numbered && b.id != kCueBallId) c = proctex::poolBallColor(b.number);
+        else if (b.id != kCueBallId && tone >= 1 && tone < kSnookerColors.size()) c = kSnookerColors[tone];
+        out[n++] = Vector3{linear(c.r), linear(c.g), linear(c.b)};
     }
     return n;
 }

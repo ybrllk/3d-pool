@@ -12,6 +12,28 @@
 
 namespace snooker::renderer {
 
+namespace {
+SceneLighting lightIn(rooms::Room room) {
+    const rooms::Light& l = rooms::lightOf(room);
+    const auto v = [](rooms::Xyz c) { return Vector3{c.x, c.y, c.z}; };
+    SceneLighting out;
+    out.canopyRadiance = v(l.radiance);
+    out.ambientTop = v(l.above);
+    out.ambientBottom = v(l.below);
+    out.fillColor = v(l.fill);
+    out.exposure = l.exposure;
+    out.lamp = static_cast<int>(l.lamp);
+    out.mirrors = l.mirrors;
+    out.glowCount = l.count;
+    for (std::size_t i = 0; i < l.glows.size(); ++i) {
+        const rooms::Glow& g = l.glows[i];
+        out.glows[i] = {g.at.x, g.at.y, g.at.z, g.size};
+        out.glowColors[i] = v(g.colour);
+    }
+    return out;
+}
+} // namespace
+
 bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::GraphicsQuality quality,
                          int width, int height) {
     unloadScene();
@@ -22,13 +44,14 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
         ++shaderCompiles_;
         if (!pbr_.init()) return false;
     }
-    light_ = SceneLighting{};
+    light_ = lightIn(room_);
     light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
     balls_.init(pbr_, preset_.level);
     cue_.init(pbr_, preset_.level);
     makeCues();
-    club_.init(pbr_, light_, table_.floorY(), preset_.level);
+    for (Vector4& g : light_.glows) g.y += table_.floorY();
+    club_.init(pbr_, light_, table_.floorY(), preset_.level, room_);
     if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
     if (!post_.ready()) target_.init(width, height, preset_);
     ready_ = true;
@@ -141,11 +164,15 @@ void SceneRenderer::render(const SceneFrame& f) {
     std::array<Vector4, 24> occ{};
     const int n = BallRenderer::collectOccluders(*f.table, ballRadius_, occ.data(), static_cast<int>(occ.size()));
     pbr_.setBallOccluders(occ.data(), n);
+    if (light_.mirrors) {
+        std::array<Vector3, 24> tones{};
+        pbr_.setBallColors(tones.data(), BallRenderer::collectColors(*f.table, tones.data(), static_cast<int>(tones.size())));
+    }
 
     balls_.draw(pbr_, *f.table, ballRadius_);
     if (f.showCue) cue_.drawCue(pbr_, f.table->cueBall().pos, ballRadius_, f.cue);
     table_.draw(pbr_);
-    club_.draw(pbr_, light_, f.hideCanopy);
+    club_.draw(pbr_, f.hideCanopy);
     if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);
     if (f.showTarget) CueRenderer::drawTargetCircle(f.targetPos, f.targetRadius);
     if (f.showBox) CueRenderer::drawBreakBox(f.boxHalfX, f.boxZ0, f.boxZ1);

@@ -92,6 +92,9 @@ add_library(pool_app_logic STATIC
     src/app/ui/wipe_model.cpp
     src/app/ui/rank_model.cpp
     src/app/opening/opening.cpp
+    src/app/rooms/letters.cpp
+    src/app/rooms/room_art.cpp
+    src/app/rooms/room_looks.cpp
     src/app/rank/rank.cpp
     src/app/card/rank_art.cpp
     src/app/card/card_scenes.cpp
@@ -310,6 +313,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_store_ui.cpp
         tests/test_card.cpp
         tests/test_card_motion.cpp
+        tests/test_club_rooms.cpp
         tests/test_opening.cpp
         tests/test_rank.cpp
         tests/test_rank_ui.cpp

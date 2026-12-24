@@ -1,0 +1,27 @@
+#pragma once
+
+// What is painted on the walls and floors of the rooms, and the signs. Drawn at start-up, so the game ships no image
+// files. Raylib-free and unit-tested.
+
+#include "app/cues/cue_art.hpp"
+
+namespace snooker::rooms {
+
+using cues::Picture;
+
+enum class Art {
+    Herringbone, Panelling, Rug, Leather, Bar, Fire,        // Club
+    Screen, Crowd, Ribbon, Beam,                            // Arena
+    Brick, Concrete, Skyline, NeonEight, NeonShot, NeonName, // Loft
+    Columns                                                 // Studio
+};
+inline constexpr int kArts = 17;
+
+struct Size {
+    float wide, high; // In centimetres on the wall
+};
+Size sizeOf(Art art);
+bool repeats(Art art);             // It goes on without a seam, side to side (floors: both ways)
+Picture paint(Art art, int width); // Row 0 is the top. Clear where nothing is, for the signs and the beam
+
+} // namespace snooker::rooms

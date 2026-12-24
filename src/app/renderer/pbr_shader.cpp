@@ -70,6 +70,12 @@ uniform float u_time;
 
 uniform vec4 u_balls[24];
 uniform int u_ballCount;
+uniform vec3 u_ballColor[24];
+uniform int u_lamp;          // 0 panel, 1 three shades, 2 ring, 3 two tubes
+uniform int u_mirrors;
+uniform vec4 u_glows[8];     // Lights in the hall: xyz, size
+uniform vec3 u_glowColor[8];
+uniform int u_glowCount;
 
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
@@ -215,6 +221,89 @@ void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
     if (u_quality >= 2) shadow = 0.25 * (s1 + s2 + s3 + s4);
 }
 
+// ---------------------------------------------------------------- The room
+// The lights of the hall: soft on what is matte, streaks on what is polished.
+vec3 hallGlow(vec3 P, vec3 N, vec3 V, vec3 diffuseColor, vec3 f0, float a) {
+    vec3 col = vec3(0.0);
+    float NoV = clamp(dot(N, V), 1e-4, 1.0);
+    for (int i = 0; i < u_glowCount; ++i) {
+        vec3 D = u_glows[i].xyz - P;
+        float d2 = dot(D, D), size = u_glows[i].w;
+        vec3 L = D * inversesqrt(max(d2, 1e-6));
+        float NoL = dot(N, L);
+        float fall = 1.0 / (d2 + size * size);
+        if (P.y > -0.02 && abs(P.x) < u_table.x + u_table.w && abs(P.z) < u_table.y + u_table.w) fall *= smoothstep(-0.02, 0.10, L.y); // The table is in the way
+        col += diffuseColor / PI * u_glowColor[i] * fall * max(0.0, NoL * 0.8 + 0.2);
+        if (u_quality > 0 && a < 0.36 && NoL > 0.0) {
+            vec3 H = normalize(L + V);
+            float aP = clamp(a + 0.5 * size * sqrt(fall), 0.0, 1.0);
+            col += D_GGX(clamp(dot(N, H), 0.0, 1.0), aP) * (a / aP) * (a / aP) * V_SmithJoint(NoV, NoL, aP) *
+                   F_Schlick(f0, clamp(dot(V, H), 0.0, 1.0)) * u_glowColor[i] * fall * NoL;
+        }
+    }
+    return col;
+}
+
+// How much of the lamp's face is lit at q, in its half sizes. `soft` blurs its edges.
+float lampFace(vec2 q, float soft) {
+    vec2 h = u_lightHalf, m = q * h;
+    vec2 e = h - abs(m);
+    float inside = min(e.x, e.y);
+    if (u_lamp == 1) {
+        float d = 1e3;
+        for (int i = -1; i <= 1; ++i) d = min(d, length(m - vec2(0.0, float(i) * h.y * 0.66)) - 0.23);
+        return smoothstep(soft, -soft, d);
+    }
+    if (u_lamp == 2) return smoothstep(-soft, soft, inside) * smoothstep(0.17 + soft, 0.17 - soft, inside);
+    if (u_lamp == 3) return smoothstep(-soft, soft, 0.05 - abs(abs(m.x) - h.x * 0.62)) * smoothstep(-soft, soft, e.y);
+    float bars = smoothstep(0.012, 0.012 + soft, abs(m.x)) * smoothstep(0.012, 0.012 + soft, abs(m.y));
+    return smoothstep(-soft, soft, inside) * mix(1.0, bars, 0.6);
+}
+
+// What a polished thing at P shows in direction R: the lamp, the cloth, the other balls, the hall.
+vec3 mirrored(vec3 P, vec3 R, vec4 self) {
+    vec3 seen = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
+    for (int i = 0; i < u_glowCount; ++i) {
+        vec3 D = u_glows[i].xyz - P;
+        float d = length(D), size = u_glows[i].w;
+        float off = length(cross(D / d, R)) * d / size;
+        if (dot(D, R) > 0.0) seen += u_glowColor[i] * exp(-off * off * 1.5) / (0.6 + size * 3.0);
+    }
+    float cut = 1e6;
+    if (R.y < -0.001) {
+        float t = P.y / -R.y;
+        vec2 q = abs(P.xz + R.xz * t);
+        if (q.x < u_table.x && q.y < u_table.y) {
+            float close = 0.0; // Dark where it stands
+            close = clamp(length(R.xz) * t / max(self.w, 0.01), 0.0, 1.0);
+            seen = u_clothColor * u_lightRadiance * 0.62 * mix(0.35, 1.0, close);
+            cut = t;
+        } else if (q.x < u_table.x + u_table.w && q.y < u_table.y + u_table.w) {
+            seen = (q.x < u_table.x + u_table.z && q.y < u_table.y + u_table.z ? u_clothColor * 0.4 : u_railTop.rgb) * u_lightRadiance;
+        }
+    }
+    if (u_quality >= 2) {
+        for (int i = 0; i < u_ballCount; ++i) {
+            vec4 s = u_balls[i];
+            vec3 oc = P - s.xyz;
+            if (dot(oc, oc) < s.w * s.w * 1.21) continue; // Itself
+            float b = dot(oc, R), h = b * b - dot(oc, oc) + s.w * s.w;
+            if (h < 0.0 || b > 0.0) continue;
+            float t = -b - sqrt(h);
+            if (t < 0.0 || t > cut) continue;
+            cut = t;
+            vec3 n = (oc + R * t) / s.w;
+            seen = u_ballColor[i] * u_lightRadiance * (0.12 + 0.50 * max(n.y, 0.0)) + u_clothColor * u_lightRadiance * 0.12 * max(-n.y, 0.0);
+        }
+    }
+    if (R.y > 0.02 && cut > 1e5) {
+        float t = (u_lightCenter.y - P.y) / R.y;
+        vec2 q = (P.xz + R.xz * t - u_lightCenter.xz) / u_lightHalf;
+        if (max(abs(q.x), abs(q.y)) < 1.5) seen += u_lightRadiance * (u_lamp == 0 ? 2.6 : 4.2) * lampFace(q, 0.02 + 0.012 * t);
+    }
+    return seen;
+}
+
 // ---------------------------------------------------------------- Lighting
 vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough,
                   vec3 P, vec3 N, vec3 V, float shadow, float ao) {
@@ -227,24 +316,29 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     // Diffuse: exact polygon irradiance near the table; a point-source estimate further away,
     // where the canopy subtends a small angle and the exact four-edge integral is wasted work.
     vec2 outside = max(abs(P.xz) - (u_table.xy + vec2(u_table.w)), vec2(0.0));
-    bool far = dot(outside, outside) > 0.36; // > 0.6 m beyond the cabinet
-    float E;
+    float away = dot(outside, outside);
+    bool far = away > 0.36; // > 0.6 m beyond the cabinet
+    float E = 0.0;
     if (far) {
         vec3 Lc = u_lightCenter - P;
         float d2 = max(dot(Lc, Lc), 1e-4);
         vec3 Ld = Lc * inversesqrt(d2);
         E = Ld.y > 0.0 ? 4.0 * u_lightHalf.x * u_lightHalf.y * Ld.y * max(dot(N, Ld), 0.0) / d2 : 0.0;
-    } else {
-        E = rectIrradiance(P, N);
     }
+    if (away < 2.56) E = mix(rectIrradiance(P, N), E, far ? smoothstep(0.36, 2.56, away) : 0.0); // No edge where they meet
     vec3 col = diffuseColor / PI * u_lightRadiance * E * shadow;
-    if (far && rough > 0.55 && cc <= 0.0) {
+    float matt = rough > 0.55 && cc <= 0.0 ? smoothstep(0.04, 0.36, away) : 0.0;
+    vec3 dull = vec3(0.0);
+    if (matt > 0.0) {
         // Matte room surfaces: diffuse canopy + fill + ambient is all that is visible
+        dull = col;
         vec3 Lf0 = normalize(u_fillDir);
-        col += diffuseColor / PI * u_fillColor * clamp((dot(N, Lf0) + 0.35) / 1.35, 0.0, 1.0) * ao;
-        col += diffuseColor * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao;
-        return col;
+        dull += diffuseColor / PI * u_fillColor * clamp((dot(N, Lf0) + 0.35) / 1.35, 0.0, 1.0) * ao;
+        dull += diffuseColor * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao;
+        if (u_glowCount > 0) dull += hallGlow(P, N, V, diffuseColor, f0, a) * ao;
+        if (matt >= 1.0) return dull;
     }
+    bool mirror = u_mirrors == 1 && u_quality > 0 && !far && metal < 0.5 && (u_model == 2 || (cc > 0.5 && ccRough < 0.12));
 
     // Specular: representative point, energy normalised (Karis)
     vec3 R = reflect(-V, N);
@@ -253,7 +347,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     float dist = length(Lv);
     vec3 L = Lv / max(dist, 1e-4);
     float NoL = dot(N, L);
-    if (NoL > 0.0 && L.y > 0.0) {
+    if (NoL > 0.0 && L.y > 0.0 && !(mirror && u_model == 2)) {
         vec3 H = normalize(L + V);
         float NoH = clamp(dot(N, H), 0.0, 1.0);
         float VoH = clamp(dot(V, H), 0.0, 1.0);
@@ -268,7 +362,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         // Clearcoat lobe (fixed IOR 1.5)
         vec3 ccSpec = vec3(0.0);
         float ccAtten = 1.0;
-        if (cc > 0.0) {
+        if (cc > 0.0 && !mirror) {
             float ca = max(ccRough * ccRough, 0.0009);
             float caP = clamp(ca + srcR / (2.0 * dist), 0.0, 1.0);
             float Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
@@ -295,16 +389,24 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     if (P.y > -0.005 && P.y < 0.30 && abs(P.x) < u_table.x + 0.05 && abs(P.z) < u_table.y + 0.05) {
         float facing = max(-N.y, 0.0) * 0.75 + 0.25 * (1.0 - abs(N.y));
         float fade = 1.0 - smoothstep(0.05, 0.30, P.y);
-        col += diffuseColor * u_clothColor * u_lightRadiance * 0.32 * facing * fade * ao;
+        if (u_mirrors == 1) facing = 0.9 * (0.5 - 0.5 * N.y); // The share of the cloth it sees
+        col += diffuseColor * u_clothColor * u_lightRadiance * (u_mirrors == 1 ? 0.5 : 0.32) * facing * fade * ao;
     }
 
     // Ambient arena: hemisphere diffuse + split-sum specular of a dim room
     vec3 amb = mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5);
     col += diffuseColor * amb * ao;
+    if (u_glowCount > 0) col += hallGlow(P, N, V, diffuseColor, f0, a) * ao;
+    if (mirror) {
+        vec4 self = vec4(0.0);
+        if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
+        float F = 0.045 + 0.955 * pow(1.0 - NoV, 5.0);
+        return col + mirrored(P, R, self) * F * mix(0.75, 1.0, ao) * (u_model == 2 ? 1.0 : cc);
+    }
     vec3 envR = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
     col += envR * envBRDFApprox(f0, rough, NoV) * ao;
     if (cc > 0.0) col += envR * (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) * cc * ao;
-    return col;
+    return mix(col, dull, matt); // No edge on the carpet
 }
 
 // Napped tournament wool: wrapped diffuse + sheen, very low specular.
@@ -388,7 +490,8 @@ void main() {
     }
 
     if (u_model == 5) {
-        color = u_emissive;
+        color = u_emissive * toLinear((tex * fragColor).rgb);
+        alpha = tex.a * fragColor.a;
     } else if (u_model == 1 || u_model == 4) {
         bool slate = P.y < 0.002;
         bool clothRegion = true;
@@ -524,6 +627,12 @@ bool PbrShader::init() {
     locTime_ = GetShaderLocation(s, "u_time");
     locBalls_ = GetShaderLocation(s, "u_balls");
     locBallCount_ = GetShaderLocation(s, "u_ballCount");
+    locBallColor_ = GetShaderLocation(s, "u_ballColor");
+    locLamp_ = GetShaderLocation(s, "u_lamp");
+    locMirrors_ = GetShaderLocation(s, "u_mirrors");
+    locGlows_ = GetShaderLocation(s, "u_glows");
+    locGlowColor_ = GetShaderLocation(s, "u_glowColor");
+    locGlowCount_ = GetShaderLocation(s, "u_glowCount");
     locTable_ = GetShaderLocation(s, "u_table");
     locClothColor_ = GetShaderLocation(s, "u_clothColor");
     locClothEight_ = GetShaderLocation(s, "u_clothEight");
@@ -559,6 +668,13 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     setVec3(s, locFillDir_, light.fillDir);
     setVec3(s, locFillColor_, light.fillColor);
     SetShaderValue(s, locExposure_, &light.exposure, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(s, locLamp_, &light.lamp, SHADER_UNIFORM_INT);
+    const int mirrors = light.mirrors ? 1 : 0;
+    SetShaderValue(s, locMirrors_, &mirrors, SHADER_UNIFORM_INT);
+    SetShaderValueV(s, locGlows_, light.glows.data(), SHADER_UNIFORM_VEC4, 8);
+    SetShaderValueV(s, locGlowColor_, light.glowColors.data(), SHADER_UNIFORM_VEC3, 8);
+    const int glowCount = std::clamp(quality == 0 ? std::min(light.glowCount, 4) : light.glowCount, 0, 8);
+    SetShaderValue(s, locGlowCount_, &glowCount, SHADER_UNIFORM_INT);
     const int tm = tonemap ? 1 : 0;
     SetShaderValue(s, locTonemap_, &tm, SHADER_UNIFORM_INT);
     SetShaderValue(s, locResolution_, &resolution, SHADER_UNIFORM_VEC2);
@@ -586,6 +702,10 @@ void PbrShader::setBallOccluders(const Vector4* balls, int count) {
     count = std::clamp(count, 0, 24);
     if (count > 0) SetShaderValueV(shader_, locBalls_, balls, SHADER_UNIFORM_VEC4, count);
     SetShaderValue(shader_, locBallCount_, &count, SHADER_UNIFORM_INT);
+}
+
+void PbrShader::setBallColors(const Vector3* colors, int count) {
+    if (ready() && count > 0) SetShaderValueV(shader_, locBallColor_, colors, SHADER_UNIFORM_VEC3, std::min(count, 24));
 }
 
 void PbrShader::setModel(ShadingModel m) {

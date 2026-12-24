@@ -1,27 +1,35 @@
 #pragma once
 
+#include "app/renderer/mesh_builder.hpp"
 #include "app/renderer/pbr_shader.hpp"
+#include "app/rooms/room_looks.hpp"
 
 #include <raylib.h>
 
+#include <vector>
+
 namespace snooker::renderer {
 
-// Dimmed modern tournament arena: dark floor, charcoal walls and a suspended rectangular LED
-// canopy whose emissive panel matches the area light used by the shader.
+// The room round the table and the lamp over it. The lamp's face matches the area light used by the shader. Plain is a
+// dimmed modern tournament arena: dark floor, charcoal walls and a suspended rectangular LED canopy.
 class ClubScene {
 public:
-    void init(PbrShader& shader, const SceneLighting& light, float floorY, int quality);
+    void init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room);
     void shutdown();
-    // hideCanopy: top-down views look through the canopy.
-    void draw(PbrShader& shader, const SceneLighting& light, bool hideCanopy) const;
+    // hideLamp: top-down views look through it.
+    void draw(PbrShader& shader, bool hideLamp) const;
 
 private:
-    struct Batch {
+    struct Part {
         Mesh mesh{};
         Material material{};
-        bool loaded = false;
+        Texture2D texture{};
+        Vector3 glow{};     // It shines by itself
+        bool lamp = false;  // Over the table
+        bool clear = false; // Seen through; drawn after the rest
     };
-    Batch room_, canopyFrame_, canopyPanel_;
+    struct Builder;
+    std::vector<Part> parts_;
 };
 
 } // namespace snooker::renderer

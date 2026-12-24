@@ -29,6 +29,8 @@ public:
     void triangleFlat(Vector3 a, Vector3 b, Vector3 c, const Surface& s);
     // Quad a-b-c-d (counter-clockwise), flat shaded, UVs 0..1.
     void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, const Surface& s);
+    // ... with the picture's corner `from` at a and `to` at c.
+    void quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 from, Vector2 to, const Surface& s);
     // Axis-aligned box centred at c with half extents h, optionally rotated about Y.
     void box(Vector3 c, Vector3 h, const Surface& s, float yawRad = 0.0f);
     // Lathe: profile points (radius, y) revolved about a vertical axis at `center`.

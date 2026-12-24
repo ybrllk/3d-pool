@@ -21,6 +21,7 @@ public:
 
     // Sphere occluders (x, y, z, r) for contact shadows on the cloth.
     static int collectOccluders(const TableState& table, double radius, Vector4* out, int maxCount);
+    static int collectColors(const TableState& table, Vector3* out, int maxCount); // Of the same balls, linear
 
     Texture2D textureFor(const BallState& b) const;
 

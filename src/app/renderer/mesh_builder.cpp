@@ -42,6 +42,12 @@ void MeshBuilder::quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, const Surface
     triangle(a, c, d, n, n, n, {0, 0}, {1, 1}, {0, 1}, s);
 }
 
+void MeshBuilder::quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 from, Vector2 to, const Surface& s) {
+    const Vector3 n = Vector3Normalize(Vector3CrossProduct(Vector3Subtract(b, a), Vector3Subtract(c, a)));
+    triangle(a, b, c, n, n, n, from, {to.x, from.y}, to, s);
+    triangle(a, c, d, n, n, n, from, to, {from.x, to.y}, s);
+}
+
 void MeshBuilder::box(Vector3 c, Vector3 h, const Surface& s, float yawRad) {
     const float cs = std::cos(yawRad), sn = std::sin(yawRad);
     auto P = [&](float x, float y, float z) {
