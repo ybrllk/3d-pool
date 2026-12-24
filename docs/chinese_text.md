@@ -1072,8 +1072,6 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | {0} in one visit | 单杆{0}分 |
 | Try {0} of {1} | 第{0}次，共{1}次 |
 | Best so far {0} | 最佳{0}分 |
-| Start the story | 开始剧情 |
-| Go on with the story | 继续剧情 |
 | {0} chapters | 共{0}章 |
 | From the start | 从头开始 |
 | You are here | 你在这里 |

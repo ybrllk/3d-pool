@@ -25,7 +25,9 @@ ImU32 colour(card::Rgb c, float a = 1.0f) { return withAlpha(rgb(c.r, c.g, c.b),
 Texture2D upload(const card::Picture& p) {
     Image img = GenImageColor(p.w, p.h, BLANK);
     std::copy(p.rgba.begin(), p.rgba.end(), static_cast<unsigned char*>(img.data));
-    return renderer::proctex::upload(img);
+    const Texture2D t = renderer::proctex::upload(img);
+    SetTextureWrap(t, TEXTURE_WRAP_CLAMP); // Nothing of the lower edge along the upper one
+    return t;
 }
 
 ImTextureID id(unsigned int texture) { return static_cast<ImTextureID>(texture); }

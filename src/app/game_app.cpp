@@ -1889,7 +1889,7 @@ ui::HudModel GameApp::buildHud() const {
     }
     onlineHud(m);
     m.placingCueBall = humanPlacing();
-    m.dial = replaying() || drilling() || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn()));
+    m.dial = !storyResult_ && (replaying() || drilling() || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn())));
     if (hand_.active()) {
         m.moving = hand_.held() >= 0 ? (handRoom_ ? ui::Moving::Held : ui::Moving::NoRoom)
                    : hand_.over(mc_.table(), mc_.geometry().spec().ballRadius) >= 0 ? ui::Moving::Over : ui::Moving::Point;

@@ -112,10 +112,11 @@ void StoryScreens::card(Canvas& c, const StoryPage& m, StoryActions& a) {
         const float shift = chalk ? 38.0f * s : 0.0f;
         c.line(gui.bold(), 28.0f * s, {r.x + 20.0f * s + shift, r.y + 44.0f * s, r.w - 40.0f * s - shift, 36.0f * s}, 0.0f, kInk, value);
     };
-    box(L.from, card.goesOn ? tr("The score") : tr("Starts at"), card.from.empty() ? std::string(tr("Alone")) : card.from, false);
+    const bool alone = card.from.empty();
+    box(L.from, alone ? tr("Against") : card.goesOn ? tr("The score") : tr("Starts at"), alone ? std::string(tr("Alone")) : card.from, false);
     box(L.pays, tr("Prize"), card.pays ? std::to_string(store::kChapterChalk) : std::string(tr("Already paid")), card.pays);
     if ((c.hit("play", L.play) && c.ready) || c.keys.ok) a.start = true;
-    c.pill(L.play, c.hot ? kOrange : kInk, kWhite, gui.display(36.0f * s), 36.0f * s, c.keyed(card.goesOn ? tr("Go on with the match") : tr("Start the match"), PadSymbol::A));
+    c.pill(L.play, c.hot ? kOrange : kInk, kWhite, gui.bold(), 34.0f * s, c.keyed(card.goesOn ? tr("Go on with the match") : alone ? tr("Start") : tr("Start the match"), PadSymbol::A));
     if (c.hit("back", L.back)) a.back = true;
     c.pill(L.back, c.hot ? kInk : kWhite, c.hot ? kWhite : kInk, gui.body(), 22.0f * s, c.keyed(tr("Back"), PadSymbol::B));
 }

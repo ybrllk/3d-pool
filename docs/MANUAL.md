@@ -228,11 +228,48 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 
 ## 6. Career
 
+The career has two sides, **The Ladder** and **Stories**. `Tab`, or `L1` `R1` / `LB` `RB`, goes from one to the other.
+
+### The Ladder
+
 ![The career screen](manual/career-en.jpg)
 
 Twenty rivals in four stages, each with a style of their own. Beat one to open the next. Each match can earn three stars:
 one for winning, one for winning with no fouls, and one for four balls in a row. Beat the fifth rival of a stage for a
 new cloth, which you can choose in the pause menu, and a new [cue](#7-cues). You can replay anyone you have beaten.
+
+### Stories
+
+![The stories](manual/stories-en.jpg)
+
+Six short stories, each with a hero, seven chapters and two endings. All six are open from the start, and you play the hero:
+
+| Story | Hero | Game |
+|---|---|---|
+| Four Tables | Wen Qiao repairs tables, and has until New Year to save the hall | Chinese 8-Ball |
+| Night Shift | Odile Marsh, a baker, has half an hour at the table every morning | Snooker |
+| No Name | Dell Varga goes from town to town under other names | 9-Ball |
+| The Other Hand | Tomas Rell, a former champion, comes back with a hurt wrist | Chinese 8-Ball |
+| New Rules | Kofi Lindqvist's tour closes, and the new city plays other games | 9-Ball and Chinese 8-Ball |
+| The Quiet Room | Juno Vale is eighteen and famous, and everybody has a plan | Snooker and Chinese 8-Ball |
+
+A chapter is a short scene, a match with something special, and what they say afterwards. You may start a rack behind, have a
+limit on power (the dial shows where it ends), or meet three rivals one after the other. The card before the match says so.
+
+| To do this | Mouse | Keyboard | Controller |
+|---|---|---|---|
+| Go on in a scene | Click | `Space` or `Enter` | `✕` / `A` |
+| Skip the scene | Hold the button | Hold `Space` or `Enter` | Hold `✕` / `A` |
+| Pick a hero, a chapter or an answer | Click it | `←` `→` | D-pad |
+| Play an unfinished chapter from its start | **From the start** | `R` | `□` / `X` |
+| Go back | **Back** or **Home** | `Esc` | `○` / `B` |
+
+- Each chapter can earn three stars, and pays Chalk the first time you win it. Play it again for the stars you missed, or to choose the other way.
+- Losing costs nothing: try again as often as you like. After three losses you can make the rival easier, or go on without the
+  chapter's stars and Chalk. The last chapter has to be won, but its rival can be made easier again and again.
+- Your first ending gives you two things for your [card](#8-player-card) that nobody can buy.
+- Leave whenever you like. The story goes on where you left it, even in the middle of a match. It does not replace the match kept on the home screen.
+- Story matches are the hero's: they do not count for your records, your titles or your card's chart.
 
 ## 7. Cues
 
@@ -292,12 +329,12 @@ and no clock runs meanwhile. When you win, it is beside the result. You can turn
 | | Lose the rack | Win it |
 |---|---|---|
 | Easy | 10 | 20 |
-| Medium, a career rival or a friend online | 15 | 30 |
+| Medium, a career rival, a story or a friend online | 15 | 30 |
 | Pro | 20 | 40 |
 
 A frame of snooker pays three times as much. Clearing the table in one visit adds 25, and a break of 50 or more at snooker adds 50.
 A rack that is given up pays nothing, and neither do practice and two players at one PC. Your first time pays once more: 15 for every career star,
-10 for every lesson and every star in the drills. What you had done before the store opened counts too.
+10 for every lesson and every star in the drills, and 40 for every chapter of a story. What you had done before the store opened counts too.
 
 **Store** on the home screen sells looks only. Nothing in it makes you play better, and there are no random boxes.
 
@@ -392,7 +429,7 @@ Press `Esc`, or the pause button on a controller.
 - **Language**, **cloth and cue**, and **sound**.
 - **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career, training, records, card, Chalk and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, stories, training, records, card, Chalk and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
 ## 13. If something goes wrong

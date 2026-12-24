@@ -154,17 +154,23 @@ StoryActions StoryScreens::drawStories(const story::Progress& progress, int& sho
             if (t < 0.5f) {
                 const float show = 1.0f - 2.0f * t, x = r.x + 10.0f * s, room = r.w - 20.0f * s;
                 ImFont* f = gui.display(30.0f * s);
-                const std::string name = tr(st.title);
-                // Centred, a word or two to a line
-                std::vector<std::string> rows{name};
-                if (const auto gap = name.rfind(' '); gap != std::string::npos && textWidth(f, 30.0f * s, name.c_str()) > room) rows = {name.substr(0, gap), name.substr(gap + 1)};
-                float y = c.h - 186.0f * s + (rows.size() == 1 ? 17.0f * s : 0.0f);
-                for (const std::string& row : rows) c.line(f, 30.0f * s, {x, y, room, 34.0f * s}, 0.5f, withAlpha(kWhite, show), row), y += 34.0f * s;
-                c.line(gui.body(), 20.0f * s, {x, c.h - 108.0f * s, room, 26.0f * s}, 0.5f, withAlpha(kWhite, 0.85f * show), tr(st.games));
+                const auto rowsOf = [&](ImFont* font, float size, const std::string& str) { // Two when one is too wide, broken near the middle
+                    std::size_t gap = std::string::npos;
+                    const auto off = [&](std::size_t at) { return std::abs(static_cast<double>(at) - 0.5 * static_cast<double>(str.size())); };
+                    for (std::size_t at = str.find(' '); at != std::string::npos; at = str.find(' ', at + 1))
+                        if (gap == std::string::npos || off(at) <= off(gap)) gap = at;
+                    if (gap == std::string::npos || textWidth(font, size, str.c_str()) <= room) return std::vector<std::string>{str};
+                    return std::vector<std::string>{str.substr(0, gap), str.substr(gap + 1)};
+                };
+                const auto names = rowsOf(f, 30.0f * s, tr(st.title)), games = rowsOf(gui.body(), 20.0f * s, tr(st.games));
+                float y = c.h - 186.0f * s + (names.size() == 1 ? 17.0f * s : 0.0f);
+                for (const std::string& row : names) c.line(f, 30.0f * s, {x, y, room, 34.0f * s}, 0.5f, withAlpha(kWhite, show), row), y += 34.0f * s;
+                y = c.h - 108.0f * s;
+                for (const std::string& row : games) c.line(gui.body(), 20.0f * s, {x, y, room, 26.0f * s}, 0.5f, withAlpha(kWhite, 0.85f * show), row), y += 24.0f * s;
                 const int stars = progress.stars(i);
                 if (stars > 0) {
-                    star(c.dl, ImVec2(r.x + r.w * 0.5f - 22.0f * s, c.h - 62.0f * s), 13.0f * s, withAlpha(kAmber, show));
-                    theme::text(c.dl, gui.body(), 22.0f * s, ImVec2(r.x + r.w * 0.5f, c.h - 62.0f * s), 0.0f, withAlpha(kWhite, show), std::to_string(stars).c_str());
+                    star(c.dl, ImVec2(r.x + r.w * 0.5f - 22.0f * s, c.h - 42.0f * s), 13.0f * s, withAlpha(kAmber, show));
+                    theme::text(c.dl, gui.body(), 22.0f * s, ImVec2(r.x + r.w * 0.5f, c.h - 42.0f * s), 0.0f, withAlpha(kWhite, show), std::to_string(stars).c_str());
                 }
             }
             c.dl->PopClipRect();
@@ -178,11 +184,12 @@ StoryActions StoryScreens::drawStories(const story::Progress& progress, int& sho
             const UiRect& r = L.columns[static_cast<std::size_t>(shown)];
             c.dl->PushClipRect(ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), true);
             c.words(gui.display(76.0f * s), 76.0f * s, L.name, kWhite, tr(st.title), true);
-            c.line(gui.body(), 25.0f * s, L.who, 0.0f, kWhite, std::string(tr(story::someone(st.hero).name)) + "  ·  " + tr(st.games));
+            c.line(gui.body(), 25.0f * s, L.who, 0.0f, kWhite, tr(story::someone(st.hero).name));
+            c.line(gui.body(), 23.0f * s, {L.who.x, L.who.y + 34.0f * s, L.who.w, L.who.h}, 0.0f, withAlpha(kWhite, 0.85f), tr(st.games));
             c.words(gui.body(), 27.0f * s, L.pitch, kWhite, tr(st.pitch), true);
             if (c.hit("open", L.go) && c.ready && !covered_) a.open = true;
             const bool begun = progress.begun(shown) || progress.places[static_cast<std::size_t>(shown)].page != Page::Path;
-            c.pill(L.go, c.hot ? kOrange : kWhite, c.hot ? kWhite : kInk, gui.display(34.0f * s), 34.0f * s, c.keyed(begun && !progress.finished(shown) ? tr("Continue") : tr("Start"), PadSymbol::A));
+            c.pill(L.go, c.hot ? kOrange : kWhite, c.hot ? kWhite : kInk, gui.bold(), 33.0f * s, c.keyed(begun && !progress.finished(shown) ? tr("Continue") : tr("Start"), PadSymbol::A));
             const std::string about = begun ? trf("{0} of {1} stars", {std::to_string(progress.stars(shown)), std::to_string(3 * story::kChapters)}) : trf("{0} chapters", {std::to_string(story::kChapters)});
             c.line(gui.body(), 24.0f * s, L.about, 0.0f, kWhite, about);
             c.dl->PopClipRect();

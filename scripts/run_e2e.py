@@ -210,6 +210,16 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--overlay", "store", "--quality", "high"),
         "The Store screen",
     ),
+    PreviewSpec(
+        "29_stories.png",
+        ("--overlay", "story", "--quality", "high"),
+        "The heroes of the stories",
+    ),
+    PreviewSpec(
+        "30_scene.png",
+        ("--overlay", "story_scene", "--quality", "high"),
+        "A scene of a story",
+    ),
 )
 
 

@@ -30,6 +30,9 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Career:** twenty rivals over four stages, each with a style and a strength of their own; beat one
   to meet the next. Up to three stars per rival, and every boss beaten opens a new cloth and cue.
   Progress is kept in `career.ini` next to the settings, with a backup.
+- **Stories:** six short ones in the career, each with a hero, seven chapters, choices and two endings. They are data
+  (`src/app/story/`, one file each): scenes in both languages and matches with a start, a clock, pockets or a limit on
+  power of their own. Progress is in `stories.ini`, an unfinished match in `story.sav`.
 - **Cues, player card and store:** sixteen cue styles in four types, and the player's own card. Playing earns Chalk
   (`src/app/store/`, kept in `chalk.ini`), which buys looks in the store: cues, parts of the card, cloths and sets.
   Nothing in it changes how the game plays, and nothing is random. Items for Golden Eights wait for the Steam version.
