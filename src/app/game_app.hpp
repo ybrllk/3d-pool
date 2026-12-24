@@ -512,5 +512,6 @@ private:
 };
 
 int runApp(int argc, char** argv);
+int runE2ESuite(GameApp& app); // e2e_suite.cpp
 
 } // namespace snooker::app

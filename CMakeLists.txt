@@ -237,7 +237,8 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/card_play.cpp
-    src/app/rank_play.cpp
+        src/app/rank_play.cpp
+        src/app/e2e_suite.cpp
         src/app/store_play.cpp
         src/app/online_play.cpp
         src/app/ui/theme.cpp
