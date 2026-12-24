@@ -1,6 +1,7 @@
 #include "app/renderer/scene_renderer.hpp"
 #include "app/cues/cue_art.hpp"
 #include "app/cues/cue_shape.hpp"
+#include "app/renderer/procedural_textures.hpp"
 #include "app/renderer/trail_renderer.hpp"
 
 #include <raymath.h>
@@ -64,6 +65,8 @@ void SceneRenderer::shutdown() {
     unloadScene();
     cue_.shutdown();
     pbr_.shutdown();
+    if (glow_.id != 0) UnloadTexture(glow_);
+    glow_ = Texture2D{};
 }
 
 void SceneRenderer::unloadScene() {
@@ -229,9 +232,11 @@ void SceneRenderer::renderShowroom(float turn, float bottom) {
     const cues::Rgb c = cues::glowColour(cue.style);
     const double top = std::max({c.r, c.g, c.b, uint8_t{1}});
     const auto glow = [&](uint8_t v) { return static_cast<unsigned char>(hdr ? 34.0 * std::pow(v / top, 1.6) : 72.0 * v / top); };
-    const Color inner{glow(c.r), glow(c.g), glow(c.b), 255}, outer{inner.r, inner.g, inner.b, 0};
+    const Color inner{glow(c.r), glow(c.g), glow(c.b), 255};
     const float gw = hdr ? w : static_cast<float>(GetScreenWidth()), gh = hdr ? h : static_cast<float>(GetScreenHeight()); // A smaller target keeps the window's units
-    DrawCircleGradient(static_cast<int>(gw * 0.5f), static_cast<int>(gh * stage * 0.55f), gh * stage * 0.95f, inner, outer);
+    if (glow_.id == 0) glow_ = proctex::upload(proctex::softGlow(1024), false);
+    const float r = gh * stage * 1.15f;
+    DrawTexturePro(glow_, {0.0f, 0.0f, static_cast<float>(glow_.width), static_cast<float>(glow_.height)}, {gw * 0.5f - r, gh * stage * 0.55f - r, 2.0f * r, 2.0f * r}, {}, 0.0f, inner);
     BeginMode3D(cam);
     pbr_.beginFrame(cam, light_, cloth_, preset_.level, !hdr, {w, h}, static_cast<float>(GetTime()));
     pbr_.setBallOccluders(nullptr, 0);

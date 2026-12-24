@@ -26,7 +26,8 @@ Image espressoWood(int width, int height);
 Image nameplate(const std::string& text, int width, int height);
 // Cream leather with a fine grain (pocket hoods).
 Image leather(int size);
-
+// White, clear at the edge and full in the middle: tinted, a glow.
+Image softGlow(int size);
 
 Color poolBallColor(int number);
 

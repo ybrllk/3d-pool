@@ -316,6 +316,8 @@ vec3 hallGlow(vec3 P, vec3 N, vec3 V, vec3 diffuseColor, vec3 f0, float a) { ret
 vec3 mirrored(vec3 P, vec3 R, vec4 self) { return vec3(0.0); }
 #endif
 
+float g_turn = 0.0; // How far the surface turns within a pixel: nothing on a flat one
+
 // ---------------------------------------------------------------- Lighting
 vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough,
                   vec3 P, vec3 N, vec3 V, float shadow, float ao) {
@@ -486,10 +488,13 @@ vec3 tonemapACES(vec3 x) {
 }
 
 void main() {
+    g_turn = length(fwidth(normalize(fragNormal)));
     vec4 tex = texture(texture0, fragUV);
     vec3 N = normalize(fragNormal);
     vec3 V = normalize(viewPos - fragPos);
-    if (dot(N, V) < 0.0 && u_model != 1) N = -N; // Two-sided lighting for thin/hand-built parts
+    float facing = dot(N, V);
+    if (facing < 0.0 && u_model != 1) // Two-sided lighting for flat hand-built parts. On the rim of a round one the normal
+        N = facing > -1.5 * g_turn ? normalize(N - V * facing) : -N; // only leans too far, and turned over it would light up
     vec3 P = fragPos;
     vec3 color;
     float alpha = 1.0;

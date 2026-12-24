@@ -221,6 +221,19 @@ Image leather(int size) {
     return img;
 }
 
+Image softGlow(int size) {
+    Image img = makeImage(size, size);
+    auto* px = static_cast<Color*>(img.data);
+    for (int y = 0; y < size; ++y)
+        for (int x = 0; x < size; ++x) {
+            const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f, v = (static_cast<float>(y) + 0.5f) / static_cast<float>(size) * 2.0f - 1.0f;
+            const float in = std::max(0.0f, 1.0f - u * u - v * v), light = in * in * 255.0f;
+            const float grain = (hash2(x, y) - 0.5f) * 8.0f * std::min(1.0f, light / 8.0f); // Or its few shades show as rings
+            px[y * size + x].a = static_cast<unsigned char>(std::clamp(light + grain, 0.0f, 255.0f));
+        }
+    return img;
+}
+
 Texture2D upload(Image img, bool repeatU) {
     Texture2D t = LoadTextureFromImage(img);
     UnloadImage(img);

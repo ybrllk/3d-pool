@@ -361,11 +361,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
             act.spinX = tx;
             act.spinY = ty;
         }
-        if (ImGui::IsItemHovered()) {
-            ImGui::PushStyleColor(ImGuiCol_Text, kWhite);
-            ImGui::SetTooltip("%s", tr("Spin: drag the tip; double-click to centre (W A S D)"));
-            ImGui::PopStyleColor();
-        }
+        if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) // Beside the dial: over it, it hid the power, and Play leaves the pointer there
+            chip(ImGui::GetForegroundDrawList(), gui.body(), 19.0f * s, ImVec2(wp.x - 14.0f * s, c.y), 1.0f, withAlpha(kInk, 0.88f), kWhite, tr("Spin: drag the tip; double-click to centre (W A S D)"));
 
         // Read-outs over the ring's lower left: power, and the cue's angle above it
         dl->PushClipRect(ImVec2(wp.x - left - 200.0f * s, wp.y - 160.0f * s), ImVec2(wp.x + D + kGaugeEdge * s, wp.y + D), false);

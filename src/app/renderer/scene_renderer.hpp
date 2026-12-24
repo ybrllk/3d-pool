@@ -89,6 +89,7 @@ private:
     CueRenderer cue_;
     ClubScene club_;
     PostProcess post_;
+    Texture2D glow_{}; // Behind the cue on show
     SceneTarget target_;
     rooms::Room room_ = rooms::Room::Plain;
     SceneLighting light_{};
