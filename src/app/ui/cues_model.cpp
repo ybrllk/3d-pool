@@ -1,0 +1,77 @@
+#include "app/ui/cues_model.hpp"
+
+#include "app/text/strings.hpp"
+
+#include <algorithm>
+
+namespace snooker::ui {
+
+using text::tr;
+
+namespace {
+constexpr float kEdge = 44.0f, kCard = 242.0f, kCardGap = 12.0f; // At scale 1
+} // namespace
+
+float maxScroll(float width, float scale) {
+    const float all = (static_cast<float>(cues::kStyles) * (kCard + kCardGap) - kCardGap + 2.0f * kEdge) * scale;
+    return std::max(0.0f, all - width);
+}
+
+float scrollTo(int style, float scroll, float width, float scale) {
+    const float x = static_cast<float>(style) * (kCard + kCardGap) * scale; // From the first card on
+    const float least = x + (2.0f * kEdge + kCard) * scale - width;
+    return std::clamp(std::clamp(scroll, std::min(least, x), x), 0.0f, maxScroll(width, scale));
+}
+
+CuesLayout cuesLayout(float width, float height, float scale, float scroll) {
+    CuesLayout l{};
+    const float s = scale, edge = kEdge * s, right = width - edge;
+    const float barH = 252.0f * s;
+    l.bar = {0.0f, height - barH, width, barH};
+    l.stage = {0.0f, 0.0f, width, l.bar.y};
+    l.home = {right - 156.0f * s, 36.0f * s, 156.0f * s, 46.0f * s};
+
+    const float arrow = 58.0f * s, middle = l.stage.h * 0.5f - arrow * 0.5f;
+    l.prev = {24.0f * s, middle, arrow, arrow};
+    l.next = {width - 24.0f * s - arrow, middle, arrow, arrow};
+    const float inner = l.prev.right() + 34.0f * s;
+    l.name = {inner, 124.0f * s, std::min(width * 0.6f, 900.0f * s), 96.0f * s};
+
+    const float buttonH = 78.0f * s, y = l.stage.bottom() - 40.0f * s - buttonH;
+    l.use = {right - 350.0f * s, y, 350.0f * s, buttonH};
+    l.tryIt = {l.use.x - 14.0f * s - 270.0f * s, y, 270.0f * s, buttonH};
+
+    const float pillH = 46.0f * s, pillY = l.bar.y + 20.0f * s;
+    float x = edge;
+    for (UiRect& r : l.types) {
+        r = {x, pillY, 158.0f * s, pillH};
+        x = r.right() + 10.0f * s;
+    }
+    l.useAll = {right - 260.0f * s, pillY, 260.0f * s, pillH};
+    for (int i = 0; i < cues::kStyles; ++i)
+        l.strip.push_back({edge + static_cast<float>(i) * (kCard + kCardGap) * s - scroll, l.bar.y + 86.0f * s, kCard * s, 142.0f * s});
+    return l;
+}
+
+CuesView cuesView(const career::Progress& progress, const cues::CueSet& used, const cues::Choice& shown) {
+    static constexpr std::array<text::Key, cues::kTypes> kWhole{"Playing cue", "Break cue", "Jump cue", "Snooker cue"};
+    CuesView v{};
+    const cues::Style& style = cues::styles()[static_cast<std::size_t>(shown.style)];
+    v.name = tr(style.name);
+    v.family = cues::familyName(style.family);
+    v.type = tr(kWhole[static_cast<std::size_t>(shown.type)]);
+    v.owned = cues::owned(progress, shown.style, shown.type);
+    v.how = cues::howToGet(progress, shown.style);
+    const cues::CueSet now = cues::usable(progress, used);
+    v.inUse = now[static_cast<std::size_t>(shown.type)] == shown.style;
+    v.allInUse = std::all_of(now.begin(), now.end(), [&](int i) { return i == shown.style; });
+    return v;
+}
+
+cues::CueSet useAllFour(const career::Progress& progress, cues::CueSet used, int style) {
+    for (int t = 0; t < cues::kTypes; ++t)
+        if (cues::owned(progress, style, static_cast<cues::Type>(t))) used[static_cast<std::size_t>(t)] = style;
+    return used;
+}
+
+} // namespace snooker::ui

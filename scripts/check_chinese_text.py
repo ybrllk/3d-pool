@@ -14,7 +14,7 @@ ENTRY = re.compile(r'^    \{"((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\},$|^    //
 SCREENS = ["src/app/ui/menus.cpp", "src/app/ui/hud.cpp", "src/app/ui/career_screen.cpp", "src/app/ui/home_model.cpp",
            "src/app/ui/hud_layout.cpp", "src/app/ui/career_model.cpp", "src/app/career/rivals.cpp", "src/app/text/names.cpp",
            "src/app/text/match_text.cpp", "src/app/ui/training_model.cpp", "src/app/ui/training_screen.cpp", "src/app/ui/online_model.cpp",
-           "src/app/ui/online_screen.cpp"]
+           "src/app/ui/online_screen.cpp", "src/app/ui/cues_screen.cpp", "src/app/ui/cues_model.cpp"]
 STRING = re.compile(r'(\w+\(\s*)?"((?:[^"\\\n]|\\.)*)"')
 # Keys on the keyboard, and the English name the code compares with
 SAME = {"You", "Tab", "Esc", "Shift", "F  ·  F11  ·  Alt+Enter", "Q  ·  Shift + Q",

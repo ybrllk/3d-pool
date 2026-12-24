@@ -1,6 +1,7 @@
 #include "app/game_app.hpp"
 
 #include "app/cues/cue_trial.hpp"
+#include "app/ui/theme.hpp"
 #include "app/cues/cue_rack.hpp"
 
 #include "app/friend_bot.hpp"
@@ -132,6 +133,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     onlineChoice_.match.shotClock = settings_.onlineClock;
     screen_ = opts_.noMenu || opts_.e2eSuite || opts_.exercise >= 0 ? Screen::Playing
               : opts_.overlay == "career"                            ? Screen::Career
+              : opts_.overlay == "cues"                              ? Screen::Cues
               : opts_.overlay == "training"                          ? Screen::Training
                                                                      : Screen::Start;
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
@@ -180,7 +182,8 @@ bool GameApp::initWindowAndRenderer() {
         return false;
     }
 
-    if (!opts_.cue.empty()) trying_ = cues::parseChoice(opts_.cue);
+    if (screen_ == Screen::Cues) cueShown_ = cues::parseChoice(opts_.cue.empty() ? "porcelain" : opts_.cue).value_or(cues::Choice{});
+    else if (!opts_.cue.empty()) trying_ = cues::parseChoice(opts_.cue);
     const std::string& v = opts_.view;
     if (screen_ != Screen::Playing) cam_.setMode(input::CameraMode::FreeOrbit);
     else if (v == "1" || v == "orbit") cam_.setMode(input::CameraMode::FreeOrbit);
@@ -316,6 +319,7 @@ void GameApp::shutdown() {
     leaveOnline();
     motor_.stop();
     if (!IsWindowReady()) return;
+    cueViews_.shutdown();
     scene_.shutdown();
     gpuTimer_.shutdown();
     audio_.shutdown();
@@ -354,12 +358,13 @@ void GameApp::syncCues() {
 }
 
 bool GameApp::canTryCue() const {
-    const bool atTable = screen_ == Screen::Playing;
+    const bool atTable = screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_);
     return !online_ && !(atTable && (exercise_ || lagging()));
 }
 
 void GameApp::tryCue(const cues::Choice& cue) {
     if (!canTryCue()) return;
+    if (screen_ == Screen::Cues && cuesFromTable_) screen_ = Screen::Playing; // The match there is put away
     putMatchAway();
     careerRival_ = -1;
     const moments::Position p = cues::trialTable(cue.type, ui::matchConfig(cues::trialChoice(cue.type, choice_), matchSeed()));
@@ -469,6 +474,39 @@ void GameApp::enterTable() {
 void GameApp::openCareer() {
     screen_ = Screen::Career;
     cam_.setMode(input::CameraMode::FreeOrbit);
+}
+
+void GameApp::openCues() {
+    cuesFromTable_ = screen_ == Screen::Playing;
+    cueShown_.type = cuesFromTable_ ? cueInHand(false).type : cues::Type::Play;
+    cueShown_.style = cues::usable(progress_, settings_.cues)[static_cast<std::size_t>(cueShown_.type)];
+    paused_ = false;
+    screen_ = Screen::Cues;
+    menus_.openCues();
+}
+
+void GameApp::pickCues(const cues::CueSet& set) {
+    settings_.cues = set;
+    settingsDirty_ = true;
+    saveSettingsIfDirty();
+    audio_.play(audio::Sfx::UiConfirm, 0.7);
+}
+
+void GameApp::drawCuesScreen() {
+    ui::CuesScreen m{};
+    m.fromTable = cuesFromTable_;
+    m.canTry = canTryCue();
+    m.nextMatch = cuesFromTable_ && online_ != nullptr;
+    m.pictures = cueViews_.of(cueShown_.type);
+    const auto a = menus_.drawCues(progress_, settings_.cues, cueShown_, m, gui_);
+    if (a.useCue) {
+        cues::CueSet set = settings_.cues;
+        set[static_cast<std::size_t>(cueShown_.type)] = cueShown_.style;
+        pickCues(set);
+    }
+    if (a.useAllCues) pickCues(ui::useAllFour(progress_, settings_.cues, cueShown_.style));
+    if (a.tryCue) tryCue(cueShown_);
+    else if (a.mainMenu) goBack();
 }
 
 void GameApp::openTraining() {
@@ -936,8 +974,9 @@ void GameApp::frame(double dt, bool deterministic) {
     updateOnline(dt);
     if (bot_) bot_->update(dt);
     // A friend does not wait for a menu: only the player's hands are off the table then
-    if (screen_ == Screen::Playing && (!paused_ || online_)) {
-        if (!paused_ && !onlinePanelOpen()) {
+    const bool atTable = screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_ && online_);
+    if (atTable && (!paused_ || online_)) {
+        if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen()) {
             updatePocketCall();
             if (!scriptedInput_) handleGameplayInput(dt);
         }
@@ -981,7 +1020,12 @@ void GameApp::frame(double dt, bool deterministic) {
     // The home screen covers the table, so drawing it there would only burn battery. The first few
     // frames still do, to have the shaders warm before the first match.
     const bool tableHidden = screen_ != Screen::Playing && framesRun_ > 3;
-    if (!wa.skipRender && !tableHidden) {
+    if (!wa.skipRender && screen_ == Screen::Cues) {
+        cueTurn_ += opts_.screenshot.empty() ? static_cast<float>(dt) * 0.45f : 0.0f;
+        const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
+        scene_.showCue(cueShown_);
+        scene_.renderShowroom(cueTurn_, ui::cuesLayout(w, h, ui::uiScale(w, h), 0.0f).stage.bottom() / h);
+    } else if (!wa.skipRender && !tableHidden) {
         gpuTimer_.begin();
         renderScene();
         gpuTimer_.end();
@@ -1802,6 +1846,7 @@ void GameApp::drawUi() {
         }
         if (a.language) newLanguage_ = a.language;
         if (a.career) openCareer();
+        if (a.cues) openCues();
         if (a.online) openOnline();
         if (a.training || a.offerStart) openTraining();
         if (a.offerStart) {
@@ -1815,6 +1860,8 @@ void GameApp::drawUi() {
         }
         if (a.showControls) showControls_ = true;
         if (a.quit) quit_ = true;
+    } else if (screen_ == Screen::Cues) {
+        drawCuesScreen();
     } else if (screen_ == Screen::Training) {
         const auto a = menus_.drawTraining(trained_, trainingChoice_, gui_);
         if (a.startMatch) {
@@ -1995,6 +2042,7 @@ void GameApp::drawUi() {
             }
             if (a.showControls) showControls_ = true;
             if (a.positions) showPositions_ = true;
+            if (a.cues) openCues();
             if (a.mainMenu && online_ && online_->stage() == net::FriendMatch::Stage::Playing && ph != TurnPhase::MatchOver) {
                 paused_ = false;
                 askLeave_ = true;
@@ -2150,6 +2198,7 @@ public:
             {"opponent", &E2ESuite::opponent},
             {"cues", &E2ESuite::cueInHand},
             {"tried cues", &E2ESuite::triedCues},
+            {"cues screen", &E2ESuite::cuesScreen},
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
@@ -2159,12 +2208,15 @@ public:
             {"fullscreen", &E2ESuite::fullscreen},
         };
         const std::string only = "," + app_.opts_.e2eStages + ",";
+        int ran = 0;
         for (const auto& [name, checks] : stages) {
             if (!app_.opts_.e2eStages.empty() && only.find(std::string(",") + name + ",") == std::string::npos) continue;
             std::printf("[e2e] %.0f s: %s\n", GetTime(), name);
             std::fflush(stdout);
             (this->*checks)();
+            ++ran;
         }
+        check(mode_, ran > 0, "stages by these names");
         app_.scriptedInput_ = false;
         const bool ok = viewport_.failed == 0 && mode_.failed == 0 && camera_.failed == 0 && shot_.failed == 0 &&
                         full_.failed == 0;
@@ -2395,6 +2447,173 @@ private:
         a.saved_.reset();
         a.keepMatches_ = keepsBefore;
         a.choice_ = ui::StartChoice{};
+        a.startMatch(a.choice_);
+        frames(2);
+    }
+
+    // The Cues screen: there and back, by mouse, keys and controller
+    void cuesScreen() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "cues screen: " + what); };
+        using cues::Type;
+        using input::PadButton;
+        using Screen = GameApp::Screen;
+        GameApp& a = app_;
+        ImGuiIO& io = ImGui::GetIO();
+        const career::Progress before = a.progress_;
+        const cues::CueSet cuesBefore = a.settings_.cues;
+        const int prize = cues::bossPrize(0), store = cues::styleIndex("crown");
+        for (std::size_t i = 0; i <= 4; ++i) a.progress_.rivals[i].won = 1; // Up to the first boss
+        a.settings_.cues = {};
+        a.paused_ = false;
+        a.toMainMenu();
+        a.scriptedInput_ = false;
+        input::PadRaw raw{};
+        raw.connected = true;
+        raw.style = input::PadStyle::Xbox;
+        const auto feed = [&](int n) {
+            input::PadRaws all{};
+            all[0] = raw;
+            a.scriptedPad_ = all;
+            frames(n);
+        };
+        const auto press = [&](PadButton b) {
+            raw.set(b, true);
+            feed(2);
+            raw.set(b, false);
+            feed(2);
+        };
+        const auto key = [&](ImGuiKey k) {
+            io.AddKeyEvent(k, true);
+            frames(2);
+            io.AddKeyEvent(k, false);
+            frames(2);
+        };
+        const auto layout = [&] {
+            const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
+            return ui::cuesLayout(w, h, ui::uiScale(w, h), 0.0f);
+        };
+        const auto click = [&](const ui::UiRect& r) {
+            const Vector2 at{r.x + r.w * 0.5f, r.y + r.h * 0.5f};
+            a.scriptedPad_.reset();
+            for (const bool down : {false, true, false}) { // Raylib cannot be told of a press
+                a.gui_.scriptMouse(ui::ImGuiRaylibBackend::Mouse{at.x, at.y, down});
+                frames(2);
+            }
+            a.gui_.scriptMouse({});
+        };
+
+        feed(3);
+        for (int i = 0; i < 3; ++i) press(PadButton::Up); // To the chips along the top
+        press(PadButton::Left);
+        press(PadButton::A);
+        ok(a.screen_ == Screen::Cues && a.cueShown_ == cues::Choice{0, Type::Play}, "opens from the home screen on the cue in use");
+        for (int i = 0; i < prize; ++i) press(PadButton::Right);
+        ok(a.cueShown_.style == prize, "right goes through the styles");
+        press(PadButton::A);
+        ok(a.settings_.cues == cues::CueSet{prize, 0, 0, 0}, "A uses it");
+        ok(a.scene_.drawnStyle(a.cueShown_) == prize, "the one on show is drawn");
+        press(PadButton::Down);
+        ok(a.cueShown_.type == Type::Break, "down goes through the types");
+        press(PadButton::Y);
+        ok(a.settings_.cues == cues::CueSet{prize, prize, prize, prize}, "Y uses all four");
+        for (int i = prize; i < store; ++i) press(PadButton::Right);
+        press(PadButton::A);
+        press(PadButton::Y);
+        ok(a.cueShown_.style == store && a.settings_.cues == cues::CueSet{prize, prize, prize, prize}, "one that is not owned cannot be used");
+        press(PadButton::B);
+        ok(a.screen_ == Screen::Start, "B goes home");
+
+        a.scriptedPad_.reset();
+        raw.connected = false;
+        frames(3);
+        a.settings_.cues = {};
+        a.openCues();
+        frames(3);
+        click(layout().next);
+        ok(a.cueShown_.style == 1, "the arrow shows the next one");
+        click(layout().types[3]);
+        ok(a.cueShown_.type == Type::Snooker, "a type is picked with the mouse");
+        a.cueShown_.style = prize;
+        frames(2);
+        click(layout().use);
+        ok(a.settings_.cues == cues::CueSet{0, 0, 0, prize}, "the button uses it");
+        click(layout().useAll);
+        ok(a.settings_.cues == cues::CueSet{prize, prize, prize, prize}, "the other one uses all four");
+        a.settings_.cues = {};
+        key(ImGuiKey_UpArrow);
+        ok(a.cueShown_.type == Type::Jump, "the up arrow");
+        key(ImGuiKey_Enter);
+        ok(a.settings_.cues == cues::CueSet{0, 0, prize, 0}, "Enter uses it");
+        key(ImGuiKey_A);
+        ok(a.settings_.cues == cues::CueSet{prize, prize, prize, prize}, "the A key all four");
+        key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Playing && a.trying_ == cues::Choice{prize, Type::Jump} && a.mc_.isPractice(), "T tries it");
+
+        a.startMatch(ui::StartChoice{});
+        a.paused_ = true;
+        a.openCues();
+        frames(2);
+        ok(a.screen_ == Screen::Cues && a.cueShown_ == cues::Choice{prize, Type::Break}, "opens from the pause menu on the cue in hand");
+        const int racks = a.mc_.frameNumber();
+        a.goBack();
+        frames(1);
+        ok(a.screen_ == Screen::Playing && a.paused_ && a.mc_.frameNumber() == racks, "and goes back there");
+        a.startExercise(0);
+        a.openCues();
+        frames(2);
+        key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Cues && !a.trying_, "nothing is tried in a lesson");
+        a.goBack();
+        a.paused_ = false;
+
+        // Another picture quality with a cue on show
+        a.openCues();
+        a.cueShown_ = {store, Type::Snooker};
+        const GraphicsQuality quality = a.settings_.quality;
+        for (const GraphicsQuality q : {GraphicsQuality::High, GraphicsQuality::Low, GraphicsQuality::Ultra, quality}) {
+            a.settings_.quality = q;
+            a.applyQuality();
+            frames(2);
+            ok(a.scene_.cuesReady() && a.scene_.drawnStyle(a.cueShown_) == store && a.scene_.cueBytes() <= 50u * 1024u * 1024u, std::string("drawn again on ") + qualityName(q));
+        }
+
+        // Every label has room on its button in a small window
+        const int w = GetScreenWidth(), h = GetScreenHeight();
+        const text::Language language = text::language();
+        a.cueShown_ = {0, Type::Play};
+        SetWindowSize(1024, 576);
+        frames(40, 0.03); // The letters are drawn anew once the size has settled
+        for (const text::Language l : {text::Language::English, text::Language::Chinese}) {
+            a.newLanguage_ = l;
+            frames(3);
+            const float s = a.gui_.scale(), pad = 28.0f * s;
+            const ui::CuesLayout at = layout();
+            const auto fits = [&](ImFont* font, float size, const ui::UiRect& r, const char* label) {
+                const float room = r.w - pad, need = ui::theme::textWidth(font, size * s, label);
+                ok(need <= room, std::string("room for \"") + label + "\" at 1024x576");
+            };
+            fits(a.gui_.bold(), 27.0f, at.tryIt, tr("Try on table  (T)"));
+            fits(a.gui_.bold(), 27.0f, at.use, tr("Use this cue"));
+            fits(a.gui_.bold(), 27.0f, at.use, tr("In use"));
+            fits(a.gui_.bold(), 24.0f, at.useAll, tr("Use all four  (A)"));
+            fits(a.gui_.body(), 23.0f, at.home, tr("Home"));
+            fits(a.gui_.body(), 23.0f, at.home, tr("Back"));
+            for (int t = 0; t < cues::kTypes; ++t) fits(a.gui_.body(), 24.0f, at.types[static_cast<std::size_t>(t)], cues::typeName(static_cast<Type>(t)));
+            for (int i = 0; i < cues::kStyles; ++i) {
+                fits(a.gui_.display(76.0f * s), 76.0f, at.name, tr(cues::styles()[static_cast<std::size_t>(i)].name));
+                fits(a.gui_.bold(), 25.0f, at.strip[static_cast<std::size_t>(i)], tr(cues::styles()[static_cast<std::size_t>(i)].name));
+                fits(a.gui_.bold(), 27.0f, at.use, cues::howToGet({}, i).c_str());
+            }
+        }
+        a.newLanguage_ = language;
+        SetWindowSize(w, h);
+        frames(40, 0.03);
+
+        a.progress_ = before;
+        a.settings_.cues = cuesBefore;
+        a.scriptedInput_ = true;
+        a.cuesFromTable_ = false;
+        a.screen_ = Screen::Playing;
         a.startMatch(a.choice_);
         frames(2);
     }

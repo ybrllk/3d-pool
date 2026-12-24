@@ -99,6 +99,7 @@ add_library(pool_app_logic STATIC
     src/app/cues/cue_shape.cpp
     src/app/cues/cue_art.cpp
     src/app/ui/career_model.cpp
+    src/app/ui/cues_model.cpp
     src/app/moments/match_stats.cpp
     src/app/moments/records.cpp
     src/app/moments/saved_match.cpp
@@ -186,6 +187,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
         src/app/ui/career_screen.cpp
+        src/app/ui/cues_screen.cpp
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/online_play.cpp
@@ -255,6 +257,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_cues.cpp
+        tests/test_cues_ui.cpp
         tests/test_camera_audio.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp

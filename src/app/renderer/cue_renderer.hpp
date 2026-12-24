@@ -16,6 +16,17 @@ namespace snooker::renderer {
 
 enum class AimAssist : int { Full = 0, Short = 1, Off = 2 };
 
+// The small views of all styles for the menus, a few made at each call, so that opening them takes no time.
+class CueViews {
+public:
+    const std::array<unsigned int, cues::kStyles>& of(cues::Type type); // Texture ids; 0 for one still to come
+    void shutdown();
+
+private:
+    std::array<std::array<Texture2D, cues::kStyles>, cues::kTypes> views_{};
+    std::array<unsigned int, cues::kStyles> ids_{};
+};
+
 struct CuePose {
     double aimYaw = 0.0;       // Core convention: 0 = -Z, + = right
     double elevationDeg = 3.0;

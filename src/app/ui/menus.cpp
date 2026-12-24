@@ -195,6 +195,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         if (k.ok) {
             if (focus_ == kFocusLanguage) a.language = otherLanguage;
             else if (focus_ == kFocusControls) a.showControls = true;
+            else if (focus_ == kFocusCues) a.cues = true;
             else if (focus_ == kFocusQuit) a.quit = true;
             else if (focus_ == kFocusOfferStart) (resumes ? a.resumeMatch : a.offerStart) = true;
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
@@ -242,11 +243,15 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const UiRect help{quit.x - 10.0f * s - helpW, quit.y, helpW, chipH};
         const char* other = text::chinese() ? text::kEnglishName : text::kChineseName;
         const float langW = chipWidth(gui.body(), chipSize, other);
-        const UiRect lang{help.x - 10.0f * s - langW, quit.y, langW, chipH};
+        const float cuesW = chipWidth(gui.body(), chipSize, tr("Cues"));
+        const UiRect cuesChip{help.x - 10.0f * s - cuesW, quit.y, cuesW, chipH};
+        const UiRect lang{cuesChip.x - 10.0f * s - langW, quit.y, langW, chipH};
         if (hit("quit", quit)) a.quit = true;
         const bool quitHot = ImGui::IsItemHovered() || focus_ == kFocusQuit;
         if (hit("controls", help)) a.showControls = true;
         const bool helpHot = ImGui::IsItemHovered() || focus_ == kFocusControls;
+        if (hit("cues", cuesChip)) a.cues = true;
+        const bool cuesHot = ImGui::IsItemHovered() || focus_ == kFocusCues;
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
@@ -343,6 +348,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
              quitHot ? kWhite : kInk, tr("Quit"));
         chip(dl, gui.body(), chipSize, ImVec2(help.x, help.y + chipH * 0.5f), 0.0f, helpHot ? kInk : kWhite,
              helpHot ? kWhite : kInk, tr("Controls"));
+        chip(dl, gui.body(), chipSize, ImVec2(cuesChip.x, cuesChip.y + chipH * 0.5f), 0.0f, cuesHot ? kInk : kWhite, cuesHot ? kWhite : kInk, tr("Cues"));
         chip(dl, gui.body(), chipSize, ImVec2(lang.x, lang.y + chipH * 0.5f), 0.0f, langHot ? kInk : kWhite,
              langHot ? kWhite : kInk, other);
 
@@ -434,6 +440,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
 
     heading(tr("Cloth and cue"), gui);
     if (clothRow("cloth", st.cloth, progress, gui)) a.lookChanged = a.settingsChanged = true;
+    if (ImGui::Button(tr("Cues"), ImVec2(inner, 0))) a.cues = true;
 
     heading(tr("Aim and stroke"), gui);
     int aim = static_cast<int>(st.aimAssist);

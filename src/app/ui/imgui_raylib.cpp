@@ -51,6 +51,7 @@ ImGuiKey mapRaylibKey(int key) {
         case KEY_RIGHT_ALT:     return ImGuiKey_RightAlt;
         case KEY_A:             return ImGuiKey_A;
         case KEY_C:             return ImGuiKey_C;
+        case KEY_T:             return ImGuiKey_T;
         case KEY_V:             return ImGuiKey_V;
         case KEY_X:             return ImGuiKey_X;
         case KEY_Y:             return ImGuiKey_Y;
@@ -310,13 +311,15 @@ void ImGuiRaylibBackend::updateInput() {
 
     io.DeltaTime = menuFrameTime(dt);
 
-    if (mouseCaptured_) {
+    if (scripted_) {
+        io.AddMousePosEvent(scripted_->x, scripted_->y);
+    } else if (mouseCaptured_) {
         io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     } else {
         Vector2 mouse = GetMousePosition();
         io.AddMousePosEvent(mouse.x, mouse.y);
     }
-    io.AddMouseButtonEvent(0, IsMouseButtonDown(MOUSE_BUTTON_LEFT));
+    io.AddMouseButtonEvent(0, scripted_ ? scripted_->down : IsMouseButtonDown(MOUSE_BUTTON_LEFT));
     io.AddMouseButtonEvent(1, IsMouseButtonDown(MOUSE_BUTTON_RIGHT));
     io.AddMouseButtonEvent(2, IsMouseButtonDown(MOUSE_BUTTON_MIDDLE));
 
@@ -333,7 +336,7 @@ void ImGuiRaylibBackend::updateInput() {
         KEY_TAB, KEY_LEFT, KEY_RIGHT, KEY_UP, KEY_DOWN, KEY_PAGE_UP, KEY_PAGE_DOWN,
         KEY_HOME, KEY_END, KEY_INSERT, KEY_DELETE, KEY_BACKSPACE, KEY_SPACE, KEY_ENTER,
         KEY_ESCAPE, KEY_LEFT_SHIFT, KEY_RIGHT_SHIFT, KEY_LEFT_CONTROL, KEY_RIGHT_CONTROL,
-        KEY_LEFT_ALT, KEY_RIGHT_ALT, KEY_A, KEY_C, KEY_V, KEY_X, KEY_Y, KEY_Z
+        KEY_LEFT_ALT, KEY_RIGHT_ALT, KEY_A, KEY_C, KEY_T, KEY_V, KEY_X, KEY_Y, KEY_Z
     };
     for (int k : kTrackedKeys) {
         ImGuiKey ik = mapRaylibKey(k);
@@ -348,6 +351,8 @@ void ImGuiRaylibBackend::updateInput() {
     io.AddKeyEvent(ImGuiKey_GamepadDpadRight, padKeys_.right);
     io.AddKeyEvent(ImGuiKey_GamepadFaceDown, padKeys_.ok);
     io.AddKeyEvent(ImGuiKey_GamepadFaceRight, padKeys_.back);
+    io.AddKeyEvent(ImGuiKey_GamepadFaceLeft, padKeys_.x);
+    io.AddKeyEvent(ImGuiKey_GamepadFaceUp, padKeys_.y);
     io.AddKeyEvent(ImGuiKey_GamepadL1, padKeys_.previous);
     io.AddKeyEvent(ImGuiKey_GamepadR1, padKeys_.next);
     io.ConfigNavCursorVisibleAlways = pad_.has_value(); // Someone without a pointer has to see where they are

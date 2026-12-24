@@ -518,6 +518,11 @@ TEST_CASE("A button held since before a panel opened does not answer it", "[pad]
     CHECK_FALSE(gate.update(none, true).ok);
     CHECK(gate.update(held, true).ok);
     CHECK(gate.update(held, true).down);
+    PadFrame more{};
+    more.down[static_cast<std::size_t>(PadButton::X)] = more.down[static_cast<std::size_t>(PadButton::Y)] = true;
+    CHECK_FALSE((gate.update(more, false).x || gate.update(more, true).y));
+    CHECK_FALSE((gate.update(none, true).x || gate.update(none, true).y));
+    CHECK((gate.update(more, true).x && gate.update(more, true).y));
 }
 
 // ------------------------------------------------------------------ Symbols and wording
@@ -574,6 +579,7 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(f == kFocusControls);
     CHECK(stepHomeChip(f, 1) == kFocusQuit);
     CHECK(stepHomeChip(kFocusQuit, 1) == kFocusQuit);
+    CHECK(stepHomeChip(kFocusControls, -1) == kFocusCues);
     CHECK(stepHomeChip(stepHomeChip(f, -1), -1) == kFocusLanguage);
     CHECK(stepHomeFocus(f, 1, 4) == kFocusGames);
 

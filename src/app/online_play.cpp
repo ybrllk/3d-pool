@@ -265,6 +265,11 @@ void GameApp::goBack() {
         openOnline();
         return;
     }
+    if (screen_ == Screen::Cues && cuesFromTable_) {
+        screen_ = Screen::Playing;
+        paused_ = true;
+        return;
+    }
     if (screen_ == Screen::Online) keepOnlineChoice();
     screen_ = Screen::Start;
 }

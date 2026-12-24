@@ -341,3 +341,14 @@ TEST_CASE("Cues: the table one is tried on", "[cues]") {
             }
         }
 }
+
+TEST_CASE("Cues: every style glows in a colour of its own", "[cues]") {
+    for (int i = 0; i < kStyles; ++i) {
+        CAPTURE(i);
+        const Rgb c = glowColour(i);
+        CHECK(std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}) > 30);
+    }
+    const Rgb porcelain = glowColour(styleIndex("porcelain")), jade = glowColour(styleIndex("jade"));
+    CHECK((porcelain.b > porcelain.r && porcelain.b > porcelain.g));
+    CHECK((jade.g > jade.r && jade.g > jade.b));
+}

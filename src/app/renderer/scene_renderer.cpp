@@ -1,4 +1,5 @@
 #include "app/renderer/scene_renderer.hpp"
+#include "app/cues/cue_art.hpp"
 #include "app/cues/cue_shape.hpp"
 #include "app/renderer/trail_renderer.hpp"
 
@@ -175,13 +176,20 @@ void SceneRenderer::renderShowroom(float turn, float bottom) {
     cam.projection = CAMERA_PERSPECTIVE;
     // The cue keeps its place in the stage above the strip whatever the shape of the window
     const float stage = std::max(0.2f, bottom), aspect = w / (h * stage);
-    const float halfWide = 0.375f; // Tangent of half the view across
+    const float halfWide = 0.455f; // Tangent of half the view across
     cam.fovy = 2.0f * std::atan(halfWide / aspect / stage) * RAD2DEG;
-    cam.target = Vector3Add(mid, {0.10f * k, -0.03f * k - (1.0f - stage) * 1.62f * k * halfWide / aspect / stage, 0.0f});
+    cam.target = Vector3Add(mid, {0.135f * k, 0.085f * k - (1.0f - stage) * 1.62f * k * halfWide / aspect / stage, 0.0f});
+    // A glow of the cue's colour behind it, equally bright for all
+    const cues::Rgb c = cues::glowColour(cue.style);
+    const double top = std::max({c.r, c.g, c.b, uint8_t{1}});
+    const auto glow = [&](uint8_t v) { return static_cast<unsigned char>(hdr ? 34.0 * std::pow(v / top, 1.6) : 72.0 * v / top); };
+    const Color inner{glow(c.r), glow(c.g), glow(c.b), 255}, outer{inner.r, inner.g, inner.b, 0};
+    const float gw = hdr ? w : static_cast<float>(GetScreenWidth()), gh = hdr ? h : static_cast<float>(GetScreenHeight()); // A smaller target keeps the window's units
+    DrawCircleGradient(static_cast<int>(gw * 0.5f), static_cast<int>(gh * stage * 0.55f), gh * stage * 0.95f, inner, outer);
     BeginMode3D(cam);
     pbr_.beginFrame(cam, light_, cloth_, preset_.level, !hdr, {w, h}, static_cast<float>(GetTime()));
     pbr_.setBallOccluders(nullptr, 0);
-    const Vector3 tip = Vector3Add(mid, {-0.62f * k, -0.17f * k, -0.33f * k}), butt = Vector3Add(mid, {0.62f * k, 0.13f * k, 0.36f * k});
+    const Vector3 tip = Vector3Add(mid, {-0.62f * k, -0.13f * k, -0.33f * k}), butt = Vector3Add(mid, {0.62f * k, 0.07f * k, 0.36f * k});
     const Vector3 along = Vector3Normalize(Vector3Subtract(butt, tip));
     cue_.drawAt(pbr_, cue, tip, Vector3Add(tip, Vector3Scale(along, len)), turn);
     EndMode3D();

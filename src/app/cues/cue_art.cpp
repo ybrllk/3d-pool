@@ -469,6 +469,13 @@ Picture paintAsh(int width) {
 
 Rgb mainColour(int style) { return kLooks[static_cast<std::size_t>(known(style))].base; }
 
+Rgb glowColour(int style) {
+    const Look& k = kLooks[static_cast<std::size_t>(known(style))];
+    for (const Rgb& c : {k.base, k.wrap, k.ring})
+        if (std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}) > 30) return c;
+    return k.ring;
+}
+
 Picture sideView(int style, Type type, int width) {
     const Picture skin = paint(known(style), type == Type::Snooker ? kSmallSnooker : kSmall, width * 2);
     Picture out{width, width / 8, std::vector<uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(width / 8) * 4)};

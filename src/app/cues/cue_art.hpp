@@ -30,5 +30,6 @@ Picture paintAsh(int width);
 Picture sideView(int style, Type type, int width);
 // The colour it is remembered by.
 Rgb mainColour(int style);
+Rgb glowColour(int style); // The first of its colours that is one, not black, white or grey
 
 } // namespace snooker::cues

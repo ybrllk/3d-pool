@@ -1,0 +1,36 @@
+#pragma once
+
+// Raylib/ImGui-free half of the Cues screen: what it says and where everything goes.
+
+#include "app/career/progress.hpp"
+#include "app/cues/cue_rack.hpp"
+#include "app/ui/home_model.hpp"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace snooker::ui {
+
+// The cue on a dark stage, and under it a bar with the four types and a strip of all styles.
+struct CuesLayout {
+    UiRect stage, name, tryIt, use, useAll, home, prev, next, bar;
+    std::array<UiRect, cues::kTypes> types{};
+    std::vector<UiRect> strip; // Runs off both sides of the window
+};
+// `scroll`: how far the strip has been pushed to the left.
+CuesLayout cuesLayout(float width, float height, float scale, float scroll);
+float maxScroll(float width, float scale);
+// The nearest scroll at which this style is wholly in view.
+float scrollTo(int style, float scroll, float width, float scale);
+
+struct CuesView {
+    std::string name, family, type;
+    std::string how; // How it is had; empty once it is
+    bool owned = false, inUse = false, allInUse = false;
+};
+CuesView cuesView(const career::Progress& progress, const cues::CueSet& used, const cues::Choice& shown);
+// The four once this style is put to all of them; what is not owned stays as it is.
+cues::CueSet useAllFour(const career::Progress& progress, cues::CueSet used, int style);
+
+} // namespace snooker::ui

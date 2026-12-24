@@ -90,6 +90,28 @@ void dashedRibbon(Vector3 a, Vector3 b, float halfW, float dash, Color c) {
 
 } // namespace
 
+const std::array<unsigned int, cues::kStyles>& CueViews::of(Type type) {
+    auto& views = views_[static_cast<std::size_t>(kindOf(type))];
+    int made = 0;
+    for (int i = 0; i < cues::kStyles; ++i) {
+        Texture2D& t = views[static_cast<std::size_t>(i)];
+        if (t.id == 0 && made < 2) {
+            t = upload(cues::sideView(i, kindOf(type), 512));
+            ++made;
+        }
+        ids_[static_cast<std::size_t>(i)] = t.id;
+    }
+    return ids_;
+}
+
+void CueViews::shutdown() {
+    for (auto& kind : views_)
+        for (Texture2D& t : kind) {
+            if (t.id != 0) UnloadTexture(t);
+            t = Texture2D{};
+        }
+}
+
 void CueRenderer::init(PbrShader& shader, int quality) {
     if (loaded_ && quality == quality_) { // Another table: the same cues
         material_.shader = shader.shader();

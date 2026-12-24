@@ -129,13 +129,13 @@ void DeviceTracker::update(const PadFrame& pad, bool keyOrButton, double mouseTr
 }
 
 PadMenuKeys PadMenuGate::update(const PadFrame& f, bool menusOpen) {
-    std::array<bool, 8> k{f.menuUp, f.menuDown, f.menuLeft, f.menuRight, f.isDown(PadButton::A),
-                          f.isDown(PadButton::B), f.isDown(PadButton::L1), f.isDown(PadButton::R1)};
+    std::array<bool, 10> k{f.menuUp, f.menuDown, f.menuLeft, f.menuRight, f.isDown(PadButton::A),
+                          f.isDown(PadButton::B), f.isDown(PadButton::L1), f.isDown(PadButton::R1), f.isDown(PadButton::X), f.isDown(PadButton::Y)};
     for (std::size_t i = 0; i < k.size(); ++i) {
         blocked_[i] = k[i] && (blocked_[i] || !menusOpen);
         k[i] = k[i] && !blocked_[i];
     }
-    return {k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7]};
+    return {k[0], k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8], k[9]};
 }
 
 PadBack routePadBack(const PadBackContext& c, bool b, bool menu) {

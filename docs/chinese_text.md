@@ -480,6 +480,16 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Snooker | 斯诺克杆 |
 | Win every star | 集齐所有星星 |
 | In the store soon | 即将上架 |
+| Cues | 球杆 |
+| Playing cue | 击球杆 |
+| Break cue | 开球杆 |
+| Jump cue | 跳杆 |
+| Snooker cue | 斯诺克杆 |
+| Try on table  (T) | 上台试杆  (T) |
+| Use this cue | 使用此杆 |
+| Use all four  (A) | 四支全用  (A) |
+| In use | 使用中 |
+| New cues count from the next match | 新球杆从下一场比赛开始使用 |
 | Teacup Benny | 茶杯阿本 |
 | Plays for the company. A gentle first match. | 打球只为交朋友，轻松的第一战。 |
 | Loud Marlow | 大嗓门马洛 |

@@ -100,8 +100,8 @@ void stepHomeMode(StartChoice& c, int dir);
 // Where the arrow keys or the controller stand on the home screen: 0 the games, 1..tiles the
 // options, then Training, Career, Online and Play; below zero the chips along the top, and under them the
 // buttons of the card while it shows.
-inline constexpr int kFocusOfferStart = -6, kFocusOfferSkip = -5;
-inline constexpr int kFocusLanguage = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;
+inline constexpr int kFocusOfferStart = -7, kFocusOfferSkip = -6;
+inline constexpr int kFocusLanguage = -5, kFocusCues = -4, kFocusControls = -3, kFocusQuit = -2, kFocusNone = -1, kFocusGames = 0;
 int stepHomeFocus(int focus, int down, int tiles, bool card = false);
 int stepHomeChip(int focus, int right, int cardButtons = 2);
 

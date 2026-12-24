@@ -3,6 +3,7 @@
 #include "app/app_settings.hpp"
 #include "app/text/language.hpp"
 #include "app/ui/career_model.hpp"
+#include "app/ui/cues_model.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
@@ -64,6 +65,8 @@ struct MenuActions {
     bool positions = false;    // The saved ones
     std::optional<int> keepPosition, playPosition, forgetPosition; // Which place
     bool mainMenu = false;
+    bool cues = false;         // The Cues screen
+    bool useCue = false, useAllCues = false, tryCue = false; // The one on show there
     bool quit = false;
     bool settingsChanged = false;
     bool vibrationChanged = false;
@@ -109,6 +112,14 @@ struct RoomModel {
     std::string game, settings;
 };
 
+// The Cues screen, besides the cue on show.
+struct CuesScreen {
+    bool fromTable = false; // Opened from the pause menu, and goes back there
+    bool canTry = false;
+    bool nextMatch = false; // Online: a new cue waits for it
+    std::array<unsigned int, cues::kStyles> pictures{}; // Textures of the small views; 0 for one still to come
+};
+
 class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
@@ -116,6 +127,9 @@ public:
     MenuActions drawStart(StartChoice& choice, bool newHere, const moments::SavedMatch* unfinished, const ImGuiRaylibBackend& gui);
     // The ladder. `rival` is the chosen one; startMatch, mainMenu and showControls may come back.
     MenuActions drawCareer(const career::Progress& progress, int& rival, const ImGuiRaylibBackend& gui);
+    // `shown` is the cue on show, which the scene draws behind; useCue, useAllCues, tryCue or mainMenu may come back.
+    MenuActions drawCues(const career::Progress& progress, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui);
+    void openCues() { cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; }
     // Lessons and drills. `chosen` is the one with the marker; startMatch or mainMenu may come back.
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
@@ -148,6 +162,7 @@ private:
     std::string onlineNews_, nameBefore_;
 
     bool covered_ = false;
+    float cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; // Below zero: to the cue on show, once the width is known
     int forgetAsked_ = -1;        // The place whose Delete was pressed once
     int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller
     std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet

@@ -64,7 +64,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Career, Training, Online, Room, Playing };
+    enum class Screen { Start, Cues, Career, Training, Online, Room, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -83,6 +83,9 @@ private:
     void enterTable();   // From a menu to the match
     void openCareer();
     void openTraining();
+    void openCues();     // From the home screen or the pause menu, and back to it
+    void drawCuesScreen();
+    void pickCues(const cues::CueSet& set);
     void startExercise(int id);
     void setUpTry(); // The balls of the present try
     void trackTraining(double dt);
@@ -285,6 +288,10 @@ private:
     bool showControls_ = false;
     bool quit_ = false;
     bool sceneReady_ = false;
+    cues::Choice cueShown_{};      // On the Cues screen
+    bool cuesFromTable_ = false;
+    float cueTurn_ = 0.0f;
+    renderer::CueViews cueViews_;
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::string showcase_;           // Fixed presentation view until the user takes the camera
     int lastViewportW_ = 0, lastViewportH_ = 0;

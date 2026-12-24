@@ -124,13 +124,14 @@ struct PadMenuKeys {
     bool ok = false;                  // A
     bool back = false;                // B
     bool previous = false, next = false; // L1, R1
+    bool x = false, y = false;
 };
 class PadMenuGate {
 public:
     PadMenuKeys update(const PadFrame& f, bool menusOpen);
 
 private:
-    std::array<bool, 8> blocked_{};
+    std::array<bool, 10> blocked_{};
 };
 
 // What B and Menu do. Each press has one owner, like Esc.

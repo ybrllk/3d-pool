@@ -21,6 +21,12 @@ public:
     bool wantsMouse() const;
     // While the game locks the cursor for mouse-look, ImGui sees no pointer (no hover, no clicks).
     void setMouseCaptured(bool captured) { mouseCaptured_ = captured; }
+    // In place of the real mouse, for the E2E suite.
+    struct Mouse {
+        float x = 0.0f, y = 0.0f;
+        bool down = false;
+    };
+    void scriptMouse(const std::optional<Mouse>& m) { scripted_ = m; }
     // The controller in use, whose symbols the labels show, and what it does in the menus.
     void setPad(const Pad& pad, const input::PadMenuKeys& keys);
     const Pad& pad() const { return pad_; }
@@ -49,6 +55,7 @@ public:
 
 private:
     bool mouseCaptured_ = false;
+    std::optional<Mouse> scripted_;
     Pad pad_{};
     input::PadMenuKeys padKeys_{};
     ImFont* body_ = nullptr;
