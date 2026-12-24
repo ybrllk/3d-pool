@@ -425,6 +425,38 @@ Rgb glowColour(int style) {
     return k.ring;
 }
 
+namespace {
+
+// One pixel of a cue seen from the side, `off` from its middle line where it is `r` thick, `u` along its skin.
+void lit(const Picture& skin, float u, float off, float r, uint8_t* o) {
+    const float cover = std::clamp(r - std::fabs(off) + 0.5f, 0.0f, 1.0f);
+    if (cover <= 0.0f) return;
+    const float n = std::clamp(off / r, -0.999f, 0.999f);
+    // Four samples of the skin: it runs together towards the edges
+    const int x = static_cast<int>(u * static_cast<float>(skin.w) - 0.5f);
+    float rgb[3]{}, finish = 0.0f;
+    for (int k = 0; k < 4; ++k) {
+        const float m = std::clamp((off + (static_cast<float>(k / 2) - 0.5f) * 0.5f) / r, -0.999f, 0.999f);
+        const float turn = std::asin(m) / (2.0f * kPi) + kFront / kRound;
+        const auto row = static_cast<std::size_t>(static_cast<int>(turn * static_cast<float>(skin.h)) % skin.h);
+        const auto col = static_cast<std::size_t>(std::clamp(x + k % 2, 0, skin.w - 1));
+        const uint8_t* s = &skin.rgba[(row * static_cast<std::size_t>(skin.w) + col) * 4];
+        for (int i = 0; i < 3; ++i) rgb[i] += 0.25f * static_cast<float>(s[i]);
+        finish += 0.25f * static_cast<float>(s[3]) / 255.0f;
+    }
+    const float body = 0.42f + 0.62f * std::sqrt(1.0f - n * n) - 0.24f * n; // Light from above
+    const float shine = std::exp(-(n + 0.45f) * (n + 0.45f) * 42.0f) * (std::fabs(finish - 0.5f) < 0.25f ? 0.10f : finish > 0.75f ? 0.55f : 0.42f);
+    const float under = finish > 0.75f ? 0.30f * std::exp(-(n - 0.55f) * (n - 0.55f) * 60.0f) : 0.0f; // Metal mirrors the floor as well
+    for (int i = 0; i < 3; ++i) o[i] = static_cast<uint8_t>(std::clamp(rgb[i] * body + 255.0f * (shine + under), 0.0f, 255.0f));
+    o[3] = static_cast<uint8_t>(std::lround(cover * 255.0f));
+}
+
+Picture clear(int w, int h) { return {w, h, std::vector<uint8_t>(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4)}; }
+
+Picture plain(Rgb c, uint8_t finish = kLacquer) { return {1, 1, {c.r, c.g, c.b, finish}}; }
+
+} // namespace
+
 Picture sideView(int style, Type type, int width) {
     Picture skin;
     if (style == Dragon) { // The whole animal on the short handle
@@ -434,34 +466,44 @@ Picture sideView(int style, Type type, int width) {
     } else {
         skin = paint(known(style), type == Type::Snooker ? kSmallSnooker : kSmall, width * 2);
     }
-    Picture out{width, width / 8, std::vector<uint8_t>(static_cast<std::size_t>(width) * static_cast<std::size_t>(width / 8) * 4)};
+    Picture out = clear(width, width / 8);
     const float mid = 0.5f * static_cast<float>(out.h);
     for (int x = 0; x < out.w; ++x) {
         const float along = (static_cast<float>(x) + 0.5f) / static_cast<float>(out.w);
         const float r = mid * (0.74f + 0.24f * along); // It widens towards the end
-        for (int y = 0; y < out.h; ++y) {
-            const float off = (static_cast<float>(y) + 0.5f - mid);
-            const float cover = std::clamp(r - std::fabs(off) + 0.5f, 0.0f, 1.0f);
-            if (cover <= 0.0f) continue;
-            const float n = std::clamp(off / r, -0.999f, 0.999f);
-            // Four samples of the skin: it runs together towards the edges
-            float rgb[3]{}, finish = 0.0f;
-            for (int k = 0; k < 4; ++k) {
-                const float m = std::clamp((off + (static_cast<float>(k / 2) - 0.5f) * 0.5f) / r, -0.999f, 0.999f);
-                const float turn = std::asin(m) / (2.0f * kPi) + kFront / kRound;
-                const auto row = static_cast<std::size_t>(static_cast<int>(turn * static_cast<float>(skin.h)) % skin.h);
-                const auto col = static_cast<std::size_t>(x * 2 + k % 2);
-                const uint8_t* s = &skin.rgba[(row * static_cast<std::size_t>(skin.w) + col) * 4];
-                for (int i = 0; i < 3; ++i) rgb[i] += 0.25f * static_cast<float>(s[i]);
-                finish += 0.25f * static_cast<float>(s[3]) / 255.0f;
-            }
-            const float body = 0.42f + 0.62f * std::sqrt(1.0f - n * n) - 0.24f * n; // Light from above
-            const float shine = std::exp(-(n + 0.45f) * (n + 0.45f) * 42.0f) * (std::fabs(finish - 0.5f) < 0.25f ? 0.10f : finish > 0.75f ? 0.55f : 0.42f);
-            const float under = finish > 0.75f ? 0.30f * std::exp(-(n - 0.55f) * (n - 0.55f) * 60.0f) : 0.0f; // Metal mirrors the floor as well
-            uint8_t* o = &out.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) + static_cast<std::size_t>(x)) * 4];
-            for (int i = 0; i < 3; ++i) o[i] = static_cast<uint8_t>(std::clamp(rgb[i] * body + 255.0f * (shine + under), 0.0f, 255.0f));
-            o[3] = static_cast<uint8_t>(std::lround(cover * 255.0f));
-        }
+        for (int y = 0; y < out.h; ++y)
+            lit(skin, along, static_cast<float>(y) + 0.5f - mid, r, &out.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) + static_cast<std::size_t>(x)) * 4]);
+    }
+    return out;
+}
+
+Picture wholeCue(int style, Type type, int width) {
+    constexpr double kThicker = 1.5; // Or it would be a line on a small picture
+    const double whole = length(type), joint = handleStart(type), end = handleEnd(type), tipEnd = parts(type).front().to;
+    double shaft = tipEnd;
+    for (const Part& p : parts(type))
+        if (p.what == Part::What::Ferrule) shaft = p.to;
+    const auto wide = [&](double part) { return std::max(64, static_cast<int>(2.0 * width * part / whole)); };
+    const bool front = ownFront(style), snooker = type == Type::Snooker;
+    const Picture handle = paintHandle(style, type, wide(end - joint));
+    const Picture wood = front ? paintFront(style, type, wide(joint - tipEnd)) : snooker ? paintAsh(wide(joint - shaft)) : plain({228, 199, 153});
+    const Picture tip = plain(type == Type::Break ? Rgb{40, 40, 46} : Rgb{54, 104, 178}, kWrap), rubber = plain({9, 9, 9}, kWrap);
+    const Picture ferrule = snooker ? plain({201, 162, 74}, kMetal) : plain({240, 236, 224});
+    Picture out = clear(width, width / 32);
+    const float mid = 0.5f * static_cast<float>(out.h);
+    for (int x = 0; x < out.w; ++x) {
+        const double at = (x + 0.5) / out.w * whole;
+        const auto r = static_cast<float>(kThicker * radius(type, at) / whole * out.w);
+        const Picture* skin = &handle;
+        double from = joint, to = end;
+        if (at < tipEnd) skin = &tip, from = 0.0, to = tipEnd;
+        else if (at < joint && front) skin = &wood, from = tipEnd, to = joint;
+        else if (at < shaft) skin = &ferrule, from = tipEnd, to = shaft;
+        else if (at < joint) skin = &wood, from = shaft, to = joint;
+        else if (at >= end) skin = &rubber, from = end, to = whole;
+        for (int y = 0; y < out.h; ++y)
+            lit(*skin, static_cast<float>((at - from) / (to - from)), static_cast<float>(y) + 0.5f - mid, r,
+                &out.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(out.w) + static_cast<std::size_t>(x)) * 4]);
     }
     return out;
 }

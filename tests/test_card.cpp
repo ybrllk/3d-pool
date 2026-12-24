@@ -1,4 +1,5 @@
 #include "app/app_settings.hpp"
+#include "app/card/card_art.hpp"
 #include "app/card/card_items.hpp"
 #include "app/cues/cue_rack.hpp"
 #include "app/items/ownership.hpp"
@@ -7,6 +8,8 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <chrono>
+#include <cmath>
 #include <set>
 #include <string>
 #include <vector>
@@ -197,4 +200,95 @@ TEST_CASE("Card: the settings keep it by word", "[card]") {
     CHECK(warnings.size() == 2);
     s.card = {99, -5, 3, 1, 2};
     CHECK(app::sanitized(s).card == Look{0, 0, 3, 1, 2});
+}
+
+// ------------------------------------------------------------------------------------------- the painter
+namespace {
+
+uint32_t sumOf(const cues::Picture& p) {
+    uint32_t h = 2166136261u;
+    for (const uint8_t b : p.rgba) h = (h ^ b) * 16777619u;
+    return h;
+}
+const uint8_t* pixel(const cues::Picture& p, int x, int y) { return &p.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(p.w) + static_cast<std::size_t>(x)) * 4]; }
+
+double luminance(const uint8_t* c) {
+    const auto lin = [](double v) { return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * lin(c[0] / 255.0) + 0.7152 * lin(c[1] / 255.0) + 0.0722 * lin(c[2] / 255.0);
+}
+
+} // namespace
+
+TEST_CASE("Card picture: clear round corners, and no two items alike", "[card]") {
+    constexpr int kW = 280;
+    std::set<uint32_t> frames, backgrounds, balls;
+    for (int i = 0; i < static_cast<int>(itemsOf(Part::Frame).size()); ++i) {
+        const cues::Picture p = paintFace(i, 0, kW), rim = paintFrame(i, kW);
+        CHECK(p.h == heightFor(kW));
+        CHECK(p.rgba.size() == static_cast<std::size_t>(p.w * p.h * 4));
+        for (const auto& [x, y] : {std::pair{0, 0}, {kW - 1, 0}, {0, p.h - 1}, {kW - 1, p.h - 1}}) CHECK(pixel(p, x, y)[3] == 0);
+        for (const auto& [x, y] : {std::pair{kW / 2, 1}, {1, p.h / 2}, {kW / 2, p.h / 2}, {kW - 2, p.h / 2}}) CHECK(pixel(p, x, y)[3] > 250);
+        CHECK(pixel(rim, kW / 2, p.h / 2)[3] == 0); // Empty inside
+        CHECK(sumOf(p) == sumOf(paintFace(i, 0, kW)));
+        frames.insert(sumOf(p));
+    }
+    CHECK(frames.size() == itemsOf(Part::Frame).size());
+    for (int i = 0; i < static_cast<int>(itemsOf(Part::Background).size()); ++i) backgrounds.insert(sumOf(paintBackground(i, kW)));
+    CHECK(backgrounds.size() == itemsOf(Part::Background).size());
+    for (int i = 0; i < static_cast<int>(itemsOf(Part::Ball).size()); ++i) {
+        const cues::Picture b = paintBall(i, 90);
+        CHECK(pixel(b, 0, 0)[3] == 0);
+        CHECK(pixel(b, 45, 45)[3] == 255);
+        balls.insert(sumOf(b));
+        const std::string_view id = itemsOf(Part::Ball)[static_cast<std::size_t>(i)].id;
+        CHECK(ballNumber(i) == (id == "gold8" ? 8 : id[0] >= '1' && id[0] <= '9' ? std::stoi(std::string(id)) : 0));
+    }
+    CHECK(balls.size() >= itemsOf(Part::Ball).size());
+    CHECK(sumOf(paintFace(-3, 99, kW)) == sumOf(paintFace(0, 0, kW)));
+}
+
+TEST_CASE("Card picture: the writing can be read on every background", "[card]") {
+    struct Area { const char* what; float x0, y0, x1, y1; }; // Where the title, the name and the figures go, in units
+    for (const Area& a : {Area{"title", 40, 45, 300, 85}, Area{"name", 40, 268, 300, 325}, Area{"figures", 290, 262, 520, 325}}) {
+        for (int i = 0; i < static_cast<int>(itemsOf(Part::Background).size()); ++i) {
+            const cues::Picture p = paintBackground(i, 560);
+            int hard = 0, all = 0;
+            for (int y = static_cast<int>(a.y0); y < static_cast<int>(a.y1); ++y)
+                for (int x = static_cast<int>(a.x0); x < static_cast<int>(a.x1); ++x, ++all) hard += 1.05 / (luminance(pixel(p, x, y)) + 0.05) < 3.0;
+            INFO(a.what << " on " << itemsOf(Part::Background)[static_cast<std::size_t>(i)].id << ": " << hard << " of " << all);
+            CHECK(hard * 25 < all); // A lit window or two may stand behind it
+        }
+    }
+}
+
+TEST_CASE("Card picture: the whole cue, from the tip to the rubber end", "[card][cues]") {
+    std::set<uint32_t> seen;
+    for (int style = 0; style < cues::kStyles; ++style) {
+        for (const cues::Type t : {cues::Type::Play, cues::Type::Snooker}) {
+            const cues::Picture p = cues::wholeCue(style, t, 640);
+            REQUIRE(p.h == 20);
+            CHECK(seen.insert(sumOf(p)).second);
+            const auto thick = [&](int x) {
+                int n = 0;
+                for (int y = 0; y < p.h; ++y) n += pixel(p, x, y)[3] > 128;
+                return n;
+            };
+            CHECK(thick(2) >= 3);
+            CHECK(thick(630) > thick(2));
+            for (int x = 0; x < 640; x += 7) CHECK(pixel(p, x, p.h / 2)[3] == 255); // In one piece
+            CHECK(luminance(pixel(p, 638, p.h / 2)) < 0.05); // Rubber
+        }
+    }
+    const cues::Picture p = cues::wholeCue(0, cues::Type::Play, 640); // The chalk is blue, the ferrule white, the shaft wood
+    CHECK(pixel(p, 1, 10)[2] > pixel(p, 1, 10)[0] + 40);
+    CHECK(luminance(pixel(p, 9, 10)) > luminance(pixel(p, 100, 10)));
+    CHECK(pixel(p, 100, 10)[0] > pixel(p, 100, 10)[2] + 30);
+}
+
+TEST_CASE("Card picture: painted in a moment", "[card]") {
+    const auto t0 = std::chrono::steady_clock::now();
+    const cues::Picture p = paintFace(itemIndex(Part::Frame, "porcelain"), itemIndex(Part::Background, "lanterns"), 1024);
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    INFO(ms << " ms");
+    CHECK(ms < 400.0); // On a busy test machine; about a tenth of it alone
 }

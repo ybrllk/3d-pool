@@ -31,6 +31,8 @@ Picture paintFront(int style, Type type, int width); // Only for those
 Picture paintAsh(int width);
 // A shortened handle seen from the side, lit, on a clear ground, for the menus. Height: width / 8.
 Picture sideView(int style, Type type, int width);
+// The whole cue seen from the side, the tip on the left, a little thicker than it is. Height: width / 32.
+Picture wholeCue(int style, Type type, int width);
 // The colour it is remembered by.
 Rgb mainColour(int style);
 Rgb glowColour(int style); // The first of its colours that is one, not black, white or grey

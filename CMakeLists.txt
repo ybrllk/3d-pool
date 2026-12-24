@@ -98,6 +98,7 @@ add_library(pool_app_logic STATIC
     src/app/card/how_you_play.cpp
     src/app/card/titles.cpp
     src/app/card/card_book.cpp
+    src/app/card/card_art.cpp
     src/app/cues/cue_styles.cpp
     src/app/cues/cue_rack.cpp
     src/app/cues/cue_trial.cpp
