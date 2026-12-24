@@ -40,4 +40,19 @@ void GameApp::payOnceOnly(text::Key words) {
     savePurse();
 }
 
+int GameApp::clothOnTable() const { return triedCloth_.value_or(career::usableLook(holdings(), settings_.cloth)); }
+
+void GameApp::tryCloth(int look) {
+    if (!canTryCue()) return;
+    ui::StartChoice c = choice_;
+    c.play = PlayMode::FreePractice;
+    putMatchAway();
+    careerRival_ = -1;
+    beginMatch(ui::matchConfig(c, matchSeed()));
+    triedCloth_ = look;
+    applyLooks();
+    paused_ = false;
+    enterTable();
+}
+
 } // namespace snooker::app

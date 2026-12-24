@@ -463,3 +463,26 @@ TEST_CASE("Chalk: a file by name for checks", "[store][chalk]") {
     CHECK(o.chalkPath == "x.ini");
     CHECK_FALSE(app::parseLaunchOptions(2, const_cast<char**>(args), o).empty());
 }
+
+TEST_CASE("Cloths: nine that can be told apart", "[store]") {
+    const auto& all = career::cloths();
+    for (int i = 0; i < career::kLooks; ++i) {
+        const auto& a = all[static_cast<std::size_t>(i)];
+        CHECK(a.eight == (a.id == "midnight"));
+        for (int k = 0; k < i; ++k) {
+            const auto& b = all[static_cast<std::size_t>(k)];
+            const int r = a.swatch.r - b.swatch.r, g = a.swatch.g - b.swatch.g, bl = a.swatch.b - b.swatch.b;
+            CAPTURE(a.id, b.id);
+            CHECK(r * r + g * g + bl * bl > 45 * 45);
+        }
+    }
+}
+
+TEST_CASE("Cloths: one by name for pictures", "[store]") {
+    const char* args[] = {"3d-pool", "--cloth", "Midnight"};
+    app::LaunchOptions o{};
+    CHECK(app::parseLaunchOptions(3, const_cast<char**>(args), o).empty());
+    CHECK(o.cloth == "midnight");
+    args[2] = "velvet";
+    CHECK_FALSE(app::parseLaunchOptions(3, const_cast<char**>(args), o).empty());
+}

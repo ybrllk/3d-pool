@@ -45,9 +45,10 @@ bool segmented(const char* id, int& value, const char* const* labels, int count,
     return changed;
 }
 
-// Five round swatches and the name of the chosen (or pointed at) one. True when the choice changed.
+// Round swatches, and under them the name of the chosen (or pointed at) one. True when the choice changed.
 bool clothRow(const char* id, int& value, const items::Holdings& mine, const ImGuiRaylibBackend& gui) {
-    const float s = gui.scale(), d = 40.0f * s, step = 50.0f * s;
+    const float s = gui.scale(), room = ImGui::GetContentRegionAvail().x;
+    const float step = std::min(50.0f * s, (room - 6.0f * s) / static_cast<float>(career::kLooks)), d = 0.8f * step;
     const int current = career::usableLook(mine, value);
     int shown = current;
     bool changed = false;
@@ -75,11 +76,9 @@ bool clothRow(const char* id, int& value, const items::Holdings& mine, const ImG
     const auto n = static_cast<std::size_t>(shown);
     const char* name = tr(career::cloths()[n].name);
     const std::string how = career::howToGetLook(mine, shown), line = how.empty() ? std::string(name) : name + std::string("  ·  ") + how;
-    const float x = p.x + step * static_cast<float>(career::kLooks) + 12.0f * s;
-    const float room = p.x + ImGui::GetContentRegionAvail().x - x;
-    theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room, line.c_str()), ImVec2(x, p.y + d * 0.5f + 4.0f * s), 0.0f, kInk, line.c_str());
+    theme::text(dl, gui.body(), fitSize(gui.body(), 22.0f * s, room - 6.0f * s, line.c_str()), ImVec2(p.x + 6.0f * s, p.y + d + 25.0f * s), 0.0f, kInk, line.c_str());
     ImGui::SetCursorScreenPos(p);
-    ImGui::Dummy(ImVec2(step * static_cast<float>(career::kLooks), d + 8.0f * s));
+    ImGui::Dummy(ImVec2(step * static_cast<float>(career::kLooks), d + 40.0f * s));
     return changed;
 }
 

@@ -73,6 +73,7 @@ uniform int u_ballCount;
 
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
+uniform int u_clothEight;    // A faint 8 in the middle
 uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = inlay line strength
 uniform vec4 u_railCaps;      // chrome pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none)
 uniform int u_markMode;
@@ -339,6 +340,12 @@ vec3 clothAlbedo(vec3 P, bool markings) {
         base *= 1.0 + weave + nap;
     }
     if (!markings) return base;
+    if (u_clothEight == 1) {
+        const float kRing = 0.046, kBand = 0.007; // Two rings, one above the other from the breaking end
+        float d = min(abs(length(P.xz - vec2(0.0, kRing)) - kRing), abs(length(P.xz + vec2(0.0, kRing)) - kRing)) - kBand;
+        float w = fwidth(d);
+        base = mix(base, vec3(0.42, 0.40, 0.30), 0.18 * (1.0 - smoothstep(-w, w, d)));
+    }
     float m = 0.0;
     float hw = u_table.x, hl = u_table.y;
     if (abs(P.x) < hw && abs(P.z) < hl) {
@@ -519,6 +526,7 @@ bool PbrShader::init() {
     locBallCount_ = GetShaderLocation(s, "u_ballCount");
     locTable_ = GetShaderLocation(s, "u_table");
     locClothColor_ = GetShaderLocation(s, "u_clothColor");
+    locClothEight_ = GetShaderLocation(s, "u_clothEight");
     locMarkMode_ = GetShaderLocation(s, "u_markMode");
     locLineZ_ = GetShaderLocation(s, "u_lineZ");
     locDRadius_ = GetShaderLocation(s, "u_dRadius");
@@ -560,6 +568,8 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     const Vector4 table{cloth.halfWidth, cloth.halfLength, cloth.cushionDepth, cloth.railOuter};
     SetShaderValue(s, locTable_, &table, SHADER_UNIFORM_VEC4);
     setVec3(s, locClothColor_, cloth.clothColor);
+    const int eight = cloth.eight ? 1 : 0;
+    SetShaderValue(s, locClothEight_, &eight, SHADER_UNIFORM_INT);
     SetShaderValue(s, locMarkMode_, &cloth.markMode, SHADER_UNIFORM_INT);
     SetShaderValue(s, locLineZ_, &cloth.lineZ, SHADER_UNIFORM_FLOAT);
     SetShaderValue(s, locDRadius_, &cloth.dRadius, SHADER_UNIFORM_FLOAT);

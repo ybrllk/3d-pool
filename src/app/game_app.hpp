@@ -229,6 +229,8 @@ private:
     cues::CueSet theirCues() const; // The other side's four
     bool atTable() const { return screen_ == Screen::Playing || (screen_ == Screen::Cues && cuesFromTable_); }
     bool canTryCue() const;         // Not online, in a lesson or in the lag
+    void tryCloth(int look);
+    int clothOnTable() const;
     void tryCue(const cues::Choice& cue); // Puts the match away and opens Practice with it
     void syncCues();                // The scene has the cues now in use
     const TableState& displayTable() const;
@@ -344,6 +346,7 @@ private:
     bool letGoFirst_ = false;      // What skipped the entrance is still held: it is not for the table
     double wonFor_ = 0.0;          // s the card has been beside the result
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
+    std::optional<int> triedCloth_;     // The same for a cloth
     std::string showcase_;           // Fixed presentation view until the user takes the camera
     int lastViewportW_ = 0, lastViewportH_ = 0;
     bool suppressMouse_ = false;

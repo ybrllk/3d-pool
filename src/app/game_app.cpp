@@ -187,6 +187,10 @@ bool GameApp::initWindowAndRenderer() {
 
     if (screen_ == Screen::Cues) cueShown_ = cues::parseChoice(opts_.cue.empty() ? "porcelain" : opts_.cue).value_or(cues::Choice{});
     else if (!opts_.cue.empty()) trying_ = cues::parseChoice(opts_.cue);
+    if (!opts_.cloth.empty()) {
+        triedCloth_ = career::lookIndex(opts_.cloth);
+        applyLooks();
+    }
     const std::string& v = opts_.view;
     if (screen_ != Screen::Playing) cam_.setMode(input::CameraMode::FreeOrbit);
     else if (v == "1" || v == "orbit") cam_.setMode(input::CameraMode::FreeOrbit);
@@ -340,7 +344,7 @@ void GameApp::rebuildScene() {
 }
 
 void GameApp::applyLooks() {
-    scene_.setCloth(career::cloths()[static_cast<std::size_t>(career::usableLook(holdings(), settings_.cloth))]);
+    scene_.setCloth(career::cloths()[static_cast<std::size_t>(clothOnTable())]);
     syncCues();
 }
 
@@ -649,6 +653,10 @@ void GameApp::putMatchAway() {
 void GameApp::matchBegan(const MatchConfig& before) {
     const MatchConfig& cfg = mc_.config();
     trying_.reset();
+    if (triedCloth_) {
+        triedCloth_.reset();
+        applyLooks();
+    }
     trainingResult_.reset();
     const bool geometryChanged = !sceneReady_ || before.ruleset != cfg.ruleset || before.tableSize != cfg.tableSize || before.pockets != cfg.pockets;
     if (geometryChanged) rebuildScene();

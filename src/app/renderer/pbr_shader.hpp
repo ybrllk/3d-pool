@@ -37,6 +37,7 @@ struct ClothParams {
     float cushionDepth = 0.05f;  // Nose line to where the black rail starts
     float railOuter = 0.14f;     // Nose line to cabinet edge
     Vector3 clothColor{0.0f, 0.0f, 0.0f}; // linear
+    bool eight = false;                   // A faint 8 in the middle
     // Markings: 0 = pool (head string + spots), 1 = snooker (baulk line, D, colour spots)
     int markMode = 0;
     float lineZ = 0.635f;
@@ -75,7 +76,7 @@ private:
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
     int locBalls_ = -1, locBallCount_ = -1;
-    int locTable_ = -1, locClothColor_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
+    int locTable_ = -1, locClothColor_ = -1, locClothEight_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
     int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1, locRailTop_ = -1, locRailCaps_ = -1;
 };
 

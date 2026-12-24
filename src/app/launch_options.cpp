@@ -1,5 +1,6 @@
 #include "app/launch_options.hpp"
 
+#include "app/career/looks.hpp"
 #include "app/cues/cue_rack.hpp"
 
 #include "core/training.hpp"
@@ -101,6 +102,11 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (!cues::parseChoice(v)) return "unknown --cue '" + v + "'";
             o.cue = v;
+        } else if (a == "--cloth") {
+            if (!value(v)) return "--cloth needs a value";
+            v = lower(v);
+            if (career::cloths()[static_cast<std::size_t>(career::lookIndex(v))].id != v) return "unknown --cloth '" + v + "'";
+            o.cloth = v;
         } else if (a == "--table-style") {
             if (!value(v)) return "--table-style needs a value";
             v = lower(v);

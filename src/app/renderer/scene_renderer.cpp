@@ -60,7 +60,9 @@ void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
 
 void SceneRenderer::setCloth(const career::ClothLook& cloth) {
     clothLook_ = cloth;
-    if (ready_) cloth_.clothColor = {cloth.linear[0], cloth.linear[1], cloth.linear[2]};
+    if (!ready_) return;
+    cloth_.clothColor = {cloth.linear[0], cloth.linear[1], cloth.linear[2]};
+    cloth_.eight = cloth.eight;
 }
 
 void SceneRenderer::setCues(const cues::CueSet& mine, const cues::CueSet& theirs) {
@@ -97,6 +99,7 @@ void SceneRenderer::buildCloth(const TableGeometry& geom, GameRulesetType mode) 
     cloth_.cushionDepth = 0.05f;
     cloth_.railOuter = static_cast<float>(s.outerWidth * 0.5 - s.halfWidth());
     cloth_.clothColor = {clothLook_.linear[0], clothLook_.linear[1], clothLook_.linear[2]};
+    cloth_.eight = clothLook_.eight;
     if (mode == GameRulesetType::Snooker) {
         cloth_.markMode = 1;
         cloth_.lineZ = static_cast<float>(s.baulkLineZ());

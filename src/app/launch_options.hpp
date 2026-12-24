@@ -28,6 +28,7 @@ struct LaunchOptions {
                                     // | online | room | friend_turn | friend_lost | friend_result ...
     std::string pad;                // Screenshot aid: as if a controller were in use, by its symbols: letters | shapes | swapped (A and B)
     std::string cue;                // Screenshot aid: this cue in hand, owned or not: porcelain:play | :break | :jump | :snooker
+    std::string cloth;              // The same for a cloth: midnight
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string cardPath;           // The same for the player's card
