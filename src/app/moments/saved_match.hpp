@@ -20,6 +20,7 @@ struct SavedMatch {
     MatchStanding at{};
     MatchStats stats;
     std::optional<card::Watch> watch; // None in a file from before there were cards
+    int chalk = 0;                    // Paid in this match so far; written after the watch, so an older file does without
 };
 
 // Practice, training and online play are not kept, nor is a match that is over.

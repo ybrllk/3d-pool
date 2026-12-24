@@ -95,6 +95,8 @@ add_library(pool_app_logic STATIC
     src/app/career/looks.cpp
     src/app/items/ownership.cpp
     src/app/store/goods.cpp
+    src/app/store/pay.cpp
+    src/app/store/purse.cpp
     src/app/card/card_items.cpp
     src/app/card/how_you_play.cpp
     src/app/card/titles.cpp

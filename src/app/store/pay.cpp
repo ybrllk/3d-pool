@@ -1,0 +1,57 @@
+#include "app/store/pay.hpp"
+
+#include <algorithm>
+#include <utility>
+
+namespace snooker::store {
+
+namespace {
+
+void add(Purse& purse, int chalk) { purse.chalk = chalk > kMostChalk - purse.chalk ? kMostChalk : purse.chalk + chalk; }
+
+int lost(const Rack& r) { // Winning pays double
+    if (r.online) return 15;
+    if (r.match.playMode != PlayMode::VsAI) return 0;
+    if (r.match.aiPersona) return 15;
+    switch (r.match.aiDifficulty) {
+        case AIDifficulty::Easy: return 10;
+        case AIDifficulty::Medium: break;
+        case AIDifficulty::Pro: return 20;
+    }
+    return 15;
+}
+
+} // namespace
+
+Rack finishedRack(const MatchController& match, int seat, bool online, bool cleared) {
+    const RulesState& r = match.rulesState();
+    return {match.config(), online, r.frameWinner == seat, cleared, r.snooker.highestBreak[static_cast<std::size_t>(seat)],
+            r.notice.id == NoticeId::Conceded || r.rackResult == RackResult::Conceded};
+}
+
+RackPay payFor(const Rack& r) {
+    const int base = lost(r);
+    if (base == 0 || r.givenUp) return {};
+    RackPay p{};
+    p.rack = base * (r.won ? 2 : 1) * (r.match.ruleset == GameRulesetType::Snooker ? 3 : 1);
+    if (r.cleared) p.clearance = 25;
+    if (r.highBreak >= 50) p.bigBreak = 50;
+    return p;
+}
+
+bool bookRack(Purse& purse, uint64_t match, int rack, int chalk) {
+    if (chalk <= 0 || (purse.paidMatch == match && rack <= purse.paidRack)) return false;
+    purse.paidMatch = match;
+    purse.paidRack = rack;
+    add(purse, chalk);
+    return true;
+}
+
+OnceOnly bookOnceOnly(Purse& purse, const career::Progress& career, const training::Progress& trained) {
+    const auto fresh = [](int& paid, int now) { return std::max(0, now - std::exchange(paid, std::max(paid, now))); };
+    const OnceOnly news{fresh(purse.stars, career.stars()), fresh(purse.lessons, trained.lessonsDone()), fresh(purse.drillStars, trained.stars())};
+    add(purse, news.sum());
+    return news;
+}
+
+} // namespace snooker::store

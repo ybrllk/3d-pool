@@ -5,12 +5,17 @@
 #include "app/cues/cue_rack.hpp"
 #include "app/items/ownership.hpp"
 #include "app/settings_io.hpp"
+#include "app/moments/saved_match.hpp"
 #include "app/store/goods.hpp"
+#include "app/store/pay.hpp"
+#include "app/store/purse.hpp"
 #include "app/text/language.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <set>
 #include <string>
@@ -38,6 +43,20 @@ const Set& setOf(std::string_view id) {
     const auto it = std::find_if(sets().begin(), sets().end(), [&](const Set& s) { return s.id == id; });
     REQUIRE(it != sets().end());
     return *it;
+}
+
+struct Folder { // Of its own, gone afterwards
+    std::filesystem::path at;
+    explicit Folder(const char* name) : at(std::filesystem::temp_directory_path() / name) { std::filesystem::remove_all(at); }
+    ~Folder() { std::filesystem::remove_all(at); }
+};
+
+MatchConfig against(AIDifficulty level, GameRulesetType game = GameRulesetType::Heyball) {
+    MatchConfig c{};
+    c.ruleset = game;
+    c.playMode = PlayMode::VsAI;
+    c.aiDifficulty = level;
+    return c;
 }
 
 int priceOfOne(const Thing& t) {
@@ -221,4 +240,202 @@ TEST_CASE("Store: the cloths, by word in the settings", "[store][looks]") {
     b.add("cloth:olive");
     CHECK(usableLook({kFresh, 0, &b}, olive) == olive);
     CHECK(usableLook({kFresh, 0, &b}, lookIndex("midnight")) == 0);
+}
+
+TEST_CASE("Chalk: what a rack pays", "[store][chalk]") {
+    const auto pay = [](MatchConfig c, bool won, bool friendly = false) {
+        return payFor({.match = c, .online = friendly, .won = won}).sum();
+    };
+    const GameRulesetType snooker = GameRulesetType::Snooker;
+    CHECK(pay(against(AIDifficulty::Easy), false) == 10);
+    CHECK(pay(against(AIDifficulty::Easy), true) == 20);
+    CHECK(pay(against(AIDifficulty::Medium), false) == 15);
+    CHECK(pay(against(AIDifficulty::Medium), true) == 30);
+    CHECK(pay(against(AIDifficulty::Pro), false) == 20);
+    CHECK(pay(against(AIDifficulty::Pro), true) == 40);
+    CHECK(pay(against(AIDifficulty::Pro, GameRulesetType::NineBall), true) == 40);
+    CHECK(pay(against(AIDifficulty::Easy, snooker), false) == 30);
+    CHECK(pay(against(AIDifficulty::Medium, snooker), true) == 90);
+    CHECK(pay(against(AIDifficulty::Pro, snooker), true) == 120);
+    MatchConfig rival = against(AIDifficulty::Pro);
+    rival.aiPersona.emplace(); // The career pays the same against everyone
+    CHECK(pay(rival, true) == 30);
+    MatchConfig two = against(AIDifficulty::Pro);
+    two.playMode = PlayMode::Local2Player;
+    CHECK(pay(two, true) == 0);        // Two at one PC
+    CHECK(pay(two, true, true) == 30); // A friend online
+    CHECK(pay(two, false, true) == 15);
+    two.playMode = PlayMode::FreePractice;
+    CHECK(pay(two, true) == 0);
+    CHECK(2 * pay(against(AIDifficulty::Medium), true) + pay(against(AIDifficulty::Medium), false) == 75);
+
+    const RackPay full = payFor({.match = against(AIDifficulty::Medium), .won = true, .cleared = true});
+    CHECK((full.rack == 30 && full.clearance == 25 && full.bigBreak == 0));
+    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 49}).sum() == 45);
+    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 50}).sum() == 95);
+    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = true, .highBreak = 147}).sum() == 140);
+    CHECK(payFor({.match = against(AIDifficulty::Medium), .won = true, .cleared = true, .givenUp = true}).sum() == 0);
+}
+
+TEST_CASE("Chalk: a rack given up is known in every game", "[store][chalk]") {
+    for (const GameRulesetType game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker}) {
+        CAPTURE(static_cast<int>(game));
+        MatchController mc;
+        mc.startMatch(against(AIDifficulty::Medium, game));
+        CHECK_FALSE(finishedRack(mc, 0, false, false).givenUp);
+        mc.concedeFrame();
+        const Rack r = finishedRack(mc, 0, false, false);
+        CHECK(r.givenUp);
+        CHECK_FALSE(r.won);
+        CHECK(finishedRack(mc, 1, true, false).won);
+        CHECK(payFor(r).sum() == 0);
+        CHECK(payFor(finishedRack(mc, 1, true, false)).sum() == 0); // Nor the one it was given to
+        mc.startNextFrame();
+        CHECK_FALSE(finishedRack(mc, 0, false, false).givenUp);
+    }
+}
+
+TEST_CASE("Chalk: each rack is booked once", "[store][chalk]") {
+    Purse p;
+    CHECK(bookRack(p, 77, 1, 30));
+    CHECK_FALSE(bookRack(p, 77, 1, 30)); // Played again, or continued from before its end
+    CHECK(p.chalk == 30);
+    CHECK(bookRack(p, 77, 2, 15));
+    CHECK_FALSE(bookRack(p, 77, 1, 30));
+    CHECK(bookRack(p, 78, 1, 40)); // The next match
+    CHECK(p.chalk == 85);
+    p.chalk = kMostChalk - 5;
+    CHECK(bookRack(p, 79, 1, 40));
+    CHECK(p.chalk == kMostChalk);
+}
+
+TEST_CASE("Chalk: the once-only rewards", "[store][chalk]") {
+    Purse p;
+    career::Progress career;
+    training::Progress trained;
+    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    career.rivals[0] = {1, 1, true, false};
+    CHECK(bookOnceOnly(p, career, trained).sum() == 30); // Two stars
+    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    for (auto& r : career.rivals) r = {1, 1, true, true};
+    trained.done.fill(true);
+    for (int d = 0; d < training::kDrills; ++d) trained.best[static_cast<std::size_t>(d)] = training::exercise(training::kLessons + d).starsAt[2];
+    const OnceOnly all = bookOnceOnly(p, career, trained); // An old player at the first start with a store
+    CHECK((all.stars == 58 && all.lessons == 7 && all.drillStars == 36));
+    CHECK(p.chalk == 60 * 15 + 7 * 10 + 36 * 10);
+    CHECK(p.chalk == 1330);
+    career = {}; // The career file was lost
+    career.rivals[0] = {1, 1, false, false};
+    CHECK(bookOnceOnly(p, career, trained).sum() == 0);
+    CHECK(p.chalk == 1330);
+}
+
+TEST_CASE("Purse: buying is all or nothing", "[store][purse]") {
+    const Folder folder("3d-pool-purse-buy");
+    const auto file = purseFile(folder.at);
+    CHECK(file.filename() == "chalk.ini");
+    Purse p;
+    p.chalk = 450;
+    const Offer cue = one({"cue", "jade", "jump"});
+    const auto now = [&] { return Holdings{kFresh, 0, &p.bought}; };
+    CHECK(buy(p, now(), cue, file) == Sale::Done);
+    CHECK(p.chalk == 250);
+    CHECK(cues::owned(now(), cues::styleIndex("jade"), cues::Type::Jump));
+    CHECK(buy(p, now(), cue, file) == Sale::Owned); // Two quick presses
+    CHECK(p.chalk == 250);
+    const auto kept = loadPurse(file);
+    REQUIRE(kept);
+    CHECK(serializePurse(*kept) == serializePurse(p)); // Written before it is shown
+
+    CHECK(buy(p, now(), one({"entrance", "thebreak"}), file) == Sale::TooLittle);
+    CHECK(buy(p, now(), one({"cue", "ember", "play"}), file) == Sale::NotForChalk);
+    CHECK(buy(p, now(), one({"cue", "crown", "play"}), file) == Sale::NotForChalk); // Won, never sold
+    CHECK(buy(p, now(), {}, file) == Sale::NotForChalk);
+    CHECK(p.chalk == 250);
+    CHECK(p.bought.words() == std::vector<std::string>{"cue:jade:jump"});
+
+    p.chalk = 5000;
+    std::ofstream(folder.at / "blocked") << "a file where a folder should be";
+    CHECK(buy(p, now(), one({"frame", "walnut"}), folder.at / "blocked" / "chalk.ini") == Sale::NotSaved);
+    CHECK(p.chalk == 5000);
+    CHECK(p.bought.words().size() == 1);
+
+    CHECK(buy(p, now(), allFour(cues::styleIndex("jade")), file) == Sale::Done); // The three that are missing
+    CHECK(p.chalk == 5000 - 450);
+    CHECK(p.bought.words().size() == 4);
+    CHECK(buy(p, now(), setOf("regular").offer, file) == Sale::Done);
+    CHECK(p.chalk == 5000 - 450 - 1100);
+    CHECK(missing(now(), setOf("regular").offer).empty());
+}
+
+TEST_CASE("Purse: the file", "[store][purse]") {
+    Purse p;
+    p.chalk = 1234;
+    p.paidMatch = 0xFEDCBA9876543210ULL;
+    p.paidRack = 3;
+    p.stars = 12, p.lessons = 7, p.drillStars = 20;
+    p.bought.add("frame:walnut");
+    p.bought.add("cue:jade:play");
+    const std::string text = serializePurse(p);
+    const auto back = parsePurse(text);
+    REQUIRE(back);
+    CHECK(serializePurse(*back) == text);
+    CHECK((back->chalk == 1234 && back->paidMatch == p.paidMatch && back->paidRack == 3 && back->drillStars == 20));
+    CHECK(parsePurse(serializePurse({})));
+    Purse again = *back;
+    CHECK_FALSE(bookRack(again, p.paidMatch, 3, 30));
+
+    for (std::size_t n = 0; n + 1 < text.size(); ++n) CHECK_FALSE(parsePurse(text.substr(0, n))); // Cut off anywhere
+    const auto with = [&](const std::string& from, const std::string& to) {
+        std::string t = text;
+        const std::size_t at = t.find(from);
+        REQUIRE(at != std::string::npos);
+        return parsePurse(t.replace(at, from.size(), to));
+    };
+    CHECK_FALSE(with("chalk=1234", "chalk=-5"));
+    CHECK_FALSE(with("chalk=1234", "chalk=99999999999999"));
+    CHECK_FALSE(with("chalk=1234", "chalk=12a"));
+    CHECK_FALSE(with("frame:walnut", "frame:nope"));
+    CHECK_FALSE(with("frame:walnut", "frame:neon"));     // For Golden Eights
+    CHECK_FALSE(with("frame:walnut", "frame:gold"));     // Won
+    CHECK_FALSE(with("frame:walnut", "cue:jade"));
+    CHECK_FALSE(with("version=1", "version=2"));
+
+    const Folder folder("3d-pool-purse-file");
+    const auto file = purseFile(folder.at);
+    bool unreadable = false;
+    CHECK_FALSE(loadPurse(file, &unreadable));
+    CHECK_FALSE(unreadable);
+    CHECK(savePurse(p, file));
+    p.chalk = 2000;
+    CHECK(savePurse(p, file));
+    std::ofstream(file) << "nonsense";
+    REQUIRE(loadPurse(file, &unreadable)); // From the backup
+    CHECK_FALSE(unreadable);
+    CHECK(loadPurse(file)->chalk == 1234);
+    std::ofstream(file) << "nonsense";
+    std::ofstream(folder.at / "chalk.ini.bak") << "nonsense";
+    CHECK_FALSE(loadPurse(file, &unreadable));
+    CHECK(unreadable);
+    CHECK(std::filesystem::exists(folder.at / "chalk.ini.damaged"));
+}
+
+TEST_CASE("Chalk: an unfinished match knows what it has paid", "[store][chalk]") {
+    MatchController mc;
+    mc.startMatch(against(AIDifficulty::Medium));
+    moments::SavedMatch m{mc.config(), -1, mc.standing(), {}, card::Watch{}};
+    std::string before = moments::packMatch(m); // As the last version wrote it: without the field at the end
+    before.resize(before.size() - 4);
+    uint64_t sum = 0xCBF29CE484222325ULL; // Its checksum stands in the second eight characters
+    for (const char c : before.substr(16)) sum = (sum ^ static_cast<uint8_t>(c)) * 0x100000001B3ULL;
+    for (std::size_t i = 0; i < 8; ++i) before[8 + i] = static_cast<char>(sum >> (8 * i));
+    m.chalk = 45;
+    const auto back = moments::unpackMatch(moments::packMatch(m));
+    REQUIRE(back);
+    CHECK(back->chalk == 45);
+    const auto old = moments::unpackMatch(before);
+    REQUIRE(old);
+    CHECK((old->chalk == 0 && old->watch));
+    m.watch.reset(); // A file from before there were cards
+    CHECK(moments::unpackMatch(moments::packMatch(m))->chalk == 0);
 }

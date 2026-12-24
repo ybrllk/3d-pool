@@ -51,7 +51,7 @@ std::string packMatch(SavedMatch m) {
     Parts p{m.config.playMode, m.config.aiDifficulty, net::pack(m.config), net::pack(m.at.now)};
     net::Writer body;
     fields(body, m, p);
-    if (m.watch) m.watch->fields(body);
+    if (m.watch) m.watch->fields(body), body.whole(m.chalk, 0, kMost);
     net::Writer head;
     head.bits(kVersion);
     head.bits(checksum(body.out));
@@ -73,6 +73,7 @@ std::optional<SavedMatch> unpackMatch(const std::string& file) {
     Parts p{};
     fields(body, m, p);
     if (body.more()) m.watch.emplace().fields(body);
+    if (body.more()) body.whole(m.chalk, 0, kMost);
     if (!body.done() || p.play == PlayMode::FreePractice) return std::nullopt;
     const auto settings = net::unpackSettings(p.settings);
     if (!settings) return std::nullopt;
