@@ -37,6 +37,13 @@ private:
     int toggleCooldown_ = 0;
 };
 
+// The smallest window a player can make: the menus are laid out from this size up. A monitor
+// smaller than that can still hold the whole window.
+struct WindowSize {
+    int w = 1024, h = 576;
+};
+WindowSize smallestWindow(int monitorW, int monitorH);
+
 // How much is going on, for the frame rate. The game never slows down while a match is in front.
 enum class Activity : unsigned char {
     Playing,

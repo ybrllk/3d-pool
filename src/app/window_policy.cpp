@@ -1,5 +1,7 @@
 #include "app/window_policy.hpp"
 
+#include <algorithm>
+
 namespace snooker::app {
 
 WindowActions WindowPolicy::update(const WindowEvents& ev, bool fullscreen) {
@@ -30,6 +32,13 @@ WindowActions WindowPolicy::update(const WindowEvents& ev, bool fullscreen) {
     wasFocused_ = ev.focused;
     wasMinimized_ = ev.minimized;
     return a;
+}
+
+WindowSize smallestWindow(int monitorW, int monitorH) {
+    WindowSize least{};
+    if (monitorW > 0) least.w = std::min(least.w, monitorW);
+    if (monitorH > 0) least.h = std::min(least.h, monitorH);
+    return least;
 }
 
 Activity activityOf(bool focused, bool homeScreen, bool paused, double idleSeconds) {

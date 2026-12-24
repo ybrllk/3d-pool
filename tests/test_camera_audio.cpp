@@ -1327,6 +1327,18 @@ TEST_CASE("F11 + Alt+Enter in one press toggle once", "[window]") {
     CHECK(p.update(ev, true).toggleDisplay);
 }
 
+TEST_CASE("A window cannot be made too small for the menus", "[window]") {
+    const app::WindowSize usual = app::smallestWindow(1920, 1080);
+    CHECK(usual.w == 1024);
+    CHECK(usual.h == 576);
+    // The writing stops shrinking a little above that, by a tenth at most
+    CHECK(ui::uiScale(static_cast<float>(usual.w), static_cast<float>(usual.h)) <= 1.13f * static_cast<float>(usual.h) / 900.0f);
+    const app::WindowSize small = app::smallestWindow(800, 480); // Never larger than the monitor
+    CHECK(small.w == 800);
+    CHECK(small.h == 480);
+    CHECK(app::smallestWindow(0, 0).w == 1024); // Unknown
+}
+
 TEST_CASE("Frame rate drops only while nobody is playing", "[window][pace]") {
     using app::Activity;
     using app::FpsCapMode;

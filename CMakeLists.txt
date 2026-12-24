@@ -230,7 +230,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/cues_screen.cpp
         src/app/ui/card_view.cpp
         src/app/ui/wipe_view.cpp
-    src/app/ui/rank_view.cpp
+        src/app/ui/rank_view.cpp
         src/app/opening_play.cpp
         src/app/ui/card_screen.cpp
         src/app/ui/store_screen.cpp

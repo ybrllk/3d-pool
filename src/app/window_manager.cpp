@@ -15,6 +15,9 @@ namespace snooker::app {
 void WindowManager::init(const AppSettings& s) {
     windowedW_ = GetScreenWidth();
     windowedH_ = GetScreenHeight();
+    const int monitor = GetCurrentMonitor();
+    const WindowSize least = smallestWindow(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
+    SetWindowMinSize(least.w, least.h);
     applyFpsCap(s.fpsCap);
     if (s.display == DisplayMode::BorderlessFullscreen) setDisplay(DisplayMode::BorderlessFullscreen);
 }
