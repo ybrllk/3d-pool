@@ -24,6 +24,8 @@ inline constexpr uint8_t kLacquer = 0, kWrap = 128, kMetal = 255;
 // The handle unrolled: across the picture from the joint to the rubber, down it once round. Height: width / 8.
 // The playing and the break cue have the same one.
 Picture paintHandle(int style, Type type, int width);
+// The ash shaft of a snooker cue, with its arrows of grain. One for all styles. Height: width / 8.
+Picture paintAsh(int width);
 // A shortened handle seen from the side, lit, on a clear ground, for the menus. Height: width / 8.
 Picture sideView(int style, Type type, int width);
 // The colour it is remembered by.

@@ -2,6 +2,7 @@
 #include "app/cues/cue_art.hpp"
 #include "app/cues/cue_rack.hpp"
 #include "app/cues/cue_shape.hpp"
+#include "app/cues/cue_trial.hpp"
 #include "app/cues/cue_styles.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/language.hpp"
@@ -240,6 +241,10 @@ TEST_CASE("Cues: the painted handles", "[cues]") {
     CHECK(paintHandle(at("porcelain"), Type::Break, w).rgba == paintHandle(at("porcelain"), Type::Play, w).rgba);
     CHECK(metal(paintHandle(at("crown"), Type::Play, w)) > 0.20);
     CHECK(metal(paintHandle(at("carbon"), Type::Play, w)) < 0.10); // The rings
+    const Picture ash = paintAsh(w);
+    CHECK(ash.h == w / 8);
+    CHECK(paintAsh(w).rgba == ash.rgba);
+    CHECK(metal(ash) == 0.0);
     CHECK(paintHandle(-1, Type::Play, 64).rgba == paintHandle(0, Type::Play, 64).rgba); // Unknown: the house cue
 }
 
@@ -254,4 +259,85 @@ TEST_CASE("Cues: the small pictures", "[cues]") {
             CHECK(p.rgba[static_cast<std::size_t>((p.h / 2 * p.w + p.w / 2) * 4 + 3)] == 255);          // A solid middle
         }
     CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 1.0); // Thirty of them
+}
+
+TEST_CASE("Cues: which one is picked up", "[cues]") {
+    const auto pool = [](bool breakShot, double raised) { return inHand({false, breakShot, false, raised, 25.0}); };
+    CHECK(pool(true, 0.0) == Type::Break);
+    CHECK(pool(true, 40.0) == Type::Break); // Whatever the raise
+    CHECK(pool(false, 0.0) == Type::Play);
+    CHECK(pool(false, 24.9) == Type::Play);
+    CHECK(pool(false, 25.0) == Type::Jump);
+    CHECK(pool(false, 60.0) == Type::Jump);
+    CHECK(inHand({false, true, true, 0.0, 25.0}) == Type::Play); // The lag comes before the break
+    CHECK(inHand({false, false, false, 28.0, 30.0}) == Type::Play);
+    for (const bool breakShot : {false, true})
+        for (const double raised : {0.0, 40.0}) CHECK(inHand({true, breakShot, false, raised, 25.0}) == Type::Snooker);
+}
+
+TEST_CASE("Cues: what the others play with", "[cues]") {
+    std::set<int> seen;
+    for (int i = 0; i < career::kRivals; ++i) {
+        CAPTURE(i);
+        const int style = rivalStyle(i);
+        CHECK((style >= 0 && style < kStyles));
+        if (career::isBoss(i)) CHECK(style == bossPrize(career::stageOf(i)));
+        else CHECK(styles()[static_cast<std::size_t>(style)].how != How::Boss); // Theirs are for the bosses
+        if (i > 0) CHECK(style != rivalStyle(i - 1));
+        seen.insert(style);
+    }
+    CHECK(seen.size() >= 12);
+    CHECK(rivalStyle(-1) == 0);
+    CHECK(rivalStyle(career::kRivals) == 0);
+    CHECK(computerStyle(AIDifficulty::Easy) == at("house"));
+    CHECK(computerStyle(AIDifficulty::Medium) == at("bluestain"));
+    CHECK(computerStyle(AIDifficulty::Pro) == at("honey"));
+}
+
+TEST_CASE("Cues: a cue by its words", "[cues][cli]") {
+    CHECK(parseChoice("jade") == Choice{at("jade"), Type::Play});
+    CHECK(parseChoice("jade:jump") == Choice{at("jade"), Type::Jump});
+    CHECK(parseChoice("house:snooker") == Choice{0, Type::Snooker});
+    for (const char* bad : {"", "nope", "jade:", "jade:cue", ":jump"}) CHECK_FALSE(parseChoice(bad).has_value());
+}
+
+TEST_CASE("Cues: numbers from the line that are no style", "[cues][online]") {
+    CHECK(known({99, -1, 0, 3}) == CueSet{0, 0, 0, 3});
+    CHECK(known({kStyles - 1, kStyles, 1, 2}) == CueSet{kStyles - 1, 0, 1, 2});
+}
+
+TEST_CASE("Cues: the table one is tried on", "[cues]") {
+    ui::StartChoice last{};
+    last.play = PlayMode::VsAI;
+    last.table = TableSizeOption::WPBSA_12ft;
+    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker})
+        for (int t = 0; t < kTypes; ++t) {
+            CAPTURE(static_cast<int>(mode), t);
+            last.mode = mode;
+            const Type type = static_cast<Type>(t);
+            const ui::StartChoice c = trialChoice(type, last);
+            const bool snooker = type == Type::Snooker;
+            CHECK(c.play == PlayMode::FreePractice);
+            CHECK(c.mode == (snooker ? GameRulesetType::Snooker : mode == GameRulesetType::Snooker ? GameRulesetType::Heyball : mode));
+
+            for (const uint64_t seed : {1u, 42u, 77u}) {
+                const moments::Position p = trialTable(type, ui::matchConfig(c, seed));
+                CHECK(p.table.playMode == PlayMode::FreePractice);
+                CHECK(p.at.rules.isBreakShot == (type == Type::Break));
+                if (type == Type::Break) continue;
+                CHECK(p.at.rules.phase == TurnPhase::Aiming);
+                CHECK(pool::isOnTable(p.at.table.cueBall()));
+                MatchController full;
+                full.startMatch(p.table);
+                int moved = 0, left = 0;
+                for (std::size_t i = 1; i < p.at.table.balls.size(); ++i) {
+                    if (!pool::isOnTable(p.at.table.balls[i])) continue;
+                    ++left;
+                    if ((p.at.table.balls[i].pos - full.table().balls[i].pos).length() > 0.05) ++moved;
+                }
+                CHECK(moved >= 6);
+                CHECK(left >= 6);
+                CHECK(full.setUpPractice(p.at));
+            }
+        }
 }

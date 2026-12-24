@@ -1793,10 +1793,12 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     {
         LaunchOptions o;
         CHECK(parse({"--mode", "9-Ball", "--table", "12FT", "--play", "ai", "--ai", "pro", "--quality", "ultra",
-                     "--view", "side_elevated", "--screenshot", "out.png", "--overlay", "pause"},
+                     "--view", "side_elevated", "--screenshot", "out.png", "--overlay", "pause", "--cue", "jade:jump", "--e2e-stages", "cues,online"},
                     o)
                   .empty());
         CHECK(o.mode == "9ball");
+        CHECK(o.cue == "jade:jump");
+        CHECK(o.e2eStages == "cues,online");
         CHECK(o.table == "12ft");
         CHECK(o.play == "ai");
         CHECK(o.ai == "pro");

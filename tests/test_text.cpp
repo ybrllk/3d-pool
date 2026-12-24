@@ -254,10 +254,7 @@ TEST_CASE("Chinese reaches the menus, the career and the result panels", "[text]
         all.push_back(career::styleName(r.style));
     }
     for (int s = 0; s < career::kStages; ++s) all.push_back(career::stageName(s));
-    for (std::size_t i = 0; i < career::kLooks; ++i) {
-        all.push_back(text::tr(career::cloths()[i].name));
-        all.push_back(text::tr(career::cues()[i].name));
-    }
+    for (std::size_t i = 0; i < career::kLooks; ++i) all.push_back(text::tr(career::cloths()[i].name));
     for (int i = 0; i < cues::kStyles; ++i) {
         const cues::Style& s = cues::styles()[static_cast<std::size_t>(i)];
         all.push_back(text::tr(s.name));

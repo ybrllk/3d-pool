@@ -1,9 +1,13 @@
 #include "app/renderer/scene_renderer.hpp"
+#include "app/cues/cue_shape.hpp"
 #include "app/renderer/trail_renderer.hpp"
 
+#include <raymath.h>
 #include <rlgl.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace snooker::renderer {
 
@@ -21,7 +25,8 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
     light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
     balls_.init(pbr_, preset_.level);
-    cue_.init(pbr_, preset_.level, cueLook_);
+    cue_.init(pbr_, preset_.level);
+    makeCues();
     club_.init(pbr_, light_, table_.floorY(), preset_.level);
     if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
     if (!post_.ready()) target_.init(width, height, preset_);
@@ -31,6 +36,7 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
 
 void SceneRenderer::shutdown() {
     unloadScene();
+    cue_.shutdown();
     pbr_.shutdown();
 }
 
@@ -38,7 +44,6 @@ void SceneRenderer::unloadScene() {
     target_.shutdown();
     post_.shutdown();
     club_.shutdown();
-    cue_.shutdown();
     balls_.shutdown();
     table_.shutdown();
     ready_ = false;
@@ -52,12 +57,30 @@ void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     cloth_.railCaps = table_.railCaps();
 }
 
-void SceneRenderer::setLooks(const career::ClothLook& cloth, const career::CueLook& cue) {
+void SceneRenderer::setCloth(const career::ClothLook& cloth) {
     clothLook_ = cloth;
-    cueLook_ = cue;
-    if (!ready_) return;
-    cloth_.clothColor = {cloth.linear[0], cloth.linear[1], cloth.linear[2]};
-    cue_.init(pbr_, preset_.level, cue);
+    if (ready_) cloth_.clothColor = {cloth.linear[0], cloth.linear[1], cloth.linear[2]};
+}
+
+void SceneRenderer::setCues(const cues::CueSet& mine, const cues::CueSet& theirs) {
+    const auto before = cues_;
+    for (std::size_t t = 0; t < cues::kTypes; ++t) {
+        cues_[t] = {mine[t], static_cast<cues::Type>(t)};
+        cues_[cues::kTypes + t] = {theirs[t], static_cast<cues::Type>(t)};
+    }
+    if (cues_ != before) makeCues();
+}
+
+void SceneRenderer::showCue(const cues::Choice& cue) {
+    if (cues_.back() == cue) return;
+    cues_.back() = cue;
+    makeCues();
+}
+
+void SceneRenderer::makeCues() { cue_.setCues(cues_); }
+
+bool SceneRenderer::cuesReady() const {
+    return std::all_of(cues_.begin(), cues_.end(), [this](const cues::Choice& c) { return cue_.ready(c); });
 }
 
 void SceneRenderer::resize(int width, int height) {
@@ -124,6 +147,43 @@ void SceneRenderer::render(const SceneFrame& f) {
     if (f.showRing) CueRenderer::drawGroundRing(f.ringPos, ballRadius_ * f.ringScale, f.ringColor);
     if (f.showCall) CueRenderer::drawPocketCall(f.callPos, f.callRadius, static_cast<float>(GetTime()));
     if (f.trails) drawBallTrails(*f.trails, *f.table, ballRadius_);
+    EndMode3D();
+    if (hdr) {
+        post_.endScene();
+        post_.present();
+    } else {
+        target_.present();
+    }
+}
+
+void SceneRenderer::renderShowroom(float turn, float bottom) {
+    if (!ready_) return;
+    const bool hdr = post_.ready();
+    if (hdr) post_.beginScene();
+    else target_.begin();
+    const bool scaled = !hdr && target_.ready();
+    const float w = static_cast<float>(scaled ? target_.width() : GetRenderWidth());
+    const float h = static_cast<float>(scaled ? target_.height() : GetRenderHeight());
+    ClearBackground(hdr ? Color{6, 7, 14, 255} : Color{16, 18, 34, 255}); // The first is still to be tone mapped
+    // Shorter cues lie closer, so that each takes the same room. The handle is nearest.
+    const cues::Choice& cue = cues_.back();
+    const float len = static_cast<float>(cues::length(cue.type)), k = len / 1.47f;
+    const Vector3 mid{0.0f, 0.75f, 0.0f};
+    Camera3D cam{};
+    cam.position = Vector3Add(mid, {0.26f * k, 0.14f * k, 1.62f * k});
+    cam.up = {0.0f, 1.0f, 0.0f};
+    cam.projection = CAMERA_PERSPECTIVE;
+    // The cue keeps its place in the stage above the strip whatever the shape of the window
+    const float stage = std::max(0.2f, bottom), aspect = w / (h * stage);
+    const float halfWide = 0.375f; // Tangent of half the view across
+    cam.fovy = 2.0f * std::atan(halfWide / aspect / stage) * RAD2DEG;
+    cam.target = Vector3Add(mid, {0.10f * k, -0.03f * k - (1.0f - stage) * 1.62f * k * halfWide / aspect / stage, 0.0f});
+    BeginMode3D(cam);
+    pbr_.beginFrame(cam, light_, cloth_, preset_.level, !hdr, {w, h}, static_cast<float>(GetTime()));
+    pbr_.setBallOccluders(nullptr, 0);
+    const Vector3 tip = Vector3Add(mid, {-0.62f * k, -0.17f * k, -0.33f * k}), butt = Vector3Add(mid, {0.62f * k, 0.13f * k, 0.36f * k});
+    const Vector3 along = Vector3Normalize(Vector3Subtract(butt, tip));
+    cue_.drawAt(pbr_, cue, tip, Vector3Add(tip, Vector3Scale(along, len)), turn);
     EndMode3D();
     if (hdr) {
         post_.endScene();

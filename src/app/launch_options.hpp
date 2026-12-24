@@ -19,6 +19,7 @@ struct LaunchOptions {
     std::string screenshot;
     bool noAudio = false;
     bool e2eSuite = false;
+    std::string e2eStages;          // Only these of its stages, by name: "cues,online"; empty: all
     std::string telemetryOut;
     std::string settingsPath;       // Empty: the per-user folder (user_files.hpp)
     int seed = 0;                   // Racks and AI errors; 0: a new one every match
@@ -26,6 +27,7 @@ struct LaunchOptions {
                                     // | opponent[_hit|_jump|_pushout] (a rival's turn in a real match), jump_foul (snooker)
                                     // | online | room | friend_turn | friend_lost | friend_result ...
     std::string pad;                // Screenshot aid: as if a controller were in use, by its symbols: letters | shapes | swapped (A and B)
+    std::string cue;                // Screenshot aid: this cue in hand, owned or not: porcelain:play | :break | :jump | :snooker
     std::string recordsPath;        // The same for the records
     std::string careerPath;         // Empty: the per-user folder; automated runs keep none
     std::string trainingPath;       // The same for training.ini

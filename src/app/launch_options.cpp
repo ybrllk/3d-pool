@@ -1,5 +1,7 @@
 #include "app/launch_options.hpp"
 
+#include "app/cues/cue_rack.hpp"
+
 #include "core/training.hpp"
 #include "net/room_line.hpp"
 
@@ -92,6 +94,13 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             v = lower(v);
             if (!oneOf(v, {"letters", "shapes", "swapped"})) return "unknown --pad '" + v + "'";
             o.pad = v;
+        } else if (a == "--e2e-stages") {
+            if (!value(o.e2eStages)) return "--e2e-stages needs names";
+        } else if (a == "--cue") {
+            if (!value(v)) return "--cue needs a value";
+            v = lower(v);
+            if (!cues::parseChoice(v)) return "unknown --cue '" + v + "'";
+            o.cue = v;
         } else if (a == "--table-style") {
             if (!value(v)) return "--table-style needs a value";
             v = lower(v);

@@ -3,6 +3,7 @@
 #include "app/ball_trails.hpp"
 
 #include "app/app_settings.hpp"
+#include "app/career/looks.hpp"
 #include "app/renderer/ball_renderer.hpp"
 #include "app/renderer/club_scene.hpp"
 #include "app/renderer/cue_renderer.hpp"
@@ -14,6 +15,9 @@
 #include "core/table_geometry.hpp"
 
 #include <raylib.h>
+
+#include <array>
+#include <cstddef>
 
 namespace snooker::renderer {
 
@@ -50,8 +54,15 @@ public:
     void setTable(const TableGeometry& geom, GameRulesetType mode);
     // Cabinet style; takes effect on the next setTable / init.
     void setTableStyle(TableStyle style) { style_ = style; }
-    // Cloth and cue finish; at once when the scene is up.
-    void setLooks(const career::ClothLook& cloth, const career::CueLook& cue);
+    // At once when the scene is up.
+    void setCloth(const career::ClothLook& cloth);
+    // The cues in use, by either side, and the one on show in the showroom. Any change makes the pictures that are
+    // missing and drops the rest, so none while the balls roll.
+    void setCues(const cues::CueSet& mine, const cues::CueSet& theirs);
+    void showCue(const cues::Choice& cue);
+    bool cuesReady() const;       // Every one of these has its picture
+    int drawnStyle(const cues::Choice& cue) const { return cue_.drawnStyle(cue); } // The house cue's for one never asked for
+    std::size_t cueBytes() const { return cue_.bytes(); }
     // Window size changed (HDR targets).
     void resize(int width, int height);
     bool hdrActive() const { return post_.ready(); }
@@ -61,6 +72,8 @@ public:
 
     // Clears, draws the 3D scene (and post-processing) into the current framebuffer.
     void render(const SceneFrame& f);
+    // The cue on show, large on a dark ground, instead of the table. It fills the window down to `bottom` (0..1).
+    void renderShowroom(float turn, float bottom);
 
     SceneLighting& lighting() { return light_; }
     const ClothParams& cloth() const { return cloth_; }
@@ -81,8 +94,9 @@ private:
     int shaderCompiles_ = 0;
     TableStyle style_ = TableStyle::ClassicGold;
     career::ClothLook clothLook_ = career::cloths()[0];
-    career::CueLook cueLook_ = career::cues()[0];
+    std::array<cues::Choice, 2 * cues::kTypes + 1> cues_{}; // Mine, theirs and the one on show
 
+    void makeCues();
     void unloadScene(); // Everything but the shader
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);
 };

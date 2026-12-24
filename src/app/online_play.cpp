@@ -66,6 +66,8 @@ void FriendBot::update(double dt) {
     v.gap = 0.02 + 0.13 * drawn;
     v.power = plan_.shot.cueSpeed / mc_.geometry().spec().maxCueSpeed * drawn;
     v.pocket = plan_.calledPocket;
+    v.cue = static_cast<int>(cues::inHand({r.ruleset == GameRulesetType::Snooker, r.isBreakShot, false, v.shot.elevationDeg,
+                                           mc_.geometry().spec().minJumpElevationDeg}));
     line_->show(v);
     if (!plays || aimed_ < aimFor) return;
     line_->act(mc_, MatchAction::play(plan_.shot, plan_.calledPocket));
@@ -146,6 +148,7 @@ void GameApp::updateOnline(double dt) {
     gui_.setNames(online_->friendName() + settings_.onlineName);
     const MatchConfig before = mc_.config();
     const TurnPhase phase = mc_.phase();
+    online_->setCues(cues::usable(progress_, settings_.cues));
     online_->update(dt, mc_);
     roomFor_ += dt;
     copiedFor_ = std::max(0.0, copiedFor_ - dt);
@@ -187,6 +190,7 @@ void GameApp::showMyCue() {
         v.gap = 0.012 + stroke_.pullBack() * 0.8;
         v.power = std::clamp(stroke_.powerPreview(), 0.0, 1.0);
         v.pocket = mc_.needsCalledPocket() ? mc_.calledPocket() : -1;
+        v.cue = static_cast<int>(cueInHand(false).type);
     } else {
         return;
     }
@@ -269,6 +273,7 @@ void GameApp::toMainMenu() {
     putMatchAway();
     leaveOnline();
     paused_ = false;
+    trying_.reset();
     screen_ = Screen::Start;
     cam_.setMode(input::CameraMode::FreeOrbit);
 }

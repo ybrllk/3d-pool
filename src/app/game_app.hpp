@@ -186,6 +186,12 @@ private:
     input::CameraContext cameraContext() const;
     std::optional<ShotInput> opponentShot() const; // The one the computer is lining up or has just hit
     double drawnCueElevation() const;
+    cues::Choice cueInHand(bool theirs) const;
+    cues::CueSet myCues() const;
+    cues::CueSet theirCues() const; // The other side's four
+    bool canTryCue() const;         // Not online, in a lesson or in the lag
+    void tryCue(const cues::Choice& cue); // Puts the match away and opens Practice with it
+    void syncCues();                // The scene has the cues now in use
     const TableState& displayTable() const;
     bool humanCanShoot() const;
     bool humanPlacing() const;
@@ -279,6 +285,7 @@ private:
     bool showControls_ = false;
     bool quit_ = false;
     bool sceneReady_ = false;
+    std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::string showcase_;           // Fixed presentation view until the user takes the camera
     int lastViewportW_ = 0, lastViewportH_ = 0;
     bool suppressMouse_ = false;

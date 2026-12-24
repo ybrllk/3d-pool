@@ -21,6 +21,7 @@ struct V2 {
 constexpr Rgb hex(uint32_t c) {
     return {static_cast<uint8_t>(c >> 16), static_cast<uint8_t>(c >> 8), static_cast<uint8_t>(c)};
 }
+constexpr Rgb kAsh = hex(0xe5cd9c), kAshGrain = hex(0xa9813f);
 constexpr Rgb kSteel = hex(0xc9ccd4), kSilver = hex(0xb9bcc6), kGold = hex(0xd6b062), kPaleGold = hex(0xf1d483);
 
 float wrapped(float y) { return y - kRound * std::round(y / kRound); } // The nearer way round
@@ -417,8 +418,8 @@ Picture paint(int style, const Layout& l, int width) {
     if (k.grainStrength > 0.0f) grain(c, 0.0f, l.length, k.grain, k.grainStrength);
 
     if (l.splice) { // Ash, with four points of the handle running up into it
-        c.band(l.fore0 - 5.0f, l.fore1, hex(0xe5cd9c), kLacquer);
-        grain(c, l.fore0, l.fore1, hex(0xa9813f), 0.45f);
+        c.band(l.fore0 - 5.0f, l.fore1, kAsh, kLacquer);
+        grain(c, l.fore0, l.fore1, kAshGrain, 0.40f);
         const bool light = style == Ember || style == Glacier; // Their thread would be lost on the ash
         const Rgb wood = light ? (style == Ember ? k.base : hex(0x1f4fd0)) : k.wrap;
         const Rgb edge = style == Crown ? hex(0x121214) : style == Porcelain ? hex(0xf4f6f8) : k.ring;
@@ -452,6 +453,18 @@ int known(int style) { return style < 0 || style >= kStyles ? 0 : style; }
 
 Picture paintHandle(int style, Type type, int width) {
     return paint(known(style), type == Type::Snooker ? kSnookerHandle : type == Type::Jump ? kJumpHandle : kPool, width);
+}
+
+Picture paintAsh(int width) {
+    Canvas c(1030.0f, width, width / 8);
+    c.paint(0.0f, 1030.0f, [](V2) { return 1.0f; }, [](V2) { return kAsh; }, kLacquer);
+    grain(c, 0.0f, 1030.0f, kAshGrain, 0.40f);
+    const Rgb line = blend(kAsh, kAshGrain, 0.75f);
+    for (int side = 0; side < 2; ++side)
+        for (int i = 0; i < 17; ++i) // They point to the tip
+            c.shape({40.0f + 60.0f * static_cast<float>(i), kFront + 0.5f * kRound * static_cast<float>(side)}, {30.0f, 11.0f},
+                    [](V2 q) { return toSegment({q.x, std::fabs(q.y)}, {-14.0f, 0.0f}, {28.0f, 9.0f}) - 1.0f; }, line, kLacquer);
+    return std::move(c.pic);
 }
 
 Rgb mainColour(int style) { return kLooks[static_cast<std::size_t>(known(style))].base; }

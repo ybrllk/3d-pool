@@ -438,6 +438,14 @@ void main() {
         float rough = fragPBR.x;
         float metal = fragPBR.y;
         if (u_override.x > 0.5) { rough = u_override.y; metal = u_override.z; }
+        float coat = u_clearcoat.x;
+        if (u_model == 7) {
+            // Lacquer, then thread, then metal
+            float m = clamp(tex.a * 2.0 - 1.0, 0.0, 1.0), l = clamp(1.0 - tex.a * 2.0, 0.0, 1.0);
+            rough = mix(mix(0.88, 0.22, l), 0.24, m);
+            metal = m;
+            coat *= max(l, m);
+        }
         if (u_model == 6) {
             // Woven net lattice
             vec2 g = vec2(fragUV.x * 28.0 + fragUV.y * 9.0, fragUV.x * 28.0 - fragUV.y * 9.0);
@@ -459,7 +467,7 @@ void main() {
             // Balls: shadowing from other balls only, plus floor-of-ball darkening
             ao = mix(0.35, 1.0, smoothstep(-0.9, 0.2, N.y));
         }
-        color = shadeSurface(alb, rough, metal, u_clearcoat.x, u_clearcoat.y, P, N, V, shadow, ao);
+        color = shadeSurface(alb, rough, metal, coat, u_clearcoat.y, P, N, V, shadow, ao);
         alpha = colDiffuse.a;
     }
 

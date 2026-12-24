@@ -2,6 +2,8 @@
 #include "app/ui/menus.hpp"
 
 #include "app/career/looks.hpp"
+#include "app/cues/cue_art.hpp"
+#include "app/cues/cue_rack.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/theme.hpp"
@@ -166,7 +168,8 @@ MenuActions Menus::drawCareer(const career::Progress& progress, int& rival, cons
         }
         if (career::isBoss(rival) && rec.won == 0) { // What beating the boss opens
             const auto look = static_cast<std::size_t>(career::stageOf(rival) + 1);
-            const career::Rgb cl = career::cloths()[look].swatch, cu = career::cues()[look].forearm;
+            const career::Rgb cl = career::cloths()[look].swatch;
+            const cues::Rgb cu = cues::mainColour(cues::bossPrize(career::stageOf(rival)));
             const float y = L.about.y + L.about.h * 0.80f;
             dl->AddCircleFilled(ImVec2(gx + 10.0f * s, y), 11.0f * s, rgb(cl.r, cl.g, cl.b));
             dl->AddCircleFilled(ImVec2(gx + 28.0f * s, y), 11.0f * s, rgb(cu.r, cu.g, cu.b));

@@ -13,17 +13,6 @@ const std::array<ClothLook, kLooks>& cloths() {
     return list;
 }
 
-const std::array<CueLook, kLooks>& cues() {
-    static const std::array<CueLook, kLooks> list{{
-        {"House cue", {226, 194, 146}, {24, 15, 11}, {214, 176, 98}, {18, 18, 20}},
-        {"Harbour", {226, 194, 146}, {18, 52, 124}, {205, 205, 212}, {16, 20, 34}},
-        {"Rosewood", {214, 172, 118}, {112, 22, 18}, {214, 176, 98}, {54, 12, 12}},
-        {"Carbon", {40, 42, 46}, {28, 30, 34}, {238, 77, 24}, {12, 12, 14}},
-        {"Champion's gold", {238, 232, 216}, {214, 176, 98}, {94, 42, 146}, {40, 18, 66}, true},
-    }};
-    return list;
-}
-
 int lookBoss(int look) { return look <= 0 ? -1 : look * kRivalsPerStage - 1; }
 
 bool lookUnlocked(const Progress& p, int look) {

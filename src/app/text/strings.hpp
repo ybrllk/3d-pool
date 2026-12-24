@@ -433,7 +433,6 @@ inline constexpr Entry kStrings[] = {
     {"Harbour", "海港"},
     {"Rosewood", "红木"},
     {"Carbon", "碳纤维"},
-    {"Champion's gold", "冠军金"},
     {"Blue stain", "蓝染"},
     {"Honey maple", "蜜枫"},
     {"Ember", "余烬"},

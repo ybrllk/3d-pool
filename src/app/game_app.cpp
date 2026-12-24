@@ -1,4 +1,6 @@
 #include "app/game_app.hpp"
+
+#include "app/cues/cue_trial.hpp"
 #include "app/cues/cue_rack.hpp"
 
 #include "app/friend_bot.hpp"
@@ -178,6 +180,7 @@ bool GameApp::initWindowAndRenderer() {
         return false;
     }
 
+    if (!opts_.cue.empty()) trying_ = cues::parseChoice(opts_.cue);
     const std::string& v = opts_.view;
     if (screen_ != Screen::Playing) cam_.setMode(input::CameraMode::FreeOrbit);
     else if (v == "1" || v == "orbit") cam_.setMode(input::CameraMode::FreeOrbit);
@@ -327,8 +330,62 @@ void GameApp::rebuildScene() {
 }
 
 void GameApp::applyLooks() {
-    scene_.setLooks(career::cloths()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cloth))],
-                    career::cues()[static_cast<std::size_t>(std::max(0, cues::styles()[static_cast<std::size_t>(cues::usable(progress_, settings_.cues)[0])].boss + 1) / career::kRivalsPerStage)]);
+    scene_.setCloth(career::cloths()[static_cast<std::size_t>(career::usableLook(progress_, settings_.cloth))]);
+    syncCues();
+}
+
+cues::CueSet GameApp::theirCues() const {
+    if (online_) return cues::known(online_->friendCues());
+    cues::CueSet all{};
+    if (mc_.config().playMode == PlayMode::VsAI)
+        all.fill(careerRival_ >= 0 ? cues::rivalStyle(careerRival_) : cues::computerStyle(mc_.config().aiDifficulty));
+    else all = cues::usable(progress_, settings_.cues); // Two at one PC share theirs
+    return all;
+}
+
+cues::CueSet GameApp::myCues() const {
+    if (online_ && online_->matchesStarted() > 0) return online_->cues(); // As the friend sees them
+    return cues::usable(progress_, settings_.cues);
+}
+
+void GameApp::syncCues() {
+    scene_.setCues(myCues(), theirCues());
+    if (trying_) scene_.showCue(*trying_);
+}
+
+bool GameApp::canTryCue() const {
+    const bool atTable = screen_ == Screen::Playing;
+    return !online_ && !(atTable && (exercise_ || lagging()));
+}
+
+void GameApp::tryCue(const cues::Choice& cue) {
+    if (!canTryCue()) return;
+    putMatchAway();
+    careerRival_ = -1;
+    const moments::Position p = cues::trialTable(cue.type, ui::matchConfig(cues::trialChoice(cue.type, choice_), matchSeed()));
+    beginMatch(p.table);
+    if (cue.type != cues::Type::Break) mc_.setUpPractice(p.at);
+    prevPhase_ = mc_.phase();
+    prevTableOpen_ = mc_.rulesState().tableOpen;
+    faceBallOn();
+    trying_ = cue;
+    paused_ = false;
+    enterTable();
+}
+
+cues::Choice GameApp::cueInHand(bool theirs) const {
+    if (trying_) return *trying_;
+    const auto shot = theirs ? opponentShot() : std::nullopt;
+    cues::Moment m{};
+    m.snooker = mc_.config().ruleset == GameRulesetType::Snooker;
+    m.breakShot = mc_.rulesState().isBreakShot;
+    m.lag = lagging();
+    m.raisedDeg = shot ? shot->elevationDeg : stroke_.manualElevationDeg();
+    m.jumpDeg = mc_.geometry().spec().minJumpElevationDeg;
+    cues::Type type = cues::inHand(m);
+    if (theirs && online_ && online_->friendAim()) type = static_cast<cues::Type>(online_->friendAim()->cue); // As they see it
+    const cues::CueSet set = theirs ? theirCues() : myCues();
+    return {set[static_cast<std::size_t>(type)], type};
 }
 
 void GameApp::applyQuality() {
@@ -531,6 +588,7 @@ void GameApp::putMatchAway() {
 
 void GameApp::matchBegan(const MatchConfig& before) {
     const MatchConfig& cfg = mc_.config();
+    trying_.reset();
     trainingResult_.reset();
     const bool geometryChanged = !sceneReady_ || before.ruleset != cfg.ruleset || before.tableSize != cfg.tableSize || before.pockets != cfg.pockets;
     if (geometryChanged) rebuildScene();
@@ -1985,6 +2043,7 @@ void GameApp::drawUi() {
 
 // ============================================================================ 3D
 void GameApp::renderScene() {
+    syncCues();
     renderer::SceneFrame f{};
     const auto showcase = showcaseCamera();
     f.camera = showcase.value_or(raylibCamera());
@@ -2004,6 +2063,7 @@ void GameApp::renderScene() {
     f.showCue = aiming;
     f.cue.aimYaw = stroke_.aimYaw();
     f.cue.elevationDeg = drawnCueElevation();
+    f.cue.choice = cueInHand(false);
     const ShotInput shown = stroke_.previewShot();
     f.cue.tipOffsetX = shown.tipOffsetX;
     f.cue.tipOffsetY = shown.tipOffsetY;
@@ -2017,6 +2077,7 @@ void GameApp::renderScene() {
         f.cue.tipOffsetX = shot->tipOffsetX;
         f.cue.tipOffsetY = shot->tipOffsetY;
         f.cue.pullBack = theirCue().gap;
+        f.cue.choice = cueInHand(true);
     }
     if (mc_.calledPocket() >= 0 && !mc_.replay().isPlaying() &&
         (mc_.phase() == TurnPhase::Aiming || mc_.phase() == TurnPhase::Simulating)) {
@@ -2078,36 +2139,32 @@ public:
         std::printf("[e2e] start %dx%d\n", GetScreenWidth(), GetScreenHeight());
         frames(8);
         checkViewport("startup");
-        stage("modes");
-        modes();
-        stage("weak break");
-        weakBreak();
-        stage("languages");
-        languages();
-        stage("qualities");
-        qualities();
-        stage("cameras");
-        cameras();
-        stage("shot");
-        shot();
-        stage("controller");
-        controller();
-        stage("opponent");
-        opponent();
-        stage("moments");
-        moments();
-        stage("lag");
-        lagForTheBreak();
-        stage("unfinished match");
-        unfinishedMatch();
-        stage("moving balls");
-        movingBalls();
-        stage("training");
-        training();
-        stage("online");
-        online();
-        stage("fullscreen");
-        fullscreen();
+        const std::pair<const char*, void (E2ESuite::*)()> stages[] = {
+            {"modes", &E2ESuite::modes},
+            {"weak break", &E2ESuite::weakBreak},
+            {"languages", &E2ESuite::languages},
+            {"qualities", &E2ESuite::qualities},
+            {"cameras", &E2ESuite::cameras},
+            {"shot", &E2ESuite::shot},
+            {"controller", &E2ESuite::controller},
+            {"opponent", &E2ESuite::opponent},
+            {"cues", &E2ESuite::cueInHand},
+            {"tried cues", &E2ESuite::triedCues},
+            {"moments", &E2ESuite::moments},
+            {"lag", &E2ESuite::lagForTheBreak},
+            {"unfinished match", &E2ESuite::unfinishedMatch},
+            {"moving balls", &E2ESuite::movingBalls},
+            {"training", &E2ESuite::training},
+            {"online", &E2ESuite::online},
+            {"fullscreen", &E2ESuite::fullscreen},
+        };
+        const std::string only = "," + app_.opts_.e2eStages + ",";
+        for (const auto& [name, checks] : stages) {
+            if (!app_.opts_.e2eStages.empty() && only.find(std::string(",") + name + ",") == std::string::npos) continue;
+            std::printf("[e2e] %.0f s: %s\n", GetTime(), name);
+            std::fflush(stdout);
+            (this->*checks)();
+        }
         app_.scriptedInput_ = false;
         const bool ok = viewport_.failed == 0 && mode_.failed == 0 && camera_.failed == 0 && shot_.failed == 0 &&
                         full_.failed == 0;
@@ -2178,6 +2235,167 @@ private:
         app_.scriptedInput_ = true;
         frames(2);
         app_.startMatch(app_.choice_);
+        frames(2);
+    }
+
+    // The cue picked up for each stroke, and what a change of it leaves alone
+    void cueInHand() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "cues: " + what); };
+        using cues::Type;
+        app_.scriptedInput_ = true;
+        app_.paused_ = false;
+        app_.screen_ = GameApp::Screen::Playing;
+        ui::StartChoice c{};
+        c.play = PlayMode::FreePractice;
+        const auto mine = [&] { return app_.cueInHand(false).type; };
+        for (const GameRulesetType game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker}) {
+            c.mode = game;
+            app_.startMatch(c);
+            app_.autoPlaceCueBall();
+            frames(2);
+            ok(mine() == (game == GameRulesetType::Snooker ? Type::Snooker : Type::Break), "for the break");
+            app_.stroke_.setManualElevationDeg(40.0);
+            ok(mine() == (game == GameRulesetType::Snooker ? Type::Snooker : Type::Break), "for a raised break");
+        }
+        c.mode = GameRulesetType::Heyball;
+        app_.startMatch(c);
+        app_.autoPlaceCueBall();
+        MatchSnapshot at = app_.mc_.snapshot();
+        at.rules.isBreakShot = false;
+        ok(app_.mc_.setUpPractice(at), "the second shot");
+        frames(2);
+        ok(mine() == Type::Play, "for the second shot");
+
+        input::StrokeInput in{};
+        const auto feed = [&] {
+            app_.stroke_.update(in, app_.settings_, app_.mc_.table(), app_.mc_.geometry(), app_.humanCanShoot(), 1.0 / 60.0);
+            step(1.0 / 60.0);
+        };
+        const double jump = app_.mc_.geometry().spec().minJumpElevationDeg, r = app_.mc_.geometry().spec().ballRadius;
+        const Vec3 white = app_.mc_.table().cueBall().pos;
+        app_.stroke_.setAimYaw(0.0); // Up the table
+        ok(app_.mc_.moveBallInPractice(1, {white.x, white.z + 2.01 * r}), "a ball goes behind the white");
+        app_.stroke_.setTipOffset(0.0, -0.4);
+        feed();
+        ok(app_.drawnCueElevation() > jump && app_.stroke_.manualElevationDeg() < jump, "the cue lifts over it");
+        ok(mine() == Type::Play, "and is still the playing cue");
+        app_.mc_.moveBallInPractice(1, {white.x + 0.4, white.z});
+
+        app_.stroke_.resetForNewTurn(0.0);
+        app_.stroke_.setTipOffset(0.0, 0.0);
+        app_.stroke_.setManualElevationDeg(jump - 1.0);
+        in.lmbPressed = in.lmbDown = true;
+        feed();
+        in.lmbPressed = false;
+        in.mouseDy = 20.0;
+        for (int i = 0; i < 8; ++i) feed();
+        in.mouseDy = 0.0;
+        feed();
+        const double yaw = app_.stroke_.aimYaw(), power = app_.stroke_.powerPreview(), pull = app_.stroke_.pullBack();
+        ok(mine() == Type::Play && power > 0.1, "the playing cue is drawn back");
+        app_.stroke_.setManualElevationDeg(jump);
+        feed();
+        ok(mine() == Type::Jump, "raised far enough it is the jump cue");
+        ok(app_.stroke_.strokeArmed() && app_.stroke_.aimYaw() == yaw && app_.stroke_.powerPreview() == power && app_.stroke_.pullBack() == pull,
+           "and the stroke is the same");
+        app_.stroke_.cancelStroke();
+
+        app_.startCareerMatch(9);
+        ok(app_.playUntil([&](const AITurn& t) { return t.cueOut && t.shot.elevationDeg >= jump; }, 4000000), "the computer jumps");
+        const cues::Choice theirs = app_.cueInHand(true);
+        ok(theirs == cues::Choice{cues::bossPrize(1), Type::Jump}, "with its own jump cue");
+        frames(1);
+        ok(app_.scene_.cuesReady() && app_.scene_.drawnStyle(theirs) == theirs.style, "which is drawn");
+        app_.startMatch(app_.choice_);
+        frames(2);
+    }
+
+    // Any cue, owned or not, in Practice; the player's own come back however they leave
+    void triedCues() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "tried cue: " + what); };
+        using cues::Type;
+        GameApp& a = app_;
+        a.scriptedInput_ = true;
+        a.paused_ = false;
+        a.screen_ = GameApp::Screen::Playing;
+        const cues::Choice crown{cues::styleIndex("crown"), Type::Play};
+        const auto held = [&](const cues::Choice& c) { return a.cueInHand(false) == c && a.cueInHand(true) == c; };
+        const auto own = [&] { return !a.trying_ && a.cueInHand(false).style == 0; };
+
+        const bool keepsBefore = a.keepMatches_;
+        a.keepMatches_ = true;
+        ui::StartChoice c = a.choice_;
+        c.mode = GameRulesetType::NineBall;
+        c.play = PlayMode::VsAI;
+        a.choice_ = c;
+        a.startMatch(c);
+        const bool going = a.playOn([&] {
+            a.keepMatch();
+            return a.mc_.phase() == TurnPhase::Aiming && a.myTurn() && !a.mc_.rulesState().isBreakShot && a.stats_.player(0).balls + a.stats_.player(1).balls > 0;
+        }, 4000000);
+        ok(going && a.canTryCue(), "in the middle of a match");
+        a.tryCue(crown);
+        frames(2);
+        ok(a.mc_.isPractice() && a.mc_.config().ruleset == GameRulesetType::NineBall && held(crown), "practice at the same game with it in hand");
+        ok(a.scene_.cuesReady() && a.scene_.drawnStyle(crown) == crown.style, "it is drawn");
+        ok(!a.mc_.rulesState().isBreakShot && a.mc_.phase() == TurnPhase::Aiming, "the balls are spread");
+        AIPlayer me;
+        me.configure(AIDifficulty::Medium, 3);
+        bool stays = true;
+        for (int i = 0; i < 3; ++i) {
+            if (isPlacementPhase(a.mc_.phase())) a.autoPlaceCueBall();
+            a.mc_.executeShot(me.planShot(a.mc_.ruleset(), a.mc_.physics(), a.mc_.rulesState(), a.mc_.table()));
+            for (int k = 0; k < 60 * 40 && a.mc_.phase() == TurnPhase::Simulating; ++k) a.mc_.update(1.0 / 60.0);
+            frames(1);
+            stays = stays && held(crown);
+        }
+        a.stroke_.setManualElevationDeg(40.0);
+        ok(stays && held(crown), "for every shot, also a raised one");
+        a.mc_.restartFrame();
+        frames(1);
+        ok(held(crown), "and for the next rack");
+
+        a.toMainMenu();
+        frames(1);
+        ok(own(), "the main menu brings the player's own back");
+        ok(a.saved_ && a.saved_->config.ruleset == GameRulesetType::NineBall && a.saved_->config.playMode == PlayMode::VsAI, "the match waits");
+        a.tryCue(crown);
+        a.resumeSavedMatch();
+        a.enterTable();
+        frames(1);
+        ok(own() && !a.mc_.isPractice(), "so does Continue match");
+        a.positions_.open({});
+        a.keepPosition(0);
+        a.tryCue(crown);
+        a.playPosition(0);
+        frames(1);
+        ok(own() && a.mc_.isPractice(), "so does a saved position");
+        a.tryCue(crown);
+        a.startMatch(c);
+        frames(1);
+        ok(own(), "so does a new match");
+
+        a.tryCue({crown.style, Type::Break});
+        ok(a.mc_.rulesState().isBreakShot, "a break cue gets a full rack");
+        a.tryCue({crown.style, Type::Snooker});
+        frames(1);
+        ok(a.mc_.config().ruleset == GameRulesetType::Snooker && held({crown.style, Type::Snooker}), "a snooker cue gets Snooker");
+        a.startExercise(0);
+        frames(1);
+        ok(own() && !a.canTryCue(), "not in a lesson");
+        a.tryCue(crown);
+        ok(!a.trying_ && a.exercise_, "where nothing happens");
+        a.lags_ = true;
+        const bool lagBefore = a.settings_.lag;
+        a.settings_.lag = true;
+        a.startMatch(c);
+        ok(a.lagging() && !a.canTryCue(), "nor in the lag");
+        a.settings_.lag = lagBefore;
+        a.lags_ = false;
+        a.saved_.reset();
+        a.keepMatches_ = keepsBefore;
+        a.choice_ = ui::StartChoice{};
+        a.startMatch(a.choice_);
         frames(2);
     }
 
@@ -2695,7 +2913,7 @@ private:
         me.configure(AIDifficulty::Medium, 3);
         GameApp& a = app_;
         int mine = 0, theirs = 0;
-        bool cueSeen = false, moved = false;
+        bool cueSeen = false, moved = false, friendsCue = false;
         TurnPhase before = a.mc_.phase();
         const auto watch = [&] {
             const TurnPhase now = a.mc_.phase();
@@ -2703,6 +2921,10 @@ private:
             before = now;
             if (!a.theirTurn()) return;
             cueSeen = cueSeen || (a.theirCue().cueOut && a.buildHud().opponentTurn && !a.humanCanShoot());
+            if (a.theirCue().cueOut) {
+                const cues::Choice c = a.cueInHand(true);
+                friendsCue = c.style == a.bot_->line().cues()[static_cast<std::size_t>(c.type)] && a.scene_.drawnStyle(c) == c.style && c.style != 0;
+            }
         };
         const auto play = [&] {
             const auto& r = a.mc_.rulesState();
@@ -2727,6 +2949,8 @@ private:
             }
         }
         ok(mine > 0 && theirs > 0, "both take shots");
+        ok(friendsCue && a.theirCues() == a.bot_->line().cues(), "the friend's own cue is seen");
+        ok(cues::CueSet(a.bot_->line().friendCues()) == a.myCues(), "and they see the player's");
         ok(cueSeen, "the friend's cue is seen, and the player can not shoot then");
         ok(moved, "a menu does not stop the friend");
         ok(wait([&] { return a.mc_.phase() != TurnPhase::Simulating && a.bot_->match().phase() != TurnPhase::Simulating &&
@@ -2784,10 +3008,6 @@ private:
     }
 
     // Flushed at once, so a run that is cut off says how far it got
-    void stage(const char* name) {
-        std::printf("[e2e] %.0f s: %s\n", GetTime(), name);
-        std::fflush(stdout);
-    }
     void frames(int n, double dt = 1.0 / 60.0) {
         for (int i = 0; i < n && !WindowShouldClose(); ++i) step(dt);
     }
@@ -2919,6 +3139,9 @@ private:
             const auto& t = app_.scene_.target();
             const std::string name = qualityName(q);
             check(mode_, app_.sceneReady_, name + ": renderer ready");
+            check(mode_, app_.scene_.cuesReady(), name + ": every cue in use has its picture");
+            check(mode_, app_.scene_.cueBytes() <= (q == GraphicsQuality::Low ? 13u : 50u) * 1024u * 1024u, name + ": graphics memory of the cues");
+            check(mode_, app_.scene_.drawnStyle({cues::styleIndex("crown"), cues::Type::Jump}) == 0, name + ": a cue never asked for is drawn as the house cue");
             if (app_.scene_.hdrActive()) continue; // Ultra draws into its own HDR target
             const SceneSize want = sceneSize(p, GetRenderWidth(), GetRenderHeight());
             check(mode_, t.ready() && t.width() == want.width && t.height() == want.height, name + ": 3D scene size");
@@ -3322,7 +3545,7 @@ int runApp(int argc, char** argv) {
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
-            "               [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
+            "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
             "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",

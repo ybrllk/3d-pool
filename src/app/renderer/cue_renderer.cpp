@@ -1,6 +1,9 @@
 #include "app/renderer/cue_renderer.hpp"
 
+#include "app/cues/cue_art.hpp"
+#include "app/cues/cue_shape.hpp"
 #include "app/renderer/mesh_builder.hpp"
+#include "app/renderer/procedural_textures.hpp"
 
 #include <raymath.h>
 #include <rlgl.h>
@@ -12,12 +15,57 @@ namespace snooker::renderer {
 
 namespace {
 
-struct Section {
-    float y0, y1, r0, r1;
-    Surface s;
-};
+using cues::Part;
+using cues::Type;
 
-constexpr float kCueLength = 1.47f;
+// The break cue shares the playing cue's picture.
+Type kindOf(Type t) { return t == Type::Break ? Type::Play : t; }
+
+// Parts of a cue with a picture round them: across the picture from `from` to `to`, down it once round, with the row that
+// faces up on the table where the patterns have theirs.
+void wrap(MeshBuilder& mb, std::span<const Part> parts, Part::What what, float from, float to, int segments) {
+    constexpr float kTurned = -0.125f;
+    const Surface s{WHITE, 0.3f, 0.0f};
+    for (const Part& p : parts) {
+        if (p.what != what) continue;
+        const float y0 = static_cast<float>(p.from), y1 = static_cast<float>(p.to), r0 = static_cast<float>(p.r0), r1 = static_cast<float>(p.r1);
+        const float u0 = (y0 - from) / (to - from), u1 = (y1 - from) / (to - from);
+        const Vector2 slope = Vector2Normalize({y1 - y0, r0 - r1}); // Out, and along
+        for (int k = 0; k < segments; ++k) {
+            const float v0 = static_cast<float>(k) / static_cast<float>(segments), v1 = static_cast<float>(k + 1) / static_cast<float>(segments);
+            const auto at = [&](float v, float r, float y) { return Vector3{std::cos(v * 2.0f * PI) * r, y, std::sin(v * 2.0f * PI) * r}; };
+            const auto normal = [&](float v) { return Vector3{std::cos(v * 2.0f * PI) * slope.x, slope.y, std::sin(v * 2.0f * PI) * slope.x}; };
+            const Vector2 a{u0, v0 + kTurned}, b{u1, v0 + kTurned}, c{u1, v1 + kTurned}, d{u0, v1 + kTurned};
+            mb.triangle(at(v0, r0, y0), at(v0, r1, y1), at(v1, r1, y1), normal(v0), normal(v0), normal(v1), a, b, c, s);
+            mb.triangle(at(v0, r0, y0), at(v1, r1, y1), at(v1, r0, y0), normal(v0), normal(v1), normal(v1), a, c, d, s);
+        }
+    }
+}
+
+Texture2D upload(const cues::Picture& p) {
+    Image img = GenImageColor(p.w, p.h, BLANK);
+    std::copy(p.rgba.begin(), p.rgba.end(), static_cast<unsigned char*>(img.data));
+    return proctex::upload(img);
+}
+
+std::size_t bytesOf(const Texture2D& t) { // With its smaller copies
+    std::size_t n = 0;
+    for (int w = t.width, h = t.height, i = 0; i < t.mipmaps; ++i, w = std::max(1, w / 2), h = std::max(1, h / 2))
+        n += static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4;
+    return n;
+}
+
+// The cue's own axis runs from the tip along +Y; `right` is its X.
+Matrix placed(Vector3 tip, Vector3 right, Vector3 back) {
+    const Vector3 z = Vector3CrossProduct(right, back);
+    Matrix m{};
+    m.m0 = right.x; m.m1 = right.y; m.m2 = right.z;
+    m.m4 = back.x;  m.m5 = back.y;  m.m6 = back.z;
+    m.m8 = z.x;     m.m9 = z.y;     m.m10 = z.z;
+    m.m12 = tip.x;  m.m13 = tip.y;  m.m14 = tip.z;
+    m.m15 = 1.0f;
+    return m;
+}
 
 void ribbon(Vector3 a, Vector3 b, float halfW, Color c) {
     const Vector3 d = Vector3Subtract(b, a);
@@ -42,43 +90,138 @@ void dashedRibbon(Vector3 a, Vector3 b, float halfW, float dash, Color c) {
 
 } // namespace
 
-void CueRenderer::init(PbrShader& shader, int quality, const career::CueLook& look) {
+void CueRenderer::init(PbrShader& shader, int quality) {
+    if (loaded_ && quality == quality_) { // Another table: the same cues
+        material_.shader = shader.shader();
+        return;
+    }
     shutdown();
-    const auto solid = [](const career::Rgb& c) { return Color{c.r, c.g, c.b, 255}; };
+    quality_ = quality;
     const int seg = quality >= 2 ? 32 : 16;
-    const Surface chalk{{58, 96, 158, 255}, 0.95f, 0.0f};
-    const Surface ivory{{238, 232, 216, 255}, 0.28f, 0.0f};
-    const Surface shaft{solid(look.shaft), 0.32f, 0.0f};
-    const Surface steel{{205, 205, 212, 255}, 0.18f, 1.0f};
-    const Surface forearm{solid(look.forearm), look.metalForearm ? 0.30f : 0.22f, look.metalForearm ? 1.0f : 0.0f};
-    const Surface rings{solid(look.rings), 0.24f, 1.0f};
-    const Surface wrap{solid(look.wrap), 0.88f, 0.0f};
-    const Surface rubber{{12, 12, 12, 255}, 0.9f, 0.0f};
-    const Section sections[] = {
-        {0.000f, 0.011f, 0.0063f, 0.0064f, chalk}, {0.011f, 0.036f, 0.0065f, 0.0065f, ivory},
-        {0.036f, 0.740f, 0.0065f, 0.0104f, shaft}, {0.740f, 0.757f, 0.0110f, 0.0110f, steel},
-        {0.757f, 1.020f, 0.0110f, 0.0124f, forearm}, {1.020f, 1.027f, 0.0126f, 0.0126f, rings},
-        {1.027f, 1.268f, 0.0127f, 0.0127f, wrap}, {1.268f, 1.275f, 0.0128f, 0.0128f, rings},
-        {1.275f, 1.380f, 0.0128f, 0.0138f, forearm}, {1.380f, 1.388f, 0.0139f, 0.0139f, rings},
-        {1.388f, 1.455f, 0.0139f, 0.0145f, forearm}, {1.455f, 1.470f, 0.0142f, 0.0138f, rubber},
-    };
-    MeshBuilder mb;
-    const Vector3 o{0, 0, 0};
-    for (const auto& s : sections) mb.lathe(o, {{s.r0, s.y0}, {s.r1, s.y1}}, seg, s.s);
-    mb.lathe(o, {{0.0f, 0.0f}, {0.0063f, 0.0f}}, seg, chalk);
-    mb.lathe(o, {{0.0138f, kCueLength}, {0.0f, kCueLength}}, seg, rubber);
-    mesh_ = mb.upload();
+    const Surface chalk{{58, 96, 158, 255}, 0.95f, 0.0f}, hard{{216, 203, 168, 255}, 0.55f, 0.0f};
+    const Surface ivory{{238, 232, 216, 255}, 0.28f, 0.0f}, brass{{210, 169, 72, 255}, 0.26f, 1.0f};
+    const Surface maple{{228, 199, 153, 255}, 0.32f, 0.0f}, rubber{{12, 12, 12, 255}, 0.9f, 0.0f};
+    for (int t = 0; t < cues::kTypes; ++t) {
+        const Type type = static_cast<Type>(t);
+        const auto parts = cues::parts(type);
+        const bool snooker = type == Type::Snooker;
+        Shape& shape = shapes_[static_cast<std::size_t>(t)];
+        MeshBuilder plain, handle, shaft;
+        const auto disc = [&](float r0, float r1, float y, const Surface& s) { plain.lathe({0, 0, 0}, {{r0, y}, {r1, y}}, seg, s); };
+        float shaft0 = 0.0f, shaft1 = 0.0f;
+        for (const Part& p : parts) {
+            const Surface* s = nullptr;
+            switch (p.what) {
+                case Part::What::Tip: s = type == Type::Break ? &hard : &chalk; break;
+                case Part::What::Ferrule: s = snooker ? &brass : &ivory; break;
+                case Part::What::Rubber: s = &rubber; break;
+                case Part::What::Handle: break;
+                case Part::What::Shaft:
+                    if (shaft1 == 0.0f) shaft0 = static_cast<float>(p.from);
+                    shaft1 = static_cast<float>(p.to);
+                    if (!snooker) s = &maple;
+                    break;
+            }
+            const float y0 = static_cast<float>(p.from), y1 = static_cast<float>(p.to), r0 = static_cast<float>(p.r0), r1 = static_cast<float>(p.r1);
+            if (s) plain.lathe({0, 0, 0}, {{r0, y0}, {r1, y1}}, seg, *s);
+        }
+        disc(0.0f, static_cast<float>(parts.front().r0), 0.0f, type == Type::Break ? hard : chalk);
+        disc(static_cast<float>(parts.back().r1), 0.0f, static_cast<float>(cues::length(type)), rubber);
+        wrap(handle, parts, Part::What::Handle, static_cast<float>(cues::handleStart(type)), static_cast<float>(cues::handleEnd(type)), seg);
+        shape.plain = plain.upload();
+        shape.handle = handle.upload();
+        if (snooker) {
+            wrap(shaft, parts, Part::What::Shaft, shaft0, shaft1, seg);
+            shape.shaft = shaft.upload();
+        }
+    }
+    pictureWidth_ = quality >= 2 ? 2048 : 1024;
+    ash_ = upload(cues::paintAsh(pictureWidth_ / 2));
     material_ = LoadMaterialDefault();
     material_.shader = shader.shader();
     loaded_ = true;
+    setCues({});
 }
 
 void CueRenderer::shutdown() {
     if (!loaded_) return;
-    UnloadMesh(mesh_);
+    for (Shape& s : shapes_) {
+        UnloadMesh(s.plain);
+        UnloadMesh(s.handle);
+        if (s.shaft.vertexCount > 0) UnloadMesh(s.shaft);
+        s = Shape{};
+    }
+    for (Skin& s : skins_) UnloadTexture(s.picture);
+    skins_.clear();
+    UnloadTexture(ash_);
+    ash_ = Texture2D{};
     material_.shader = Shader{};
     RL_FREE(material_.maps);
     loaded_ = false;
+}
+
+void CueRenderer::setCues(std::span<const cues::Choice> wanted) {
+    if (!loaded_) return;
+    std::vector<Skin> next;
+    const auto keep = [&](int style, Type kind) {
+        const auto same = [&](const Skin& s) { return s.style == style && s.kind == kind; };
+        if (std::any_of(next.begin(), next.end(), same)) return;
+        if (const auto had = std::find_if(skins_.begin(), skins_.end(), same); had != skins_.end()) {
+            next.push_back(*had);
+            skins_.erase(had);
+        } else {
+            next.push_back({style, kind, upload(cues::paintHandle(style, kind, pictureWidth_))});
+        }
+    };
+    for (const Type kind : {Type::Play, Type::Jump, Type::Snooker}) keep(0, kind);
+    for (const cues::Choice& c : wanted) keep(c.style, kindOf(c.type));
+    for (Skin& s : skins_) UnloadTexture(s.picture);
+    skins_ = std::move(next);
+}
+
+const CueRenderer::Skin* CueRenderer::skin(int style, Type type) const {
+    for (const Skin& s : skins_)
+        if (s.style == style && s.kind == kindOf(type) && s.picture.id != 0) return &s;
+    return nullptr;
+}
+
+bool CueRenderer::ready(const cues::Choice& cue) const { return loaded_ && skin(cue.style, cue.type) != nullptr; }
+
+std::size_t CueRenderer::bytes() const {
+    std::size_t n = bytesOf(ash_);
+    for (const Skin& s : skins_) n += bytesOf(s.picture);
+    return n;
+}
+
+void CueRenderer::draw(PbrShader& shader, const cues::Choice& cue, const Matrix& at) const {
+    const Shape& shape = shapes_[static_cast<std::size_t>(cue.type)];
+    const Skin* own = skin(cue.style, cue.type);
+    if (!own) own = skin(0, cue.type);
+    Texture2D& picture = material_.maps[MATERIAL_MAP_DIFFUSE].texture;
+    const Texture2D none = picture;
+    shader.setSurfaceOverride(false);
+    shader.setClearcoat(0.6f, 0.08f);
+    shader.setModel(ShadingModel::Standard);
+    DrawMesh(shape.plain, material_, at);
+    shader.setModel(ShadingModel::Cue);
+    if (own) {
+        picture = own->picture;
+        DrawMesh(shape.handle, material_, at);
+    }
+    if (shape.shaft.vertexCount > 0) {
+        picture = ash_;
+        DrawMesh(shape.shaft, material_, at);
+    }
+    picture = none;
+    shader.setModel(ShadingModel::Standard);
+    shader.setClearcoat(0.0f);
+}
+
+void CueRenderer::drawAt(PbrShader& shader, const cues::Choice& cue, Vector3 tip, Vector3 butt, float turn) const {
+    if (!loaded_) return;
+    const Vector3 back = Vector3Normalize(Vector3Subtract(butt, tip));
+    const Vector3 right = Vector3Normalize(Vector3CrossProduct(back, {0.0f, 1.0f, 0.0f}));
+    draw(shader, cue, placed(tip, Vector3RotateByAxisAngle(right, back, turn), back));
 }
 
 void CueRenderer::drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const {
@@ -100,20 +243,7 @@ void CueRenderer::drawCue(PbrShader& shader, const Vec3& cueBallPos, double ball
                                                      Vector3Add(Vector3Scale(right, ox * R), Vector3Scale(up2, oy * R))));
     const float gap = 0.006f + static_cast<float>(std::max(0.0, pose.pullBack));
     const Vector3 tip = Vector3Subtract(contact, Vector3Scale(fwd, gap));
-    const Vector3 back = Vector3Negate(fwd);
-    const Vector3 xAxis = right;
-    const Vector3 zAxis = Vector3CrossProduct(xAxis, back);
-    Matrix m{};
-    m.m0 = xAxis.x; m.m1 = xAxis.y; m.m2 = xAxis.z;
-    m.m4 = back.x;  m.m5 = back.y;  m.m6 = back.z;
-    m.m8 = zAxis.x; m.m9 = zAxis.y; m.m10 = zAxis.z;
-    m.m12 = tip.x;  m.m13 = tip.y;  m.m14 = tip.z;
-    m.m15 = 1.0f;
-    shader.setModel(ShadingModel::Standard);
-    shader.setSurfaceOverride(false);
-    shader.setClearcoat(0.6f, 0.08f);
-    DrawMesh(mesh_, material_, m);
-    shader.setClearcoat(0.0f);
+    draw(shader, pose.choice, placed(tip, right, Vector3Negate(fwd)));
 }
 
 void CueRenderer::drawAimAssist(const AimPreview& p, double aimYaw, double ballRadius, AimAssist mode, Color tint) {

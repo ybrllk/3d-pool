@@ -2,6 +2,7 @@
 
 #include "app/branding.hpp"
 #include "app/career/looks.hpp"
+#include "app/cues/cue_rack.hpp"
 #include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/hud_layout.hpp"
@@ -764,8 +765,9 @@ void Menus::careerResult(const DecisionModel& d, MenuActions& a, float W, const 
     theme::text(dl, gui.bold(), fitSize(gui.bold(), 28.0f * s, inner, news.c_str()), ImVec2(cx, p.y + 258.0f * s), 0.5f, kInk, news.c_str());
     float used = 286.0f * s;
     if (r.outcome.stageCleared) { // The prize
-        const auto look = static_cast<std::size_t>(career::stageOf(r.rival) + 1);
-        const std::string prize = trf("New: {0} cloth, {1} cue", {tr(career::cloths()[look].name), tr(career::cues()[look].name)});
+        const int stage = career::stageOf(r.rival);
+        const std::string prize = trf("New: {0} cloth, {1} cue", {tr(career::cloths()[static_cast<std::size_t>(stage + 1)].name),
+                                                                   tr(cues::styles()[static_cast<std::size_t>(cues::bossPrize(stage))].name)});
         const float size = fitSize(gui.body(), 24.0f * s, inner, prize.c_str());
         theme::text(dl, gui.body(), size, ImVec2(cx, p.y + 292.0f * s), 0.5f, kInk, prize.c_str());
         theme::text(dl, gui.body(), 21.0f * s, ImVec2(cx, p.y + 320.0f * s), 0.5f, kMuted, tr("Choose them in the pause menu"));

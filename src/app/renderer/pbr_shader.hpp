@@ -14,7 +14,8 @@ enum class ShadingModel : int {
     Unlit = 3,    // Overlays: aim lines, ghost ball (alpha from colDiffuse)
     RailTop = 4,  // Position-based: cloth-covered cushion tops, black lacquer rail, gold inlay
     Emissive = 5, // LED canopy panel
-    Net = 6       // Woven pocket net (alpha-tested lattice)
+    Net = 6,      // Woven pocket net (alpha-tested lattice)
+    Cue = 7       // A painted cue handle: the picture's alpha is its finish (cues/cue_art.hpp)
 };
 
 // Per-frame scene parameters shared by every draw.

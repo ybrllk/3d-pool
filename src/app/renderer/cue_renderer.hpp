@@ -1,11 +1,16 @@
 #pragma once
 
-#include "app/career/looks.hpp"
+#include "app/cues/cue_rack.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "core/physics_solver.hpp"
 #include "core/types.hpp"
 
 #include <raylib.h>
+
+#include <array>
+#include <cstddef>
+#include <span>
+#include <vector>
 
 namespace snooker::renderer {
 
@@ -17,16 +22,25 @@ struct CuePose {
     double tipOffsetX = 0.0;   // In ball radii
     double tipOffsetY = 0.0;
     double pullBack = 0.0;     // Metres the tip is drawn back from the ball
+    cues::Choice choice{};
 };
 
-// Tournament two-piece cue (maple shaft, ebony forearm, linen wrap, gold rings) and the
+// The cues, each a shape for its type with a painted picture round the handle, and the
 // aim-assist overlays (ghost ball, aim line, object-ball path, cue-ball tangent).
 class CueRenderer {
 public:
-    void init(PbrShader& shader, int quality, const career::CueLook& look);
+    void init(PbrShader& shader, int quality);
     void shutdown();
 
+    // Makes the pictures these need and drops the others. The house cue's are always there.
+    void setCues(std::span<const cues::Choice> wanted);
+    int drawnStyle(const cues::Choice& cue) const { return ready(cue) ? cue.style : 0; }
+    bool ready(const cues::Choice& cue) const; // With its own picture; without, it is drawn as the house cue
+    std::size_t bytes() const;                 // Graphics memory of all pictures
+
     void drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const;
+    // Lying in the open for a look at it, turned by `turn` about itself.
+    void drawAt(PbrShader& shader, const cues::Choice& cue, Vector3 tip, Vector3 butt, float turn) const;
 
     // Unlit overlays drawn with raylib's default shader (call inside BeginMode3D).
     static void drawAimAssist(const AimPreview& preview, double aimYaw, double ballRadius, AimAssist mode,
@@ -41,9 +55,24 @@ public:
     static void drawPocketCall(const Vec3& mouth, float radius, float timeSeconds);
 
 private:
-    Mesh mesh_{};
+    struct Shape {
+        Mesh plain{}, handle{}, shaft{}; // `shaft`: only where it has a picture of its own
+    };
+    struct Skin {
+        int style = 0;
+        cues::Type kind = cues::Type::Play; // The break cue has the playing cue's
+        Texture2D picture{};
+    };
+    std::array<Shape, cues::kTypes> shapes_{};
+    std::vector<Skin> skins_;
+    Texture2D ash_{};
     Material material_{};
+    int quality_ = -1;
+    int pictureWidth_ = 2048;
     bool loaded_ = false;
+
+    const Skin* skin(int style, cues::Type type) const;
+    void draw(PbrShader& shader, const cues::Choice& cue, const Matrix& at) const;
 };
 
 } // namespace snooker::renderer

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/cues/cue_rack.hpp"
 #include "core/ai_player.hpp"
 #include "core/match_controller.hpp"
 #include "net/friend_match.hpp"
@@ -15,6 +16,7 @@ class FriendBot {
 public:
     FriendBot(std::unique_ptr<net::Line> line, const std::string& name) : line_(net::FriendMatch::guest(std::move(line), name)) {
         me_.configure(AIDifficulty::Medium, 11);
+        line_->setCues({cues::styleIndex("jade"), cues::styleIndex("ember"), cues::styleIndex("voltage"), cues::styleIndex("jade")});
     }
     void update(double dt);
 
