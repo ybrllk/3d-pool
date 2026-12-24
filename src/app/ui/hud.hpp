@@ -53,6 +53,7 @@ struct HudModel {
     std::array<PlayerPanel, 2> players{};
     int frameNumber = 1;
     int bestOf = 3;
+    bool besideCard = false; // The player's card is on show: it needs the room
     int target = 0;                  // Points that win the match, 0 when it is best of N
     BallOn ballOn{};
     std::string banner;              // Current rule banner (already faded in/out by the app)

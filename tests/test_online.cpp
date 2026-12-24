@@ -586,3 +586,56 @@ TEST_CASE("Online: the friend is seen changing to the jump cue and back", "[onli
         CHECK(seen->cue == cue);
     }
 }
+
+TEST_CASE("Online: each sees the other's card", "[online][card]") {
+    Fate fate{};
+    SECTION("on a good line") {}
+    SECTION("on a line that loses messages") { fate.lose = 40; }
+    Pair p(settingsFor(GameRulesetType::Heyball), fate);
+    const net::CardWords ada{"gold", "lanterns", "rackrunner", "8", "crowned"};
+    // Nonsense, nothing, and more than any word has: those parts are the plain ones
+    const net::CardWords odd{"sil ver\n", "", std::string(25, 'a'), std::string(300, 'b'), "\xE5\xB0\x8F"};
+    p.side[0]->setCard(ada), p.side[1]->setCard(odd);
+    REQUIRE(p.begin());
+    CHECK(p.side[1]->friendCard() == ada);
+    CHECK(p.side[0]->friendCard() == net::CardWords{});
+    CHECK(p.side[0]->friendName() == "小明");
+}
+
+TEST_CASE("Online: another friend does not get the last one's card", "[online][card]") {
+    Pair p(settingsFor(GameRulesetType::Heyball));
+    p.side[1]->setCard({"gold", "", "", "", ""});
+    REQUIRE(p.until([&] { return p.side[0]->stage() == FriendMatch::Stage::Room; }));
+    CHECK(p.side[0]->friendCard()[0] == "gold");
+    p.wire->gone[1] = true;
+    for (int i = 0; i < 10; ++i) p.side[0]->update(0.02, p.match[0]);
+    CHECK(p.side[0]->friendCard() == net::CardWords{});
+}
+
+TEST_CASE("Online: the clock waits for the entrance before the first match only", "[online][card]") {
+    Pair p(settingsFor(GameRulesetType::Heyball));
+    const double full = settingsFor(GameRulesetType::Heyball).shotClockSeconds;
+    REQUIRE(p.until([&] { return p.side[0]->stage() == FriendMatch::Stage::Room && p.side[1]->stage() == FriendMatch::Stage::Room; }));
+    p.side[0]->setReady(true), p.side[1]->setReady(true);
+    double played[2] = {0.0, 0.0}; // Each since it began there, which is not the same moment
+    while (played[0] < 4.0 || played[1] < 4.0) {
+        p.tick();
+        for (int i = 0; i < 2; ++i) {
+            if (p.side[i]->matchesStarted() == 0) continue;
+            played[i] += p.step[i];
+            if (played[i] < FriendMatch::kMeeting) REQUIRE(p.match[i].shotClockRemaining() == full);
+        }
+    }
+    REQUIRE(p.settled());
+    p.run(3.0);
+    const int who = p.side[0]->myTurn(p.match[0]) ? 0 : 1;
+    CHECK(p.match[who].shotClockRemaining() < full - 1.0);
+    std::minstd_rand dice{3};
+    for (int rack = 0; rack < 3 && p.match[0].phase() != TurnPhase::MatchOver; ++rack) playSome(p, 1, 0, dice);
+    REQUIRE(p.match[0].phase() == TurnPhase::MatchOver);
+    p.side[0]->setReady(true), p.side[1]->setReady(true);
+    REQUIRE(p.until([&] { return p.side[0]->matchesStarted() == 2 && p.side[1]->matchesStarted() == 2; }));
+    p.run(1.5);
+    const int next = p.side[0]->myTurn(p.match[0]) ? 0 : 1;
+    CHECK(p.match[next].shotClockRemaining() < full - 1.0);
+}

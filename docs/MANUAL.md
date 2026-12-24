@@ -9,10 +9,11 @@
 5. [The games and their rules](#5-the-games-and-their-rules)
 6. [Career](#6-career)
 7. [Cues](#7-cues)
-8. [Training and practice](#8-training-and-practice)
-9. [Playing a friend online](#9-playing-a-friend-online)
-10. [Settings](#10-settings)
-11. [If something goes wrong](#11-if-something-goes-wrong)
+8. [Player card](#8-player-card)
+9. [Training and practice](#9-training-and-practice)
+10. [Playing a friend online](#10-playing-a-friend-online)
+11. [Settings](#11-settings)
+12. [If something goes wrong](#12-if-something-goes-wrong)
 
 ## 1. Your first match
 
@@ -20,7 +21,7 @@
 
 1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
-   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#9-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
+   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#10-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
@@ -254,7 +255,33 @@ it to 25° or more, the snooker cue in snooker, and the playing cue for everythi
 **How to get them:** everyone has the house cue. The boss of each career stage gives you one. Orchid takes 40 career
 stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest will be in the store, which is not open yet.
 
-## 8. Training and practice
+## 8. Player card
+
+![The player card](manual/card-en.jpg)
+
+**My card** on the home screen opens your own card: your name, a title, a ball, the cue you play with, and how you have done.
+
+| To do this | Mouse | Keyboard | Controller |
+|---|---|---|---|
+| Choose the frame, background, title, ball or entrance | Its button | `↑` `↓` | D-pad up and down |
+| See another one | One in the strip | `←` `→` | D-pad left and right |
+| Turn the card over | **Turn over**, or the card | `T` | `□` / `X` |
+| See it move | **Play entrance** | `E` | `△` / `Y` |
+| Change your name | **Change name** | `Enter` | `✕` / `A` |
+| Go back | **Home** | `Esc` | `○` / `B` |
+
+What you own is on the card as soon as you choose it. The rest you can look at.
+
+**The back** has a chart of how you play, worked out from your last 200 shots against the computer or a friend: potting, long
+shots, break, position, safety and nerve. It fills in after some matches.
+
+**Titles:** the ones in gold are won by doing what they say, and never sold. The line above the strip tells you how. Fun titles
+and some other things will be in the store, which is not open yet.
+
+**Before a match** against the computer or a friend, your card comes in for three seconds; any key, click or button skips it,
+and no clock runs meanwhile. When you win, it is beside the result. You can turn the movement off in the settings, under "Camera".
+
+## 9. Training and practice
 
 ![The Training screen](manual/training-en.jpg)
 
@@ -291,7 +318,7 @@ The rules of the match do not apply in between: a foul counts as a miss, and the
 you press a picture there, your match waits on the home screen, as when you leave it for the main menu. It does not open in
 training, the lag or an online match.
 
-## 9. Playing a friend online
+## 10. Playing a friend online
 
 ![A room](manual/room-en.jpg)
 
@@ -316,25 +343,26 @@ next, left goes back, and `A` finishes.
 - Leaving ends the match for both of you, with no winner.
 - The next rack and a rematch start when you both ask for them.
 
-Matches against a friend do not count for your career or your records. You both need the same version of the game. What the
-two games send each other, your names and your shots, is not encrypted.
+Matches against a friend do not count for your career. They do count for your records and your card, and your friend sees your card
+before the first match. You both need the same version of the game. What the
+two games send each other, your names, cards and shots, is not encrypted.
 
-## 10. Settings
+## 11. Settings
 
 Press `Esc`, or the pause button on a controller.
 
 - **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
-- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, and the replay of the winning shot.
+- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, the replay of the winning shot, and whether your card moves in.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, **cloth and cue**, and **sound**.
 - **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career, training, records and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, training, records, card and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
-## 11. If something goes wrong
+## 12. If something goes wrong
 
 | Problem | Try this |
 |---|---|

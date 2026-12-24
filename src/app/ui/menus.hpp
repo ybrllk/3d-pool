@@ -3,6 +3,8 @@
 #include "app/app_settings.hpp"
 #include "app/text/language.hpp"
 #include "app/ui/career_model.hpp"
+#include "app/ui/card_model.hpp"
+#include "app/card/how_you_play.hpp"
 #include "app/ui/cues_model.hpp"
 #include "app/ui/home_model.hpp"
 #include "app/ui/imgui_raylib.hpp"
@@ -10,6 +12,7 @@
 #include "app/ui/positions_model.hpp"
 #include "app/ui/online_model.hpp"
 #include "app/ui/lag_model.hpp"
+#include "app/ui/theme.hpp"
 #include "app/ui/training_model.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -49,6 +52,7 @@ struct DecisionModel {
     std::string record;                 // A record this match has beaten
     std::optional<LagResult> lag;       // The lag for the break is over
     std::optional<FriendWait> online;   // Against a friend: they have a say in what comes next
+    bool besideCard = false;            // Match over: the winner's card is on the left
 };
 
 struct MenuActions {
@@ -67,6 +71,8 @@ struct MenuActions {
     bool mainMenu = false;
     bool cues = false;         // The Cues screen
     bool useCue = false, useAllCues = false, tryCue = false; // The one on show there
+    bool myCard = false;       // The "My card" screen
+    std::optional<card::Look> card; // Something else was put on it there
     bool quit = false;
     bool settingsChanged = false;
     bool vibrationChanged = false;
@@ -122,6 +128,19 @@ struct CuesScreen {
     std::array<unsigned int, cues::kStyles> pictures{}; // Textures of the small views; 0 for one still to come
 };
 
+// The "My card" screen, besides the item with the marker and the name while it is written.
+struct CardScreen {
+    items::Holdings holdings;
+    card::Look mine{};
+    cues::Choice cue{};
+    std::string name; // As the card says it
+    CardFigures figures;
+    std::array<card::Score, card::kSides> sides{};
+};
+
+class CardView;
+struct CardFace;
+
 class Menus {
 public:
     // Another panel lies over the home or career screen and has the keys
@@ -132,6 +151,22 @@ public:
     // `shown` is the cue on show, which the scene draws behind; useCue, useAllCues, tryCue or mainMenu may come back.
     MenuActions drawCues(const career::Progress& progress, const cues::CueSet& used, cues::Choice& shown, const CuesScreen& m, const ImGuiRaylibBackend& gui);
     void openCues() { cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; }
+    // The player's card. card, settingsChanged (the name) or mainMenu may come back.
+    MenuActions drawCard(const CardScreen& m, CardChoice& shown, std::string& name, CardView& cards, const ImGuiRaylibBackend& gui);
+    void openCard(bool turned = false);
+    // The player's card before a match. Any press ends it, so its button is only a picture.
+    struct EntranceScreen {
+        const CardFace& mine;
+        const CardFace* theirs = nullptr; // A friend's
+        std::string name, line;           // The computer's
+        std::string words;                // What is played
+        double t = 0.0;                   // s since it began
+    };
+    void drawEntrance(const EntranceScreen& m, CardView& cards, const ImGuiRaylibBackend& gui);
+    void drawWinCard(const CardFace& face, double t, float panelWidth, CardView& cards, const ImGuiRaylibBackend& gui);
+    bool cardTurned() const { return cardTurned_ > 0.5f; } // Its back is up
+    bool cardMoving() const { return cardPlay_ >= 0.0; }
+    static float resultWidth(bool figures, float scale) { return (figures ? 640.0f : 560.0f) * scale; }
     // Lessons and drills. `chosen` is the one with the marker; startMatch or mainMenu may come back.
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
@@ -160,11 +195,17 @@ private:
 
     enum class Typing : uint8_t { None, Code, Name };
     Typing typing_ = Typing::None;
+    bool writeName(std::string& name, const theme::MenuKeys& k, bool pad); // This frame's keys; true once it is written
+    void padLetters(std::string& written, const theme::MenuKeys& k, std::string_view letters, std::size_t most);
     int onlineFocus_ = kFocusNone;
     std::string onlineNews_, nameBefore_;
 
     bool covered_ = false;
     float cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; // Below zero: to the cue on show, once the width is known
+    float cardScroll_ = 0.0f, cardScrollTo_ = -1.0f, cardTurned_ = 0.0f;
+    bool cardBack_ = false;
+    double cardPlay_ = -1.0; // s into the entrance; below zero while none is played
+    CardChoice cardWas_{};
     int forgetAsked_ = -1;        // The place whose Delete was pressed once
     int controlsPage_ = 0;        // 0 keyboard and mouse, 1 controller
     std::array<float, 3> grow_{}; // Home columns easing toward the chosen game; 0 = not shown yet

@@ -487,7 +487,7 @@ HudActions Hud::draw(const HudModel& m, const ToastQueue& toasts, const ImGuiRay
     const bool prompting = m.replayPlaying || !m.aiLine.empty() || m.placingCueBall || m.moving != Moving::Off || banner;
     // An exercise has no score, and its card is at the side: prompts start at the top
     const float cardEnd = m.training ? trainingCard(m, act, gui, s) : 170.0f * s;
-    float top = m.training ? 56.0f * s : scoreBar(m, gui, s, m.overhead && prompting);
+    float top = m.training ? 56.0f * s : scoreBar(m, gui, s, m.besideCard || (m.overhead && prompting));
     if (m.perf.show) perfPanel(m.perf, s);
 
     // ---- Top right: the menu button, and under it buttons that only exist right now ----

@@ -13,7 +13,7 @@ namespace snooker::net {
 
 // Both players need the same one. Raise it with any change to the messages, the rules or the physics
 // (the numbers in tests/test_same_everywhere.cpp tell of the last).
-inline constexpr int kOnlineVersion = 3; // 3: the players' cues go across
+inline constexpr int kOnlineVersion = 4; // 3: the players' cues go across; 4: their cards
 
 // A match against a friend, from the room to the rematch. Both PCs play the same match from the same
 // list of actions (core/match_action.hpp). Whoever's turn it is adds to the list, so its order is never
@@ -24,6 +24,7 @@ class FriendMatch {
 public:
     static constexpr double kWaitForFriend = 120.0; // Then the match ends without a winner
     static constexpr double kSilence = 6.0;         // Without a word from them: taken for gone
+    static constexpr double kMeeting = 3.0;         // s before the first match in which no clock runs: the players' cards are shown
 
     enum class Stage : uint8_t { Waiting, Room, Playing, Over };
     enum class End : uint8_t { None, YouLeft, FriendLeft, FriendGone, OtherVersion, LineTrouble, OutOfStep };
@@ -49,6 +50,10 @@ public:
     void setCues(const CueStyles& styles);
     const CueStyles& cues() const { return cues_; } // As this match began
     const CueStyles& friendCues() const { return friendCues_; }
+
+    // The player's card, from before the room is full. The friend's is as they sent it: words that may mean nothing.
+    void setCard(const CardWords& card) { card_ = card; }
+    const CardWords& friendCard() const { return friendCard_; }
 
     // In the room, and for another match after one: it starts when both are ready.
     void setReady(bool ready);
@@ -96,6 +101,7 @@ private:
     std::unique_ptr<Line> line_;
     bool host_ = false;
     std::string name_, friendName_;
+    CardWords card_{}, friendCard_{};
     std::optional<MatchConfig> settings_;
     Stage stage_ = Stage::Waiting;
     End end_ = End::None;
@@ -114,6 +120,7 @@ private:
     CueStyles cues_{}, friendCues_{};       // Of this match
     CueStyles nextCues_{}, friendNextCues_{}; // Of the one after it
     int matchNo_ = 0;
+    double begunAt_ = 0.0;
     int want_ = 0, wantRack_ = 0;
     double startSentAt_ = -1e9;
     int next_ = 0;                // Number of the next entry of the list, whoever makes it

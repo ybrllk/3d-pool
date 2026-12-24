@@ -196,6 +196,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             if (focus_ == kFocusLanguage) a.language = otherLanguage;
             else if (focus_ == kFocusControls) a.showControls = true;
             else if (focus_ == kFocusCues) a.cues = true;
+            else if (focus_ == kFocusCard) a.myCard = true;
             else if (focus_ == kFocusQuit) a.quit = true;
             else if (focus_ == kFocusOfferStart) (resumes ? a.resumeMatch : a.offerStart) = true;
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
@@ -245,13 +246,17 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const float langW = chipWidth(gui.body(), chipSize, other);
         const float cuesW = chipWidth(gui.body(), chipSize, tr("Cues"));
         const UiRect cuesChip{help.x - 10.0f * s - cuesW, quit.y, cuesW, chipH};
-        const UiRect lang{cuesChip.x - 10.0f * s - langW, quit.y, langW, chipH};
+        const float cardW = chipWidth(gui.body(), chipSize, tr("My card"));
+        const UiRect cardChip{cuesChip.x - 10.0f * s - cardW, quit.y, cardW, chipH};
+        const UiRect lang{cardChip.x - 10.0f * s - langW, quit.y, langW, chipH};
         if (hit("quit", quit)) a.quit = true;
         const bool quitHot = ImGui::IsItemHovered() || focus_ == kFocusQuit;
         if (hit("controls", help)) a.showControls = true;
         const bool helpHot = ImGui::IsItemHovered() || focus_ == kFocusControls;
         if (hit("cues", cuesChip)) a.cues = true;
         const bool cuesHot = ImGui::IsItemHovered() || focus_ == kFocusCues;
+        if (hit("my card", cardChip)) a.myCard = true;
+        const bool cardHot = ImGui::IsItemHovered() || focus_ == kFocusCard;
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
 
@@ -349,6 +354,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         chip(dl, gui.body(), chipSize, ImVec2(help.x, help.y + chipH * 0.5f), 0.0f, helpHot ? kInk : kWhite,
              helpHot ? kWhite : kInk, tr("Controls"));
         chip(dl, gui.body(), chipSize, ImVec2(cuesChip.x, cuesChip.y + chipH * 0.5f), 0.0f, cuesHot ? kInk : kWhite, cuesHot ? kWhite : kInk, tr("Cues"));
+        chip(dl, gui.body(), chipSize, ImVec2(cardChip.x, cardChip.y + chipH * 0.5f), 0.0f, cardHot ? kInk : kWhite, cardHot ? kWhite : kInk, tr("My card"));
         chip(dl, gui.body(), chipSize, ImVec2(lang.x, lang.y + chipH * 0.5f), 0.0f, langHot ? kInk : kWhite,
              langHot ? kWhite : kInk, other);
 
@@ -475,6 +481,7 @@ void Menus::settingsBody(app::AppSettings& st, const career::Progress& progress,
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Replay the winning shot"), &st.winReplay)) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("My card moves in before a match and at a win"), &st.entrances)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Lag for the break (off: a coin toss)"), &st.lag)) a.settingsChanged = true;
 
     heading(tr("Sound"), gui);
@@ -911,8 +918,9 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
     MenuActions a{};
     const float s = gui.scale();
     const bool question = d.phase != TurnPhase::FrameOver && d.phase != TurnPhase::MatchOver;
-    const float W = (question ? kQuestionWidth : d.stats.empty() ? 560.0f : 640.0f) * s, bh = 56.0f * s;
+    const float W = question ? kQuestionWidth * s : resultWidth(!d.stats.empty(), s), bh = 56.0f * s;
     centreNext(ImVec2(W, 0.0f));
+    if (d.besideCard) ImGui::SetNextWindowPos(ImVec2(winLayout(ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y, s, W).panelX, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     if (question) // Beside the table: the answer depends on how the balls lie
         ImGui::SetNextWindowPos(ImVec2(kQuestionLeft * s, ImGui::GetIO().DisplaySize.y * 0.5f), ImGuiCond_Always, ImVec2(0.0f, 0.5f));
     if (ImGui::Begin("##decision", nullptr, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {

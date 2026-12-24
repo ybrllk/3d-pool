@@ -1,6 +1,8 @@
 // The player's card in the game: what it is given for, and its file.
 #include "app/game_app.hpp"
 
+#include "app/career/rivals.hpp"
+#include "app/text/names.hpp"
 #include "app/text/strings.hpp"
 #include "app/user_files.hpp"
 
@@ -22,6 +24,56 @@ void GameApp::loadCard(bool automated) {
     if (unreadable) toast(tr("Your card file could not be read. It was kept, and a new one started."), ui::ToastKind::Warning, 8.0);
     giveTitles(card::adopt(cardBook_, progress_, trained_, book ? nullptr : &records_));
     saveCard();
+}
+
+void GameApp::openCard() {
+    screen_ = Screen::Card;
+    ui::chooseCardPart(holdings(), settings_.card, cardShown_, card::Part::Frame);
+    cardName_ = settings_.onlineName;
+    menus_.openCard();
+    cam_.setMode(input::CameraMode::FreeOrbit);
+}
+
+ui::CardFace GameApp::myCard(GameRulesetType game) const {
+    ui::CardFace f{};
+    f.look = card::usable(holdings(), settings_.card);
+    f.cue.type = cardCue(game);
+    f.cue.style = cues::usable(progress_, settings_.cues)[static_cast<std::size_t>(f.cue.type)];
+    f.name = gui_.canShow(onlineName()) ? onlineName() : tr("Player");
+    return f;
+}
+
+ui::CardFace GameApp::friendCard(GameRulesetType game) const {
+    ui::CardFace f{};
+    const net::CardWords& words = online_->friendCard();
+    for (int p = 0; p < card::kParts; ++p) // What this copy does not know is the plain one
+        f.look[static_cast<std::size_t>(p)] = card::itemIndex(static_cast<card::Part>(p), words[static_cast<std::size_t>(p)]);
+    f.cue.type = cardCue(game);
+    f.cue.style = theirCues()[static_cast<std::size_t>(f.cue.type)];
+    f.name = friendName();
+    return f;
+}
+
+net::CardWords GameApp::cardWords() const {
+    net::CardWords words{};
+    const card::Look look = card::usable(holdings(), settings_.card);
+    for (std::size_t p = 0; p < words.size(); ++p) words[p] = card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(look[p])].id;
+    return words;
+}
+
+void GameApp::drawCardScreen() {
+    gui_.setNames(menus_.typing() ? cardName_ : settings_.onlineName);
+    const ui::CardFace face = myCard(choice_.mode);
+    ui::CardScreen m{holdings(), settings_.card, face.cue, face.name, ui::cardFigures(records_), card::howYouPlay(cardBook_.shots)};
+    const auto a = menus_.drawCard(m, cardShown_, cardName_, cards_, gui_);
+    if (a.card) settings_.card = *a.card;
+    if (a.settingsChanged) settings_.onlineName = cardName_;
+    if (a.card || a.settingsChanged) {
+        settingsDirty_ = true;
+        saveSettingsIfDirty();
+        audio_.play(audio::Sfx::UiConfirm, 0.7);
+    }
+    if (a.mainMenu) goBack();
 }
 
 int GameApp::cardSeat() const {
@@ -49,6 +101,82 @@ void GameApp::giveTitles(uint32_t deeds) {
 void GameApp::saveCard() {
     if (!std::exchange(cardDirty_, false) || cardPath_.empty()) return;
     if (!card::saveBook(cardBook_, cardPath_)) toast(tr("Your card could not be saved"), ui::ToastKind::Warning, 6.0);
+}
+
+static_assert(card::kEntrance == net::FriendMatch::kMeeting && card::kParts == std::tuple_size_v<net::CardWords>);
+
+void GameApp::startEntrance(card::Begins how) {
+    if (!card::hasEntrance(mc_.config(), how, online_ != nullptr, settings_.entrances)) return;
+    entranceFor_ = 0.0;
+    if (!online_) gui_.setNames(settings_.onlineName);
+}
+
+bool GameApp::updateEntrance(double dt, bool pressed) {
+    if (!entranceOn()) return false;
+    for (const bool down : pad_.frame().pressed) pressed = pressed || down;
+    pressed = pressed || ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsKeyPressed(ImGuiKey_Space, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    entranceFor_ += dt;
+    const bool friendPlays = online_ && mc_.phase() == TurnPhase::Simulating;
+    if (!pressed && !friendPlays && entranceFor_ < card::kEntrance) return false;
+    entranceFor_ = -1.0;
+    return pressed;
+}
+
+void GameApp::drawEntrance() {
+    const MatchConfig& played = lagging() ? afterLag_ : mc_.config();
+    const ui::CardFace mine = myCard(played.ruleset);
+    ui::Menus::EntranceScreen m{mine, nullptr, {}, {}, std::string(text::modeName(played.ruleset)) + "  ·  " + ui::roomSettings(played), entranceFor_};
+    m.name = playerNames()[1];
+    if (careerRival_ >= 0) m.line = tr(career::rivals()[static_cast<std::size_t>(careerRival_)].intro);
+    std::optional<ui::CardFace> theirs;
+    if (online_) m.theirs = &theirs.emplace(friendCard(played.ruleset));
+    menus_.drawEntrance(m, cards_, gui_);
+}
+
+bool GameApp::cardAtResult() const {
+    return mc_.phase() == TurnPhase::MatchOver && !lagging() && !exercise_ && cardSeat() >= 0 && mc_.matchWinner() == cardSeat();
+}
+
+void GameApp::setUpCardPicture() {
+    using card::Part;
+    for (auto& r : progress_.rivals) r = {1, 1, true, true};
+    cardBook_.deeds = (1u << items::kDeeds) - 1u;
+    records_ = {.bestRun = 9, .highBreak = 87, .played = 142, .won = 91, .racksCleared = 12};
+    for (int i = 0; i < card::kShotsKept; ++i) { // An ordinary good evening
+        card::Shot s{};
+        s.breakShot = i % 9 == 0;
+        s.balls = s.breakShot ? 1 + (i / 9) % 2 : 0;
+        s.tried = !s.breakShot && i % 7 != 0;
+        s.far = i % 3 == 0;
+        s.made = s.tried && (s.far ? i % 5 < 3 : i % 5 < 4);
+        s.matchPoint = i % 6 == 0;
+        s.next = s.made || !s.tried ? (i % 8 < 5 ? card::Shot::Next::Potted : card::Shot::Next::Missed) : card::Shot::Next::None;
+        cardBook_.shots.add(s);
+    }
+    settings_.card = {card::itemIndex(Part::Frame, "gold"), 0, card::titleFor(items::Deed::RackRunner), 0, 0};
+    const cues::Choice cue = cues::parseChoice(opts_.cue.empty() ? "crown" : opts_.cue).value_or(cues::Choice{});
+    settings_.cues = {cue.style, cue.style, cue.style, cue.style};
+    settings_.onlineName = text::chinese() ? "你的名字" : "Your name";
+    gui_.setNames(settings_.onlineName);
+    if (screen_ != Screen::Card) { // At the table: still, at a good moment
+        if (opts_.overlay == "entrance") {
+            startCareerMatch(9); // Captain Sable
+            startEntrance(card::Begins::New);
+            entranceFor_ = 2.0;
+        }
+        return;
+    }
+    openCard();
+    const auto show = [&](Part part, int item) {
+        ui::chooseCardPart(holdings(), settings_.card, cardShown_, part);
+        ui::chooseCardItem(holdings(), settings_.card, cardShown_, item);
+    };
+    show(Part::Frame, settings_.card[0]);
+    if (opts_.overlay == "card_back") menus_.openCard(true);
+    if (opts_.overlay == "card_backgrounds") show(Part::Background, card::itemIndex(Part::Background, "spotlight"));
+    if (opts_.overlay == "card_titles") show(Part::Title, card::titleFor(items::Deed::GiantKiller));
+    if (opts_.overlay == "card_balls") show(Part::Ball, card::itemIndex(Part::Ball, "gold8"));
+    if (opts_.overlay == "card_entrances") show(Part::Entrance, card::itemIndex(Part::Entrance, "crowned"));
 }
 
 } // namespace snooker::app

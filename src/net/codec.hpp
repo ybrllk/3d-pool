@@ -10,6 +10,7 @@
 namespace snooker::net {
 
 using CueStyles = std::array<int, 4>; // The style of each type of cue a player has
+using CardWords = std::array<std::string, 5>; // The parts of a player's card by their names; empty for the plain one
 
 // What the player at the table is doing right now, for the friend to watch. Only for show.
 struct AimView {
@@ -42,5 +43,7 @@ std::optional<AimView> unpackAim(std::span<const uint8_t> in);
 inline constexpr std::size_t kNameLength = 12;
 inline constexpr std::size_t kNameBytes = 4 * kNameLength;
 std::string cleanName(const std::string& name);
+inline constexpr std::size_t kCardWordBytes = 24;
+CardWords cleanCard(const CardWords& card); // Small letters and digits; anything else is the plain part
 
 } // namespace snooker::net

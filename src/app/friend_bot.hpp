@@ -17,6 +17,7 @@ public:
     FriendBot(std::unique_ptr<net::Line> line, const std::string& name) : line_(net::FriendMatch::guest(std::move(line), name)) {
         me_.configure(AIDifficulty::Medium, 11);
         line_->setCues({cues::styleIndex("jade"), cues::styleIndex("ember"), cues::styleIndex("voltage"), cues::styleIndex("jade")});
+        line_->setCard({"porcelain", "lanterns", "nightowl", "9", "lanterns"});
     }
     void update(double dt);
 

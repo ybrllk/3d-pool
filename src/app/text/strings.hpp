@@ -811,6 +811,23 @@ inline constexpr Entry kStrings[] = {
     {"side|Break", "开球"},
     {"Safety", "防守"},
     {"Nerve", "心态"},
+    {"Player card", "玩家名片"},
+    {"My card", "我的名片"},
+    {"Yours", "已拥有"},
+    {"My card moves in before a match and at a win", "比赛开始和获胜时播放名片动画"},
+    {"Turn over  (T)", "翻面  (T)"},
+    {"Play entrance  (E)", "播放出场  (E)"},
+    {"Change name  (Enter)", "修改名字  (Enter)"},
+    {"Name done  (Enter)", "完成  (Enter)"},
+    {"card|won", "胜率"},
+    {"card|best run", "最高连进"},
+    {"card|high break", "单杆最高"},
+    {"card|matches", "比赛"},
+    {"card|matches won", "胜场"},
+    {"card|racks cleared", "一杆清台"},
+    {"How you play", "你的打法"},
+    {"Worked out from your last 200 shots. It moves when you do.", "根据你最近的200杆算出，会随你的表现变化。"},
+    {"Play some matches, and this fills in.", "多打几场比赛，这里就会显示。"},
     {"New title: {0}", "获得新称号：{0}"},
     {"Your card file could not be read. It was kept, and a new one started.", "无法读取名片文件。原文件已保留，并重新建立。"},
     {"Your card could not be saved", "名片保存失败"},
@@ -858,8 +875,8 @@ std::string sentence(const std::string& s);
 // Drawn at the largest title size, whose font only holds these characters.
 inline constexpr std::array<Key, 6> kBigTitles{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 96> kTitles{
-    "Saved positions", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",
+inline constexpr std::array<Key, 98> kTitles{
+    "Saved positions", "Player card", "How you play", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",
     "Blue porcelain", "Red lacquer", "Night drive", "Voltage", "Orchid", "Champion's crown", "Golden dragon",
     "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
     "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters",

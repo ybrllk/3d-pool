@@ -135,6 +135,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     screen_ = opts_.noMenu || opts_.e2eSuite || opts_.exercise >= 0 ? Screen::Playing
               : opts_.overlay == "career"                            ? Screen::Career
               : opts_.overlay == "cues"                              ? Screen::Cues
+              : opts_.overlay.starts_with("card") && opts_.overlay != "card_win" ? Screen::Card
               : opts_.overlay == "training"                          ? Screen::Training
                                                                      : Screen::Start;
     paused_ = screen_ == Screen::Playing && opts_.overlay == "pause";
@@ -193,6 +194,7 @@ bool GameApp::initWindowAndRenderer() {
     else if (v == "0" || v == "cue") cam_.setMode(input::CameraMode::CueAim);
     else cam_.setMode(static_cast<input::CameraMode>(std::clamp(settings_.defaultCamera, 0, 3)));
 
+    if (opts_.overlay.starts_with("card") || opts_.overlay == "entrance") setUpCardPicture();
     if (opts_.overlay == "online" || opts_.overlay == "room" || opts_.overlay.starts_with("friend_")) setUpOnlinePicture();
     if (opts_.overlay.starts_with("opponent")) {
         startCareerMatch(opts_.overlay == "opponent_pushout" ? 11 : 9); // Jet Moreno at 9-ball, Captain Sable at 8-ball
@@ -220,7 +222,7 @@ bool GameApp::initWindowAndRenderer() {
             for (int i = 0; i < 60 * 40 && mc_.phase() == TurnPhase::Simulating; ++i) mc_.update(1.0 / 60.0);
         }
     }
-    if (opts_.overlay == "match_result" || opts_.overlay == "career_result" || opts_.overlay == "winning_shot" || opts_.overlay == "match_point") {
+    if (opts_.overlay == "match_result" || opts_.overlay == "career_result" || opts_.overlay == "card_win" || opts_.overlay == "winning_shot" || opts_.overlay == "match_point") {
         if (opts_.overlay == "career_result") startCareerMatch(4); // The first boss
         winReplays_ = opts_.overlay == "winning_shot";
         const bool found = playOn([&] {
@@ -232,6 +234,7 @@ bool GameApp::initWindowAndRenderer() {
             return opts_.overlay != "winning_shot" || winShot_.has_value();
         }, 4000000, AIDifficulty::Pro);
         if (!found) TraceLog(LOG_WARNING, "No such moment came up");
+        wonFor_ = card::kWin;
         prevTableOpen_ = mc_.rulesState().tableOpen; // Old news by now
         prevPhase_ = mc_.phase();
         toasts_.clear();
@@ -321,6 +324,7 @@ void GameApp::shutdown() {
     motor_.stop();
     if (!IsWindowReady()) return;
     cueViews_.shutdown();
+    cards_.shutdown();
     scene_.shutdown();
     gpuTimer_.shutdown();
     audio_.shutdown();
@@ -661,6 +665,8 @@ void GameApp::matchBegan(const MatchConfig& before) {
     recordNews_.clear();
     winShot_.reset();
     careerResult_.reset();
+    entranceFor_ = -1.0;
+    wonFor_ = 0.0;
 }
 
 void GameApp::trackMatch() {
@@ -948,7 +954,8 @@ void GameApp::frame(double dt, bool deterministic) {
     const bool wasPad = device_.pad();
     readPad(dt, deterministic);
     updateCursorLock(deterministic);
-    device_.update(pad_.frame(), GetKeyPressed() != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT),
+    const bool pressed = GetKeyPressed() != 0 || IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
+    device_.update(pad_.frame(), pressed,
                    std::hypot(GetMouseDelta().x, GetMouseDelta().y), suppressMouse_);
     if (pad_.frame().unplugged && wasPad) {
         toast(tr("Controller disconnected"), ui::ToastKind::Warning, 4.0);
@@ -985,14 +992,17 @@ void GameApp::frame(double dt, bool deterministic) {
     padEditing_ = menusOpen() && ImGui::IsAnyItemActive(); // Asked now: the frame about to begin lets go of it on B
     gui_.beginFrame();
 
-    routeEscapeKey();
-    handleGlobalKeys();
-    handlePadButtons();
+    const bool skipped = updateEntrance(dt, pressed);
+    if (!skipped) {
+        routeEscapeKey();
+        handleGlobalKeys();
+        handlePadButtons();
+    }
     updateOnline(dt);
     if (bot_) bot_->update(dt);
     // A friend does not wait for a menu: only the player's hands are off the table then
-    if (atTable() && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
-        if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen()) {
+    if (atTable() && (!entranceOn() || online_) && (screen_ == Screen::Playing ? !paused_ || online_ : online_ != nullptr)) {
+        if (screen_ == Screen::Playing && !paused_ && !onlinePanelOpen() && !entranceOn() && !skipped) {
             updatePocketCall();
             if (!scriptedInput_) handleGameplayInput(dt);
         }
@@ -1018,7 +1028,7 @@ void GameApp::frame(double dt, bool deterministic) {
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
     updateVibration(dt);
     updateCamera(dt);
-    toasts_.update(dt);
+    if (!entranceOn()) toasts_.update(dt); // Whose break it is waits until it can be read
     trails_.update(displayTable(), mc_.phase() == TurnPhase::Simulating || mc_.replay().isPlaying(), dt);
 
     fpsTimer_ += dt;
@@ -1066,7 +1076,7 @@ void GameApp::frame(double dt, bool deterministic) {
 }
 
 bool GameApp::overlayOpen() const {
-    if (paused_ || showControls_ || showPositions_ || onlinePanelOpen()) return true;
+    if (paused_ || showControls_ || showPositions_ || onlinePanelOpen() || entranceOn()) return true;
     if (replaying()) return false; // Seen without the panel it was started from
     if (exercise_) return trainingResult_.has_value();
     const TurnPhase ph = mc_.phase();
@@ -1841,6 +1851,7 @@ ui::HudModel GameApp::buildHud() const {
 }
 
 void GameApp::drawUi() {
+    cards_.next(settings_.quality == GraphicsQuality::Low, !opts_.screenshot.empty());
     menus_.setCovered(showControls_ || showPositions_);
     if (screen_ == Screen::Start) {
         const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, gui_);
@@ -1855,6 +1866,7 @@ void GameApp::drawUi() {
             settingsDirty_ = true;
             startMatch(choice_);
             enterTable();
+            startEntrance(card::Begins::New);
         }
         if (a.resumeMatch) {
             resumeSavedMatch();
@@ -1863,6 +1875,7 @@ void GameApp::drawUi() {
         if (a.language) newLanguage_ = a.language;
         if (a.career) openCareer();
         if (a.cues) openCues();
+        if (a.myCard) openCard();
         if (a.online) openOnline();
         if (a.training || a.offerStart) openTraining();
         if (a.offerStart) {
@@ -1878,6 +1891,8 @@ void GameApp::drawUi() {
         if (a.quit) quit_ = true;
     } else if (screen_ == Screen::Cues) {
         drawCuesScreen();
+    } else if (screen_ == Screen::Card) {
+        drawCardScreen();
     } else if (screen_ == Screen::Training) {
         const auto a = menus_.drawTraining(trained_, trainingChoice_, gui_);
         if (a.startMatch) {
@@ -1890,6 +1905,7 @@ void GameApp::drawUi() {
         if (a.startMatch) {
             startCareerMatch(careerChoice_);
             enterTable();
+            startEntrance(card::Begins::New);
         }
         if (a.mainMenu) screen_ = Screen::Start;
     } else if (screen_ == Screen::Online || screen_ == Screen::Room) {
@@ -1900,6 +1916,7 @@ void GameApp::drawUi() {
         miscueNote_.update(mc_.phase() == TurnPhase::Simulating, mc_.lastTelemetry().miscue, last.tipOffsetX, last.tipOffsetY,
                            mc_.lastTipLimit(), uiDt);
         ui::HudModel m = buildHud();
+        m.besideCard = cardAtResult() && !replaying();
         const bool bannerShowable = !m.simulating && !m.replayPlaying && !m.opponentTurn && !m.placingCueBall;
         banner_.update(m.banner, bannerShowable, uiDt);
         m.banner = banner_.text();
@@ -1916,6 +1933,8 @@ void GameApp::drawUi() {
             m.hint = ui::fasterHint(faster_.on(), gui_.pad());
             m.hintAlpha = faster_.on() ? 1.0f : hint_.alpha();
         }
+        if (onlinePanelOpen()) entranceFor_ = -1.0; // The friend is gone: that comes first
+        if (entranceOn()) return drawEntrance(); // Nothing else is on yet
         const auto h = hud_.draw(m, toasts_, gui_);
         if (h.pause) paused_ = true;
         if (h.cancelShot) pendingCancel_ = true;
@@ -1978,6 +1997,11 @@ void GameApp::drawUi() {
                 d.lag = ui::lagResult(r, names, computer, computerBreaks(afterLag_));
             }
             if (online_) d.online = friendWait();
+            if (cardAtResult()) {
+                d.besideCard = true;
+                wonFor_ = settings_.entrances ? wonFor_ + uiDt : card::kWin; // Still when it is not to move
+                menus_.drawWinCard(myCard(r.ruleset), wonFor_, ui::Menus::resultWidth(!d.stats.empty(), gui_.scale()), cards_, gui_);
+            }
             const auto a = menus_.drawDecision(d, gui_);
             if (a.firstBreaker) {
                 MatchConfig cfg = afterLag_;
@@ -2217,6 +2241,8 @@ public:
             {"cues", &E2ESuite::cueInHand},
             {"tried cues", &E2ESuite::triedCues},
             {"cues screen", &E2ESuite::cuesScreen},
+            {"card", &E2ESuite::cardScreen},
+            {"entrances", &E2ESuite::entrances},
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
@@ -2261,6 +2287,297 @@ private:
             g.errors.push_back(what);
             std::printf("[e2e] FAIL: %s\n", what.c_str());
         }
+    }
+
+    // The player's card: on its screen, before a match and beside the result
+    struct CardHands { // What a player does, by controller, keys and mouse
+        E2ESuite& e;
+        input::PadRaw raw{};
+        explicit CardHands(E2ESuite& suite) : e(suite) {
+            raw.connected = true;
+            raw.style = input::PadStyle::Xbox;
+        }
+        void feed(int n) {
+            input::PadRaws all{};
+            all[0] = raw;
+            e.app_.scriptedPad_ = all;
+            e.frames(n);
+        }
+        void press(input::PadButton b) {
+            for (const bool down : {true, false}) {
+                raw.set(b, down);
+                feed(2);
+            }
+        }
+        void key(ImGuiKey k) {
+            for (const bool down : {true, false}) {
+                ImGui::GetIO().AddKeyEvent(k, down);
+                e.frames(2);
+            }
+        }
+        void write(const char* text) {
+            ImGui::GetIO().AddInputCharactersUTF8(text);
+            e.frames(3);
+        }
+        void click(const ui::UiRect& r) {
+            e.app_.scriptedPad_.reset();
+            for (const bool down : {false, true, false}) { // Raylib cannot be told of a press
+                e.app_.gui_.scriptMouse(ui::ImGuiRaylibBackend::Mouse{r.x + r.w * 0.5f, r.y + r.h * 0.5f, down});
+                e.frames(2);
+            }
+            e.app_.gui_.scriptMouse({});
+        }
+    };
+
+    void cardScreen() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "card: " + what); };
+        using card::Part;
+        using input::PadButton;
+        using Screen = GameApp::Screen;
+        GameApp& a = app_;
+        CardHands hands(*this);
+        const AppSettings before = a.settings_;
+        const career::Progress progress = a.progress_;
+        const card::Book book = a.cardBook_;
+        a.settings_.card = {};
+        a.settings_.onlineName = "Ada";
+        a.cardBook_.deeds = items::bit(items::Deed::RackRunner);
+        a.paused_ = false;
+        a.toMainMenu();
+        a.scriptedInput_ = false;
+        const auto layout = [&] {
+            const float w = static_cast<float>(GetScreenWidth()), h = static_cast<float>(GetScreenHeight());
+            return ui::cardLayout(w, h, ui::uiScale(w, h), static_cast<int>(card::itemsOf(a.cardShown_.part).size()), 0.0f);
+        };
+        const auto mine = [&](Part p) { return a.settings_.card[static_cast<std::size_t>(p)]; };
+
+        hands.feed(3);
+        for (int i = 0; i < 3; ++i) hands.press(PadButton::Up); // To the chips along the top
+        hands.press(PadButton::Left);
+        hands.press(PadButton::Left);
+        hands.press(PadButton::A);
+        ok(a.screen_ == Screen::Card && a.cardShown_ == ui::CardChoice{Part::Frame, 0}, "opens from the home screen on the frame in use");
+        hands.press(PadButton::Right);
+        ok(a.cardShown_.item == 1 && mine(Part::Frame) == 0, "one that is not owned is only looked at");
+        hands.press(PadButton::Down);
+        hands.press(PadButton::Right);
+        ok(a.cardShown_ == ui::CardChoice{Part::Background, 1} && mine(Part::Background) == 1, "one that is owned is on the card at once");
+        hands.press(PadButton::Down);
+        const int runner = card::titleFor(items::Deed::RackRunner);
+        for (int i = 0; i < runner; ++i) hands.press(PadButton::Right);
+        ok(mine(Part::Title) == runner, "a title that was won");
+        hands.press(PadButton::X);
+        frames(30);
+        ok(a.menus_.cardTurned(), "X turns it over");
+        hands.press(PadButton::Y);
+        frames(30);
+        ok(!a.menus_.cardTurned() && a.menus_.cardMoving(), "Y shows how it comes in, from the front");
+        frames(200);
+        ok(!a.menus_.cardMoving(), "which ends");
+        hands.press(PadButton::A);
+        ok(a.menus_.typing(), "A writes the name");
+        hands.press(PadButton::Up);
+        hands.press(PadButton::A);
+        ok(!a.menus_.typing() && a.settings_.onlineName != "Ada" && !a.settings_.onlineName.empty(), "with the controller too: " + a.settings_.onlineName);
+        hands.press(PadButton::B);
+        ok(a.screen_ == Screen::Start, "B goes home");
+
+        a.scriptedPad_.reset();
+        hands.raw.connected = false;
+        frames(3);
+        a.settings_.onlineName = "Ada";
+        a.openCard();
+        frames(3);
+        hands.click(layout().parts[static_cast<std::size_t>(Part::Ball)]);
+        ok(a.cardShown_.part == Part::Ball, "a part is picked with the mouse");
+        hands.click(layout().strip[2]);
+        ok(mine(Part::Ball) == 2, "and a ball");
+        hands.click(layout().turnOver);
+        frames(30);
+        ok(a.menus_.cardTurned(), "the button turns it over");
+        hands.click(layout().card);
+        frames(30);
+        ok(!a.menus_.cardTurned(), "and so does the card itself");
+        hands.click(layout().entrance);
+        ok(a.menus_.cardMoving(), "the button plays the entrance");
+        hands.click(layout().rename);
+        ok(a.menus_.typing() && !a.menus_.cardMoving(), "a click writes the name");
+        for (int i = 0; i < 3; ++i) hands.key(ImGuiKey_Backspace);
+        hands.write("Te T");
+        hands.key(ImGuiKey_T);
+        ok(a.screen_ == Screen::Card && a.cardShown_.part == Part::Ball && !a.menus_.cardTurned(), "letters are only letters while it is written");
+        hands.key(ImGuiKey_Enter);
+        ok(!a.menus_.typing() && a.settings_.onlineName == net::cleanName("Te T"), "Enter ends it");
+        hands.key(ImGuiKey_Enter);
+        for (int i = 0; i < 12; ++i) hands.key(ImGuiKey_Backspace);
+        hands.key(ImGuiKey_Enter);
+        ok(a.myCard(a.choice_.mode).name == tr("Player"), "no name at all is Player");
+        hands.key(ImGuiKey_T);
+        frames(30);
+        ok(a.menus_.cardTurned(), "the T key");
+        hands.key(ImGuiKey_E);
+        ok(a.menus_.cardMoving(), "the E key");
+        hands.key(ImGuiKey_UpArrow);
+        ok(a.cardShown_.part == Part::Title && a.cardShown_.item == runner, "up goes back to the title in use");
+
+        // Every label has room in a small window, and so has a name of the most letters
+        const int w = GetScreenWidth(), h = GetScreenHeight();
+        const text::Language language = text::language();
+        SetWindowSize(1024, 576);
+        frames(40, 0.03);
+        for (const text::Language l : {text::Language::English, text::Language::Chinese}) {
+            a.newLanguage_ = l;
+            frames(3);
+            const float s = a.gui_.scale();
+            const ui::CardLayout at = layout();
+            const auto fits = [&](ImFont* font, float size, float room, const char* label) {
+                const float need = ui::theme::textWidth(font, size * s, label);
+                ok(need <= room, std::string("room for \"") + label + "\" at 1024x576");
+            };
+            const float pad = 28.0f * s;
+            for (const char* label : {tr("Change name  (Enter)"), tr("Name done  (Enter)")}) fits(a.gui_.bold(), 25.0f, at.rename.w - pad, label);
+            fits(a.gui_.bold(), 25.0f, at.turnOver.w - pad, tr("Turn over  (T)"));
+            fits(a.gui_.bold(), 25.0f, at.entrance.w - pad, tr("Play entrance  (E)"));
+            fits(a.gui_.body(), 23.0f, at.home.w - pad, tr("Home"));
+            for (int p = 0; p < card::kParts; ++p) {
+                fits(a.gui_.body(), 24.0f, at.parts[static_cast<std::size_t>(p)].w - pad, card::partName(static_cast<Part>(p)));
+                if (static_cast<Part>(p) == Part::Title) continue; // In two lines
+                for (int i = 0; i < static_cast<int>(card::itemsOf(static_cast<Part>(p)).size()); ++i)
+                    fits(a.gui_.bold(), 21.0f, at.strip[0].w - pad, card::itemName(static_cast<Part>(p), i).c_str());
+            }
+            for (const char* name : {"WWWWWWWWWWWW", "国国国国国国国国国国国国"}) {
+                a.settings_.onlineName = name;
+                frames(4);
+                ok(a.myCard(a.choice_.mode).name == name, std::string("a long name is shown: ") + name);
+                ok(a.cards_.nameSize() >= 16.0f, std::string("and large enough to read: ") + name);
+            }
+        }
+        a.newLanguage_ = language;
+        SetWindowSize(w, h);
+        frames(40, 0.03);
+        a.settings_ = before;
+        a.progress_ = progress;
+        a.cardBook_ = book;
+        a.scriptedInput_ = true;
+        a.screen_ = Screen::Playing;
+        a.startMatch(a.choice_);
+        frames(2);
+    }
+
+    void entrances() {
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "entrance: " + what); };
+        using input::PadButton;
+        using Screen = GameApp::Screen;
+        GameApp& a = app_;
+        CardHands hands(*this);
+        const ui::StartChoice home = a.choice_;
+        const bool on = a.settings_.entrances;
+        a.settings_.entrances = true;
+        a.scriptedInput_ = false;
+        a.choice_ = ui::StartChoice{};
+        a.choice_.play = PlayMode::VsAI;
+        a.choice_.shotClock = true;
+        const auto play = [&] { // From the home screen
+            a.paused_ = false;
+            a.toMainMenu();
+            hands.raw.connected = true;
+            hands.feed(3);
+            for (int i = 0; i < 20 && a.screen_ == Screen::Start; ++i) hands.press(i % 2 == 0 ? PadButton::A : PadButton::Down);
+        };
+        const auto alone = [&] { // The controller put away
+            a.scriptedPad_.reset();
+            hands.raw.connected = false;
+            frames(3);
+            a.paused_ = false;
+        };
+        play();
+        ok(a.screen_ == Screen::Playing && a.entranceOn(), "a match against the computer begins with it");
+        const double clock = a.mc_.shotClockRemaining();
+        frames(60);
+        ok(a.entranceOn() && a.mc_.shotClockRemaining() == clock && a.mc_.table().simTime == 0.0, "the match and its clock wait");
+        ok(!a.paused_ && a.overlayOpen(), "nothing else is open");
+        hands.press(PadButton::Menu);
+        ok(!a.entranceOn() && !a.paused_, "a button ends it and does nothing else");
+        hands.press(PadButton::Menu);
+        ok(a.paused_, "the next one opens the menu");
+        a.paused_ = false;
+
+        play();
+        alone();
+        hands.key(ImGuiKey_Space);
+        ok(!a.entranceOn() && !a.stroke_.strokeArmed() && a.mc_.phase() != TurnPhase::Simulating, "Space ends it without a shot");
+        play();
+        alone();
+        hands.click({0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())});
+        ok(!a.entranceOn() && !a.stroke_.strokeArmed() && a.mc_.phase() != TurnPhase::Simulating, "and so does a click");
+        play();
+        alone();
+        frames(static_cast<int>(card::kEntrance * 60.0) + 2);
+        ok(!a.entranceOn(), "left alone it ends by itself");
+        frames(30);
+        ok(a.mc_.shotClockRemaining() < clock || a.mc_.isAITurn() || a.humanPlacing(), "and the match goes on");
+
+        a.lags_ = true;
+        play();
+        ok(a.entranceOn() && a.lagging(), "it comes before the lag");
+        frames(200);
+        ok(!a.entranceOn(), "");
+        a.beginMatch(a.afterLag_);
+        frames(2);
+        ok(!a.entranceOn(), "and not again after it");
+        a.lags_ = false;
+
+        a.settings_.entrances = false;
+        play();
+        ok(a.screen_ == Screen::Playing && !a.entranceOn(), "none when it is switched off");
+        a.settings_.entrances = true;
+        for (const PlayMode mode : {PlayMode::FreePractice, PlayMode::Local2Player}) {
+            a.choice_.play = mode;
+            play();
+            ok(a.screen_ == Screen::Playing && !a.entranceOn(), "none in practice or for two at one PC");
+        }
+        a.choice_.play = PlayMode::VsAI;
+
+        // The match won, and lost
+        alone();
+        a.choice_.bestOf = 1;
+        const auto finish = [&](int winner) {
+            a.startMatch(a.choice_);
+            a.screen_ = Screen::Playing;
+            const bool over = a.playOn([&] { return a.mc_.phase() == TurnPhase::MatchOver; }, 4000000, winner == 0 ? AIDifficulty::Pro : AIDifficulty::Easy) && a.mc_.matchWinner() == winner;
+            a.winShot_.reset();
+            return over;
+        };
+        const auto until = [&](int winner) {
+            a.choice_.ai = winner == 0 ? AIDifficulty::Easy : AIDifficulty::Pro;
+            for (int i = 0; i < 12; ++i)
+                if (finish(winner)) return true;
+            return false;
+        };
+        if (!until(0)) ok(false, "a match is won");
+        frames(3);
+        ok(a.cardAtResult() && a.wonFor_ > 0.0 && a.wonFor_ < card::kWin, "a match won brings it in beside the result");
+        hands.raw.connected = true;
+        hands.feed(3);
+        hands.press(PadButton::Left); // The first press after a mouse only shows the marker
+        hands.press(PadButton::A);
+        ok(a.mc_.phase() != TurnPhase::MatchOver && !a.entranceOn() && !a.cardAtResult(), "a rematch begins without an entrance");
+        alone();
+        if (!until(1)) ok(false, "a match is lost");
+        frames(3);
+        ok(!a.cardAtResult(), "a match lost has no card");
+        a.settings_.entrances = false;
+        if (!until(0)) ok(false, "another match is won");
+        frames(2);
+        ok(a.cardAtResult() && a.wonFor_ == card::kWin, "switched off, it is there but still");
+
+        a.settings_.entrances = on;
+        a.choice_ = home;
+        a.scriptedInput_ = true;
+        a.paused_ = false;
+        a.screen_ = Screen::Playing;
+        a.startMatch(a.choice_);
+        frames(2);
     }
 
     // The computer's turn: seen, skipped with a controller, and over
@@ -3157,6 +3474,11 @@ private:
         ok(wait([&] { return app_.online_->stage() == Stage::Room; }, 8.0) && app_.friendName() == "Kai", "the friend comes in with the code");
         press(PadButton::A);
         ok(wait([&] { return app_.screen_ == GameApp::Screen::Playing; }, 5.0) && app_.online_->stage() == Stage::Playing, "both ready: the match starts");
+        frames(3);
+        ok(app_.entranceOn() && app_.friendCard(app_.mc_.config().ruleset).look[0] == card::itemIndex(card::Part::Frame, "porcelain"), "with both players' cards");
+        ok(app_.mc_.shotClockRemaining() == app_.mc_.config().shotClockSeconds, "and no clock running");
+        press(PadButton::A);
+        ok(!app_.entranceOn() && !app_.paused_, "which a button ends");
         app_.scriptedPad_.reset();
         app_.scriptedInput_ = true;
         frames(3);
@@ -3864,7 +4186,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|friend_turn|friend_lost|friend_result]\n"
+            "               [--overlay pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

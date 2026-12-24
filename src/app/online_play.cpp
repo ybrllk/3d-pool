@@ -149,6 +149,7 @@ void GameApp::updateOnline(double dt) {
     const MatchConfig before = mc_.config();
     const TurnPhase phase = mc_.phase();
     online_->setCues(cues::usable(progress_, settings_.cues));
+    online_->setCard(cardWords());
     online_->update(dt, mc_);
     roomFor_ += dt;
     copiedFor_ = std::max(0.0, copiedFor_ - dt);
@@ -160,6 +161,7 @@ void GameApp::updateOnline(double dt) {
         matchBegan(before);
         if (screen_ != Screen::Playing) enterTable();
         else audio_.play(audio::Sfx::UiConfirm, 0.7);
+        startEntrance(onlineMatches_ == 1 ? card::Begins::New : card::Begins::Rematch);
     } else if (phase != mc_.phase()) {
         if (mc_.phase() == TurnPhase::Simulating) { // Theirs, while an older shot was being watched
             mc_.replay().stopPlayback();
@@ -399,6 +401,13 @@ void GameApp::setUpOnlinePicture() {
     bot_->wantsMore = true;
     bot_->plays = false;
     online_->setReady(true);
+    if (opts_.overlay == "friend_entrance") {
+        setUpCardPicture();
+        pumpOnline([&] { return online_->matchesStarted() > 0; }, 5.0);
+        startEntrance(card::Begins::New);
+        entranceFor_ = 2.0;
+        return;
+    }
     AIPlayer me;
     me.configure(AIDifficulty::Medium, 5);
     const bool result = opts_.overlay == "friend_result";
@@ -429,6 +438,8 @@ void GameApp::setUpOnlinePicture() {
         return theirCue().cueOut && !mc_.rulesState().isBreakShot && theirCue().gap > 0.08 && online_->delayMs() >= 0;
     }, 180.0);
     if (!found) TraceLog(LOG_WARNING, "No such turn came up");
+    entranceFor_ = -1.0;
+    wonFor_ = card::kWin;
     prevPhase_ = mc_.phase();
     prevTableOpen_ = mc_.rulesState().tableOpen;
     toasts_.clear();

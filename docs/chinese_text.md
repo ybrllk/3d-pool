@@ -400,7 +400,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Deciding frame | 决胜局 |
 | New record: {0} balls in a row | 新纪录：连进{0}球 |
 | New record: a break of {0} | 新纪录：单杆{0}分 |
-| Records against the computer | 对战电脑的纪录 |
+| Your records | 你的纪录 |
 | Matches won | 获胜场数 |
 | Highest snooker break | 斯诺克单杆最高分 |
 | Racks cleared in one visit | 一杆清台次数 |
@@ -782,3 +782,100 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Keep waiting | 继续等待 |
 | Menu | 菜单 |
 | The match goes on while this is open. | 打开菜单时，比赛仍在进行。 |
+
+## The player's card
+
+| English | Chinese |
+|---|---|
+| Frame | 边框 |
+| Background | 背景 |
+| Title | 称号 |
+| Ball | 球 |
+| Entrance | 出场 |
+| Plain | 素面 |
+| Walnut | 胡桃木 |
+| Rail | 台边 |
+| Silver | 银色 |
+| Gold | 金色 |
+| Brass lamp | 黄铜吊灯 |
+| Porcelain | 青花 |
+| Neon tube | 霓虹灯管 |
+| Club red | 俱乐部红 |
+| Table green | 台呢绿 |
+| Night blue | 夜空蓝 |
+| The rack | 球阵 |
+| Chalk dust | 巧粉 |
+| Spotlight | 聚光 |
+| First light | 晨光 |
+| Lantern street | 灯笼街 |
+| City at night | 都市夜色 |
+| New Here | 新人报到 |
+| Champion | 冠军 |
+| Rack Runner | 一杆清台 |
+| Century Maker | 破百 |
+| Clean Hands | 零犯规 |
+| Big Gold | 大金 |
+| Giant Killer | 巨人杀手 |
+| Comeback Kid | 逆转 |
+| Straight Shooter | 神准 |
+| Night Owl | 夜猫子 |
+| Chalk Thief | 巧粉大盗 |
+| Loud Breaker | 炸球王 |
+| Just One More | 再来一局 |
+| Table Hog | 霸台王 |
+| Lucky Bounce | 幸运一弹 |
+| Blames the Cloth | 都怪台呢 |
+| Undefeated Since Lunch | 午饭后不败 |
+| The {0} | {0}号球 |
+| Six dots | 六点 |
+| Marble | 大理石 |
+| Moon | 月球 |
+| Snooker black | 斯诺克黑球 |
+| Gold 8 | 黄金8号 |
+| No number | 无号球 |
+| Shine | 流光 |
+| Ball first | 球先到 |
+| Chalk cloud | 巧粉云 |
+| Crowned | 加冕 |
+| Neon flicker | 霓虹闪烁 |
+| Lanterns | 灯笼 |
+| Long shots | 长台 |
+| Break | 开球 |
+| Safety | 防守 |
+| Nerve | 心态 |
+| Player card | 玩家名片 |
+| My card | 我的名片 |
+| Yours | 已拥有 |
+| My card moves in before a match and at a win | 比赛开始和获胜时播放名片动画 |
+| Turn over  (T) | 翻面  (T) |
+| Play entrance  (E) | 播放出场  (E) |
+| Change name  (Enter) | 修改名字  (Enter) |
+| Name done  (Enter) | 完成  (Enter) |
+| won | 胜率 |
+| best run | 最高连进 |
+| high break | 单杆最高 |
+| matches | 比赛 |
+| matches won | 胜场 |
+| racks cleared | 一杆清台 |
+| How you play | 你的打法 |
+| Worked out from your last 200 shots. It moves when you do. | 根据你最近的200杆算出，会随你的表现变化。 |
+| Play some matches, and this fills in. | 多打几场比赛，这里就会显示。 |
+| New title: {0} | 获得新称号：{0} |
+| Your card file could not be read. It was kept, and a new one started. | 无法读取名片文件。原文件已保留，并重新建立。 |
+| Your card could not be saved | 名片保存失败 |
+| In a story soon | 故事即将推出 |
+| Clear a rack | 一杆清台一局 |
+| Break of 100 | 单杆破百 |
+| Win without a foul | 零犯规取胜 |
+| Score a Big Gold | 打出大金 |
+| Beat Pro | 战胜职业电脑 |
+| Win from two down | 落后两局翻盘 |
+| Every drill star | 集齐练习星星 |
+| Beat Grandmaster Yun, the last rival of the career. | 击败生涯最后一位对手云宗师。 |
+| In one visit, pot your seven balls and the 8, or at 9-ball all nine balls. | 一杆打进自己的七颗球和8号球；九球则一杆打进全部九颗。 |
+| Make a break of 100 or more at snooker. | 斯诺克单杆得到100分或以上。 |
+| Win a match of best of 3 or longer without a foul. | 三局两胜或更长的比赛，零犯规取胜。 |
+| Win a rack with a Big Gold in Chinese 9-ball. | 在中式九球中以大金赢下一局。 |
+| Beat the Pro computer, best of 3 or longer. | 三局两胜或更长的比赛，战胜职业难度的电脑。 |
+| Win a match after being two racks behind. | 落后两局之后赢下比赛。 |
+| Win all 36 stars in the drills. | 集齐练习中的全部36颗星。 |

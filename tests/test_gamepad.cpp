@@ -580,7 +580,9 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeChip(f, 1) == kFocusQuit);
     CHECK(stepHomeChip(kFocusQuit, 1) == kFocusQuit);
     CHECK(stepHomeChip(kFocusControls, -1) == kFocusCues);
-    CHECK(stepHomeChip(stepHomeChip(f, -1), -1) == kFocusLanguage);
+    CHECK(stepHomeChip(kFocusCues, -1) == kFocusCard);
+    CHECK(stepHomeChip(kFocusCard, -1) == kFocusLanguage);
+    CHECK(stepHomeFocus(kFocusCard, 1, 4) == kFocusGames);
     CHECK(stepHomeFocus(f, 1, 4) == kFocusGames);
 
     // The "New here?" card sits between the chips and the games, and is what a new player lands on

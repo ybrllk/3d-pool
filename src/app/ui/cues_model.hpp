@@ -12,6 +12,12 @@
 
 namespace snooker::ui {
 
+// A row of cards of one width along the bottom of a screen: how far it can be pushed to the left, and the
+// nearest place at which one of them is wholly in view.
+float stripMax(int cards, float cardWidth, float width, float scale);
+float stripTo(int card, int cards, float cardWidth, float scroll, float width, float scale);
+UiRect stripCard(int card, float cardWidth, float scale, float scroll, float y, float height);
+
 // The cue on a dark stage, and under it a bar with the four types and a strip of all styles.
 struct CuesLayout {
     UiRect stage, name, tryIt, use, useAll, home, prev, next, bar;

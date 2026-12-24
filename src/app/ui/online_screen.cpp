@@ -67,6 +67,21 @@ void Menus::openOnline(const std::string& news) {
     typing_ = Typing::None;
 }
 
+void Menus::padLetters(std::string& written, const MenuKeys& k, std::string_view letters, std::size_t most) {
+    if (written.empty()) turnLetter(written, 1, letters);
+    turnLetter(written, k.down, letters);
+    if (k.right > 0) addLetter(written, most, letters);
+    if (k.right < 0 && characters(written) > 1) eraseLast(written);
+}
+
+bool Menus::writeName(std::string& name, const MenuKeys& k, bool pad) {
+    ImGui::SetNextFrameWantCaptureKeyboard(true);
+    for (const ImWchar c : ImGui::GetIO().InputQueueCharacters) typeName(name, c);
+    if (ImGui::IsKeyPressed(ImGuiKey_Backspace)) eraseLast(name);
+    if (pad) padLetters(name, k, nameLetters(), net::kNameLength);
+    return k.ok || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+}
+
 void Menus::stopTyping() { typing_ = Typing::None; }
 
 MenuActions Menus::drawOnline(OnlineChoice& o, const ImGuiRaylibBackend& gui) {
@@ -127,12 +142,7 @@ MenuActions Menus::drawOnline(OnlineChoice& o, const ImGuiRaylibBackend& gui) {
         } else if (typing_ == before) {
             const std::string_view letters = typing_ == Typing::Name ? nameLetters() : codeLetters();
             const std::size_t most = typing_ == Typing::Name ? net::kNameLength : net::kCodeLength;
-            if (pad) {
-                if (written.empty()) turnLetter(written, 1, letters);
-                turnLetter(written, k.down, letters);
-                if (k.right > 0) addLetter(written, most, letters);
-                if (k.right < 0 && characters(written) > 1) eraseLast(written);
-            }
+            if (pad) padLetters(written, k, letters, most);
             if (k.ok || leaves) {
                 if (typing_ == Typing::Name) {
                     nameDone();

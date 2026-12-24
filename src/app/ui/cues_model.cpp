@@ -12,16 +12,23 @@ namespace {
 constexpr float kEdge = 44.0f, kCard = 242.0f, kCardGap = 12.0f; // At scale 1
 } // namespace
 
-float maxScroll(float width, float scale) {
-    const float all = (static_cast<float>(cues::kStyles) * (kCard + kCardGap) - kCardGap + 2.0f * kEdge) * scale;
+float stripMax(int cards, float cardWidth, float width, float scale) {
+    const float all = (static_cast<float>(cards) * (cardWidth + kCardGap) - kCardGap + 2.0f * kEdge) * scale;
     return std::max(0.0f, all - width);
 }
 
-float scrollTo(int style, float scroll, float width, float scale) {
-    const float x = static_cast<float>(style) * (kCard + kCardGap) * scale; // From the first card on
-    const float least = x + (2.0f * kEdge + kCard) * scale - width;
-    return std::clamp(std::clamp(scroll, std::min(least, x), x), 0.0f, maxScroll(width, scale));
+float stripTo(int card, int cards, float cardWidth, float scroll, float width, float scale) {
+    const float x = static_cast<float>(card) * (cardWidth + kCardGap) * scale; // From the first card on
+    const float least = x + (2.0f * kEdge + cardWidth) * scale - width;
+    return std::clamp(std::clamp(scroll, std::min(least, x), x), 0.0f, stripMax(cards, cardWidth, width, scale));
 }
+
+UiRect stripCard(int card, float cardWidth, float scale, float scroll, float y, float height) {
+    return {(kEdge + static_cast<float>(card) * (cardWidth + kCardGap)) * scale - scroll, y, cardWidth * scale, height};
+}
+
+float maxScroll(float width, float scale) { return stripMax(cues::kStyles, kCard, width, scale); }
+float scrollTo(int style, float scroll, float width, float scale) { return stripTo(style, cues::kStyles, kCard, scroll, width, scale); }
 
 CuesLayout cuesLayout(float width, float height, float scale, float scroll) {
     CuesLayout l{};
@@ -49,7 +56,7 @@ CuesLayout cuesLayout(float width, float height, float scale, float scroll) {
     }
     l.useAll = {right - 260.0f * s, pillY, 260.0f * s, pillH};
     for (int i = 0; i < cues::kStyles; ++i)
-        l.strip.push_back({edge + static_cast<float>(i) * (kCard + kCardGap) * s - scroll, l.bar.y + 86.0f * s, kCard * s, 142.0f * s});
+        l.strip.push_back(stripCard(i, kCard, s, scroll, l.bar.y + 86.0f * s, 142.0f * s));
     return l;
 }
 

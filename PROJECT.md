@@ -63,6 +63,10 @@ src/app/
   cues/cue_shape.* / cue_art.*       # Size of the four types; the painter of the handles and the small views
   cues/cue_trial.*                   # The table a cue is tried on
   ui/cues_model.* / cues_screen.cpp  # The Cues screen; the cue itself is drawn by SceneRenderer::renderShowroom
+  card/card_items.* / entrance.*     # The five parts of the player's card and what they are; how it moves in and beside a result
+  card/card_book.* / titles.*        # card.ini with titles won and the last 200 shots; when a title is won (how_you_play.* makes the chart)
+  card/card_art.* / ui/card_view.*   # The painter of frames, backgrounds and balls; the card drawn on the screen
+  ui/card_model.* / card_screen.cpp  # The My card screen, the entrance, the card beside the result; card_play.cpp ties it to the game
   ui/career_model.* / career_screen.cpp # The ladder screen
   training/flow.hpp/.cpp             # One go at a lesson or drill (core/training.*): judge, pause, next balls
   training/progress.hpp/.cpp         # Lessons done, best scores, training.ini
@@ -269,6 +273,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay lag|lag_turn|lag_result`: The lag for the break, before the first roll, before the second, or with its result. Automated runs have no lag otherwise.
 - `--overlay unfinished`: Play into the second rack and go back to the home screen, which offers the match. `--match-file <path>`: keep the unfinished match in this file.
 - `--overlay cues`: The Cues screen. `--cue <style>[:play|break|jump|snooker]`: the cue on show there, or in the player's hand at the table, owned or not (`porcelain:jump`).
+- `--overlay card|card_back|card_backgrounds|card_titles|card_balls|card_entrances`: The My card screen. `entrance`, `friend_entrance`: the card before a match; `card_win` (with `--play ai`): beside the result.
 - `--e2e-stages "a,b"` (with `--e2e-suite`): Only these stages of the suite, e.g. `"cues,cues screen"`; several copies can run side by side.
 - `--no-audio`: Do not initialize audio device (for headless CI).
 - `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a match won with its winning shot replayed and skipped, a lesson and a drill of Training played to their results, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.

@@ -191,6 +191,14 @@ std::optional<AimView> unpackAim(std::span<const uint8_t> in) {
     return v;
 }
 
+CardWords cleanCard(const CardWords& card) {
+    CardWords out{};
+    const auto good = [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); };
+    for (std::size_t i = 0; i < card.size(); ++i)
+        if (card[i].size() <= kCardWordBytes && std::all_of(card[i].begin(), card[i].end(), good)) out[i] = card[i];
+    return out;
+}
+
 std::string cleanName(const std::string& name) {
     std::string out;
     std::size_t length = 0;

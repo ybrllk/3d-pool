@@ -48,6 +48,7 @@ public:
     ImFont* bold() const { return bold_; }   // Rubik Black: names and values
     // Bowlby One: titles, scores, PLAY. Two sizes are drawn, so ask for the one nearest to px.
     ImFont* display(float px) const { return px > 78.0f * scale_ ? displayBig_ : display_; }
+    ImFont* medium() const { return medium_; } // Rubik Medium drawn larger: only the titles on a player's card
     ImFont* ballDigits() const { return ballDigits_; } // Only "8" and "9", drawn big for the home screen
     ImFont* hanzi() const { return hanzi_; } // Douyin Sans: only the 9-ball results, 大金 小金 普胜
     // UI scale for the current window (1.0 at 1600x900).
@@ -62,6 +63,7 @@ private:
     ImFont* bold_ = nullptr;
     ImFont* display_ = nullptr;
     ImFont* displayBig_ = nullptr;
+    ImFont* medium_ = nullptr;
     ImFont* ballDigits_ = nullptr;
     ImFont* hanzi_ = nullptr;
     std::string names_, fontNames_; // Their characters beyond plain letters, and those the glyphs were drawn with

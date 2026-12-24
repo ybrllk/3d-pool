@@ -1,5 +1,6 @@
 #include "app/ui/imgui_raylib.hpp"
 
+#include "app/card/card_items.hpp"
 #include "app/career/rivals.hpp"
 #include "app/text/strings.hpp"
 #include "app/ui/fonts_charset.hpp"
@@ -226,6 +227,10 @@ void ImGuiRaylibBackend::buildFonts() {
     // The ranges have to live until the texture is drawn, below
     const ImVector<ImWchar> bigRanges = rangesOf(big), titleRanges = rangesOf(titles), button = rangesOf({text::kChineseName}),
                             results = rangesOf({text::kRackHanzi.begin(), text::kRackHanzi.end()});
+    std::vector<const char*> onCards;
+    if (zh)
+        for (const card::Item& i : card::itemsOf(card::Part::Title)) onCards.push_back(name(i.name));
+    const ImVector<ImWchar> cardRanges = rangesOf(onCards);
     const std::vector<const char*> written{names_.c_str()};
     const ImVector<ImWchar> nameRanges = rangesOf(written);
     const std::vector<std::vector<char>> others = names_.empty() ? std::vector<std::vector<char>>{} : systemFonts();
@@ -253,6 +258,8 @@ void ImGuiRaylibBackend::buildFonts() {
     addNames(true, 64.0f * scale_, kTitleGrow);
     displayBig_ = loadFont(io, fonts::kBowlby_compressed_data, fonts::kBowlby_compressed_size, 124.0f * scale_, kPlain);
     addHan(io, true, 124.0f * scale_, kTitleGrow, kTitleDown, bigRanges.Data);
+    medium_ = loadFont(io, fonts::kRubikMedium_compressed_data, fonts::kRubikMedium_compressed_size, 40.0f * scale_, kPlain);
+    addHan(io, false, 40.0f * scale_, kBodyGrow, 0.0f, cardRanges.Data);
     ballDigits_ = loadFont(io, fonts::kRubikBlack_compressed_data, fonts::kRubikBlack_compressed_size, 190.0f * scale_, kBallDigits);
     hanzi_ = loadFont(io, fonts::kTitleSC_compressed_data, fonts::kTitleSC_compressed_size, 128.0f * scale_, results.Data);
     fontNames_ = names_;

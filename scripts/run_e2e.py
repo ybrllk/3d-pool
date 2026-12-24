@@ -195,6 +195,16 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         ("--overlay", "cues", "--quality", "high"),
         "The Cues screen",
     ),
+    PreviewSpec(
+        "26_player_card.png",
+        ("--overlay", "card", "--quality", "high"),
+        "The player's card on its screen",
+    ),
+    PreviewSpec(
+        "27_entrance.png",
+        ("--quality", "high", "--overlay", "entrance"),
+        "The player's card before a match",
+    ),
 )
 
 
@@ -774,7 +784,7 @@ def capture_previews(
             out_path.unlink()
 
         args = [
-            *(() if {"career", "cues", "training"} & set(spec.args) else ("--nomenu",)),
+            *(() if {"career", "cues", "card", "training"} & set(spec.args) else ("--nomenu",)),
             "--no-audio",
             "--width",
             str(viewport[0]),

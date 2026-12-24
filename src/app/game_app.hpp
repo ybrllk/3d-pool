@@ -21,6 +21,7 @@
 #include "app/ui/hud.hpp"
 #include "app/ui/hud_layout.hpp"
 #include "app/ui/imgui_raylib.hpp"
+#include "app/ui/card_view.hpp"
 #include "app/ui/menus.hpp"
 #include "app/card/card_book.hpp"
 #include "app/card/card_items.hpp"
@@ -67,7 +68,7 @@ public:
 private:
     friend class E2ESuite;
 
-    enum class Screen { Start, Cues, Career, Training, Online, Room, Playing };
+    enum class Screen { Start, Cues, Card, Career, Training, Online, Room, Playing };
 
     // ---- lifecycle ----
     bool initWindowAndRenderer();
@@ -79,6 +80,19 @@ private:
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
     items::Holdings holdings() const { return {progress_, cardBook_.deeds}; }
+    void openCard();
+    void drawCardScreen();
+    cues::Type cardCue(GameRulesetType game) const { return game == GameRulesetType::Snooker ? cues::Type::Snooker : cues::Type::Play; }
+    net::CardWords cardWords() const; // The player's, for a friend
+    ui::CardFace friendCard(GameRulesetType game) const;
+    ui::CardFace myCard(GameRulesetType game) const; // As it goes to a match
+    // The card at a match: before it, and beside the result of one that was won
+    void startEntrance(card::Begins how);
+    bool entranceOn() const { return entranceFor_ >= 0.0; }
+    bool updateEntrance(double dt, bool pressed); // True when a press ended it, which is then used up
+    void drawEntrance();
+    bool cardAtResult() const;
+    void setUpCardPicture(); // Everything won, and a good look at it
     int cardSeat() const; // Of the player this PC keeps figures for; -1 in a match that does not count
     void watchForCard(const moments::News& news);
     void giveTitles(uint32_t deeds);
@@ -309,6 +323,11 @@ private:
     bool cuesFromTable_ = false;
     float cueTurn_ = -0.8f; // The patterns towards the player
     renderer::CueViews cueViews_;
+    ui::CardChoice cardShown_{};   // On the "My card" screen
+    std::string cardName_;         // The name while it is written there
+    ui::CardView cards_;
+    double entranceFor_ = -1.0;    // s; below zero while there is none
+    double wonFor_ = 0.0;          // s the card has been beside the result
     std::optional<cues::Choice> trying_; // Practice with this cue for every shot ("Try on table")
     std::string showcase_;           // Fixed presentation view until the user takes the camera
     int lastViewportW_ = 0, lastViewportH_ = 0;

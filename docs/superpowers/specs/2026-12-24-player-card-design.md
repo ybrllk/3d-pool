@@ -1,6 +1,6 @@
 # Player card
 
-Part 2 of 4 (cues, **player card**, store, career stories). Approved by the owner on 2026-12-24 with the picks below; not built yet.
+Part 2 of 4 (cues, **player card**, store, career stories). Approved by the owner on 2026-12-24 with the picks below; built the same day (docs/superpowers/plans/2026-12-24-player-card.md).
 
 **Why:** a player should have something that is theirs, that shows what they have done, and that a friend sees online.
 

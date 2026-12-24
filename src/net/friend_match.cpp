@@ -94,7 +94,7 @@ void FriendMatch::update(double dt, MatchController& match) {
     if (matchNo_ == 0) return;
 
     const bool simulating = match.phase() == TurnPhase::Simulating;
-    match.holdShotClock(stage_ == Stage::Over || lost() || theirShot_ || !waiting_.empty());
+    match.holdShotClock(stage_ == Stage::Over || lost() || theirShot_ || !waiting_.empty() || (matchNo_ == 1 && now_ - begunAt_ < kMeeting));
     // Behind the friend: this PC was busy for a moment. Hurry through what they have already seen.
     for (int i = simulating && !waiting_.empty() ? 3 : 1; i > 0; --i) match.update(dt);
     if (stage_ != Stage::Playing) return;
@@ -136,6 +136,7 @@ void FriendMatch::watchFriend(double dt) {
 void FriendMatch::freeSeat() {
     stage_ = Stage::Waiting;
     friendName_.clear();
+    friendCard_ = {};
     want_ = friendWant_ = 0;
     friendTime_ = 0; // Somebody else may come, with another clock
     delayMs_ = -1;
@@ -151,6 +152,7 @@ void FriendMatch::talk(MatchController& match) {
         Writer w;
         w.whole(static_cast<int32_t>(kGreeting), 0, 0), w.whole(kOnlineVersion, 0, 0);
         w.text(name_, kNameBytes);
+        for (const std::string& word : card_) w.text(word, 255);
         w.flag(host_);
         if (host_) w.blob(pack(*settings_));
         send(Type::Hello, w.out);
@@ -184,6 +186,7 @@ void FriendMatch::talk(MatchController& match) {
 // ------------------------------------------------------------------------------------------- the match
 void FriendMatch::beginMatch(MatchController& match) {
     ++matchNo_;
+    begunAt_ = now_;
     match.startMatch(*settings_);
     stage_ = Stage::Playing;
     cues_ = nextCues_;
@@ -269,12 +272,16 @@ void FriendMatch::take(const Bytes& message, MatchController& match) {
             std::string name;
             bool hosting = false;
             Bytes settings;
-            r.text(name, kNameBytes), r.flag(hosting);
+            CardWords card{};
+            r.text(name, kNameBytes);
+            for (std::string& word : card) r.text(word, 255);
+            r.flag(hosting);
             if (hosting) r.blob(settings);
             if (!r.done() || hosting == host_ || stage_ == Stage::Playing) return;
             const auto c = hosting ? unpackSettings(settings) : settings_;
             if (!c) return;
             settings_ = c;
+            friendCard_ = cleanCard(card);
             friendName_ = cleanName(name);
             if (friendName_.empty()) friendName_ = "?";
             return;
