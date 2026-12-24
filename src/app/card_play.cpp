@@ -69,7 +69,7 @@ net::CardWords GameApp::cardWords() const {
 void GameApp::drawCardScreen() {
     gui_.setNames(menus_.typing() ? cardName_ : settings_.onlineName);
     const ui::CardFace face = myCard(choice_.mode);
-    ui::CardScreen m{holdings(), settings_.card, face.cue, face.name, ui::cardFigures(records_), card::howYouPlay(cardBook_.shots), cardFromStore_};
+    ui::CardScreen m{holdings(), settings_.card, face.cue, face.name, ui::cardFigures(records_), card::howYouPlay(cardBook_.shots), cardFromStore_, face.rank, face.time};
     const auto a = menus_.drawCard(m, cardShown_, cardName_, cards_, gui_);
     if (a.card) settings_.card = *a.card;
     if (a.settingsChanged) settings_.onlineName = cardName_;
@@ -207,6 +207,14 @@ void GameApp::setUpCardPicture() {
     show(Part::Frame, settings_.card[0]);
     if (opts_.overlay == "card_back") menus_.openCard(true);
     if (opts_.overlay == "card_backgrounds") show(Part::Background, card::itemIndex(Part::Background, "spotlight"));
+    struct Pair { std::string_view overlay, frame, background; };
+    for (const Pair& p : {Pair{"card_rank", "rank", "rank"}, {"card_ink", "gold", "ink"}, {"card_koi", "rank", "koi"}, {"card_sky", "rank", "sky"}, {"card_blossom", "lacquer", "blossom"}, {"card_thunder", "rank", "thunder"}})
+        if (opts_.overlay == p.overlay) {
+            rank_ = {.points = opts_.overlay == "card_rank" ? 1890 : 1220, .inARow = 2, .played = 40, .won = 28};
+            for (const Part part : {Part::Frame, Part::Background}) settings_.card[static_cast<std::size_t>(part)] = card::itemIndex(part, part == Part::Frame ? p.frame : p.background);
+            for (const Part part : {Part::Frame, Part::Background}) purse_.bought.add(items::word(card::thing(part, settings_.card[static_cast<std::size_t>(part)])));
+            show(Part::Background, settings_.card[1]);
+        }
     if (opts_.overlay == "card_titles") show(Part::Title, card::titleFor(items::Deed::GiantKiller));
     if (opts_.overlay == "card_balls") show(Part::Ball, card::itemIndex(Part::Ball, "gold8"));
     if (opts_.overlay == "card_entrances") show(Part::Entrance, card::itemIndex(Part::Entrance, "crowned"));

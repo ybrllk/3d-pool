@@ -37,7 +37,7 @@ Extra each time: 25 for clearing a rack (as for the title Rack Runner), 50 for a
 players on one PC pay nothing. The result screen shows the sum.
 
 A best of 3 against Medium won 2 - 1 pays 75. At about 13 minutes that is some 340 an hour (a guess, to be measured).
-Everything for Chalk costs 7,100; the once-only rewards give 2,170 of it. The rest is about 14 hours of play.
+Everything for Chalk costs 8,300; the once-only rewards give 2,170 of it. The rest is about 17 hours of play.
 
 ## What is sold
 

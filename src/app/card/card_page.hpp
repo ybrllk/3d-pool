@@ -113,6 +113,18 @@ public:
         const float half = 0.5f * width;
         shape({lo.x - half, lo.y - half}, {hi.x + half, hi.y + half}, [&](V2 p) { return toLine(p, s) - half; }, colour, alpha);
     }
+    // Another picture, square, laid over this one.
+    void picture(const Picture& from, V2 corner, float across, float alpha = 1.0f) {
+        const float step = across / static_cast<float>(from.w);
+        const auto part = [&](V2 p) { return &from.rgba[(static_cast<std::size_t>(std::clamp(static_cast<int>((p.y - corner.y) / step), 0, from.h - 1)) * static_cast<std::size_t>(from.w) + static_cast<std::size_t>(std::clamp(static_cast<int>((p.x - corner.x) / step), 0, from.w - 1))) * 4]; };
+        const int x0 = std::max(0, static_cast<int>(corner.x / unit)), x1 = std::min(pic.w, static_cast<int>((corner.x + across) / unit));
+        const int y0 = std::max(0, static_cast<int>(corner.y / unit)), y1 = std::min(pic.h, static_cast<int>((corner.y + across) / unit));
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                const uint8_t* c = part(at(x, y));
+                if (c[3] > 0) put(x, y, alpha * static_cast<float>(c[3]) / 255.0f, {c[0], c[1], c[2]});
+            }
+    }
     // Only what is inside stays.
     template <class Distance> void cut(Distance distance) {
         for (int y = 0; y < pic.h; ++y)

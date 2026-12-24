@@ -94,6 +94,8 @@ add_library(pool_app_logic STATIC
     src/app/opening/opening.cpp
     src/app/rank/rank.cpp
     src/app/card/rank_art.cpp
+    src/app/card/card_scenes.cpp
+    src/app/card/card_motion.cpp
     src/app/ui/pad_symbols.cpp
     src/app/career/rivals.cpp
     src/app/career/progress.cpp
@@ -306,6 +308,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_story_people.cpp
         tests/test_store_ui.cpp
         tests/test_card.cpp
+        tests/test_card_motion.cpp
         tests/test_opening.cpp
         tests/test_rank.cpp
         tests/test_rank_ui.cpp

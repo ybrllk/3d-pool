@@ -11,6 +11,21 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Press any button | 按任意按钮开始 |
 | Screen animations | 画面动画 |
 
+## Cards with more on them
+
+| English | Chinese |
+|---|---|
+| Rank | 段位 |
+| Rank banner | 段位旗帜 |
+| Lacquer | 漆器梅花 |
+| Cut glass | 雕花水晶 |
+| Golden scales | 金鳞 |
+| Ink mountains | 水墨山河 |
+| Falling stars | 流星 |
+| Plum blossom | 梅花 |
+| Thunder | 雷霆 |
+| Koi pond | 锦鲤池 |
+
 ## The ranks
 
 | English | Chinese |

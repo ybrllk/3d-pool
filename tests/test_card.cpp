@@ -124,8 +124,8 @@ TEST_CASE("Card: what each item takes", "[card]") {
     needs(Part::Title, "straightshooter", How::Deed, deed(Deed::StraightShooter));
     int story = 0;
     for (const char* id : {"keeper", "earlybird", "nobody", "secondwind", "localnow", "donotdisturb"}) needs(Part::Title, id, How::Story, story++);
-    CHECK(itemsOf(Part::Frame).size() == 9);
-    CHECK(itemsOf(Part::Background).size() == 10);
+    CHECK(itemsOf(Part::Frame).size() == 13);
+    CHECK(itemsOf(Part::Background).size() == 16);
     CHECK(itemsOf(Part::Ball).size() == 23);
     CHECK(itemsOf(Part::Entrance).size() == 7);
     CHECK(itemsOf(Part::Title).size() == 23);

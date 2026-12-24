@@ -147,6 +147,8 @@ struct CardScreen {
     CardFigures figures;
     std::array<card::Score, card::kSides> sides{};
     bool goesBack = false; // To the store, not home
+    std::optional<rank::Place> rank;
+    double time = 1.0; // s, for what moves on it
 };
 
 class CardView;

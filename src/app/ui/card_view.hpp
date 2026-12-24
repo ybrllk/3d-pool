@@ -57,6 +57,7 @@ public:
     float nameSize() const { return nameSize_; } // As last written, on a card 560 wide
     // Once a frame. low: smaller pictures; wait: none is left for a later frame, for pictures of the game itself.
     void next(bool low, bool wait);
+    void setRank(rank::Tier tier) { tier_ = tier; } // The player's own, for the strips
     void shutdown();
 
 private:
@@ -64,19 +65,22 @@ private:
     struct Slot {
         Kind kind{};
         int a = 0, b = 0, size = 0;
+        rank::Tier tier{}; // For a face that shows it
         Texture2D texture{};
         std::future<card::Picture> coming; // Painted on another thread
         int idle = 0;                      // Frames since it was last wanted
     };
-    Slot& slot(Kind kind, int a, int b, int size);
-    unsigned int now(Kind kind, int a, int b, int size); // Waits for it
+    Slot& slot(Kind kind, int a, int b, int size, rank::Tier tier = {});
+    unsigned int now(Kind kind, int a, int b, int size, rank::Tier tier = {}); // Waits for it
     int faceSize(float width) const;
     void front(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& f, const UiRect& r, float u);
     void back(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& f, const UiRect& r, float u);
     void extra(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& f, const card::Extra& x, const UiRect& r);
     void ball(ImDrawList* dl, const ImGuiRaylibBackend& gui, int item, ImVec2 middle, float across, bool large);
+    void motion(ImDrawList* dl, const CardFace& f, const UiRect& r, float u, float bright);
 
     std::vector<std::unique_ptr<Slot>> slots_;
+    rank::Tier tier_{};
     std::array<unsigned int, 2> last_{}; // The face each card showed last
     float nameSize_ = 0.0f;
     bool low_ = false, wait_ = false, smallMade_ = false;

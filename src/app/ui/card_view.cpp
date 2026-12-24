@@ -1,5 +1,6 @@
 #include "app/ui/card_view.hpp"
 
+#include "app/card/card_motion.hpp"
 #include "app/card/rank_art.hpp"
 #include "app/renderer/procedural_textures.hpp"
 #include "app/text/strings.hpp"
@@ -87,6 +88,9 @@ void shine(ImDrawList* dl, const UiRect& r, float u, float t) {
         }
 }
 
+bool shows(card::Part part, int item) { return item == card::itemIndex(part, "rank"); } // The player's rank
+rank::Tier tierOf(const CardFace& f) { return f.rank ? f.rank->tier : rank::Tier::Chalk; }
+
 // Rings of a colour growing out of a round box: a soft shadow, or a light.
 void halo(ImDrawList* dl, const UiRect& r, float round, float reach, float down, ImU32 col, float alpha) {
     constexpr int kLayers = 12;
@@ -113,21 +117,22 @@ void softLight(ImDrawList* dl, ImVec2 middle, float rx, float ry, ImU32 col) {
 }
 
 // ------------------------------------------------------------------------------------------- pictures
-CardView::Slot& CardView::slot(Kind kind, int a, int b, int size) {
+CardView::Slot& CardView::slot(Kind kind, int a, int b, int size, rank::Tier tier) {
+    if (!((kind == Kind::Face && (shows(card::Part::Frame, a) || shows(card::Part::Background, b))) || (kind == Kind::Frame && shows(card::Part::Frame, a)) || (kind == Kind::Background && shows(card::Part::Background, a)))) tier = {};
     for (const auto& s : slots_)
-        if (s->kind == kind && s->a == a && s->b == b && s->size == size) {
+        if (s->kind == kind && s->a == a && s->b == b && s->size == size && s->tier == tier) {
             s->idle = 0;
             return *s;
         }
     auto fresh = std::make_unique<Slot>();
-    fresh->kind = kind, fresh->a = a, fresh->b = b, fresh->size = size;
+    fresh->kind = kind, fresh->a = a, fresh->b = b, fresh->size = size, fresh->tier = tier;
     fresh->coming = std::async(std::launch::async, [=] {
         switch (kind) {
-            case Kind::Face: return card::paintFace(a, b, size);
+            case Kind::Face: return card::paintFace(a, b, size, tier);
             case Kind::Ball: return card::paintBall(a, size);
             case Kind::Cue: return cues::wholeCue(a, static_cast<cues::Type>(b), size);
-            case Kind::Frame: return card::paintFrame(a, size);
-            case Kind::Background: return card::paintBackground(a, size);
+            case Kind::Frame: return card::paintFrame(a, size, tier);
+            case Kind::Background: return card::paintBackground(a, size, tier);
             case Kind::Person: return story::paintPerson(static_cast<story::Who>(a), size);
             case Kind::Emblem: return card::paintEmblem(static_cast<rank::Tier>(a), size);
         }
@@ -137,8 +142,8 @@ CardView::Slot& CardView::slot(Kind kind, int a, int b, int size) {
     return *slots_.back();
 }
 
-unsigned int CardView::now(Kind kind, int a, int b, int size) {
-    Slot& s = slot(kind, a, b, size);
+unsigned int CardView::now(Kind kind, int a, int b, int size, rank::Tier tier) {
+    Slot& s = slot(kind, a, b, size, tier);
     if (s.coming.valid()) s.texture = upload(s.coming.get());
     return s.texture.id;
 }
@@ -146,7 +151,7 @@ unsigned int CardView::now(Kind kind, int a, int b, int size) {
 int CardView::faceSize(float width) const { return std::min(low_ ? 640 : 1280, (static_cast<int>(width) + 63) / 64 * 64); }
 
 unsigned int CardView::small(card::Part part, int item) {
-    Slot& s = part == card::Part::Frame ? slot(Kind::Frame, item, 0, 512) : part == card::Part::Background ? slot(Kind::Background, item, 0, 256) : slot(Kind::Ball, item, 0, 128);
+    Slot& s = part == card::Part::Frame ? slot(Kind::Frame, item, 0, 512, tier_) : part == card::Part::Background ? slot(Kind::Background, item, 0, 256, tier_) : slot(Kind::Ball, item, 0, 128);
     if (s.coming.valid() && wait_) s.texture = upload(s.coming.get());
     if (s.coming.valid() && !smallMade_ && s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready) { // One a frame
         s.texture = upload(s.coming.get());
@@ -190,7 +195,7 @@ unsigned int CardView::emblem(rank::Tier tier, float shown) {
 bool CardView::ready(const CardFace& f, float width) {
     bool all = true;
     const auto want = [&](Kind kind, int a, int b, int size) {
-        const Slot& s = slot(kind, a, b, size);
+        const Slot& s = slot(kind, a, b, size, tierOf(f));
         all = all && (wait_ || !s.coming.valid() || s.coming.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
     };
     want(Kind::Face, f.look[0], f.look[1], faceSize(width));
@@ -380,6 +385,57 @@ void CardView::extra(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFa
     shift(dl, from, x.alpha, [&](ImVec2 p) { return turned(p, about, x.turn); });
 }
 
+// What moves over the painting, under the writing. It stands still while the switch for animations is off.
+void CardView::motion(ImDrawList* dl, const CardFace& f, const UiRect& r, float u, float bright) {
+    const card::Motion m = card::motionOf(f.look, tierOf(f), f.time);
+    for (const card::Glint& g : m.list()) {
+        const ImVec2 at(r.x + g.x * u, r.y + g.y * u);
+        const float a = g.alpha * bright;
+        using Glint = card::Glint::Kind;
+        const auto mote = [&](Mote::Kind kind) { drawMote(dl, {kind, 0.0f, 0.0f, g.size / card::kWide, a, g.turn}, at, r.w, colour(g.colour), colour(g.core)); };
+        switch (g.kind) {
+            case Glint::Dust: mote(Mote::Kind::Dust); break;
+            case Glint::Spark: mote(Mote::Kind::Spark); break;
+            case Glint::Star: mote(Mote::Kind::Star); break;
+            case Glint::Petal: mote(Mote::Kind::Petal); break;
+            case Glint::Ring: dl->AddEllipse(at, ImVec2(0.5f * g.size * u, 0.31f * g.size * u), colour(g.colour, a), 0.0f, 0, std::max(1.0f, 1.2f * u)); break;
+            case Glint::Light: softLight(dl, at, 0.5f * g.size * u, 0.5f * g.size * u, colour(g.colour, a)); break;
+            case Glint::Streak: { // Bright in front, gone at its end; no longer than the card has room for
+                const float turn = g.turn * kPi / 180.0f, dx = std::cos(turn), dy = std::sin(turn);
+                float length = g.size;
+                if (std::fabs(dx) > 0.01f) length = std::min(length, dx > 0.0f ? (g.x - card::kRim) / dx : (g.x - card::kWide + card::kRim) / dx);
+                if (std::fabs(dy) > 0.01f) length = std::min(length, dy > 0.0f ? (g.y - card::kRim) / dy : (g.y - card::kHigh + card::kRim) / dy);
+                constexpr int kParts = 8;
+                for (int i = 0; i < kParts && length > 1.0f; ++i) {
+                    const float from = length * static_cast<float>(i) / kParts, to = length * static_cast<float>(i + 1) / kParts, left = 1.0f - static_cast<float>(i) / kParts;
+                    dl->AddLine(ImVec2(at.x - dx * from * u, at.y - dy * from * u), ImVec2(at.x - dx * to * u, at.y - dy * to * u), colour(i < 2 ? g.core : g.colour, a * left * left), std::max(1.0f, 0.022f * g.size * left * u + 0.7f * u));
+                }
+                break;
+            }
+        }
+    }
+    if (m.flash > 0.01f) dl->AddRectFilled(ImVec2(r.x + card::kRim * u, r.y + card::kRim * u), ImVec2(r.right() - card::kRim * u, r.bottom() - card::kRim * u), colour({214, 200, 255}, 0.42f * m.flash * bright), card::kInnerRound * u);
+    if (m.gleam >= 0.0f)
+        for (const float also : {0.0f, 0.5f}) { // Two lights chase each other round the frame
+            constexpr int kParts = 30;
+            const ImVec2 uv = ImGui::GetFontTexUvWhitePixel();
+            dl->PrimReserve(kParts * 12, (kParts + 1) * 3);
+            const auto first = static_cast<ImDrawIdx>(dl->_VtxCurrentIdx);
+            for (int i = 0; i <= kParts; ++i) {
+                const float left = 1.0f - static_cast<float>(i) / kParts;
+                for (const float across : {-1.0f, 0.0f, 1.0f}) {
+                    const auto p = card::onRim(m.gleam + also - 0.11f * static_cast<float>(i) / kParts, across * (0.35f + 0.6f * left));
+                    dl->PrimWriteVtx(ImVec2(r.x + p.x * u, r.y + p.y * u), uv, colour(m.gleamColour, across == 0.0f ? 0.95f * left * left : 0.0f));
+                }
+            }
+            for (int i = 0; i < kParts; ++i)
+                for (int k = 0; k < 2; ++k) {
+                    const int a = i * 3 + k;
+                    for (const int v : {a, a + 1, a + 4, a, a + 4, a + 3}) dl->PrimWriteIdx(static_cast<ImDrawIdx>(first + v));
+                }
+        }
+}
+
 void CardView::draw(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFace& f, const UiRect& r, const CardMove& m, int key) {
     const float u = r.w / card::kWide;
     for (const card::Extra& x : m.extras)
@@ -390,17 +446,18 @@ void CardView::draw(ImDrawList* dl, const ImGuiRaylibBackend& gui, const CardFac
         if (cut) dl->PushClipRect(ImVec2(r.x - 0.1f * r.w, r.y - 0.2f * r.h), ImVec2(r.x - 0.1f * r.w + 1.2f * r.w * m.pose.reveal, r.bottom() + 0.2f * r.h), true);
         const int from = dl->VtxBuffer.Size;
         halo(dl, r, card::kOuterRound * u, 26.0f * u, 12.0f * u, rgb(0, 0, 0), 0.55f);
-        if (m.glow > 0.0f) halo(dl, r, card::kOuterRound * u, 34.0f * u, 0.0f, colour(card::frameColour(f.look[0])), 0.9f * m.glow);
+        if (m.glow > 0.0f) halo(dl, r, card::kOuterRound * u, 34.0f * u, 0.0f, colour(card::frameColour(f.look[0], tierOf(f))), 0.9f * m.glow);
 
         // The old picture stays until the new one is painted
         const int size = faceSize(r.w);
         unsigned int& last = last_[static_cast<std::size_t>(std::clamp(key, 0, 1))];
-        Slot& wanted = slot(Kind::Face, f.look[0], f.look[1], size);
+        Slot& wanted = slot(Kind::Face, f.look[0], f.look[1], size, tierOf(f));
         const auto old = std::find_if(slots_.begin(), slots_.end(), [&](const auto& s) { return last != 0 && s->texture.id == last; });
         if (!wait_ && wanted.coming.valid() && old != slots_.end() && wanted.coming.wait_for(std::chrono::seconds(0)) != std::future_status::ready) (*old)->idle = 0;
-        else last = now(Kind::Face, f.look[0], f.look[1], size);
+        else last = now(Kind::Face, f.look[0], f.look[1], size, tierOf(f));
         dl->AddImage(id(last), ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()));
 
+        motion(dl, f, r, u, m.turned < 0.5f ? 1.0f : 0.35f);
         m.turned < 0.5f ? front(dl, gui, f, r, u) : back(dl, gui, f, r, u);
         if (m.pose.shine > 0.0f && m.pose.shine < 1.0f) shine(dl, r, u, m.pose.shine);
 

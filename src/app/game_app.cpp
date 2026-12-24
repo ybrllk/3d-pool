@@ -1987,6 +1987,7 @@ ui::HudModel GameApp::buildHud() const {
 void GameApp::drawUi() {
     uiDt_ = GetFrameTime();
     uiClock_ += uiDt_;
+    cards_.setRank(rank::placeOf(rank_.points).tier);
     cards_.next(settings_.quality == GraphicsQuality::Low, !opts_.screenshot.empty());
     menus_.setCovered(showControls_ || showPositions_);
     if (screen_ != Screen::Playing) hud_.menuToasts(toasts_, gui_);

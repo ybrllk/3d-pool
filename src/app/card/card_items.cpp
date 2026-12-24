@@ -25,6 +25,10 @@ constexpr std::array kFrames{
     Item{"mended", "Mended", {How::Story, 3}},
     Item{"porcelain", "Porcelain", {How::Gold, 20}},
     Item{"neon", "Neon tube", {How::Gold, 20}},
+    Item{"rank", "Rank", {}},
+    Item{"lacquer", "Lacquer", {How::Chalk, 400}},
+    Item{"glass", "Cut glass", {How::Gold, 20}},
+    Item{"scales", "Golden scales", {How::Gold, 20}},
 };
 constexpr std::array kBackgrounds{
     Item{"red", "Club red", {}},
@@ -37,6 +41,12 @@ constexpr std::array kBackgrounds{
     Item{"quietroom", "Quiet room", {How::Story, 5}},
     Item{"lanterns", "Lantern street", {How::Gold, 20}},
     Item{"city", "City at night", {How::Gold, 20}},
+    Item{"rank", "Rank banner", {}},
+    Item{"ink", "Ink mountains", {How::Chalk, 400}},
+    Item{"sky", "Falling stars", {How::Chalk, 400}},
+    Item{"blossom", "Plum blossom", {How::Gold, 20}},
+    Item{"thunder", "Thunder", {How::Gold, 20}},
+    Item{"koi", "Koi pond", {How::Gold, 20}},
 };
 constexpr std::array kTitleItems{
     Item{"newhere", "New Here", {}},

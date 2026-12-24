@@ -1,4 +1,5 @@
 // "My card": the player's card on show, its five parts below, and the name on it.
+#include "app/card/rank_art.hpp"
 #include "app/ui/menus.hpp"
 
 #include "app/text/names.hpp"
@@ -35,6 +36,13 @@ bool beginCardLayer(const char* id) {
 void endCardLayer() {
     ImGui::End();
     ImGui::PopStyleVar(2);
+}
+
+// Behind the card: blue, or the colour of the rank where the card shows it.
+ImU32 stageLight(const CardFace& f) {
+    if (!f.rank || (f.look[0] != card::itemIndex(card::Part::Frame, "rank") && f.look[1] != card::itemIndex(card::Part::Background, "rank"))) return rgb(34, 52, 140, 150);
+    const card::Rgb c = card::coloursOf(f.rank->tier).mid;
+    return rgb(c.r, c.g, c.b, 120);
 }
 
 } // namespace
@@ -192,9 +200,11 @@ MenuActions Menus::drawCard(const CardScreen& m, CardChoice& shown, std::string&
         face.caret = typing_ == Typing::Name && std::fmod(ImGui::GetTime(), 1.0) < 0.6;
         face.figures = m.figures;
         face.sides = m.sides;
+        face.rank = m.rank;
+        face.time = m.time;
         fill(L.stage, rgb(14, 16, 28), 0.0f);
         dl->PushClipRect(ImVec2(0.0f, 0.0f), ImVec2(w, L.stage.bottom()), true);
-        softLight(dl, ImVec2(w * 0.5f, L.card.y + L.card.h * 0.5f), w * 0.46f, L.stage.h * 0.72f, rgb(34, 52, 140, 150));
+        softLight(dl, ImVec2(w * 0.5f, L.card.y + L.card.h * 0.5f), w * 0.46f, L.stage.h * 0.72f, stageLight(face));
         CardMove move{};
         card::Extras extras{};
         if (cardPlay_ >= 0.0) {

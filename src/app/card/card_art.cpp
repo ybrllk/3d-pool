@@ -2,6 +2,7 @@
 
 #include "app/card/card_items.hpp"
 #include "app/card/card_page.hpp"
+#include "app/card/card_scenes.hpp"
 
 #include <array>
 #include <charconv>
@@ -132,7 +133,8 @@ void quietRoom(Page& c) {
     c.box({-5, 330}, {565, 365}, hex(0x081013));
 }
 
-void background(Page& c, std::string_view id) {
+void background(Page& c, std::string_view id, rank::Tier tier) {
+    if (paintScene(c, id, tier)) return;
     if (id == "quietroom") return quietRoom(c);
     if (id == "rack") return rackOfBalls(c);
     if (id == "chalkdust") return chalkDust(c);
@@ -146,7 +148,8 @@ void background(Page& c, std::string_view id) {
 }
 
 // ------------------------------------------------------------------------------------------- frames
-Rgb rimColour(std::string_view id, V2 p) {
+Rgb rimColour(std::string_view id, V2 p, rank::Tier tier) {
+    if (id == "rank" || id == "scales" || id == "glass" || id == "lacquer") return rimGround(id, tier, p);
     if (id == "walnut") {
         const float grain = p.x + 2.5f * std::sin(p.y * 0.031f) + 1.2f * std::sin(p.y * 0.11f + p.x * 0.05f);
         const float t = std::fmod(grain + 40.0f, 19.0f);
@@ -165,8 +168,9 @@ Rgb rimColour(std::string_view id, V2 p) {
 float outside(V2 p) { return roundBox(p, kMiddle, kMiddle, kOuterRound); }
 float inside(V2 p, float grow = 0.0f) { return roundBox(p, kMiddle, {kMiddle.x - kRim + grow, kMiddle.y - kRim + grow}, kInnerRound + grow); }
 
-void frame(Page& c, std::string_view id) {
-    c.shaded({}, kCorner, [](V2 p) { return -inside(p); }, [&](V2 p) { return rimColour(id, p); });
+void frame(Page& c, std::string_view id, rank::Tier tier) {
+    c.shaded({}, kCorner, [](V2 p) { return -inside(p); }, [&](V2 p) { return rimColour(id, p, tier); });
+    if (paintRim(c, id, tier)) return;
     const auto edge = [&](float width, Rgb colour, float at = 0.0f) { // A line round the inside
         c.shape({}, kCorner, [&](V2 p) { return std::fabs(inside(p, at)) - 0.5f * width; }, colour);
     };
@@ -224,24 +228,24 @@ std::string_view idOf(Part part, int item) {
 
 } // namespace
 
-Picture paintFace(int frameItem, int backgroundItem, int width) {
+Picture paintFace(int frameItem, int backgroundItem, int width, rank::Tier tier) {
     Page c(width, heightFor(width), kWide);
-    background(c, idOf(Part::Background, backgroundItem));
-    frame(c, idOf(Part::Frame, frameItem));
+    background(c, idOf(Part::Background, backgroundItem), tier);
+    frame(c, idOf(Part::Frame, frameItem), tier);
     c.cut(outside);
     return std::move(c.pic);
 }
 
-Picture paintFrame(int item, int width) {
+Picture paintFrame(int item, int width, rank::Tier tier) {
     Page c(width, heightFor(width), kWide);
-    frame(c, idOf(Part::Frame, item));
+    frame(c, idOf(Part::Frame, item), tier);
     c.cut(outside);
     return std::move(c.pic);
 }
 
-Picture paintBackground(int item, int width) {
+Picture paintBackground(int item, int width, rank::Tier tier) {
     Page c(width, heightFor(width), kWide);
-    background(c, idOf(Part::Background, item));
+    background(c, idOf(Part::Background, item), tier);
     return std::move(c.pic);
 }
 
@@ -315,6 +319,6 @@ Picture paintBall(int ball, int size) {
     return std::move(c.pic);
 }
 
-Rgb frameColour(int item) { return rimColour(idOf(Part::Frame, item), {0.3f * kWide, 0.3f * kHigh}); }
+Rgb frameColour(int item, rank::Tier tier) { return rimColour(idOf(Part::Frame, item), {0.3f * kWide, 0.3f * kHigh}, tier); }
 
 } // namespace snooker::card

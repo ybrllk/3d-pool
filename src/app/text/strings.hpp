@@ -26,6 +26,17 @@ inline constexpr Entry kStrings[] = {
     {"Press any key", "按任意键开始"},
     {"Press any button", "按任意按钮开始"},
     {"Screen animations", "画面动画"},
+    // Cards with more on them
+    {"Rank", "段位"},
+    {"Rank banner", "段位旗帜"},
+    {"Lacquer", "漆器梅花"},
+    {"Cut glass", "雕花水晶"},
+    {"Golden scales", "金鳞"},
+    {"Ink mountains", "水墨山河"},
+    {"Falling stars", "流星"},
+    {"Plum blossom", "梅花"},
+    {"Thunder", "雷霆"},
+    {"Koi pond", "锦鲤池"},
     // The ranks
     {"Ranked", "排位赛"},
     {"Win +{0}", "胜 +{0}"},

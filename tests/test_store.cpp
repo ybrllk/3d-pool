@@ -111,8 +111,8 @@ TEST_CASE("Store: every price is one of the design's", "[store]") {
         if (!cue) chalk += p;
         else if (g.thing.type == "play") chalk += 600;
     }
-    CHECK(chalk == 7100);
-    CHECK(gold == 13);
+    CHECK(chalk == 8300);
+    CHECK(gold == 18);
     CHECK(gold * 5 <= all); // At least four in five need no money
 }
 
