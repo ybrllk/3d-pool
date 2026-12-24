@@ -18,11 +18,13 @@
 
 ## 1. Your first match
 
+At the start, any key, click or button breaks the rack and opens the home screen. A second one skips the rest.
+
 ![The home screen](manual/home-en.jpg)
 
 1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
-   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#11-playing-a-friend-online)), the computer (Easy, Medium or Pro), or practice.
+   - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#11-playing-a-friend-online)), the computer (Easy, Medium, Pro or [Ranked](#ranked)), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
@@ -31,7 +33,7 @@
 
 **Stopping half way:** leave whenever you like. Every shot is saved, and the home screen then shows a card,
 **Unfinished match**. Press **Continue** and the table, the score and your opponent are as you left them. One match is kept:
-it is replaced once you play the first shot of another, career matches included. Practice, training and online matches are not kept.
+it is replaced once you play the first shot of another, career matches included. A ranked match and a story keep places of their own. If the game is closed while the balls roll, the same shot plays on when you come back. Practice, training and online matches are not kept.
 
 New to the game? Press **Start** on the "New here?" card, or **Training** at any time, for seven short lessons.
 
@@ -226,6 +228,19 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 - Missing three times in a row when you could have hit the ball loses the frame.
 - If the scores are level at the end, the black goes back on its spot to decide it.
 
+### Ranked
+
+![The eight ranks](manual/ranks-en.jpg)
+
+Choose **Ranked** as the opponent on the home screen, in any game. The computer is then as good as your rank, which is one for all games.
+A match is the best of 3, one frame at snooker, or first to 20 points at Chinese 9-Ball, on Club pockets.
+
+- Eight ranks: Chalk, Bronze, Silver, Gold, Jade, Diamond, Master and Black Eight. The first seven have three steps of 100 points: III, II and I.
+- A win gives 30 points, and 5 more for each win in a row, up to 45. A loss takes nothing in Chalk, 10 in Bronze and Silver, 15 in Gold and Jade, and 20 above that.
+- A rank you have reached is yours for good: a loss never takes you below it.
+- There is no restarting a rack and no saved positions, and giving up counts as a loss. If you leave, the match waits: finish it before the next ranked one.
+- Your rank is on your [card](#8-player-card). The banner and the frame that go with it are free, and two [cues](#7-cues) can only be won here.
+
 ## 6. Career
 
 The career has two sides, **The Ladder** and **Stories**. `Tab`, or `L1` `R1` / `LB` `RB`, goes from one to the other.
@@ -275,7 +290,7 @@ limit on power (the dial shows where it ends), or meet three rivals one after th
 
 ![The Cues screen](manual/cues-en.jpg)
 
-Open **Cues** from the home screen, or from the pause menu under "Cloth and cue". There are sixteen styles, and every style
+Open **Cues** from the home screen, or from the pause menu under "Cloth and cue". There are twenty-four styles, and every style
 comes as four cues: playing, break, jump and snooker. They only look different: every cue plays the same.
 
 | To do this | Mouse | Keyboard | Controller |
@@ -291,7 +306,7 @@ You can mix styles. In a match the right cue comes out by itself: the break cue 
 it to 25° or more, the snooker cue in snooker, and the playing cue for everything else.
 
 **How to get them:** everyone has the house cue. The boss of each career stage gives you one. Orchid takes 40 career
-stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. The rest are in the
+stars, and the Golden dragon, the hardest to get, takes all 60: three against every rival. Deep space comes with the rank Diamond, and Firebird with the rank Master. The rest are in the
 [store](#9-chalk-and-the-store): from the home screen, the button of one you don't own yet leads there.
 
 ## 8. Player card
@@ -309,6 +324,8 @@ stars, and the Golden dragon, the hardest to get, takes all 60: three against ev
 | Change your name | **Change name** | `Enter` | `✕` / `A` |
 | Go back | **Home** | `Esc` | `○` / `B` |
 
+Many backgrounds and frames move. **Screen animations** in the settings turns that off.
+
 What you own is on the card as soon as you choose it. The rest you can look at.
 
 **The back** has a chart of how you play, worked out from your last 200 shots against the computer or a friend: potting, long
@@ -318,7 +335,7 @@ shots, break, position, safety and nerve. It fills in after some matches.
 and many other things are in the [store](#9-chalk-and-the-store): choose one you don't own yet and press **In the store** (`S`, or `R1` / `RB`).
 
 **Before a match** against the computer or a friend, your card comes in for three seconds; any key, click or button skips it,
-and no clock runs meanwhile. When you win, it is beside the result. You can turn the movement off in the settings, under "Camera".
+and no clock runs meanwhile. When you win, it is beside the result. You can turn the movement off with **Screen animations** in the settings.
 
 ## 9. Chalk and the store
 
@@ -424,12 +441,12 @@ Press `Esc`, or the pause button on a controller.
 - **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
-- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, the replay of the winning shot, and whether your card moves in.
+- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, **cloth and cue**, and **sound**.
 - **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
-Everything is saved by itself. On Windows, your settings, career, stories, training, records, card, Chalk and unfinished match are in `%APPDATA%\3d-pool`; on Linux, in
+Everything is saved by itself. On Windows, your settings, career, stories, training, records, card, Chalk, rank and unfinished matches are in `%APPDATA%\3d-pool`; on Linux, in
 `~/.config/3d-pool`.
 
 ## 13. If something goes wrong

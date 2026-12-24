@@ -10,7 +10,7 @@ Tournament-grade 3D billiards, public name "Black Eight" (working title). Chines
 - Delegate builds/tests to the `test-runner` subagent so logs stay out of the main context.
 
 ## Current state
-- M1 to M5 done (see `PROJECT.md` checkpoint status). M6 (final verification, Windows `.exe`, previews) is next.
+- M1 to M5 done; what is there and what is open: `PROJECT.md` checkpoint status.
 - CMake targets: `pool_core` (pure core), `pool_app_logic` (Raylib-free app logic: camera, stroke, settings, audio synth, window policy, UI helpers), `3d-pool` (the app), `pool_tests` (Catch2). The C++ namespace stays `snooker`; the `SNOOKER_BUILD_APP` / `SNOOKER_BUILD_TESTS` option names are kept.
 - Controller: `src/app/input/gamepad.*` (sticks, triggers, menus), `pad_play.*` (layout), `pad_reader.*` (GLFW, app only), `vibration.*` (what is felt), `pad_motor.*` (sends it, Windows), `src/app/ui/pad_symbols.*` (button characters). A change of controls also goes in the Controls sheet and both `docs/MANUAL*.md`.
 - Online: `src/net/` (`friend_match.*` = the match between two copies, `relay_rooms.*` / `room_line.*` = rooms), `src/app/online_play.cpp`, server in `docs/RELAY.md`. Every action of the player goes through `GameApp::act`, and whose turn it is through `myTurn()` / `theirTurn()`, never straight to `mc_`.

@@ -33,9 +33,14 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Stories:** six short ones in the career, each with a hero, seven chapters, choices and two endings. They are data
   (`src/app/story/`, one file each): scenes in both languages and matches with a start, a clock, pockets or a limit on
   power of their own. Progress is in `stories.ini`, an unfinished match in `story.sav`.
-- **Cues, player card and store:** sixteen cue styles in four types, and the player's own card. Playing earns Chalk
+- **Cues, player card and store:** twenty-four cue styles in four types, and the player's own card. Playing earns Chalk
   (`src/app/store/`, kept in `chalk.ini`), which buys looks in the store: cues, parts of the card, cloths and sets.
   Nothing in it changes how the game plays, and nothing is random. Items for Golden Eights wait for the Steam version.
+- **Ranked:** a computer opponent as good as the player's rank (`src/app/rank/`, kept in `rank.ini`): eight tiers, points for a
+  win or a loss, no second try at a rack, and an unfinished match that has to be finished first (`ranked.sav`).
+- **Opening and transitions:** a press breaks the rack at the start, by the game's own physics (`src/app/opening/`), and
+  screens give way to a rolling ball or a circle. One setting, "Screen animations", turns all of it off.
+- **Rooms:** four to look at (`--room club|arena|loft|studio`, `src/app/rooms/`); the game itself still plays in the plain one.
 - **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with
   up to three stars each. Progress is kept in `training.ini`, in the same way.
 - **Computer opponent:** its cue lines up, takes practice strokes and hits in view, quicker on easy shots and at each

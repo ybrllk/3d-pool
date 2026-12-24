@@ -41,7 +41,16 @@ wrong cue at the wrong moment.
 
 | Golden dragon 金龙 | Eastern craft | Three stars against every rival: the hardest to get. Asked for by the owner on 2026-12-24 |
 
-Eleven of the sixteen need no money. A prize is always the whole set of four. Nobody loses a cue they have won.
+Added in the polish round of 2026-12-24:
+
+| Style | Family | How |
+|---|---|---|
+| River 河流 / Slipstream 疾风 | Classic / Modern | 200 Chalk each |
+| Folded steel / Golden seams, Two koi / Stained glass | Modern / Eastern craft / Royal | 20 Golden Eights each |
+| Deep space 深空 | Neon | Reach the rank Diamond |
+| Firebird 火鸟 | Royal | Reach the rank Master |
+
+With the eight of the polish round there are twenty-four, and fifteen need no money: at least three in five always will. A prize is always the whole set of four. Nobody loses a cue they have won.
 
 The twelve look as in the drawing, except Carbon: the owner wants it all black forged carbon, the shaft too. The Golden dragon
 is red lacquer with a gold dragon wound from the handle over the joint onto the shaft. The three it does not show are plain, with no pattern but wood grain:

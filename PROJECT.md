@@ -59,7 +59,7 @@ src/app/
   career/rivals.hpp/.cpp             # The 20 rivals: strength, style, game, length, pockets; matchFor() makes the match
   career/progress.hpp/.cpp           # MatchTracker (stars, runs, pots), unlocking, career.ini
   career/looks.hpp/.cpp              # The nine cloths and how each is had (looks only)
-  cues/cue_styles.* / cue_rack.*     # The 16 cue styles, who owns them, the player's four, which cue is in hand, the rivals' cues
+  cues/cue_styles.* / cue_rack.*     # The 24 cue styles, who owns them, the player's four, which cue is in hand, the rivals' cues
   cues/cue_shape.* / cue_art.*       # Size of the four types; the painter of the handles and the small views
   cues/cue_trial.*                   # The table a cue is tried on
   ui/cues_model.* / cues_screen.cpp  # The Cues screen; the cue itself is drawn by SceneRenderer::renderShowroom
@@ -67,6 +67,12 @@ src/app/
   card/card_book.* / titles.*        # card.ini with titles won and the last 200 shots; when a title is won (how_you_play.* makes the chart)
   card/card_art.* / ui/card_view.*   # The painter of frames, backgrounds and balls; the card drawn on the screen
   ui/card_model.* / card_screen.cpp  # The My card screen, the entrance, the card beside the result; card_play.cpp ties it to the game
+  card/card_motion.* / card_scenes.* / rank_art.* # What moves over a card; the painted backgrounds; the rank's emblem, banner and frame
+  cues/cue_gallery.*                 # The painter of the eight painted cues
+  rank/rank.* / ui/rank_view.*       # Points, tiers and the rival that fits them (rank.ini); the emblem and the screen after a match; rank_play.cpp ties them to the game
+  opening/* / opening_play.cpp       # The break at the start and the ball or circle between screens
+  rooms/room_looks.* / room_art.* / letters.* # The rooms' light, the painter of their walls, floors and signs, and its letters
+  e2e_suite.cpp                      # The game checking itself (--e2e-suite)
   items/ownership.*                  # One item of any kind, how it is had (free, won, Chalk, Golden Eights), and who has it
   store/goods.* / purse.* / pay.*    # Everything there is with its price, and the sets; chalk.ini and buying; what a rack and the once-only rewards pay
   ui/store_model.* / store_screen.cpp # The Store screen and its small window; store_play.cpp ties both to the game
@@ -176,25 +182,12 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | E2E | E2E Testing Track (Parallel) | `TEST_INFRA.md`, `tests/e2e/*` (Tiers 1–4 + `soak_tester`), `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, `TEST_READY.md` | none (runs parallel; builds against Interface Contracts) | **PASSING** (Tiers 1–4 + soak in ctest; `scripts/run_e2e.py` green at 1440×900 and 1280×720 with the 13-PNG gallery) |
 | M6 | Final Milestone — E2E Pass (Tiers 1–4) + Tier 5 Hardening + Windows `.exe` & Previews | Phase 1: 100% pass Tiers 1–4 + MinGW `3d-pool.exe` + DLL check + preview screenshots; Phase 2: Tier 5 adversarial coverage hardening | M5, E2E | **IN PROGRESS** |
 
-## Checkpoint Status (Paused Cleanly for Quota Reset)
+## Checkpoint Status
 
-### Completed / Landed on Disk
-- **Phase 0 (Audit & Plan Gate):** Completed and approved (`PROJECT.md`, `TEST_INFRA.md`, `.agents/teamwork/orchestrator_1/phase0_plan.md`).
-- **M1 — Core Physics & JOY Q8 Parametric Geometry (Code & Unit Tests Done):**
-  - Updated `src/core/types.hpp` (JOY Q8 / 12-ft `TableSpec` presets, `BallGroup`, `ShotTelemetry` rail masks & zero-realloc `reset()`).
-  - Updated `src/core/table_geometry.hpp/.cpp` (JOY Q8 `2540×1260 mm` + `85/88 mm` rounded pocket jaws/throats/back-arcs, Heyball/9-Ball/Snooker racks, head-string/D/kitchen validation).
-  - Updated `src/core/physics_solver.hpp/.cpp` (`1/240s` fixed-step swept TOI CCD for ball-ball/rail/knuckle/throat/back-arc/drop, interleaved projection, full English/spin/throw/squirt/swerve, sleep guards, `NaN` sanitizer, `interpolate()`).
-  - Expanded `tests/test_physics.cpp` (`18` physics tests + `7` existing Snooker rules tests = **`25/25` Catch2 tests passing in `0.27s`**; `build-linux/snooker` also builds cleanly).
-- **E2E Testing Track (Files Written):**
-  - Created `TEST_INFRA.md`, `tests/e2e/e2e_tests.cmake`, `tests/e2e/tier1_features.cpp`, `tests/e2e/tier2_boundaries.cpp`, `tests/e2e/tier3_combinations.cpp`, `tests/e2e/tier4_workloads.cpp`, `tests/e2e/soak_tester.cpp`, `scripts/run_e2e.py`, `scripts/run_all_tests.sh`, and optional `POOL_BUILD_E2E_TESTS` hook in `CMakeLists.txt`.
-
-### Remaining to Complete on Resume
-- **M1 wrap-up:** Quick final review/audit sign-off on M1 physics/geometry changes (optional commit checkpoint).
-- **M2 (Multi-Mode Rules, AI, Clock & Replay):** Create `src/core/ruleset.hpp`, `heyball_rules.*`, `nineball_rules.*`, `ai_player.*`, `replay_recorder.*`, update `snooker_rules.*` and `match_controller.*` (fixed-step accumulator + interpolation + 35s shot timeout + shot clock), add `tests/test_heyball_rules.cpp` & `tests/test_nineball_rules.cpp`.
-- **M3 (JOY Q8 3D Table & PBR Graphics):** Create `pbr_shader.*`, `mesh_builder.*`, `procedural_textures.*`, `post_process.*`, upgrade `table_mesh.*`, `ball_renderer.*`, `cue_renderer.*`, `club_scene.*`, and `app_settings.hpp` (`Low/Med/High/Ultra`).
-- **M4 (Smooth 4-Mode Camera, Dual Stroke, Fullscreen & Procedural Audio):** Upgrade `camera_rig.*` & `stroke_controller.*`, create `window_manager.*`, `audio/audio_engine.*`, `settings_io.*`, and `tests/test_camera_audio.cpp`.
-- **M5 (Broadcast HUD, Menus, `3d-pool.exe` Integration & CI):** Upgrade `imgui_raylib.*`, `hud.*`, `menus.*`, `spin_widget.*`, `main.cpp` (CLI flags `--e2e-suite`, `--telemetry-out`, `--mode`, `--quality`, `--width/--height`, `--no-audio`), create `toast_system.*`, rename target to `3d-pool` / `3d-pool.exe` in `CMakeLists.txt` (`USE_AUDIO ON`) & `.github/workflows/windows-build.yml`, update `README.md`.
-- **E2E + M6 (Final Verification, Previews & Windows Release):** Enable `POOL_BUILD_E2E_TESTS=ON`, pass Catch2 Tiers 1–4 + `soak_tester` + `scripts/run_e2e.py` (`1440×900` & `1280×720` frame pacing), cross-compile & DLL-audit MinGW `3d-pool.exe`, capture and present pre-download visual preview screenshots for approval before pushing.
+M1 to M5 and the Linux and Windows builds are done, with everything the README lists. Each design is in `docs/superpowers/specs/`.
+- **Since then:** Chinese 9-ball, both languages, controller, training, computer's cue, match moments, online play, cues, player card, store, six stories.
+- **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, four rooms to choose from, a check for bugs and exploits.
+- **Open, for the owner:** which room, the sounds (a placeholder for now), a server for room codes, the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts
 
@@ -282,6 +275,9 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay cues`: The Cues screen. `--cue <style>[:play|break|jump|snooker]`: the cue on show there, or in the player's hand at the table, owned or not (`porcelain:jump`).
 - `--overlay card|card_back|card_backgrounds|card_titles|card_balls|card_entrances`: The My card screen. `entrance`, `friend_entrance`: the card before a match; `card_win` (with `--play ai`): beside the result.
 - `--overlay store|store_gold|store_card|store_tables|store_sets|store_ask|store_short`: The Store screen, on each tab and with its small window, with some Chalk in hand. `--cloth <id>`: this cloth on the table. `--chalk-file <path>`: keep the Chalk in this file.
+- `--overlay ranks|rank_home|rank_unfinished|rank_entrance|rank_up|rank_new|rank_lost`: The eight emblems; Ranked on the home screen, at the entrance and after a match. `--rank-file <path>`: keep the rank in this file.
+- `--overlay opening|opening_break|opening_scatter|opening_eight|roll_eight|roll_nine|roll_gold|roll_red|circle_open|circle_close`: The opening and the ways from screen to screen, each at one moment.
+- `--room plain|club|arena|loft|studio`: The room round the table.
 - `--overlay story|story_path|story_scene|story_choice|story_card|story_match|story_result|story_lost|story_ending|story_end`: The stories, page by page. `--story <1-6>`, `--chapter <1-7>`: which one. `--stories-file <path>`: keep them in this file, and the unfinished match in `--match-file` with `.story` added.
 - `--e2e-stages "a,b"` (with `--e2e-suite`): Only these stages of the suite, e.g. `"cues,cues screen"`; several copies can run side by side.
 - `--no-audio`: Do not initialize audio device (for headless CI).
