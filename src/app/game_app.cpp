@@ -2358,8 +2358,8 @@ private:
 
         hands.feed(3);
         for (int i = 0; i < 3; ++i) hands.press(PadButton::Up); // To the chips along the top
-        hands.press(PadButton::Left);
-        hands.press(PadButton::Left);
+        for (int i = 0; i < 8; ++i) hands.press(PadButton::Left); // Wherever the marker was left the last time
+        hands.press(PadButton::Right);
         hands.press(PadButton::A);
         ok(a.screen_ == Screen::Card && a.cardShown_ == ui::CardChoice{Part::Frame, 0}, "opens from the home screen on the frame in use");
         hands.press(PadButton::Right);
