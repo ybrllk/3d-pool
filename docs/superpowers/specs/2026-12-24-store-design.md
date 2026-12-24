@@ -25,6 +25,10 @@ Part 3 of 4 (cues, player card, **store**, career stories). Approved by the owne
 ## Earning Chalk
 Each finished rack pays, won or lost. Winning it pays double.
 
+A lost rack pays 5 for each ball the player potted in it, up to the figure in the table: potting the 8 at once, or watching the computer clear the table, earns
+nothing. (Added on 2026-12-24: losing to Pro on purpose took seconds and paid 20.) Online, a rack the friend threw away pays the winner 10 for each ball potted, up to
+the figure. A chapter that begins with a rack half played pays half.
+
 | Rack | Lost | Won |
 |---|---|---|
 | Easy | 10 | 20 |

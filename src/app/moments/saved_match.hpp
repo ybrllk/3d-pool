@@ -6,6 +6,7 @@
 #include "app/card/titles.hpp"
 #include "app/moments/match_stats.hpp"
 #include "app/story/play.hpp"
+#include "core/match_action.hpp"
 #include "core/match_controller.hpp"
 
 #include <filesystem>
@@ -22,17 +23,26 @@ struct SavedMatch {
     MatchStats stats;
     std::optional<card::Watch> watch; // None in a file from before there were cards
     int chalk = 0;                    // Paid in this match so far; written after the watch, so an older file does without
-    std::optional<story::Watch> story; // Of a chapter's match. It stands last, and only with a watch
+    std::optional<story::Watch> story; // Of a chapter's match. Only with a watch
+    std::optional<MatchAction> shot;   // The balls were running: `at` is before it, the figures are from after it was struck
 };
+
+// The shot that is running, so that closing the game takes nothing back.
+struct RunningShot {
+    MatchStanding from{};
+    MatchAction action{};
+};
+std::optional<RunningShot> savedShot(const MatchController& match);
 
 // Practice, training and online play are not kept, nor is a match that is over.
 bool canKeep(const MatchController& match);
 
 std::string packMatch(SavedMatch match);
+std::string packAsBefore(SavedMatch match); // As the version before did, for the tests
 // Nothing unless it is a whole file of this version, of a match the game could have played.
 std::optional<SavedMatch> unpackMatch(const std::string& file);
 
-// Follows a match and says when to write it down: with every shot, rack and decision. Until its first
+// Follows a match and says when to write it down: with every shot, as it is struck and when it is over, every rack and decision. Until its first
 // shot a new match leaves an older one alone, so a wrong press on Play loses nothing.
 class MatchKeeper {
 public:

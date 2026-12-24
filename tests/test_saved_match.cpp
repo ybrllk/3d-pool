@@ -276,8 +276,9 @@ TEST_CASE("What is kept: matches at this table, from the first shot until they a
         if (g.mc.phase() == TurnPhase::Aiming) {
             REQUIRE(g.mc.executeShot(hand.planShot(g.mc.ruleset(), g.mc.physics(), g.mc.rulesState(), g.mc.table())));
             ++shots;
+            CHECK(keeper.observe(g.mc) == Do::Save); // The shot, as it is struck
             while (g.mc.phase() == TurnPhase::Simulating) {
-                CHECK(keeper.observe(g.mc) == Do::Nothing); // Never with the balls running
+                CHECK(keeper.observe(g.mc) == Do::Nothing);
                 g.mc.update(1.0 / 60.0);
             }
         } else if (g.mc.phase() != TurnPhase::MatchOver) step(hand, {&g});
@@ -302,6 +303,77 @@ TEST_CASE("What is kept: matches at this table, from the first shot until they a
     keeper.begin(other, true);
     keeper.touch();
     CHECK(keeper.observe(other) == Do::Nothing);
+}
+
+TEST_CASE("Killing the game while the balls run takes no shot back", "[saved]") {
+    struct Case { GameRulesetType mode; PlayMode play; };
+    for (const Case k : {Case{GameRulesetType::Heyball, PlayMode::Local2Player}, Case{GameRulesetType::NineBall, PlayMode::VsAI}, Case{GameRulesetType::Snooker, PlayMode::VsAI}}) {
+        CAPTURE(static_cast<int>(k.mode));
+        Game g;
+        g.mc.startMatch(match(k.mode, k.play));
+        g.mc.setLive(false);
+        CHECK_FALSE(savedShot(g.mc)); // None is running
+        AIPlayer hand;
+        hand.configure(1.0, AIStyle::Balanced, 5);
+        int shots = 0;
+        for (int i = 0; i < 400000 && shots < 14 && g.mc.phase() != TurnPhase::MatchOver; ++i) {
+            if (g.mc.phase() != TurnPhase::Simulating) {
+                if (g.mc.phase() == TurnPhase::Aiming && g.mc.isHumanTurn()) {
+                    const auto plan = hand.plan(g.mc.ruleset(), g.mc.physics(), g.mc.rulesState(), g.mc.table());
+                    if (plan.pushOut) g.mc.declarePushOut();
+                    g.mc.setCalledPocket(plan.calledPocket);
+                    REQUIRE(g.mc.executeShot(plan.shot));
+                } else if (g.mc.isHumanTurn() || g.mc.phase() == TurnPhase::FrameOver) {
+                    step(hand, {&g});
+                } else {
+                    g.mc.update(1.0 / 60.0);
+                }
+                g.look();
+                continue;
+            }
+            ++shots;
+            for (int f = 0; f < 20 && g.mc.phase() == TurnPhase::Simulating; ++f) g.mc.update(1.0 / 60.0);
+            if (g.mc.phase() == TurnPhase::Simulating) {
+                const auto shot = savedShot(g.mc);
+                REQUIRE(shot);
+                const auto saved = unpackMatch(packMatch({g.mc.config(), -1, shot->from, g.stats, card::Watch{}, 5, {}, shot->action}));
+                REQUIRE(saved);
+                REQUIRE(saved->shot);
+                CHECK(saved->chalk == 5);
+                Game again;
+                again.mc.resumeMatch(saved->config, saved->at);
+                again.mc.setLive(false);
+                again.stats = saved->stats;
+                REQUIRE(apply(again.mc, *saved->shot));
+                again.look();
+                for (Game* x : {&g, &again}) {
+                    while (x->mc.phase() == TurnPhase::Simulating) x->mc.update(1.0 / 60.0);
+                    x->look();
+                }
+                CHECK(net::pack(again.mc.snapshot()) == net::pack(g.mc.snapshot()));
+                CHECK(statsOf(again.stats) == statsOf(g.stats));
+            }
+            g.look();
+        }
+        CHECK(shots >= 5);
+    }
+}
+
+TEST_CASE("A match kept by the version before still opens", "[saved]") {
+    // The same bytes with the old number, as that version wrote them: no shot, and nothing said about what follows
+    MatchController mc;
+    mc.startMatch(match(GameRulesetType::Heyball));
+    REQUIRE(mc.placeCueBall(mc.geometry().findValidCueBallSpot(true, false, mc.table())));
+    for (const bool watched : {false, true}) {
+        SavedMatch m{mc.config(), -1, mc.standing(), {}, {}};
+        if (watched) m.watch.emplace(), m.chalk = 45;
+        const auto back = unpackMatch(packAsBefore(m));
+        REQUIRE(back);
+        CHECK(back->watch.has_value() == watched);
+        CHECK(back->chalk == (watched ? 45 : 0));
+        CHECK_FALSE(back->shot);
+        CHECK(net::pack(back->at.now) == net::pack(mc.snapshot()));
+    }
 }
 
 TEST_CASE("The file of an unfinished match", "[saved]") {

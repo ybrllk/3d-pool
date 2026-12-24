@@ -25,7 +25,7 @@ int lost(const Rack& r) { // Winning pays double
 
 Rack finishedRack(const MatchController& match, int seat, bool online, bool cleared) {
     const RulesState& r = match.rulesState();
-    return {match.config(), online, r.frameWinner == seat, cleared, r.snooker.highestBreak[static_cast<std::size_t>(seat)],
+    return {match.config(), online, r.frameWinner == seat, cleared, r.snooker.highestBreak[static_cast<std::size_t>(seat)], 0, false, false,
             r.notice.id == NoticeId::Conceded || r.rackResult == RackResult::Conceded};
 }
 
@@ -33,7 +33,10 @@ RackPay payFor(const Rack& r) {
     const int base = lost(r);
     if (base == 0 || r.givenUp) return {};
     RackPay p{};
-    p.rack = base * (r.won ? 2 : 1) * (r.match.ruleset == GameRulesetType::Snooker ? 3 : 1);
+    p.rack = base * (r.won ? 2 : 1) * (r.match.ruleset == GameRulesetType::Snooker ? 3 : 1) / (r.shortened ? 2 : 1);
+    constexpr int kBall = 5;
+    if (!r.won) p.rack = std::min(p.rack, kBall * r.balls);
+    else if (r.online && !r.byOwnPot) p.rack = std::min(p.rack, 2 * kBall * r.balls);
     if (r.cleared) p.clearance = 25;
     if (r.highBreak >= 50) p.bigBreak = 50;
     return p;

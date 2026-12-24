@@ -71,6 +71,12 @@ struct MatchStanding {
     double clockLeft = 0.0; // Seconds on the shot clock
 };
 
+// A shot as it was struck: where the match stood, and what was played.
+struct StruckShot {
+    MatchStanding from{};
+    ShotInput shot{};
+};
+
 // Owns one match of any mode: table geometry, physics, the active ruleset, AI, replay and the
 // shot clock. Real-time driven by update(frameDt), which runs physics on a fixed 1/240 s
 // accumulator (identical results at any frame rate) and exposes an interpolated renderTable().
@@ -149,6 +155,7 @@ public:
     double shotClockRemaining() const { return rules_.shotClock.remainingSeconds; }
     const ShotTelemetry& lastTelemetry() const { return telemetry_; }
     const ShotInput& lastShot() const { return lastShot_; }
+    const StruckShot& struck() const { return struck_; } // The one the balls run from; of any player
     double lastTipLimit() const { return lastTipLimit_; }       // How far out the tip held for it
     const CueRoom& lastRoom() const { return lastRoom_; }       // What stood behind the cue ball
     const ReplayRecorder& replay() const { return replay_; }
@@ -198,6 +205,7 @@ private:
     RulesState rules_{};
     ShotTelemetry telemetry_{};
     ShotInput lastShot_{};
+    StruckShot struck_{};
     double lastTipLimit_ = kSoftTipLimit;
     CueRoom lastRoom_{};
 

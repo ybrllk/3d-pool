@@ -21,7 +21,7 @@ has no server on the internet yet. Part 5, Steam, waits for the owner's Steamwor
   picture stutters when it is not.
 - *Both play the same shots and trust the result:* rejected alone; tiny rounding differences between processors grow.
 - *Both play the same shots, then compare (chosen):* only the players' actions travel, so a slow line is enough. After each shot
-  both sides compare the table and rules; on a difference the shooter's are taken and counted (`FriendMatch::corrections`).
+  both sides compare the table and rules; on a difference the shooter's are taken and counted (`FriendMatch::corrections`), at most three times a match and never with more than one rack gained; past that the match ends as out of step.
   Built with the whole result sent instead of a check number: it is small, and nothing has to be asked for again.
 
 **How it is built, in order.** Each part is useful and tested by itself.

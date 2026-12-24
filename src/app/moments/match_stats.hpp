@@ -33,6 +33,7 @@ struct News {
     RackMoment moment = RackMoment::None;
     int breakMark = 0;      // Snooker: a break that has just reached 50, 100 or 147
     int breakBy = -1;       // ... and whose
+    std::array<int, 2> balls{}; // Potted fairly by each player in the rack that is over
 };
 
 struct PlayerStats {

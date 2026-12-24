@@ -178,6 +178,7 @@ bool MatchController::executeShot(const ShotInput& shot) {
     if (rules_.phase != TurnPhase::Aiming) return false;
     const auto& cue = table_.cueBall();
     if (!cue.inTable || cue.pocketed) return false;
+    struck_ = {standing(), shot};
 
     if (isPractice()) {
         PracticeSnapshot snap{table_, rules_, shot};

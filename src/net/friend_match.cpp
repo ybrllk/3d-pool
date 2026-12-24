@@ -196,6 +196,7 @@ void FriendMatch::beginMatch(MatchController& match) {
     myShot_ = theirShot_ = matchDone_ = false;
     wantRack_ = friendWantRack_ = 0;
     lostFor_ = 0.0;
+    correctedNow_ = 0;
     aim_.reset(), aimSent_.reset(), aimSeen_.reset(), shown_.reset();
     tellNow_ = true;
 }
@@ -244,6 +245,8 @@ void FriendMatch::playWaiting(MatchController& match, bool resting) {
             if (pack(match.snapshot()) == e.body) continue;
             const auto theirs = unpackSnapshot(e.body, match);
             if (!theirs) return finish(End::OutOfStep);
+            const auto won = match.snapshot().framesWon;
+            if (++correctedNow_ > kMostCorrections || theirs->framesWon[0] + theirs->framesWon[1] > won[0] + won[1] + 1) return finish(End::OutOfStep);
             ++corrections_;
             match.adopt(*theirs);
             continue;

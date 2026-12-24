@@ -110,7 +110,7 @@ private:
     void saveCard();
     // Chalk and the store (store_play.cpp)
     void loadPurse(bool automated);
-    void payRack(bool cleared);                    // The rack that has just ended
+    void payRack(const moments::News& news, bool cleared);                    // The rack that has just ended
     void payOnceOnly(text::Key words);             // Stars and lessons that are new
     void savePurse();
     // The stories (story_play.cpp)

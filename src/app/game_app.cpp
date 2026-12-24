@@ -695,11 +695,14 @@ void GameApp::resumeSavedMatch(bool ranked) {
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
     faceBallOn();
     keeper_.begin(mc_, true);
+    if (const auto shot = saved->shot) apply(mc_, *shot); // The game was closed while the balls ran: they run again, to the same place
 }
 
 void GameApp::saveMatch() {
     std::optional<moments::SavedMatch>& to = kept();
-    to = moments::SavedMatch{mc_.config(), careerRival_, mc_.standing(), stats_, cardWatch_, matchChalk_, storyMatch_};
+    to = moments::SavedMatch{mc_.config(), careerRival_, {}, stats_, cardWatch_, matchChalk_, storyMatch_, {}};
+    if (const auto shot = moments::savedShot(mc_)) to->at = shot->from, to->shot = shot->action;
+    else to->at = mc_.standing();
     keptFile().save(moments::packMatch(*to));
 }
 
@@ -3546,7 +3549,7 @@ private:
         a.stats_.restartRack();
         a.cardWatch_.restarted();
         ok(rackEnds() && a.purse_.chalk == have, "the same rack again pays nothing more");
-        const moments::SavedMatch old{a.mc_.config(), -1, a.mc_.standing(), a.stats_, a.cardWatch_, a.matchChalk_, {}};
+        const moments::SavedMatch old{a.mc_.config(), -1, a.mc_.standing(), a.stats_, a.cardWatch_, a.matchChalk_, {}, {}};
         if (a.mc_.phase() == TurnPhase::FrameOver) {
             a.act(MatchAction::of(MatchAction::Kind::NextRack));
             ok(rackEnds(), "the next rack");
@@ -4148,6 +4151,26 @@ private:
         ok(again && rolling && app_.saved_ && app_.mc_.phase() != TurnPhase::Simulating && net::pack(app_.saved_->at.now) == net::pack(app_.mc_.snapshot()),
            "closing the game on the Cues screen does not take a shot back");
         app_.goBack();
+        app_.toMainMenu();
+        app_.saved_ = read;
+
+        app_.startMatch(c); // Killed while the balls run: the same shot goes on when it is opened again
+        app_.enterTable();
+        frames(3);
+        const bool struck = shoot();
+        frames(3);
+        app_.matchFile_.settled();
+        const auto killed = app_.matchFile_.load();
+        const auto finish = [&] {
+            app_.playOn([&] { return app_.mc_.phase() != TurnPhase::Simulating; }, 4000);
+            return net::pack(app_.mc_.snapshot());
+        };
+        const net::Bytes should = finish();
+        ok(struck && killed && killed->shot, "the shot is written down while the balls run");
+        app_.toMainMenu();
+        app_.saved_ = killed;
+        app_.resumeSavedMatch();
+        ok(app_.mc_.phase() == TurnPhase::Simulating && finish() == should, "a killed game takes no shot back");
         app_.toMainMenu();
         app_.saved_ = read;
 

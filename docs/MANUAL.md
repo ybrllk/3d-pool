@@ -326,13 +326,13 @@ and no clock runs meanwhile. When you win, it is beside the result. You can turn
 
 **Chalk** is earned by playing, against the computer or a friend online:
 
-| | Lose the rack | Win it |
+| | Lose the rack, up to | Win it |
 |---|---|---|
 | Easy | 10 | 20 |
 | Medium, a career rival, a story or a friend online | 15 | 30 |
 | Pro | 20 | 40 |
 
-A frame of snooker pays three times as much. Clearing the table in one visit adds 25, and a break of 50 or more at snooker adds 50.
+A lost rack pays 5 for every ball you potted in it, up to the figure above. A frame of snooker pays three times as much. A chapter that starts with half the balls gone pays half. Clearing the table in one visit adds 25, and a break of 50 or more at snooker adds 50.
 A rack that is given up pays nothing, and neither do practice and two players at one PC. Your first time pays once more: 15 for every career star,
 10 for every lesson and every star in the drills, and 40 for every chapter of a story. What you had done before the store opened counts too.
 

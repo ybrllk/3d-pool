@@ -312,6 +312,39 @@ TEST_CASE("Online: only the player at the table calls the clock", "[online]") {
     CHECK(p.match[0].activePlayer() == 1 - who);
 }
 
+TEST_CASE("Online: a friend's word about the balls is not taken for ever", "[online]") {
+    // Two whole copies always agree. One that says otherwise shot after shot has been changed
+    for (const bool racks : {false, true}) {
+        CAPTURE(racks);
+        Pair p(settingsFor(GameRulesetType::Snooker));
+        REQUIRE(p.begin());
+        std::minstd_rand dice(4);
+        playSome(p, 4, 50, dice);
+        const auto over = [&] { return p.side[0]->stage() == FriendMatch::Stage::Over || p.side[1]->stage() == FriendMatch::Stage::Over; };
+        for (int turns = 0; turns < 400 && !over(); ++turns) {
+            if (isFrameEndPhase(p.match[0].phase())) {
+                REQUIRE(p.match[0].phase() == TurnPhase::FrameOver);
+                playSome(p, 1, 50, dice);
+                continue;
+            }
+            const int who = p.side[0]->myTurn(p.match[0]) ? 0 : 1;
+            const MatchAction a = someAction(p.match[who], dice);
+            if (a.kind == Kind::Shot && who == 0) {
+                MatchSnapshot s = p.match[0].snapshot();
+                if (racks) s.framesWon[0] += 2; // Won on the way
+                else s.rules.snooker.scores[0] += 7;
+                p.match[0].adopt(s);
+            }
+            REQUIRE(p.side[who]->act(p.match[who], a));
+            p.until([&] { return over() || (p.match[0].phase() != TurnPhase::Simulating && p.match[1].phase() != TurnPhase::Simulating &&
+                                            (p.side[0]->myTurn(p.match[0]) || p.side[1]->myTurn(p.match[1]))); });
+        }
+        CHECK(p.side[1]->end() == FriendMatch::End::OutOfStep);
+        CHECK(p.side[1]->corrections() == (racks ? 0 : FriendMatch::kMostCorrections));
+        if (racks) CHECK(p.match[1].snapshot().framesWon[0] + p.match[1].snapshot().framesWon[1] <= 1);
+    }
+}
+
 TEST_CASE("Online: where the tables differ the shooter's is taken", "[online]") {
     Pair p(settingsFor(GameRulesetType::Snooker));
     REQUIRE(p.begin());

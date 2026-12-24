@@ -62,6 +62,7 @@ News MatchStats::observe(const MatchController& match) {
     news.rackOver = true;
     news.matchOver = phase == TurnPhase::MatchOver;
     news.winner = r.frameWinner >= 0 ? r.frameWinner : match.matchWinner();
+    for (std::size_t p = 0; p < 2; ++p) news.balls[p] = now_.seats[p].balls() - rackStart_.seats[p].balls();
     if (shot && now_.striker == r.frameWinner && !r.lastFoul.occurred) {
         news.decidingBall = decidingBall(match.table(), match.lastTelemetry().pocketedBallIds);
         if (news.decidingBall >= 0) news.moment = momentOf(r.ruleset, tracker(r.frameWinner).lastVisit(), now_.breakShot);

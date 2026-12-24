@@ -77,6 +77,7 @@ public:
     double secondsLeft() const { return kWaitForFriend - lostFor_; } // While lost
     int delayMs() const { return delayMs_; } // There and back; -1 until it is known
     int corrections() const { return corrections_; }
+    static constexpr int kMostCorrections = 3; // In one match. Two whole copies never need one
 
     void leave(); // Tells the friend
 
@@ -129,7 +130,7 @@ private:
     std::deque<Entry> waiting_;   // Theirs, for when the balls have come to rest here
     bool myShot_ = false, theirShot_ = false; // Whose result is still to come
     bool matchDone_ = false;
-    int corrections_ = 0;
+    int corrections_ = 0, correctedNow_ = 0; // Ever, and in this match
 
     double helloAt_ = -1e9, statusAt_ = -1e9, aimAt_ = -1e9;
     bool tellNow_ = false; // Something in the status has changed

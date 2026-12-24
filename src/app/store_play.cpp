@@ -23,8 +23,13 @@ void GameApp::savePurse() {
     if (!pursePath_.empty() && !store::savePurse(purse_, pursePath_)) toast(tr("Your Chalk could not be saved"), ui::ToastKind::Warning, 6.0);
 }
 
-void GameApp::payRack(bool cleared) {
-    rackChalk_ = store::payFor(store::finishedRack(mc_, paySeat(), online_ != nullptr, cleared));
+void GameApp::payRack(const moments::News& news, bool cleared) {
+    store::Rack rack = store::finishedRack(mc_, paySeat(), online_ != nullptr, cleared);
+    rack.balls = news.balls[static_cast<std::size_t>(paySeat())];
+    rack.byOwnPot = rack.won && news.decidingBall >= 0;
+    if (storyMatch_)
+        if (const story::Bout* bout = story::boutAt(storyMatch_->at)) rack.shortened = bout->start != story::Start::Rack;
+    rackChalk_ = store::payFor(rack);
     if (!store::bookRack(purse_, mc_.config().rngSeed, mc_.frameNumber(), rackChalk_.sum())) {
         rackChalk_ = {};
         return;

@@ -246,7 +246,7 @@ TEST_CASE("Store: the cloths, by word in the settings", "[store][looks]") {
 
 TEST_CASE("Chalk: what a rack pays", "[store][chalk]") {
     const auto pay = [](MatchConfig c, bool won, bool friendly = false) {
-        return payFor({.match = c, .online = friendly, .won = won}).sum();
+        return payFor({.match = c, .online = friendly, .won = won, .balls = 12}).sum();
     };
     const GameRulesetType snooker = GameRulesetType::Snooker;
     CHECK(pay(against(AIDifficulty::Easy), false) == 10);
@@ -273,10 +273,37 @@ TEST_CASE("Chalk: what a rack pays", "[store][chalk]") {
 
     const RackPay full = payFor({.match = against(AIDifficulty::Medium), .won = true, .cleared = true});
     CHECK((full.rack == 30 && full.clearance == 25 && full.bigBreak == 0));
-    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 49}).sum() == 45);
-    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 50}).sum() == 95);
+    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 49, .balls = 12}).sum() == 45);
+    CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = false, .highBreak = 50, .balls = 12}).sum() == 95);
     CHECK(payFor({.match = against(AIDifficulty::Medium, snooker), .won = true, .highBreak = 147}).sum() == 140);
     CHECK(payFor({.match = against(AIDifficulty::Medium), .won = true, .cleared = true, .givenUp = true}).sum() == 0);
+}
+
+TEST_CASE("Chalk: losing on purpose earns nothing", "[store][chalk]") {
+    const auto lost = [](MatchConfig c, int balls, bool online = false) { return payFor({.match = c, .online = online, .balls = balls}).sum(); };
+    CHECK(lost(against(AIDifficulty::Pro), 0) == 0); // The 8 straight away, or only watching
+    CHECK(lost(against(AIDifficulty::Pro), 1) == 5);
+    CHECK(lost(against(AIDifficulty::Pro), 4) == 20);
+    CHECK(lost(against(AIDifficulty::Pro), 7) == 20);
+    CHECK(lost(against(AIDifficulty::Medium), 3) == 15);
+    CHECK(lost(against(AIDifficulty::Easy), 2) == 10);
+    CHECK(lost(against(AIDifficulty::Medium, GameRulesetType::Snooker), 3) == 15);
+    CHECK(lost(against(AIDifficulty::Medium, GameRulesetType::Snooker), 9) == 45);
+    MatchConfig two = against(AIDifficulty::Medium);
+    two.playMode = PlayMode::Local2Player;
+    CHECK(lost(two, 0, true) == 0);
+    // Nor does a friend who throws racks away pay the other one
+    const auto won = [&](MatchConfig c, int balls, bool ownPot, bool online) { return payFor({.match = c, .online = online, .won = true, .balls = balls, .byOwnPot = ownPot}).sum(); };
+    CHECK(won(two, 0, false, true) == 0);
+    CHECK(won(two, 2, false, true) == 20);
+    CHECK(won(two, 7, false, true) == 30);
+    CHECK(won(two, 1, true, true) == 30);                             // The 9 off the break
+    CHECK(won(against(AIDifficulty::Medium), 0, false, false) == 30); // The computer throws nothing away
+}
+
+TEST_CASE("Chalk: a rack that begins half played pays half", "[store][chalk]") {
+    CHECK(payFor({.match = against(AIDifficulty::Medium), .won = true, .balls = 5, .shortened = true}).sum() == 15);
+    CHECK(payFor({.match = against(AIDifficulty::Medium, GameRulesetType::Snooker), .won = true, .balls = 8, .shortened = true}).sum() == 45);
 }
 
 TEST_CASE("Chalk: a rack given up is known in every game", "[store][chalk]") {
@@ -458,7 +485,7 @@ TEST_CASE("Chalk: an unfinished match knows what it has paid", "[store][chalk]")
     MatchController mc;
     mc.startMatch(against(AIDifficulty::Medium));
     moments::SavedMatch m{mc.config(), -1, mc.standing(), {}, card::Watch{}};
-    std::string before = moments::packMatch(m); // As the last version wrote it: without the field at the end
+    std::string before = moments::packAsBefore(m); // As the last version wrote it: without the field at the end
     before.resize(before.size() - 4);
     uint64_t sum = 0xCBF29CE484222325ULL; // Its checksum stands in the second eight characters
     for (const char c : before.substr(16)) sum = (sum ^ static_cast<uint8_t>(c)) * 0x100000001B3ULL;
@@ -471,7 +498,7 @@ TEST_CASE("Chalk: an unfinished match knows what it has paid", "[store][chalk]")
     REQUIRE(old);
     CHECK((old->chalk == 0 && old->watch));
     m.watch.reset(); // A file from before there were cards
-    CHECK(moments::unpackMatch(moments::packMatch(m))->chalk == 0);
+    CHECK(moments::unpackMatch(moments::packAsBefore(m))->chalk == 0);
 }
 
 TEST_CASE("Chalk: the line on the result", "[store][chalk]") {

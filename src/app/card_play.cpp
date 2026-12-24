@@ -93,14 +93,14 @@ void GameApp::watchForCard(const moments::News& news) {
     if (storyMatch_) { // Pays, but says nothing about how the player plays: the racks may start half won
         card::ShotLog apart;
         cardWatch_.observe(mc_, stats_, news, apart);
-        if (news.rackOver) payRack(cardWatch_.rackJustRun());
+        if (news.rackOver) payRack(news, cardWatch_.rackJustRun());
     }
     if (cardSeat() < 0) return;
     if (mc_.phase() == TurnPhase::Simulating) cardDirty_ = true;
     giveTitles(cardWatch_.observe(mc_, stats_, news, cardBook_.shots));
     if (!news.rackOver) return;
     saveCard();
-    payRack(cardWatch_.rackJustRun());
+    payRack(news, cardWatch_.rackJustRun());
 }
 
 void GameApp::giveTitles(uint32_t deeds) {

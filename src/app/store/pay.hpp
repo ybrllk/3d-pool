@@ -16,6 +16,9 @@ struct Rack {
     bool won = false;
     bool cleared = false;  // As for the title Rack Runner
     int highBreak = 0;     // Snooker
+    int balls = 0;         // Potted fairly by this player
+    bool byOwnPot = false; // Won with it, not by the other's foul
+    bool shortened = false; // It began half played, as in some chapters
     bool givenUp = false;  // By either
 };
 Rack finishedRack(const MatchController& match, int seat, bool online, bool cleared);
@@ -24,7 +27,9 @@ struct RackPay {
     int rack = 0, clearance = 0, bigBreak = 0;
     int sum() const { return rack + clearance + bigBreak; }
 };
-RackPay payFor(const Rack& r); // Nothing in practice, with two at one PC, or for a rack given up
+// A lost rack pays by the balls potted in it, and so does one that a friend threw away: otherwise the quickest
+// way to Chalk would be to lose. Nothing in practice, with two at one PC, or for a rack given up.
+RackPay payFor(const Rack& r);
 
 // Puts it in the purse. False, and nothing is paid, when that rack of that match was paid before: it was
 // played again, or the match was continued from before its end.

@@ -12,7 +12,8 @@ namespace snooker::moments {
 namespace {
 
 // Change the last figure whenever a field is added, removed or means something else
-constexpr uint64_t kVersion = 0x3130'4843'5441'4D42ULL; // "BMATCH01"
+constexpr uint64_t kVersion = 0x3230'4843'5441'4D42ULL; // "BMATCH02"
+constexpr uint64_t kBefore = 0x3130'4843'5441'4D42ULL;  // "BMATCH01": what follows the figures stood there or not, without a word
 constexpr int64_t kMost = 1000000;
 
 struct Parts {
@@ -40,7 +41,38 @@ uint64_t checksum(std::span<const uint8_t> bytes) { // FNV-1a
     return h;
 }
 
+std::string sealed(uint64_t version, const net::Bytes& body) {
+    net::Writer head;
+    head.bits(version);
+    head.bits(checksum(body));
+    head.out.insert(head.out.end(), body.begin(), body.end());
+    return {head.out.begin(), head.out.end()};
+}
+
+Parts partsOf(const SavedMatch& m) { return {m.config.playMode, m.config.aiDifficulty, net::pack(m.config), net::pack(m.at.now)}; }
+
+// What may follow, each with a word whether it does.
+template <class A> void rest(A& a, SavedMatch& m) {
+    bool watch = m.watch.has_value(), story = m.story.has_value(), shot = m.shot.has_value();
+    a.flag(watch);
+    if (watch) (m.watch ? *m.watch : m.watch.emplace()).fields(a);
+    a.whole(m.chalk, 0, kMost);
+    a.flag(story);
+    if (story) (m.story ? *m.story : m.story.emplace()).fields(a);
+    a.flag(shot);
+    if (!shot) return;
+    net::Bytes bytes = m.shot ? net::pack(*m.shot) : net::Bytes{};
+    a.blob(bytes);
+    if (!m.shot) m.shot = net::unpackAction(bytes);
+}
+
 } // namespace
+
+std::optional<RunningShot> savedShot(const MatchController& match) {
+    if (match.phase() != TurnPhase::Simulating) return std::nullopt;
+    const StruckShot& s = match.struck();
+    return RunningShot{s.from, MatchAction::play(s.shot, s.from.now.rules.calledPocket)};
+}
 
 bool canKeep(const MatchController& match) {
     const MatchConfig& c = match.config();
@@ -48,16 +80,20 @@ bool canKeep(const MatchController& match) {
 }
 
 std::string packMatch(SavedMatch m) {
-    Parts p{m.config.playMode, m.config.aiDifficulty, net::pack(m.config), net::pack(m.at.now)};
+    Parts p = partsOf(m);
+    net::Writer body;
+    fields(body, m, p);
+    rest(body, m);
+    return sealed(kVersion, body.out);
+}
+
+std::string packAsBefore(SavedMatch m) {
+    Parts p = partsOf(m);
     net::Writer body;
     fields(body, m, p);
     if (m.watch) m.watch->fields(body), body.whole(m.chalk, 0, kMost);
     if (m.watch && m.story) m.story->fields(body);
-    net::Writer head;
-    head.bits(kVersion);
-    head.bits(checksum(body.out));
-    head.out.insert(head.out.end(), body.out.begin(), body.out.end());
-    return {head.out.begin(), head.out.end()};
+    return sealed(kBefore, body.out);
 }
 
 std::optional<SavedMatch> unpackMatch(const std::string& file) {
@@ -67,15 +103,20 @@ std::optional<SavedMatch> unpackMatch(const std::string& file) {
     net::Reader head(all.first(kHead));
     uint64_t version = 0, sum = 0;
     head.bits(version), head.bits(sum);
-    if (version != kVersion || sum != checksum(all.subspan(kHead))) return std::nullopt;
+    if ((version != kVersion && version != kBefore) || sum != checksum(all.subspan(kHead))) return std::nullopt;
 
     net::Reader body(all.subspan(kHead));
     SavedMatch m{};
     Parts p{};
     fields(body, m, p);
-    if (body.more()) m.watch.emplace().fields(body);
-    if (body.more()) body.whole(m.chalk, 0, kMost);
-    if (body.more()) m.story.emplace().fields(body);
+    if (version == kVersion) {
+        rest(body, m);
+    } else {
+        if (body.more()) m.watch.emplace().fields(body);
+        if (body.more()) body.whole(m.chalk, 0, kMost);
+        if (body.more()) m.story.emplace().fields(body);
+    }
+    if (m.shot && m.shot->kind != MatchAction::Kind::Shot) return std::nullopt;
     if (!body.done() || p.play == PlayMode::FreePractice) return std::nullopt;
     const auto settings = net::unpackSettings(p.settings);
     if (!settings) return std::nullopt;
@@ -97,6 +138,7 @@ std::optional<SavedMatch> unpackMatch(const std::string& file) {
     const auto snapshot = net::unpackSnapshot(p.snapshot, like);
     if (!snapshot || snapshot->matchWinner >= 0) return std::nullopt;
     m.at.now = *snapshot;
+    if (m.shot && m.at.now.rules.phase != TurnPhase::Aiming) return std::nullopt;
     return m;
 }
 
@@ -111,8 +153,11 @@ void MatchKeeper::begin(const MatchController& match, bool resumed) {
 MatchKeeper::Do MatchKeeper::observe(const MatchController& match) {
     const TurnPhase before = std::exchange(phase_, match.phase());
     const int player = std::exchange(player_, match.activePlayer()), frame = std::exchange(frame_, match.frameNumber());
-    if (phase_ == TurnPhase::Simulating) started_ = true;
-    if (!started_ || phase_ == TurnPhase::Simulating) return Do::Nothing;
+    if (phase_ == TurnPhase::Simulating) {
+        started_ = true;
+        return before != phase_ && canKeep(match) ? Do::Save : Do::Nothing;
+    }
+    if (!started_) return Do::Nothing;
     const bool changed = phase_ != before || player_ != player || frame_ != frame;
     if (!std::exchange(touched_, false) && !changed) return Do::Nothing;
     if (phase_ == TurnPhase::MatchOver) return Do::Forget;
