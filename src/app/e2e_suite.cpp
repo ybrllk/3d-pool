@@ -2463,6 +2463,20 @@ private:
                     for (ImFont* f : {app_.gui_.body(), app_.gui_.bold()}) // What the buttons are written in
                         symbols = symbols && draws(f, ui::padText(static_cast<ui::PadSymbol>(k), static_cast<input::PadStyle>(s)).c_str());
             check(mode_, symbols, name + ": every controller button can be drawn");
+            app_.showControls_ = true;
+            for (const ImGuiKey page : {ImGuiKey_GamepadR1, ImGuiKey_GamepadL1}) { // The controller's page, then the keyboard's
+                frames(2);
+                ImGui::GetIO().AddKeyEvent(page, true);
+                frames(1);
+                ImGui::GetIO().AddKeyEvent(page, false);
+                frames(3);
+                ImGuiWindow* w = ImGui::FindWindowByName("##controls");
+                const ImGuiTable* keys = w != nullptr ? ImGui::TableFindByID(w->GetID("##keys")) : nullptr;
+                const std::string which = name + ": the Controls sheet, page " + (page == ImGuiKey_GamepadR1 ? "2" : "1");
+                check(mode_, w != nullptr && w->ScrollMax.y < 1.0f && w->Pos.y >= 0.0f && w->Pos.y + w->Size.y <= ImGui::GetIO().DisplaySize.y, which + " fits the window");
+                check(mode_, keys != nullptr && keys->Columns[1].ContentMaxXUnfrozen <= keys->Columns[1].WorkMaxX + 1.0f, which + ": no line is cut off");
+            }
+            app_.showControls_ = false;
         }
         app_.newLanguage_ = before;
         frames(2);

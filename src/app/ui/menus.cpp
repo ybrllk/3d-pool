@@ -710,7 +710,7 @@ MenuActions Menus::drawPositions(bool* open, const moments::PositionBook& book, 
 
 void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
     const float s = gui.scale();
-    centreNext(ImVec2(820.0f * s, 0.0f));
+    centreNext(ImVec2(880.0f * s, 0.0f));
     if (ImGui::Begin("##controls", open, kPanelFlags | ImGuiWindowFlags_AlwaysAutoResize)) {
         titleBlock(tr("Controls"), kAmber, kInk, 84.0f * s, ImDrawFlags_RoundCornersTop, gui);
         if (ImGui::IsWindowAppearing()) controlsPage_ = gui.pad() ? 1 : 0; // The one in the player's hands
@@ -769,9 +769,13 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {"M", tr("Mute")},
             {"Esc", tr("Pause & settings")},
         };
-        // The button symbols stand taller than the text
-        const ImVec2 cell = ImGui::GetStyle().CellPadding;
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(cell.x, cell.y * (controlsPage_ == 1 ? 2.2f : 0.7f)));
+        // The button symbols stand taller than the text. A long list closes up as far as the window needs.
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float below = style.ItemSpacing.y + 44.0f * s + style.WindowPadding.y + 40.0f * s; // Close, and free space round the sheet
+        const float room = ImGui::GetIO().DisplaySize.y - ImGui::GetCursorPosY() - ImGui::GetScrollY() - below;
+        const float row = room / static_cast<float>((controlsPage_ == 1 ? buttons : keys).size());
+        const ImVec2 cell = style.CellPadding;
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(cell.x, std::clamp(std::floor(row - ImGui::GetTextLineHeight()) * 0.5f, 0.0f, cell.y * (controlsPage_ == 1 ? 2.2f : 0.7f))));
         if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg)) {
             ImGui::TableSetupColumn("key", ImGuiTableColumnFlags_WidthFixed, 250.0f * s);
             ImGui::TableSetupColumn("what", ImGuiTableColumnFlags_WidthStretch);
