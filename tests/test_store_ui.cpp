@@ -187,7 +187,7 @@ TEST_CASE("Store: the small window", "[store][ui]") {
 }
 
 TEST_CASE("Store: every piece has its place", "[store][ui]") {
-    const std::pair<float, float> sizes[] = {{1024, 576}, {1280, 720}, {1280, 1024}, {1600, 900}, {1920, 1080}, {2560, 1080}, {3840, 1080}, {3840, 2160}};
+    const std::pair<float, float> sizes[] = {{1024.0f, 576.0f}, {1280.0f, 720.0f}, {1280.0f, 1024.0f}, {1600.0f, 900.0f}, {1920.0f, 1080.0f}, {2560.0f, 1080.0f}, {3840.0f, 1080.0f}, {3840.0f, 2160.0f}};
     for (const auto& [w, h] : sizes)
         for (int t = 0; t < kStoreTabs; ++t) {
             CAPTURE(w, h, t);

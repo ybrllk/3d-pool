@@ -321,9 +321,9 @@ void frame(Page& c, std::string_view id) {
             }
     }
     if (id == "neon") {
-        constexpr std::array<std::pair<float, float>, 3> kGlow{{{8.0f, 0.10f}, {5.0f, 0.22f}, {2.8f, 1.0f}}}; // Width, strength
+        constexpr std::array<std::pair<float, float>, 3> kTubes{{{8.0f, 0.10f}, {5.0f, 0.22f}, {2.8f, 1.0f}}}; // Width, strength
         const auto tube = [&](auto distance, Rgb colour) {
-            for (const auto& [width, alpha] : kGlow)
+            for (const auto& [width, alpha] : kTubes)
                 c.shape({}, kCorner, [&, w = width](V2 p) { return std::fabs(distance(p)) - 0.5f * w; }, colour, alpha);
             c.shape({}, kCorner, [&](V2 p) { return std::fabs(distance(p)) - 0.45f; }, blend(colour, kWhite, 0.7f));
         };

@@ -407,8 +407,10 @@ TEST_CASE("Story progress: the file", "[story]") {
     CHECK((loadProgress(path, &unreadable, &fromBackup) == p && !unreadable && fromBackup));
     CHECK(std::filesystem::exists(path.string() + ".damaged"));
     REQUIRE((saveProgress(p, path) && saveProgress(p, path)));
-    std::ifstream kept(path.string() + ".damaged");
-    std::string line;
-    CHECK((std::getline(kept, line) && std::getline(kept, line) && line == "version=2")); // However often the game saves
+    { // Closed again before the folder goes: Windows deletes no open file
+        std::ifstream kept(path.string() + ".damaged");
+        std::string line;
+        CHECK((std::getline(kept, line) && std::getline(kept, line) && line == "version=2")); // However often the game saves
+    }
     std::filesystem::remove_all(dir);
 }

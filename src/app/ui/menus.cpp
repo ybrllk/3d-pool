@@ -311,21 +311,21 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             // Name (two lines when it has two words) and, for the chosen game, one line about it
             const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
             const float x = r.x + 44.0f * s, room = (offer && i == chosenColumn ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
-            std::string first = text::modeName(mode), second;
-            if (const auto sp = first.find(' '); sp != std::string::npos) {
-                second = first.substr(sp + 1);
-                first.resize(sp);
+            std::string word = text::modeName(mode), second;
+            if (const auto sp = word.find(' '); sp != std::string::npos) {
+                second = word.substr(sp + 1);
+                word.resize(sp);
             }
             const float want = (74.0f + 50.0f * t) * s;
             ImFont* tf = gui.display(want);
-            const float size = std::min(fitSize(tf, want, room, first.c_str()),
+            const float size = std::min(fitSize(tf, want, room, word.c_str()),
                                         second.empty() ? want : fitSize(tf, want, room, second.c_str()));
             float y = r.bottom() - 68.0f * s - size * 0.42f; // The font leaves a wide margin around its letters
             if (!second.empty()) {
                 theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, second.c_str());
                 y -= size * 0.68f;
             }
-            theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, first.c_str());
+            theme::text(dl, tf, size, ImVec2(x, y), 0.0f, look.fg, word.c_str());
             const char* blurb = modeBlurb(chosen ? playedMode(c) : mode);
             const float bs = fitSize(gui.body(), 30.0f * s, room, blurb);
             if (t > 0.02f)
