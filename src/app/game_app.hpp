@@ -84,6 +84,7 @@ private:
     void startCareerMatch(int rival);
     void beginMatch(const MatchConfig& cfg);
     void resumeSavedMatch(bool ranked = false);
+    void goOnFrom(const moments::SavedMatch& saved);
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
     items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories(), rank_.points}; }

@@ -1354,6 +1354,28 @@ private:
         ok(a.storyMatch_ && back.x == left.x && back.z == left.z, "with the balls where they were");
         ok(a.canRestart(), "the rack can be started again");
 
+        // Killed while the balls run: the same shot goes on
+        const bool mine = a.playOn([&] { return a.humanPlacing() || a.humanCanShoot(); }, 400000);
+        a.autoPlaceCueBall();
+        ShotInput hit{};
+        hit.aimYaw = a.stroke_.aimYaw();
+        hit.cueSpeed = 3.0;
+        const bool struck = mine && a.mc_.executeShot(hit);
+        frames(3);
+        a.storyFile_.settled();
+        const auto killed = a.storyFile_.load();
+        const auto finish = [&] {
+            a.playOn([&] { return a.mc_.phase() != TurnPhase::Simulating; }, 4000);
+            return net::pack(a.mc_.snapshot());
+        };
+        const net::Bytes should = finish();
+        ok(struck && killed && killed->shot, "the shot is written down while the balls run");
+        a.toMainMenu();
+        a.savedStory_ = killed;
+        a.openStory(0);
+        a.startStoryMatch(true);
+        ok(a.storyMatch_ && a.mc_.phase() == TurnPhase::Simulating && finish() == should, "a killed game takes no shot back");
+
         // Lost three times
         const auto lose = [&] {
             for (int i = 0; i < 9 && !a.storyResult_; ++i) {

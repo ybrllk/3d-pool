@@ -10,8 +10,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <cstdlib>
+#include <ctime>
 #include <map>
 #include <set>
 #include <string>
@@ -321,16 +321,18 @@ TEST_CASE("Cues: some styles are painted up to the tip", "[cues]") {
 }
 
 TEST_CASE("Cues: the small pictures", "[cues]") {
-    const auto start = std::chrono::steady_clock::now();
+    const std::clock_t start = std::clock(); // The work, not the time: other programs may be busy
+    int painted = 0;
     for (int i = 0; i < kStyles; ++i)
         for (const Type type : {Type::Play, Type::Snooker}) {
             const Picture p = sideView(i, type, 256);
+            ++painted;
             CHECK(p.w == 256);
             CHECK(p.h == 32);
             CHECK(p.rgba[3] == 0);                                                                      // A clear corner
             CHECK(p.rgba[static_cast<std::size_t>((p.h / 2 * p.w + p.w / 2) * 4 + 3)] == 255);          // A solid middle
         }
-    CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count() < 1.0); // Thirty of them
+    CHECK(static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC < painted / 30.0); // Thirty in a second, about 9 ms each here
 }
 
 TEST_CASE("Cues: which one is picked up", "[cues]") {

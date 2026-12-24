@@ -199,15 +199,13 @@ void GameApp::startStoryMatch(bool goOn) {
         mc_.resumeMatch(cfg, story::startOf(*b, cfg));
     }
     matchBegan(before);
-    if (kept) {
-        stats_ = kept->stats;
-        if (kept->watch) cardWatch_ = *kept->watch;
-        matchChalk_ = kept->chalk;
-        keeper_.begin(mc_, true);
-    }
     laid_ = at;
-    prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
-    faceBallOn();
+    if (kept) {
+        goOnFrom(*kept);
+    } else {
+        prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
+        faceBallOn();
+    }
     if (solo_) solo_->tries.begun(mc_);
     paused_ = false;
     letGoFirst_ = true; // What pressed the button is not for the table

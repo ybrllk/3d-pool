@@ -688,13 +688,18 @@ void GameApp::resumeSavedMatch(bool ranked) {
     const MatchConfig before = mc_.config();
     mc_.resumeMatch(saved->config, saved->at);
     matchBegan(before);
-    stats_ = saved->stats;
-    if (saved->watch) cardWatch_ = *saved->watch;
-    matchChalk_ = saved->chalk;
+    goOnFrom(*saved);
+}
+
+// Everything a saved match has beside its table, which is there again. For every kind of match.
+void GameApp::goOnFrom(const moments::SavedMatch& saved) {
+    stats_ = saved.stats;
+    if (saved.watch) cardWatch_ = *saved.watch;
+    matchChalk_ = saved.chalk;
     prevTableOpen_ = mc_.rulesState().tableOpen; // Old news
     faceBallOn();
     keeper_.begin(mc_, true);
-    if (const auto shot = saved->shot) apply(mc_, *shot); // The game was closed while the balls ran: they run again, to the same place
+    if (const auto shot = saved.shot) apply(mc_, *shot); // The game was closed while the balls ran: they run again, to the same place
 }
 
 void GameApp::saveMatch() {
