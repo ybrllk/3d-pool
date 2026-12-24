@@ -520,3 +520,47 @@ TEST_CASE("Online: both screens see the end of every shot, also on a PC that run
     CHECK(ends[0] == shots);
     CHECK(ends[1] == shots);
 }
+
+TEST_CASE("Online: each sees the other's cues", "[online][cues]") {
+    using net::CueStyles;
+    Fate fate{};
+    SECTION("on a good line") {}
+    SECTION("on a line that loses messages") { fate.lose = 40; }
+    Pair p(settingsFor(GameRulesetType::Heyball), fate);
+    const CueStyles ada{1, 2, 3, 4}, ming{99, -1, 0, 3};
+    p.side[0]->setCues(ada), p.side[1]->setCues(ming);
+    REQUIRE(p.begin());
+    const auto seen = [&](const CueStyles& a, const CueStyles& b) {
+        return p.side[0]->cues() == a && p.side[1]->friendCues() == a && p.side[1]->cues() == b && p.side[0]->friendCues() == b;
+    };
+    CHECK(seen(ada, ming));
+
+    // Others, picked in the middle of the match, wait for the next one
+    const CueStyles later{5, 5, 5, 5}, too{6, 7, 8, 9};
+    p.side[0]->setCues(later), p.side[1]->setCues(too);
+    p.run(5.0);
+    CHECK(seen(ada, ming));
+    std::minstd_rand dice{3};
+    for (int rack = 0; rack < 3 && p.match[0].phase() != TurnPhase::MatchOver; ++rack) playSome(p, 1, 0, dice);
+    REQUIRE(p.match[0].phase() == TurnPhase::MatchOver);
+    CHECK(seen(ada, ming));
+    p.side[0]->setReady(true);
+    p.side[0]->setCues({0, 0, 0, 0}); // Ready is ready: this comes too late
+    p.run(2.0);
+    p.side[1]->setReady(true);
+    REQUIRE(p.until([&] { return p.side[0]->matchesStarted() == 2 && p.side[1]->matchesStarted() == 2; }));
+    CHECK(seen(later, too));
+}
+
+TEST_CASE("Online: the cue in the friend's hand goes with their aim", "[online][cues]") {
+    net::AimView v{};
+    for (int type = 0; type < 4; ++type) {
+        v.cue = type;
+        const auto back = net::unpackAim(net::pack(v));
+        REQUIRE(back.has_value());
+        CHECK(back->cue == type);
+    }
+    CHECK_FALSE(v == net::AimView{});
+    v.cue = 4;
+    CHECK_FALSE(net::unpackAim(net::pack(v)).has_value());
+}

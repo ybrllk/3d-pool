@@ -3,10 +3,13 @@
 #include "core/match_action.hpp"
 #include "net/bytes.hpp"
 
+#include <array>
 #include <optional>
 #include <string>
 
 namespace snooker::net {
+
+using CueStyles = std::array<int, 4>; // The style of each type of cue a player has
 
 // What the player at the table is doing right now, for the friend to watch. Only for show.
 struct AimView {
@@ -16,10 +19,11 @@ struct AimView {
     bool placing = false;
     Vec2 cueBall{};     // While placing
     int pocket = -1;    // Called so far
+    int cue = 0;        // The type in hand, 0..3
     bool operator==(const AimView& o) const {
         return shot.aimYaw == o.shot.aimYaw && shot.elevationDeg == o.shot.elevationDeg && shot.tipOffsetX == o.shot.tipOffsetX &&
                shot.tipOffsetY == o.shot.tipOffsetY && gap == o.gap && power == o.power && placing == o.placing &&
-               cueBall.x == o.cueBall.x && cueBall.z == o.cueBall.z && pocket == o.pocket;
+               cueBall.x == o.cueBall.x && cueBall.z == o.cueBall.z && pocket == o.pocket && cue == o.cue;
     }
 };
 

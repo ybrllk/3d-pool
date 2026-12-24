@@ -131,6 +131,7 @@ template <class A, class V> void aimFields(A& a, V& v) {
     a.flag(v.placing);
     a.rough(v.cueBall.x, 20.0), a.rough(v.cueBall.z, 20.0);
     a.whole(v.pocket, -1, 5);
+    a.whole(v.cue, 0, 3);
 }
 
 template <class A, class C> void settingsFields(A& a, C& c) {

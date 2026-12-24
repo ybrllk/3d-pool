@@ -38,9 +38,14 @@ std::unique_ptr<FriendMatch> FriendMatch::guest(std::unique_ptr<Line> line, cons
 FriendMatch::FriendMatch(std::unique_ptr<Line> line, bool host, const std::string& name, std::optional<MatchConfig> settings)
     : line_(std::move(line)), host_(host), name_(cleanName(name)), settings_(std::move(settings)) {}
 
+template <class A, class C> static void cueFields(A& a, C& cues) {
+    for (auto& style : cues) a.whole(style, INT32_MIN, INT32_MAX);
+}
+
 template <class A, class S> void FriendMatch::statusFields(A& a, S& s) {
     a.whole(s.matchNo, 0, 1 << 20), a.whole(s.have, 0, 1 << 24), a.whole(s.want, 0, 1 << 20), a.whole(s.wantRack, 0, 1 << 20);
     a.whole(s.time, INT32_MIN, INT32_MAX), a.whole(s.echo, INT32_MIN, INT32_MAX), a.whole(s.held, 0, INT32_MAX);
+    cueFields(a, s.cues);
 }
 
 // ------------------------------------------------------------------------------------------- the line
@@ -68,6 +73,12 @@ void FriendMatch::leave() {
 
 void FriendMatch::setReady(bool ready) {
     want_ = ready ? matchNo_ + 1 : 0;
+    tellNow_ = true;
+}
+
+void FriendMatch::setCues(const CueStyles& styles) {
+    if (ready() || nextCues_ == styles) return; // The match may begin over there at any moment
+    nextCues_ = styles;
     tellNow_ = true;
 }
 
@@ -128,6 +139,7 @@ void FriendMatch::freeSeat() {
     want_ = friendWant_ = 0;
     friendTime_ = 0; // Somebody else may come, with another clock
     delayMs_ = -1;
+    friendNextCues_ = {};
     there_ = false;
     if (!host_) settings_.reset();
 }
@@ -153,7 +165,7 @@ void FriendMatch::talk(MatchController& match) {
         tellNow_ = false;
         statusAt_ = now_;
         Status s{matchNo_, next_, want_, wantRack_, static_cast<uint32_t>(std::fmod(now_ * 1000.0, 2147483648.0)), friendTime_,
-                 static_cast<int>((now_ - friendTimeAt_) * 1000.0)};
+                 static_cast<int>((now_ - friendTimeAt_) * 1000.0), nextCues_};
         Writer w;
         statusFields(w, s);
         send(Type::Status, w.out);
@@ -174,6 +186,8 @@ void FriendMatch::beginMatch(MatchController& match) {
     ++matchNo_;
     match.startMatch(*settings_);
     stage_ = Stage::Playing;
+    cues_ = nextCues_;
+    friendCues_ = friendNextCues_;
     next_ = 0;
     mine_.clear(), wasMine_.clear(), waiting_.clear();
     myShot_ = theirShot_ = matchDone_ = false;
@@ -274,7 +288,9 @@ void FriendMatch::take(const Bytes& message, MatchController& match) {
         case Type::Start: {
             int matchNo = 0;
             Bytes settings;
+            CueStyles cues{};
             r.whole(matchNo, 1, 1 << 20), r.blob(settings);
+            cueFields(r, cues);
             if (!r.done() || host_ || matchNo != matchNo_ + 1) return;
             // Only when it was asked for, and not out of the middle of another
             if (stage_ == Stage::Waiting || !ready() || (stage_ == Stage::Playing && match.phase() != TurnPhase::MatchOver)) return;
@@ -282,6 +298,7 @@ void FriendMatch::take(const Bytes& message, MatchController& match) {
             if (!c) return;
             heardAt_ = now_;
             settings_ = c;
+            friendNextCues_ = cues; // The last word of theirs may have been lost
             beginMatch(match);
             return;
         }
@@ -324,6 +341,7 @@ void FriendMatch::takeStatus(const Status& s) {
     friendTime_ = s.time;
     friendTimeAt_ = now_;
     friendWant_ = s.want;
+    friendNextCues_ = s.cues;
     if (s.echo != 0) {
         const double back = std::fmod(now_ * 1000.0, 2147483648.0) - static_cast<double>(s.echo) - s.held;
         if (back >= 0.0 && back < 60000.0)
@@ -334,6 +352,7 @@ void FriendMatch::takeStatus(const Status& s) {
         Writer w;
         w.whole(matchNo_, 0, 0);
         w.blob(pack(*settings_));
+        cueFields(w, cues_);
         send(Type::Start, w.out);
     }
     if (s.matchNo != matchNo_) return;

@@ -13,7 +13,7 @@ namespace snooker::net {
 
 // Both players need the same one. Raise it with any change to the messages, the rules or the physics
 // (the numbers in tests/test_same_everywhere.cpp tell of the last).
-inline constexpr int kOnlineVersion = 2; // 2: what stands behind the cue ball limits the hit
+inline constexpr int kOnlineVersion = 3; // 3: the players' cues go across
 
 // A match against a friend, from the room to the rematch. Both PCs play the same match from the same
 // list of actions (core/match_action.hpp). Whoever's turn it is adds to the list, so its order is never
@@ -43,6 +43,12 @@ public:
     const std::string& name() const { return name_; }
     const std::string& friendName() const { return friendName_; } // Empty until it is known
     const std::optional<MatchConfig>& settings() const { return settings_; }
+
+    // The styles of the player's cues, at any time; they count from the next match on. What comes from the friend may be
+    // any numbers.
+    void setCues(const CueStyles& styles);
+    const CueStyles& cues() const { return cues_; } // As this match began
+    const CueStyles& friendCues() const { return friendCues_; }
 
     // In the room, and for another match after one: it starts when both are ready.
     void setReady(bool ready);
@@ -83,6 +89,7 @@ private:
         int matchNo = 0, have = 0, want = 0, wantRack = 0;
         uint32_t time = 0, echo = 0; // The sender's clock (ms), and the last one it got from here
         int held = 0;                // For how long it had it
+        CueStyles cues{};
     };
     template <class A, class S> static void statusFields(A& a, S& s);
 
@@ -104,6 +111,8 @@ private:
     int delayMs_ = -1;
 
     // The match
+    CueStyles cues_{}, friendCues_{};       // Of this match
+    CueStyles nextCues_{}, friendNextCues_{}; // Of the one after it
     int matchNo_ = 0;
     int want_ = 0, wantRack_ = 0;
     double startSentAt_ = -1e9;
