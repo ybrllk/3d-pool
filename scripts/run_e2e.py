@@ -237,8 +237,8 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
     ),
     PreviewSpec(
         "34_room.png",
-        ("--room", "club", "--view", "hero", "--quality", "high"),
-        "The club room, one of four to choose from",
+        ("--room", "arena", "--view", "hero", "--quality", "high"),
+        "The arena, where ranked matches are played",
     ),
     PreviewSpec(
         "35_painted_cue.png",
