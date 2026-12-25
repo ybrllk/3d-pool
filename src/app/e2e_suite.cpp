@@ -539,8 +539,10 @@ private:
         hands.raw.connected = true;
         hands.feed(2);
         a.startOpening();
+        a.scene_.setRoom(rooms::Room::Club); // Whatever was there before
         const int laid = a.tablesLaid_;
         frames(40);
+        ok(a.scene_.room() == rooms::Room::Plain, "a dark room behind the name");
         ok(a.opening_ && a.opening_->stage() == opening::Opening::Stage::Waiting, "it waits");
         hands.press(PadButton::A);
         ok(a.opening_ && a.opening_->stage() == opening::Opening::Stage::Breaking, "a button breaks the rack");

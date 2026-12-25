@@ -74,6 +74,7 @@ void GameApp::leaveOpening(bool withCircle) {
 }
 
 void GameApp::renderOpening() {
+    scene_.setRoom(room());
     renderer::SceneFrame f{};
     const input::CamPose p = opening_->view();
     const auto at = [](const Vec3& v) { return Vector3{static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)}; };
