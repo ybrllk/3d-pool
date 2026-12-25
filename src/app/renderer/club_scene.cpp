@@ -78,7 +78,7 @@ struct ClubScene::Builder {
         p.clear = clear;
         scene.parts_.push_back(p);
     }
-    Texture2D art(Art a, int width) const { return upload(rooms::paint(a, quality >= 1 ? width : width / 2), rooms::repeats(a)); }
+    Texture2D art(Art a) const { return upload(scene.pictures_.get(a), rooms::repeats(a)); }
     void floor(MeshBuilder& mb, float x, float z, float up, const Surface& s, float across, float turn = 0.0f) const { // One picture is `across` metres wide
         const Vector3 c[4] = {{-x, y0 + up, z}, {x, y0 + up, z}, {x, y0 + up, -z}, {-x, y0 + up, -z}};
         const auto uv = [&](Vector3 p) { return Vector2{(p.x * std::cos(turn) + p.z * std::sin(turn)) / across, (p.z * std::cos(turn) - p.x * std::sin(turn)) / across}; };
@@ -192,11 +192,11 @@ void ClubScene::Builder::panel(const Surface& metal, const Surface& trim) {
 void ClubScene::Builder::club() {
     MeshBuilder boards, paper, carpet, wood, brass, seats, dark;
     floor(boards, kW, kL, 0.0f, {{205, 190, 176, 255}, 0.34f, 0.0f}, 0.8f, PI * 0.25f);
-    add(boards, art(Art::Herringbone, 1024));
+    add(boards, art(Art::Herringbone));
     carpet.quad({-1.9f, y0 + 0.006f, 2.85f}, {1.9f, y0 + 0.006f, 2.85f}, {1.9f, y0 + 0.006f, -2.85f}, {-1.9f, y0 + 0.006f, -2.85f}, {0, 1}, {1, 0}, {{255, 255, 255, 255}, 0.97f, 0.0f});
-    add(carpet, art(Art::Rug, 1024));
+    add(carpet, art(Art::Rug));
     for (const Wall& w : walls()) w.sheet(paper, -w.half(), w.half(), 0.0f, kH, 0.0f, {{255, 255, 255, 255}, 0.7f, 0.0f}, {0, 1}, {w.half(), 0});
-    add(paper, art(Art::Panelling, 512));
+    add(paper, art(Art::Panelling));
     ceiling({{40, 30, 24, 255}, 0.95f, 0.0f});
     for (int i = -2; i <= 2; ++i) wood.box({0.0f, y0 + kH - 0.10f, 3.6f * static_cast<float>(i)}, {kW, 0.10f, 0.11f}, kWalnut); // Beams
 
@@ -204,7 +204,7 @@ void ClubScene::Builder::club() {
     const Wall far = wall(Side::Far), near = wall(Side::Near);
     MeshBuilder shelves;
     far.sheet(shelves, -3.6f, 3.6f, 0.62f, 3.99f, 0.05f, kPaint);
-    add(shelves, art(Art::Bar, 2048), 0.95f);
+    add(shelves, art(Art::Bar), 0.95f);
     far.block(wood, -3.75f, -3.6f, 0.0f, 4.1f, 0.0f, 0.12f, kWalnut);
     far.block(wood, 3.6f, 3.75f, 0.0f, 4.1f, 0.0f, 0.12f, kWalnut);
     far.block(wood, -3.75f, 3.75f, 3.99f, 4.15f, 0.0f, 0.16f, kWalnut);
@@ -221,7 +221,7 @@ void ClubScene::Builder::club() {
     // A fire at the near end
     MeshBuilder hearth;
     near.sheet(hearth, -1.25f, 1.25f, 0.0f, 2.1f, 0.10f, kPaint);
-    add(hearth, art(Art::Fire, 512), 0.8f);
+    add(hearth, art(Art::Fire), 0.8f);
     near.block(wood, -1.45f, 1.45f, 2.1f, 2.24f, 0.0f, 0.36f, kWalnut);
     for (const float u : {-1.4f, 1.25f}) near.block(wood, u, u + 0.15f, 0.0f, 2.1f, 0.0f, 0.14f, kWalnut);
 
@@ -256,7 +256,7 @@ void ClubScene::Builder::club() {
             brass.tube({w.at(u, y + h + 0.05f, 0.03f), w.at(u, y + h + 0.16f, 0.20f)}, 0.009f, 8, kBrass);
         }
     }
-    add(hide, art(Art::Leather, 256));
+    add(hide, art(Art::Leather));
     for (std::size_t i = 0; i < canvas.size(); ++i) {
         const int item = card::itemIndex(card::Part::Background, kPaintings[i]);
         add(canvas[i], upload(card::paintBackground(item, 512), false), 0.42f);
@@ -312,7 +312,7 @@ void ClubScene::Builder::arena() {
         w.block(steps, -5.75f, 5.75f, 4.11f, 4.26f, 0.0f, 0.18f, kBlackMetal);
         for (const float u : {-5.75f, 5.6f}) w.block(steps, u, u + 0.15f, 0.60f, 4.26f, 0.0f, 0.18f, kBlackMetal);
     }
-    add(screens, art(Art::Screen, 2048), 0.85f);
+    add(screens, art(Art::Screen), 0.85f);
 
     // Four rows of people on either side, behind a ribbon of light
     constexpr int kRows = 4;
@@ -329,8 +329,8 @@ void ClubScene::Builder::arena() {
         }
         w.block(steps, -reach, reach, 0.94f, 0.97f, 2.80f, 2.84f, kChrome); // Hand rail
     }
-    add(people, art(Art::Crowd, 1024), 0.95f);
-    add(strips, art(Art::Ribbon, 256), 1.3f);
+    add(people, art(Art::Crowd), 0.95f);
+    add(strips, art(Art::Ribbon), 1.3f);
 
     // Trusses with lamps, and their light in the haze
     for (const float x : {-3.1f, 3.1f}) {
@@ -351,7 +351,7 @@ void ClubScene::Builder::arena() {
     add(truss);
     add(seam, {}, 1.0f, false, false, {7.0f, 8.0f, 9.5f});
     ring();
-    add(beams, art(Art::Beam, 128), 0.8f, false, true);
+    add(beams, art(Art::Beam), 0.8f, false, true);
 }
 
 // A ring of light in a black frame
@@ -378,18 +378,18 @@ void ClubScene::Builder::ring() {
 void ClubScene::Builder::loft() {
     MeshBuilder ground, bricks, city, frame, eight, shot, name, pipes, seats, cushions, dark;
     floor(ground, kW, kL, 0.0f, {{200, 198, 210, 255}, 0.24f, 0.0f}, 3.0f);
-    add(ground, art(Art::Concrete, 1024));
+    add(ground, art(Art::Concrete));
     MeshBuilder carpet;
     carpet.quad({-1.95f, y0 + 0.006f, 2.9f}, {1.95f, y0 + 0.006f, 2.9f}, {1.95f, y0 + 0.006f, -2.9f}, {-1.95f, y0 + 0.006f, -2.9f}, {{34, 28, 48, 255}, 0.97f, 0.0f});
     add(carpet);
     for (const Wall& w : walls()) w.sheet(bricks, -w.half(), w.half(), 0.0f, kH, 0.0f, {{225, 215, 220, 255}, 0.86f, 0.0f}, {0, kH / 0.6f}, {2.0f * w.half(), 0});
-    add(bricks, art(Art::Brick, 512));
+    add(bricks, art(Art::Brick));
     ceiling({{26, 24, 32, 255}, 0.95f, 0.0f});
 
     // The city behind black iron at the far end
     const Wall far = wall(Side::Far), near = wall(Side::Near);
     far.sheet(city, -6.2f, 6.2f, 0.55f, 3.96f, 0.03f, kPaint);
-    add(city, art(Art::Skyline, 2048), 1.25f);
+    add(city, art(Art::Skyline), 1.25f);
     for (int i = 0; i <= 8; ++i) {
         const float u = -6.2f + 1.55f * static_cast<float>(i), half = i % 2 == 0 ? 0.045f : 0.022f;
         far.block(frame, u - half, u + half, 0.50f, 4.01f, 0.0f, 0.10f, kBlackMetal);
@@ -428,9 +428,9 @@ void ClubScene::Builder::loft() {
     add(cushions);
     add(dark);
     tubes();
-    add(eight, art(Art::NeonEight, 512), 2.6f, false, true);
-    add(shot, art(Art::NeonShot, 640), 2.6f, false, true);
-    add(name, art(Art::NeonName, 1024), 2.6f, false, true);
+    add(eight, art(Art::NeonEight), 2.6f, false, true);
+    add(shot, art(Art::NeonShot), 2.6f, false, true);
+    add(name, art(Art::NeonName), 2.6f, false, true);
 }
 
 // Two bare tubes along the table, and a thin line of colour outside each
@@ -460,7 +460,7 @@ void ClubScene::Builder::studio() {
     carpet.quad({-2.1f, y0 + 0.005f, 3.0f}, {2.1f, y0 + 0.005f, 3.0f}, {2.1f, y0 + 0.005f, -3.0f}, {-2.1f, y0 + 0.005f, -3.0f}, {{31, 79, 214, 255}, 0.95f, 0.0f});
     add(carpet);
     for (const Side side : {Side::Far, Side::Near}) wall(side).sheet(ends, -kW, kW, 0.0f, kH, 0.0f, kPaint);
-    add(ends, art(Art::Columns, 2048));
+    add(ends, art(Art::Columns));
     const Surface blue{{31, 79, 214, 255}, 0.9f, 0.0f}, orange{{255, 165, 26, 255}, 0.9f, 0.0f}, green{{15, 122, 69, 255}, 0.9f, 0.0f}, red{{200, 30, 40, 255}, 0.9f, 0.0f};
     for (const Side side : {Side::Left, Side::Right}) {
         const Wall w = wall(side);
@@ -476,6 +476,8 @@ void ClubScene::Builder::studio() {
 
 void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room) {
     shutdown();
+    pictures_.setHalf(quality < 1);
+    pictures_.now(room);
     Builder b{*this, shader, light, floorY, quality};
     switch (room) {
         case rooms::Room::Plain: b.plain(); break;

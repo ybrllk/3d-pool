@@ -64,9 +64,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      # The test account (3d-pool --dev) is in this download for testers. Leave it out of a build for sale.
       - name: Configure CMake (MSVC Release, static CRT)
         run: |
-          cmake -S . -B build-win -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-win -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release -DPOOL_DEV_ACCOUNT=ON
       - name: Build 3d-pool.exe & Tests
         run: |
           cmake --build build-win --config Release --parallel
@@ -88,6 +89,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item build-win/Release/3d-pool.exe dist/3d-pool.exe
           Copy-Item README.md dist/README.md -ErrorAction SilentlyContinue
+          Copy-Item "packaging/windows/*.bat" dist/
           Compress-Archive -Path dist/* -DestinationPath 3d-pool-windows-x64.zip -Force
       - name: Upload Windows Release Artifact
         uses: actions/upload-artifact@v4

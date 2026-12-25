@@ -13,14 +13,14 @@ using text::tr;
 
 void GameApp::loadRank(bool automated) {
     if (!opts_.rankPath.empty()) rankPath_ = opts_.rankPath;
-    else if (!automated) rankPath_ = rank::file(userDataDir());
+    else if (!automated) rankPath_ = rank::file(userDir());
     if (!rankPath_.empty()) {
         bool unreadable = false, fromBackup = false;
         rank_ = rank::load(rankPath_, &unreadable, &fromBackup);
         sayRead(unreadable, fromBackup, "Your rank file could not be read. It was kept, and a new one started.");
     }
     if (!keepMatches_) return;
-    rankedFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedRankedMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath + ".ranked"));
+    rankedFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedRankedMatchFile(userDir()) : std::filesystem::path(opts_.matchPath + ".ranked"));
     savedRanked_ = rankedFile_.load();
     if (savedRanked_ && (savedRanked_->story || savedRanked_->rival >= 0 || !rank::fits(savedRanked_->config))) savedRanked_.reset();
 }

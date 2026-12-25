@@ -72,6 +72,8 @@ src/app/
   rank/rank.* / ui/rank_view.*       # Points, tiers and the rival that fits them (rank.ini); the emblem and the screen after a match; rank_play.cpp ties them to the game
   opening/* / opening_play.cpp       # The break at the start and the ball or circle between screens
   rooms/room_looks.* / room_art.* / letters.* # The rooms' light, the painter of their walls, floors and signs, and its letters
+  rooms/room_choice.* / room_pictures.* # Which room each kind of match has; the pictures painted ahead on other threads
+  dev_account.*                      # The test account (--dev) of builds for testers
   e2e_suite.cpp                      # The game checking itself (--e2e-suite)
   items/ownership.*                  # One item of any kind, how it is had (free, won, Chalk, Golden Eights), and who has it
   store/goods.* / purse.* / pay.*    # Everything there is with its price, and the sets; chalk.ini and buying; what a rack and the once-only rewards pay
@@ -186,8 +188,8 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 
 M1 to M5 and the Linux and Windows builds are done, with everything the README lists. Each design is in `docs/superpowers/specs/`.
 - **Since then:** Chinese 9-ball, both languages, controller, training, computer's cue, match moments, online play, cues, player card, store, six stories.
-- **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, four rooms to choose from, a check for bugs and exploits.
-- **Open, for the owner:** which room, the sounds (a placeholder for now), a server for room codes, the Steam account with Golden Eights, a play test.
+- **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, a room for each kind of match, which the player can change, a check for bugs and exploits.
+- **Open, for the owner:** the sounds (a placeholder for now), a server for room codes, the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts
 
@@ -277,7 +279,8 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay store|store_gold|store_card|store_tables|store_sets|store_ask|store_short`: The Store screen, on each tab and with its small window, with some Chalk in hand. `--cloth <id>`: this cloth on the table. `--chalk-file <path>`: keep the Chalk in this file.
 - `--overlay ranks|rank_home|rank_unfinished|rank_entrance|rank_up|rank_new|rank_lost`: The eight emblems; Ranked on the home screen, at the entrance and after a match. `--rank-file <path>`: keep the rank in this file.
 - `--overlay opening|opening_break|opening_scatter|opening_eight|roll_eight|roll_nine|roll_gold|roll_red|circle_open|circle_close`: The opening and the ways from screen to screen, each at one moment.
-- `--room plain|club|arena|loft|studio`: The room round the table.
+- `--room plain|club|arena|loft|studio`: This room round the table, whatever the match (without it: `rooms/room_choice.hpp`).
+- `--dev`: The test account, everything unlocked (`dev_account.hpp`; only in builds with `-DPOOL_DEV_ACCOUNT=ON`).
 - `--overlay story|story_path|story_scene|story_choice|story_card|story_match|story_result|story_lost|story_ending|story_end`: The stories, page by page. `--story <1-6>`, `--chapter <1-7>`: which one. `--stories-file <path>`: keep them in this file, and the unfinished match in `--match-file` with `.story` added.
 - `--e2e-stages "a,b"` (with `--e2e-suite`): Only these stages of the suite, e.g. `"cues,cues screen"`; several copies can run side by side.
 - `--no-audio`: Do not initialize audio device (for headless CI).

@@ -16,7 +16,7 @@ using text::trf;
 
 void GameApp::loadCard(bool automated) {
     if (!opts_.cardPath.empty()) cardPath_ = opts_.cardPath;
-    else if (!automated) cardPath_ = card::bookFile(userDataDir());
+    else if (!automated) cardPath_ = card::bookFile(userDir());
     if (cardPath_.empty()) return;
     bool unreadable = false, fromBackup = false;
     const auto book = card::loadBook(cardPath_, &unreadable, &fromBackup);

@@ -50,6 +50,7 @@ struct Holdings {
     const Bought* golden = nullptr; // With Golden Eights: the Steam version fills this in
     uint32_t stories = 0;           // A bit for each one finished
     int rank = 0;                   // Points; a tier once reached is never lost
+    bool everything = false;        // The test account
 };
 
 bool has(const Holdings& mine, const Need& need, const Thing& thing = {});

@@ -13,6 +13,7 @@ endif()
 option(SNOOKER_BUILD_APP "Build the 3d-pool OpenGL application" ON)
 option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
 option(POOL_BUILD_E2E_TESTS "Build E2E tests" OFF)
+option(POOL_DEV_ACCOUNT "3d-pool --dev: a test account with everything unlocked. Never in a game for sale" OFF)
 
 if(CMAKE_CROSSCOMPILING)
     set(SNOOKER_BUILD_TESTS OFF CACHE BOOL "Disable tests when cross-compiling" FORCE)
@@ -75,6 +76,7 @@ add_library(pool_app_logic STATIC
     src/app/input/ball_hand.cpp
     src/app/settings_io.cpp
     src/app/user_files.cpp
+    src/app/dev_account.cpp
     src/app/launch_options.cpp
     src/app/audio/dsp.cpp
     src/app/audio/mixer.cpp
@@ -94,7 +96,9 @@ add_library(pool_app_logic STATIC
     src/app/opening/opening.cpp
     src/app/rooms/letters.cpp
     src/app/rooms/room_art.cpp
+    src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
+    src/app/rooms/room_pictures.cpp
     src/app/rank/rank.cpp
     src/app/card/rank_art.cpp
     src/app/card/card_scenes.cpp
@@ -151,6 +155,9 @@ add_library(pool_app_logic STATIC
     src/app/ui/online_model.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_net pool_core)
+if(POOL_DEV_ACCOUNT)
+    target_compile_definitions(pool_app_logic PUBLIC POOL_DEV_ACCOUNT)
+endif()
 if(MSVC)
     target_compile_options(pool_app_logic PUBLIC /utf-8 PRIVATE /W4) # Our sources hold Chinese characters
 else()
@@ -315,6 +322,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_card.cpp
         tests/test_card_motion.cpp
         tests/test_club_rooms.cpp
+        tests/test_dev_account.cpp
         tests/test_opening.cpp
         tests/test_rank.cpp
         tests/test_rank_ui.cpp

@@ -39,26 +39,35 @@ bool SceneRenderer::init(const TableGeometry& geom, GameRulesetType mode, app::G
                          int width, int height) {
     unloadScene();
     preset_ = app::presetFor(quality);
-    // One shader serves every table, mode and quality. Compiling it takes a second or more on
+    // One shader serves every table, mode, room and quality. Compiling it takes a second or more on
     // slow drivers, so it survives rebuilds.
-    light_ = lightIn(room_);
-    const bool roomLights = light_.mirrors || light_.glowCount > 0;
-    if (!pbr_.ready() || pbr_.roomLights() != roomLights) {
-        pbr_.shutdown();
+    if (!pbr_.ready()) {
         ++shaderCompiles_;
-        if (!pbr_.init(roomLights)) return false;
+        if (!pbr_.init()) return false;
     }
-    light_.canopyCenter.y = static_cast<float>(geom.spec().railTopY) + 1.0f;
+    lampY_ = static_cast<float>(geom.spec().railTopY) + 1.0f;
     setTable(geom, mode);
     balls_.init(pbr_, preset_.level);
     cue_.init(pbr_, preset_.level);
     makeCues();
-    for (Vector4& g : light_.glows) g.y += table_.floorY();
-    club_.init(pbr_, light_, table_.floorY(), preset_.level, room_);
+    buildRoom();
     if (preset_.hdrBloom) post_.init(width, height); // Falls back to direct tonemapping if unsupported
     if (!post_.ready()) target_.init(width, height, preset_);
     ready_ = true;
     return true;
+}
+
+void SceneRenderer::setRoom(rooms::Room room) {
+    if (room == room_) return;
+    room_ = room;
+    if (ready_) buildRoom();
+}
+
+void SceneRenderer::buildRoom() {
+    light_ = lightIn(room_);
+    light_.canopyCenter.y = lampY_;
+    for (Vector4& g : light_.glows) g.y += table_.floorY();
+    club_.init(pbr_, light_, table_.floorY(), preset_.level, room_);
 }
 
 void SceneRenderer::shutdown() {

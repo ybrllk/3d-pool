@@ -57,6 +57,7 @@ bool Bought::add(std::string word) {
 }
 
 bool has(const Holdings& mine, const Need& need, const Thing& thing) {
+    if (mine.everything) return true;
     switch (need.how) {
         case How::Free: return true;
         case How::Boss: return mine.career.stageCleared(career::stageOf(need.value));

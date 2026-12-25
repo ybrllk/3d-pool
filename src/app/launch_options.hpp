@@ -19,6 +19,7 @@ struct LaunchOptions {
     std::string screenshot;
     bool noAudio = false;
     bool e2eSuite = false;
+    bool dev = false;               // The test account (dev_account.hpp)
     std::string e2eStages;          // Only these of its stages, by name: "cues,online"; empty: all
     std::string telemetryOut;
     std::string settingsPath;       // Empty: the per-user folder (user_files.hpp)

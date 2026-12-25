@@ -68,8 +68,8 @@ int snookerValue(BallColor c) { return ballPointValue(c); }
 // ============================================================================ lifecycle
 GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     const bool automated = opts_.e2eSuite || !opts_.screenshot.empty();
-    settingsPath_ = settingsFile(opts_.settingsPath, userDataDir());
-    if (!automated) settings_ = loadSettingsOrLegacy(settingsPath_, "3d-pool.ini");
+    settingsPath_ = settingsFile(opts_.settingsPath, userDir());
+    if (!automated) settings_ = loadSettingsOrLegacy(settingsPath_, opts_.dev ? settingsFile({}, userDataDir()) : "3d-pool.ini");
     else if (!opts_.settingsPath.empty()) settings_ = loadSettings(settingsPath_); // Asked for by name
     // Screenshots and tests are in English unless told otherwise, whatever the computer is set to
     const bool fixed = automated && settings_.language == text::LanguageChoice::System;
@@ -77,21 +77,23 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
                       : fixed             ? text::Language::English
                                           : text::resolve(settings_.language));
     if (!opts_.careerPath.empty()) careerPath_ = opts_.careerPath;
-    else if (!automated) careerPath_ = career::progressFile(userDataDir());
+    else if (!automated) careerPath_ = career::progressFile(userDir());
     if (!careerPath_.empty()) {
         bool unreadable = false, fromBackup = false;
+        if (firstTestRun(careerPath_)) career::saveProgress(devCareer(), careerPath_);
         progress_ = career::loadProgress(careerPath_, &unreadable, &fromBackup);
         sayRead(unreadable, fromBackup, "Your career file could not be read. It was kept, and a new career started.");
     }
     careerChoice_ = ui::careerStart(progress_);
     if (!opts_.recordsPath.empty()) recordsPath_ = opts_.recordsPath;
-    else if (!automated) recordsPath_ = moments::recordsFile(userDataDir());
+    else if (!automated) recordsPath_ = moments::recordsFile(userDir());
     if (!recordsPath_.empty()) {
         bool unreadable = false, fromBackup = false;
         records_ = moments::loadRecords(recordsPath_, &unreadable, &fromBackup);
         sayRead(unreadable, fromBackup, "Your records file could not be read. It was kept, and new records started.");
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
+    menus_.setTestAccount(opts_.dev);
     winReplays_ = !automated;
     wipesOn_ = !automated;
     scene_.waitForCues(automated);
@@ -99,17 +101,17 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     lags_ = !automated;
     keepMatches_ = !automated || !opts_.matchPath.empty();
     if (keepMatches_) {
-        matchFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath));
+        matchFile_ = moments::MatchFile(opts_.matchPath.empty() ? moments::savedMatchFile(userDir()) : std::filesystem::path(opts_.matchPath));
         saved_ = matchFile_.load();
         if (saved_ && saved_->story) saved_.reset(); // Has a file of its own
-        std::filesystem::path own = opts_.matchPath.empty() ? moments::savedStoryMatchFile(userDataDir()) : std::filesystem::path(opts_.matchPath + ".story");
+        std::filesystem::path own = opts_.matchPath.empty() ? moments::savedStoryMatchFile(userDir()) : std::filesystem::path(opts_.matchPath + ".story");
         storyFile_ = moments::MatchFile(std::move(own));
         savedStory_ = storyFile_.load();
         if (savedStory_ && !savedStory_->story) savedStory_.reset();
     }
-    if (!automated) positions_.open(userDataDir() / "positions");
+    if (!automated) positions_.open(userDir() / "positions");
     if (!opts_.trainingPath.empty()) trainingPath_ = opts_.trainingPath;
-    else if (!automated) trainingPath_ = training::progressFile(userDataDir());
+    else if (!automated) trainingPath_ = training::progressFile(userDir());
     if (!trainingPath_.empty()) {
         bool unreadable = false, fromBackup = false;
         trained_ = training::loadProgress(trainingPath_, &unreadable, &fromBackup);
@@ -197,6 +199,7 @@ bool GameApp::initWindowAndRenderer() {
         return false;
     }
 
+    paintRoomsAhead();
     if (screen_ == Screen::Cues) cueShown_ = cues::parseChoice(opts_.cue.empty() ? "porcelain" : opts_.cue).value_or(cues::Choice{});
     else if (!opts_.cue.empty()) trying_ = cues::parseChoice(opts_.cue);
     if (!opts_.cloth.empty()) {
@@ -363,9 +366,31 @@ void GameApp::shutdown() {
 
 void GameApp::rebuildScene() {
     scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::ClassicGold);
-    scene_.setRoom(rooms::roomNamed(opts_.room).value_or(rooms::Room::Plain));
+    scene_.setRoom(room());
     applyLooks();
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
+}
+
+rooms::Place GameApp::place() const {
+    if (online_ && online_->matchesStarted() > 0) return rooms::Place::Online;
+    if (ranked_) return rooms::Place::Ranked;
+    if (storyMatch_ || solo_ || laid_) return rooms::Place::Story;
+    if (careerRival_ >= 0) return rooms::Place::Career;
+    if (exercise_) return rooms::Place::Training;
+    return mc_.isPractice() ? rooms::Place::Practice : rooms::Place::Quick;
+}
+
+rooms::Room GameApp::room() const {
+    if (const auto asked = rooms::roomNamed(opts_.room)) return *asked;
+    if (opening_ || screen_ == Screen::Start) return rooms::Room::Plain; // Dark, for the words; and there without a wait
+    if (clothOnShow()) return rooms::Room::Plain; // Nothing but the cloth, and all of them in the same light
+    return rooms::roomFor(settings_.rooms, place(), careerRival_ >= 0 ? career::stageOf(careerRival_) : 0);
+}
+
+void GameApp::paintRoomsAhead() {
+    if (!opts_.screenshot.empty() || !opts_.room.empty()) return;
+    for (int p = 0; p < rooms::kPlaces; ++p) scene_.expectRoom(rooms::roomFor(settings_.rooms, static_cast<rooms::Place>(p)));
+    for (int r = 1; r < rooms::kRooms; ++r) scene_.expectRoom(static_cast<rooms::Room>(r)); // The others may be picked
 }
 
 void GameApp::applyLooks() {
@@ -436,6 +461,7 @@ cues::Choice GameApp::cueInHand(bool theirs) const {
 
 void GameApp::applyQuality() {
     rebuildScene();
+    paintRoomsAhead(); // Smaller ones for Low
     toast(trf("Graphics: {0}", {text::graphicsName(settings_.quality)}));
 }
 
@@ -1172,6 +1198,7 @@ void GameApp::frame(double dt, bool deterministic) {
     const double tLogic = GetTime();
     sample_.logicMs = (tLogic - tStart) * 1000.0;
 
+    scene_.pollRooms();
     BeginDrawing();
     seeScreens(false);
     // The home screen covers the table, so drawing it there would only burn battery. The first few
@@ -2213,7 +2240,7 @@ void GameApp::drawUi() {
                                             !mc_.isPractice() && !lagging() && !solo_ && !isFrameEndPhase(ph) && ph != TurnPhase::Simulating && (!online_ || myTurn()),
                                             mc_.replay().hasRecording() && ph != TurnPhase::Simulating,
                                             mc_.isPractice() ? std::optional(canMoveBalls()) : std::nullopt,
-                                            canOpenPositions(), exercise_.has_value(), online_ != nullptr, m.cameraName, gui_);
+                                            canOpenPositions(), exercise_.has_value(), online_ != nullptr, m.cameraName, place(), room(), gui_);
             if (a.resume) paused_ = false;
             if (a.replay && mc_.replay().hasRecording()) {
                 paused_ = false;
@@ -2279,6 +2306,10 @@ void GameApp::drawUi() {
             }
             if (a.vibrationChanged && settings_.vibration) vibration_.add(input::contactPulse(1.6)); // What it is like
             if (a.lookChanged) wearCloth();
+            if (a.room) rooms::pick(settings_.rooms, place(), *a.room);
+            if (a.roomEverywhere) rooms::pickEverywhere(settings_.rooms, room());
+            if (a.usualRooms) settings_.rooms = {};
+            if (a.room || a.roomEverywhere || a.usualRooms) settingsDirty_ = true;
             if (a.qualityChanged) applyQuality();
             if (a.displayToggle) hudFullscreenRequest_ = true;
             if (a.fpsChanged) window_.applyFpsCap(settings_.fpsCap);
@@ -2316,6 +2347,7 @@ void GameApp::drawUi() {
 // ============================================================================ 3D
 void GameApp::renderScene() {
     syncCues();
+    scene_.setRoom(room());
     renderer::SceneFrame f{};
     const auto showcase = showcaseCamera();
     f.camera = showcase.value_or(raylibCamera());

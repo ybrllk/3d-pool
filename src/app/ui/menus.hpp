@@ -89,6 +89,8 @@ struct MenuActions {
     std::optional<text::Language> language; // Picked
     bool qualityChanged = false;
     bool lookChanged = false; // Cloth or cue
+    std::optional<rooms::Room> room; // For the kind of match being played
+    bool roomEverywhere = false, usualRooms = false;
     bool displayToggle = false;
     bool fpsChanged = false;
     bool showControls = false;
@@ -209,8 +211,10 @@ public:
     MenuActions drawTraining(const training::Progress& progress, int& chosen, const ImGuiRaylibBackend& gui);
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
+    const std::array<UiRect, rooms::kRooms>& roomTiles() const { return roomTiles_; } // Where the pause menu last drew them
+    void setTestAccount(bool on) { testAccount_ = on; } // Said under the name on the home screen
     MenuActions drawPause(app::AppSettings& settings, const items::Holdings& mine, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
-                          std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui);
+                          std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, rooms::Place place, rooms::Room room, const ImGuiRaylibBackend& gui);
     // The places, `canKeep` when the balls on the table can go into an empty one.
     MenuActions drawPositions(bool* open, const moments::PositionBook& book, bool canKeep, bool practice, bool matchWaits, const ImGuiRaylibBackend& gui);
     void drawControls(bool* open, const ImGuiRaylibBackend& gui);
@@ -230,7 +234,7 @@ private:
     void onwards(const DecisionModel& d, MenuActions& a, float inner, const char* next, const ImGuiRaylibBackend& gui);
     void careerResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
     void storyResult(const DecisionModel& d, MenuActions& a, float width, const ImGuiRaylibBackend& gui);
-    void settingsBody(app::AppSettings& s, const items::Holdings& mine, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui);
+    void settingsBody(app::AppSettings& s, const items::Holdings& mine, const moments::Records& records, bool fullscreen, rooms::Place place, rooms::Room room, MenuActions& a, const ImGuiRaylibBackend& gui);
 
     enum class Typing : uint8_t { None, Code, Name };
     Typing typing_ = Typing::None;
@@ -245,6 +249,8 @@ private:
     double storePlay_ = -1.0; // s into the entrance on show
 
     bool covered_ = false;
+    bool testAccount_ = false;
+    std::array<UiRect, rooms::kRooms> roomTiles_{};
     float cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; // Below zero: to the cue on show, once the width is known
     float cardScroll_ = 0.0f, cardScrollTo_ = -1.0f, cardTurned_ = 0.0f;
     bool cardBack_ = false;

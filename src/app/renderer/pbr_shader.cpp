@@ -72,17 +72,12 @@ uniform float u_time;
 
 uniform vec4 u_balls[24];
 uniform int u_ballCount;
-#ifdef ROOM_LIGHTS             // Left out for the plain room, which has none: a shorter wait at the start
 uniform vec3 u_ballColor[24];
 uniform int u_lamp;          // 0 panel, 1 three shades, 2 ring, 3 two tubes
 uniform int u_mirrors;
 uniform vec4 u_glows[8];     // Lights in the hall: xyz, size
 uniform vec3 u_glowColor[8];
 uniform int u_glowCount;
-#else
-const int u_mirrors = 0;
-const int u_glowCount = 0;
-#endif
 
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
@@ -229,7 +224,6 @@ void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
 }
 
 // ---------------------------------------------------------------- The room
-#ifdef ROOM_LIGHTS
 // The lights of the hall: soft on what is matte, streaks on what is polished.
 vec3 hallGlow(vec3 P, vec3 N, vec3 V, vec3 diffuseColor, vec3 f0, float a) {
     vec3 col = vec3(0.0);
@@ -311,10 +305,6 @@ vec3 mirrored(vec3 P, vec3 R, vec4 self) {
     }
     return seen;
 }
-#else
-vec3 hallGlow(vec3 P, vec3 N, vec3 V, vec3 diffuseColor, vec3 f0, float a) { return vec3(0.0); }
-vec3 mirrored(vec3 P, vec3 R, vec4 self) { return vec3(0.0); }
-#endif
 
 float g_turn = 0.0; // How far the surface turns within a pixel: nothing on a flat one
 
@@ -615,12 +605,8 @@ void setVec3(Shader& s, int loc, Vector3 v) { SetShaderValue(s, loc, &v, SHADER_
 
 } // namespace
 
-bool PbrShader::init(bool roomLights) {
-    std::string fragment = kFragmentShader;
-    static constexpr std::string_view kVersion = "#version 330\n";
-    if (roomLights) fragment.insert(fragment.find(kVersion) + kVersion.size(), "#define ROOM_LIGHTS\n");
-    shader_ = LoadShaderFromMemory(kVertexShader, fragment.c_str());
-    roomLights_ = roomLights;
+bool PbrShader::init() {
+    shader_ = LoadShaderFromMemory(kVertexShader, kFragmentShader);
     if (shader_.id == 0 || shader_.id == rlGetShaderIdDefault()) {
         shader_ = Shader{};
         return false;

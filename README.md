@@ -40,7 +40,9 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   win or a loss, no second try at a rack, and an unfinished match that has to be finished first (`ranked.sav`).
 - **Opening and transitions:** a press breaks the rack at the start, by the game's own physics (`src/app/opening/`), and
   screens give way to a rolling ball or a circle. One setting, "Screen animations", turns all of it off.
-- **Rooms:** four to look at (`--room club|arena|loft|studio`, `src/app/rooms/`); the game itself still plays in the plain one.
+- **Rooms:** five (`src/app/rooms/`), and every kind of match has its own: the arena for ranked matches, the club against the
+  computer, for two at one PC, online and in the stories, the loft for practice, the studio for training, and in the career from the club up to
+  the arena. The pause menu picks another one, for that kind of match or for all.
 - **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with
   up to three stars each. Progress is kept in `training.ini`, in the same way.
 - **Computer opponent:** its cue lines up, takes practice strokes and hits in view, quicker on easy shots and at each
@@ -60,7 +62,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Table and room:**
   - Gold-leg cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
     with 18 sights, cream leather pocket hoods, braided nets.
-  - Room: a canopy light over the table and club lighting.
+  - Each room has its own lamp and light; the cloth is lit equally well in all of them.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.
 - **"Ball colours" interface:** flat blocks in the colours of the balls, with its own typefaces.
@@ -122,6 +124,11 @@ ctest --test-dir build-linux --output-on-failure
 ```
 Raylib needs the usual X11 / GL headers (`libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev
 libxi-dev libgl1-mesa-dev`). For core and unit tests only, add `-DSNOOKER_BUILD_APP=OFF`.
+
+### Test account
+Built with `-DPOOL_DEV_ACCOUNT=ON`, `3d-pool --dev` starts an account in which every cue, cloth and card item is owned, every rival
+and chapter is open and there is Chalk to spend. It has files of its own (`test-account` in the settings folder), so real progress
+is not touched. The Windows download made by GitHub has it, with a file to double-click. **Leave it out of a build for sale.**
 
 ### Windows `.exe` cross-compile from Linux (MinGW-w64, fully static)
 ```bash

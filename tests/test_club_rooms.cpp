@@ -1,7 +1,11 @@
 #include "app/launch_options.hpp"
 #include "app/rooms/letters.hpp"
 #include "app/rooms/room_art.hpp"
+#include "app/rooms/room_choice.hpp"
 #include "app/rooms/room_looks.hpp"
+#include "app/rooms/room_pictures.hpp"
+#include "app/settings_io.hpp"
+#include "app/text/strings.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,6 +14,7 @@
 #include <cmath>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace snooker;
@@ -109,4 +114,99 @@ TEST_CASE("Club rooms: the letters of the signs", "[clubrooms]") {
     CHECK(letters::glyphDistance('I', 0.12f, 0.5f) < 1e-4f); // On its stroke
     CHECK(letters::glyphDistance('I', 0.42f, 0.5f) > 0.29f);
     CHECK(std::fabs(letters::textDistance("8", 0.30f, 0.0f) - letters::glyphDistance('8', 0.30f, 0.0f)) < 0.05f);
+}
+
+TEST_CASE("Club rooms: each kind of match has its own", "[clubrooms]") {
+    CHECK(suggested(Place::Ranked) == Room::Arena);
+    CHECK(suggested(Place::Online) == Room::Club);
+    CHECK(suggested(Place::Quick) == Room::Club);
+    CHECK(suggested(Place::Story) == Room::Club);
+    CHECK(suggested(Place::Practice) == Room::Loft);
+    CHECK(suggested(Place::Training) == Room::Studio);
+    // The career begins in the club and ends in front of a crowd
+    CHECK(suggested(Place::Career, 0) == Room::Club);
+    CHECK(suggested(Place::Career, 1) == Room::Loft);
+    CHECK(suggested(Place::Career, 2) == Room::Arena);
+    CHECK(suggested(Place::Career, 3) == Room::Arena);
+
+    Choices mine{};
+    for (int i = 0; i < kPlaces; ++i) CHECK(roomFor(mine, static_cast<Place>(i)) == suggested(static_cast<Place>(i)));
+    pick(mine, Place::Ranked, Room::Plain); // For ranked matches alone
+    CHECK(roomFor(mine, Place::Ranked) == Room::Plain);
+    CHECK(roomFor(mine, Place::Online) == Room::Club);
+    CHECK_FALSE(everywhere(mine, Room::Plain));
+    pick(mine, Place::Career, Room::Studio); // At every stage
+    for (int stage = 0; stage < 4; ++stage) CHECK(roomFor(mine, Place::Career, stage) == Room::Studio);
+    pickEverywhere(mine, Room::Loft);
+    CHECK(everywhere(mine, Room::Loft));
+    for (int i = 0; i < kPlaces; ++i) CHECK(roomFor(mine, static_cast<Place>(i), 3) == Room::Loft);
+}
+
+TEST_CASE("Club rooms: named in both languages", "[clubrooms]") {
+    const text::Language before = text::language();
+    for (const text::Language l : {text::Language::English, text::Language::Chinese}) {
+        text::setLanguage(l);
+        std::set<std::string> rooms, places;
+        for (int i = 0; i < kRooms; ++i) rooms.emplace(nameOf(static_cast<Room>(i)));
+        for (int i = 0; i < kPlaces; ++i) places.emplace(nameOf(static_cast<Place>(i)));
+        CHECK((rooms.size() == kRooms && places.size() == kPlaces));
+    }
+    text::setLanguage(before);
+}
+
+TEST_CASE("Club rooms: the choice is kept in the settings", "[clubrooms][settings]") {
+    app::AppSettings s;
+    CHECK((s.rooms == Choices{}));
+    CHECK((app::parseSettings(app::serializeSettings(s)).rooms == Choices{}));
+    pick(s.rooms, Place::Ranked, Room::Loft);
+    pick(s.rooms, Place::Training, Room::Plain);
+    const std::string text = app::serializeSettings(s);
+    CHECK(text.find("[rooms]\nquick=auto\nranked=loft\n") != std::string::npos);
+    CHECK((app::parseSettings(text).rooms == s.rooms));
+    std::vector<std::string> warnings;
+    const auto odd = app::parseSettings("[rooms]\nranked=cellar\nonline=ARENA\nattic=club\n", &warnings);
+    CHECK_FALSE(odd.rooms[static_cast<std::size_t>(Place::Ranked)]);
+    CHECK((odd.rooms[static_cast<std::size_t>(Place::Online)] == Room::Arena));
+    CHECK(warnings.size() == 2);
+}
+
+TEST_CASE("Club rooms: what has to be painted for each", "[clubrooms]") {
+    std::set<Art> all;
+    std::size_t count = 0;
+    for (int i = 0; i < kRooms; ++i)
+        for (const Art art : artOf(static_cast<Room>(i))) {
+            CHECK((widthOf(art) >= 128 && widthOf(art) <= 2048));
+            all.insert(art);
+            ++count;
+        }
+    CHECK(artOf(Room::Plain).empty());
+    CHECK(all.size() == kArts);
+    CHECK(count == kArts);
+}
+
+TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
+    Pictures p;
+    p.setHalf(true);
+    CHECK(p.ready(Room::Plain));
+    CHECK_FALSE(p.ready(Room::Studio));
+    p.later(Room::Studio);
+    p.later(Room::Arena);
+    p.later(Room::Studio); // Asked for twice
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (!(p.ready(Room::Studio) && p.ready(Room::Arena)) && std::chrono::steady_clock::now() < end) {
+        p.poll();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE((p.ready(Room::Studio) && p.ready(Room::Arena)));
+    CHECK(p.get(Art::Columns).rgba == paint(Art::Columns, widthOf(Art::Columns) / 2).rgba);
+    const Picture* kept = &p.get(Art::Ribbon);
+    CHECK(&p.get(Art::Ribbon) == kept);
+    // Never asked for before: painted while one waits
+    CHECK(p.get(Art::Leather).w == widthOf(Art::Leather) / 2);
+    p.setHalf(false); // Another quality: anew
+    CHECK_FALSE(p.ready(Room::Studio));
+    CHECK(p.get(Art::Ribbon).w == widthOf(Art::Ribbon));
+    p.now(Room::Arena);
+    for (const Art art : artOf(Room::Arena)) p.get(art);
+    CHECK(p.ready(Room::Arena));
 }

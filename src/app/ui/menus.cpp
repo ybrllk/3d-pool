@@ -85,6 +85,80 @@ bool clothRow(const char* id, int& value, const items::Holdings& mine, const ImG
     return changed;
 }
 
+// A small drawing of it: the wall and what hangs there, the floor, the table under its lamp.
+void roomPicture(ImDrawList* dl, rooms::Room room, ImVec2 at, ImVec2 size, float s) {
+    struct Paint {
+        ImU32 wall, floor, lamp;
+    };
+    static constexpr Paint kPaint[rooms::kRooms] = {{rgb(38, 38, 46), rgb(64, 48, 38), rgb(255, 250, 235)}, {rgb(112, 60, 34), rgb(150, 98, 58), rgb(255, 214, 140)},
+                                                    {rgb(14, 22, 54), rgb(26, 32, 62), rgb(214, 232, 255)}, {rgb(74, 44, 92), rgb(56, 46, 70), rgb(255, 236, 250)},
+                                                    {rgb(240, 240, 244), rgb(214, 216, 222), rgb(255, 255, 255)}};
+    const Paint& p = kPaint[static_cast<std::size_t>(room)];
+    const auto pt = [&](float x, float y) { return ImVec2(at.x + x * size.x, at.y + y * size.y); };
+    const float r = 8.0f * s;
+    dl->AddRectFilled(at, pt(1.0f, 0.62f), p.wall, r, ImDrawFlags_RoundCornersTop);
+    dl->AddRectFilled(pt(0.0f, 0.62f), pt(1.0f, 1.0f), p.floor, r, ImDrawFlags_RoundCornersBottom);
+    const auto block = [&](float x0, float y0, float x1, float y1, ImU32 c) { dl->AddRectFilled(pt(x0, y0), pt(x1, y1), c); };
+    switch (room) {
+        case rooms::Room::Plain:
+            for (int i = 0; i < 4; ++i) block(0.06f + 0.23f * static_cast<float>(i), 0.14f, 0.25f + 0.23f * static_cast<float>(i), 0.52f, rgb(50, 50, 60));
+            break;
+        case rooms::Room::Club: // The bar, and pictures under brass lamps
+            block(0.30f, 0.20f, 0.70f, 0.60f, rgb(78, 38, 20));
+            for (int i = 0; i < 6; ++i) block(0.33f + 0.06f * static_cast<float>(i), 0.27f, 0.36f + 0.06f * static_cast<float>(i), 0.42f, i % 2 ? rgb(240, 176, 70) : rgb(206, 92, 48));
+            for (const float x : {0.07f, 0.78f}) block(x, 0.20f, x + 0.15f, 0.46f, rgb(214, 170, 96)), block(x + 0.02f, 0.25f, x + 0.13f, 0.42f, rgb(40, 96, 74));
+            break;
+        case rooms::Room::Arena: // The screens over the crowd
+            for (const float x : {0.08f, 0.53f}) block(x, 0.12f, x + 0.39f, 0.36f, rgb(42, 120, 235));
+            for (int i = 0; i < 13; ++i) dl->AddCircleFilled(pt(0.04f + 0.077f * static_cast<float>(i), i % 2 ? 0.52f : 0.56f), 0.035f * size.x, rgb(58, 74, 128));
+            break;
+        case rooms::Room::Loft: // Neon on the bricks, the city behind the glass
+            block(0.28f, 0.14f, 0.72f, 0.58f, rgb(24, 24, 60));
+            for (int i = 0; i < 6; ++i) block(0.31f + 0.07f * static_cast<float>(i), 0.26f + 0.05f * static_cast<float>(i * 5 % 4), 0.36f + 0.07f * static_cast<float>(i), 0.58f, rgb(96, 84, 168));
+            dl->AddCircle(pt(0.14f, 0.34f), 0.07f * size.x, rgb(255, 72, 176), 0, 2.5f * s);
+            dl->AddCircle(pt(0.86f, 0.34f), 0.07f * size.x, rgb(64, 224, 255), 0, 2.5f * s);
+            break;
+        case rooms::Room::Studio: // The columns of the menus
+            for (int i = 0; i < 5; ++i) {
+                static constexpr ImU32 kColumns[] = {kBlue, kRed, kGreen, kOrange, rgb(94, 46, 160)};
+                block(0.2f * static_cast<float>(i) + 0.02f, 0.16f, 0.2f * static_cast<float>(i) + 0.18f, 0.62f, kColumns[i]);
+            }
+            break;
+    }
+    dl->AddQuadFilled(pt(0.26f, 0.60f), pt(0.74f, 0.60f), pt(0.90f, 0.86f), pt(0.10f, 0.86f), rgb(48, 26, 16));
+    dl->AddQuadFilled(pt(0.29f, 0.625f), pt(0.71f, 0.625f), pt(0.84f, 0.825f), pt(0.16f, 0.825f), rgb(24, 150, 84));
+    dl->AddRectFilled(pt(0.33f, 0.05f), pt(0.67f, 0.10f), p.lamp, 2.0f * s);
+}
+
+// One picture for each, the chosen one with a ring. The one clicked, if it is another.
+std::optional<rooms::Room> roomRow(rooms::Room now, std::array<UiRect, rooms::kRooms>& tiles, const ImGuiRaylibBackend& gui) {
+    const float s = gui.scale(), wide = ImGui::GetContentRegionAvail().x, gap = 8.0f * s, edge = 4.0f * s;
+    const ImVec2 size((wide - 2.0f * edge - gap * static_cast<float>(rooms::kRooms - 1)) / static_cast<float>(rooms::kRooms), 62.0f * s);
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    std::optional<rooms::Room> picked;
+    ImGui::PushID("room");
+    for (int i = 0; i < rooms::kRooms; ++i) {
+        const auto room = static_cast<rooms::Room>(i);
+        const ImVec2 at(p.x + edge + (size.x + gap) * static_cast<float>(i), p.y + edge), end(at.x + size.x, at.y + size.y);
+        ImGui::SetCursorScreenPos(at);
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("pick", ImVec2(size.x, size.y + 24.0f * s), ImGuiButtonFlags_EnableNav) && room != now) picked = room;
+        const bool over = ImGui::IsItemHovered() || (gui.pad() && ImGui::IsItemFocused());
+        ImGui::PopID();
+        roomPicture(dl, room, at, size, s);
+        tiles[static_cast<std::size_t>(i)] = {at.x, at.y, size.x, size.y};
+        if (room == now || over) dl->AddRect(ImVec2(at.x - edge, at.y - edge), ImVec2(end.x + edge, end.y + edge), room == now ? kInk : kMuted, 11.0f * s, 0, 3.0f * s);
+        const char* name = rooms::nameOf(room);
+        const float px = fitSize(gui.body(), 19.0f * s, size.x, name);
+        theme::text(dl, gui.body(), px, ImVec2(at.x + 0.5f * size.x, end.y + 16.0f * s), 0.5f, kInk, name);
+    }
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(p);
+    ImGui::Dummy(ImVec2(wide, size.y + 32.0f * s));
+    return picked;
+}
+
 void heading(const char* label, const ImGuiRaylibBackend& gui) {
     ImGui::Dummy(ImVec2(0.0f, 4.0f * gui.scale()));
     ImGui::PushFont(gui.bold());
@@ -388,6 +462,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         dl->AddRectFilled(ImVec2(20.0f * s, 26.0f * s), ImVec2(68.0f * s + textWidth(nf, ns, app::brand::kName), 90.0f * s),
                           withAlpha(kInk, narrow), 32.0f * s);
         theme::text(dl, nf, ns, ImVec2(44.0f * s, 58.0f * s), 0.0f, kWhite, app::brand::kName);
+        if (testAccount_) chip(dl, gui.body(), chipSize, ImVec2(44.0f * s, 122.0f * s), 0.0f, kOrange, kWhite, tr("Test account: everything unlocked"));
         chip(dl, gui.body(), chipSize, ImVec2(quit.x, quit.y + chipH * 0.5f), 0.0f, quitHot ? kInk : kWhite,
              quitHot ? kWhite : kInk, tr("Quit"));
         chip(dl, gui.body(), chipSize, ImVec2(help.x, help.y + chipH * 0.5f), 0.0f, helpHot ? kInk : kWhite,
@@ -457,12 +532,24 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
     return a;
 }
 
-void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, const moments::Records& records, bool fullscreen, MenuActions& a, const ImGuiRaylibBackend& gui) {
+void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, const moments::Records& records, bool fullscreen, rooms::Place place, rooms::Room room, MenuActions& a, const ImGuiRaylibBackend& gui) {
     const float inner = ImGui::GetContentRegionAvail().x;
     heading(tr("Language"), gui);
     int lang = static_cast<int>(text::language());
     const char* langs[] = {text::kEnglishName, text::kChineseName};
     if (segmented("language", lang, langs, 2, inner)) a.language = static_cast<text::Language>(lang);
+
+    heading(tr("looks|Room"), gui);
+    ImGui::TextDisabled("%s", rooms::nameOf(place));
+    a.room = roomRow(room, roomTiles_, gui);
+    const float half = (inner - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    ImGui::BeginDisabled(rooms::everywhere(st.rooms, room));
+    if (ImGui::Button(tr("Use in every match"), ImVec2(half, 0))) a.roomEverywhere = true;
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(st.rooms == rooms::Choices{});
+    if (ImGui::Button(tr("Usual rooms"), ImVec2(half, 0))) a.usualRooms = true;
+    ImGui::EndDisabled();
 
     heading(tr("Graphics"), gui);
     int q = static_cast<int>(st.quality);
@@ -547,7 +634,7 @@ void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, cons
 }
 
 MenuActions Menus::drawPause(app::AppSettings& settings, const items::Holdings& mine, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
-                             std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, const ImGuiRaylibBackend& gui) {
+                             std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, rooms::Place place, rooms::Room room, const ImGuiRaylibBackend& gui) {
     MenuActions a{};
     const float s = gui.scale();
     const ImVec2 d = ImGui::GetIO().DisplaySize;
@@ -599,7 +686,7 @@ MenuActions Menus::drawPause(app::AppSettings& settings, const items::Holdings& 
         if (ImGui::Button(named(settings.muted ? tr("Unmute  (M)") : tr("Mute  (M)"), "###mute").c_str(), ImVec2(third, 0))) a.mute = true;
         if (positions && ImGui::Button(tr("Saved positions"), ImVec2(inner, 0))) a.positions = true;
         ImGui::PopStyleVar(2);
-        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, mine, records, fullscreen, a, gui);
+        if (ImGui::BeginChild("##settings", ImVec2(0, -(56.0f * s)), ImGuiChildFlags_NavFlattened)) settingsBody(settings, mine, records, fullscreen, place, room, a, gui);
         ImGui::EndChild();
         if (theme::button(tr("Quit game"), ImVec2(-1.0f, 44.0f * s), kRed, rgb(222, 48, 60), kWhite)) a.quit = true;
     }

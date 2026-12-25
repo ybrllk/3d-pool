@@ -54,8 +54,12 @@ public:
     void setTable(const TableGeometry& geom, GameRulesetType mode);
     // Cabinet style; takes effect on the next setTable / init.
     void setTableStyle(TableStyle style) { style_ = style; }
-    // The room it stands in; takes effect on the next init.
-    void setRoom(rooms::Room room) { room_ = room; }
+    // The room it stands in. At once when the scene is up.
+    void setRoom(rooms::Room room);
+    rooms::Room room() const { return room_; }
+    void expectRoom(rooms::Room room) { club_.expect(room); } // Its pictures are painted on another thread meanwhile
+    bool roomPainted(rooms::Room room) const { return club_.painted(room); }
+    void pollRooms() { club_.poll(); }                        // Every frame
     // At once when the scene is up.
     void setCloth(const career::ClothLook& cloth);
     // The cues in use, by either side, and the one on show in the showroom. Any change makes the pictures that are
@@ -102,7 +106,10 @@ private:
     career::ClothLook clothLook_ = career::cloths()[0];
     std::array<cues::Choice, 2 * cues::kTypes + 2> cues_{}; // Mine, theirs, the one on show, and the one asked for in its place
 
+    float lampY_ = 0.0f;
+
     void makeCues();
+    void buildRoom();
     void unloadScene(); // Everything but the shader
     void buildCloth(const TableGeometry& geom, GameRulesetType mode);
 };

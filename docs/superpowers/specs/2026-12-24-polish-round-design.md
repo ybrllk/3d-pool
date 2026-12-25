@@ -59,6 +59,10 @@ Spirit, not copy: no emblem, frame, name or layout of another game, and no looka
 ## 6. Room looks
 - Three directions as real pictures from the game, with the table, the light, the cloth and the balls up close. They stay
   behind a command-line word until the owner picks one.
+- **Chosen on 2026-12-25:** the player picks. The owner set the arena for ranked matches and the club for online ones, and left the
+  rest to me: club for matches on one PC and the stories, loft for practice, studio for training, and in the career club, loft, arena,
+  arena. A pick counts for the kind of match being played, or for all with one button. The opening and the store's cloths keep the
+  plain room, so that their words can be read. The pictures are painted while the player is in the menus.
 
 ## 7. Check of the game
 - The window is never smaller than 1024 x 576, or panels do not fit.

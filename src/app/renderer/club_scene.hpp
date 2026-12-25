@@ -2,7 +2,7 @@
 
 #include "app/renderer/mesh_builder.hpp"
 #include "app/renderer/pbr_shader.hpp"
-#include "app/rooms/room_looks.hpp"
+#include "app/rooms/room_pictures.hpp"
 
 #include <raylib.h>
 
@@ -16,6 +16,9 @@ class ClubScene {
 public:
     void init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room);
     void shutdown();
+    void expect(rooms::Room room) { pictures_.later(room); } // It may come: painted meanwhile, so that init has no wait
+    bool painted(rooms::Room room) const { return pictures_.ready(room); }
+    void poll() { pictures_.poll(); }                        // Every frame
     // hideLamp: top-down views look through it.
     void draw(PbrShader& shader, bool hideLamp) const;
 
@@ -30,6 +33,7 @@ private:
     };
     struct Builder;
     std::vector<Part> parts_;
+    rooms::Pictures pictures_;
 };
 
 } // namespace snooker::renderer

@@ -4,6 +4,9 @@
 // files. Raylib-free and unit-tested.
 
 #include "app/cues/cue_art.hpp"
+#include "app/rooms/room_looks.hpp"
+
+#include <span>
 
 namespace snooker::rooms {
 
@@ -22,6 +25,8 @@ struct Size {
 };
 Size sizeOf(Art art);
 bool repeats(Art art);             // It goes on without a seam, side to side (floors: both ways)
+int widthOf(Art art);              // In dots, as painted for a room; half on Low quality
+std::span<const Art> artOf(Room room); // Everything painted for it
 Picture paint(Art art, int width); // Row 0 is the top. Clear where nothing is, for the signs and the beam
 
 } // namespace snooker::rooms

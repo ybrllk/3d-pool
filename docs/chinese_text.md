@@ -10,6 +10,27 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Press any key | 按任意键开始 |
 | Press any button | 按任意按钮开始 |
 | Screen animations | 画面动画 |
+| Test account: everything unlocked | 测试账号：全部解锁 |
+
+## The rooms
+
+| English | Chinese |
+|---|---|
+| Room | 场地 |
+| Plain | 简约 |
+| Club | 会所 |
+| Arena | 赛场 |
+| Loft | 霓虹 |
+| Studio | 彩球厅 |
+| Matches on this PC | 本机比赛 |
+| Ranked matches | 排位赛 |
+| Matches with a friend online | 好友联机比赛 |
+| Career matches | 生涯比赛 |
+| Matches in the stories | 剧情比赛 |
+| Practice table | 练习球台 |
+| Lessons and drills | 课程与训练 |
+| Use in every match | 所有比赛都用它 |
+| Usual rooms | 恢复默认场地 |
 
 ## Cards with more on them
 

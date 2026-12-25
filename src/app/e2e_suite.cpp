@@ -72,6 +72,7 @@ public:
             {"languages", &E2ESuite::languages},
             {"qualities", &E2ESuite::qualities},
             {"cameras", &E2ESuite::cameras},
+            {"rooms", &E2ESuite::roomsStage},
             {"shot", &E2ESuite::shot},
             {"controller", &E2ESuite::controller},
             {"opponent", &E2ESuite::opponent},
@@ -333,6 +334,86 @@ private:
         GameApp& app_;
         GraphicsQuality was_;
     };
+
+    // Every kind of match has its room, and the player can pick another one for it
+    void roomsStage() {
+        using rooms::Place, rooms::Room;
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "rooms: " + what); };
+        GameApp& a = app_;
+        const PlainPictures plain(a);
+        const AppSettings before = a.settings_;
+        a.settings_.rooms = {};
+        const int compiled = a.scene_.shaderCompiles();
+        const auto in = [&](Place place, Room room, const char* what) {
+            a.paused_ = false;
+            a.enterTable();
+            frames(2);
+            ok(a.place() == place && a.scene_.room() == room, what);
+        };
+        ui::StartChoice c{};
+        a.startMatch(c);
+        in(Place::Quick, Room::Club, "two players at one PC: the club");
+        c.play = PlayMode::FreePractice;
+        a.startMatch(c);
+        in(Place::Practice, Room::Loft, "practice: the loft");
+        a.startExercise(0);
+        in(Place::Training, Room::Studio, "a lesson: the studio");
+        for (const auto& [rival, room] : {std::pair{0, Room::Club}, std::pair{5, Room::Loft}, std::pair{10, Room::Arena}, std::pair{19, Room::Arena}}) {
+            a.startCareerMatch(rival);
+            in(Place::Career, room, "the career goes from the club to the arena");
+        }
+        const story::Progress stories = a.stories_;
+        a.openStory(0);
+        a.startStoryMatch(false);
+        in(Place::Story, Room::Club, "a story: the club");
+        a.stories_ = stories;
+        a.toMainMenu();
+        const rank::Standing standing = a.rank_;
+        c.play = PlayMode::VsAI;
+        c.ranked = true;
+        a.startMatch(c);
+        in(Place::Ranked, Room::Arena, "a ranked match: the arena");
+
+        // Picked in the pause menu, it is there at once and for this kind of match alone
+        a.paused_ = true;
+        a.scriptedInput_ = false;
+        CardHands hands(*this);
+        frames(3);
+        hands.click(a.menus_.roomTiles()[static_cast<std::size_t>(Room::Studio)]);
+        ok(a.paused_ && a.scene_.room() == Room::Studio && a.settings_.rooms[static_cast<std::size_t>(Place::Ranked)] == Room::Studio, "a click on a picture changes it behind the menu");
+        a.applyQuality();
+        frames(2);
+        ok(a.scene_.room() == Room::Studio, "and another quality keeps it");
+        checkViewport("pause menu with the rooms");
+        a.scriptedInput_ = true;
+        a.paused_ = false;
+        a.rank_ = standing;
+        a.toMainMenu();
+        a.savedRanked_.reset();
+        c = {};
+        a.startMatch(c);
+        in(Place::Quick, Room::Club, "the others stay as they were");
+        rooms::pickEverywhere(a.settings_.rooms, Room::Plain);
+        frames(2);
+        ok(a.scene_.room() == Room::Plain, "one room everywhere");
+        rooms::pickEverywhere(a.settings_.rooms, Room::Arena);
+        frames(1);
+        a.screen_ = GameApp::Screen::Store;
+        a.storeShown_ = {.tab = ui::StoreTab::Tables};
+        ok(a.clothOnShow() && a.room() == Room::Plain, "but in the store a cloth is seen by itself");
+        a.screen_ = GameApp::Screen::Playing;
+        a.storeShown_ = {};
+        rooms::pickEverywhere(a.settings_.rooms, Room::Plain);
+        frames(1);
+        ok(a.scene_.shaderCompiles() == compiled && renderer::takeGlError() == 0, "with the shader there was, and no graphics error");
+
+        // Painted while the player was in the menus, a room is there at once
+        for (int r = 0; r < rooms::kRooms; ++r) a.scene_.expectRoom(static_cast<Room>(r));
+        for (const double end = GetTime() + 20.0; !a.scene_.roomPainted(Room::Club) && GetTime() < end;) frames(1);
+        ok(a.scene_.roomPainted(Room::Club), "the pictures are painted ahead");
+        a.settings_.rooms = before.rooms;
+        frames(2);
+    }
 
     // A ranked match: it waits when it is left, cannot be swapped or rehearsed, and counts once
     void rankedStage() {

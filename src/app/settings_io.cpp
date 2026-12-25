@@ -179,6 +179,11 @@ std::string serializeSettings(const AppSettings& in) {
     o << "\n[looks]\ncloth=" << career::cloths()[static_cast<std::size_t>(s.cloth)].id << "\n";
     for (std::size_t t = 0; t < s.cues.size(); ++t)
         o << kCueKeys[t] << "=" << cues::styles()[static_cast<std::size_t>(s.cues[t])].id << "\n";
+    o << "\n[rooms]\n"; // auto: the usual one for that kind of match
+    for (int p = 0; p < rooms::kPlaces; ++p) {
+        const auto& room = s.rooms[static_cast<std::size_t>(p)];
+        o << rooms::wordOf(static_cast<rooms::Place>(p)) << "=" << (room ? rooms::wordOf(*room) : "auto") << "\n";
+    }
     o << "\n[card]\n";
     for (std::size_t p = 0; p < s.card.size(); ++p)
         o << kCardKeys[p] << "=" << card::itemsOf(static_cast<card::Part>(p))[static_cast<std::size_t>(s.card[p])].id << "\n";
@@ -252,6 +257,13 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
             const auto type = std::find(std::begin(kCueKeys), std::end(kCueKeys), key.substr(6));
             if (type == std::end(kCueKeys)) warn("unknown key '" + key + "'");
             else ok = parseCue(val, s.cues[static_cast<std::size_t>(type - std::begin(kCueKeys))]);
+        }
+        else if (key.starts_with("rooms.")) {
+            int p = 0;
+            while (p < rooms::kPlaces && rooms::wordOf(static_cast<rooms::Place>(p)) != key.substr(6)) ++p;
+            const std::string word = lower(val);
+            if (p == rooms::kPlaces) warn("unknown key '" + key + "'");
+            else if (word != "auto") ok = (s.rooms[static_cast<std::size_t>(p)] = rooms::roomNamed(word)).has_value();
         }
         else if (key == "card.entrances") ok = parseBool(val, s.entrances);
         else if (key == "card.animations") ok = parseBool(val, s.animations);

@@ -2,6 +2,7 @@
 
 #include "app/career/looks.hpp"
 #include "app/cues/cue_rack.hpp"
+#include "app/dev_account.hpp"
 #include "app/rooms/room_looks.hpp"
 
 #include "core/training.hpp"
@@ -48,6 +49,7 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
         if (a == "--nomenu") o.noMenu = true;
         else if (a == "--no-audio") o.noAudio = true;
         else if (a == "--e2e-suite") o.e2eSuite = true;
+        else if (kDevAccount && a == "--dev") o.dev = true;
         else if (a == "--mode") {
             if (!value(v)) return "--mode needs a value";
             v = lower(v);

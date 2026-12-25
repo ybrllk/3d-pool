@@ -2,6 +2,7 @@
 
 #include "app/card/card_items.hpp"
 #include "app/cues/cue_styles.hpp"
+#include "app/rooms/room_choice.hpp"
 #include "app/text/language.hpp"
 #include "core/ruleset_types.hpp"
 
@@ -84,6 +85,7 @@ struct AppSettings {
     bool ballTrails = true;          // Fading lines on the cloth showing where each ball went
     // Looks; one that is not the player's (yet) shows as the first
     int cloth = 0;        // career/looks.hpp
+    rooms::Choices rooms{}; // For each kind of match; empty: the usual one
     cues::CueSet cues{};  // cues/cue_rack.hpp
     card::Look card{};    // card/card_items.hpp
     bool animations = true; // The opening, and how screens and panels come and go; off, everything is there at once

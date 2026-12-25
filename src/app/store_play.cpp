@@ -11,10 +11,11 @@ using text::trf;
 
 void GameApp::loadPurse(bool automated) {
     if (!opts_.chalkPath.empty()) pursePath_ = opts_.chalkPath;
-    else if (!automated) pursePath_ = store::purseFile(userDataDir());
+    else if (!automated) pursePath_ = store::purseFile(userDir());
     if (pursePath_.empty()) return;
     bool unreadable = false, fromBackup = false;
     if (auto purse = store::loadPurse(pursePath_, &unreadable, &fromBackup)) purse_ = std::move(*purse);
+    else if (firstTestRun(pursePath_)) purse_.chalk = kDevChalk;
     sayRead(unreadable, fromBackup, "Your Chalk file could not be read. It was kept, and a new one started.");
     payOnceOnly("+{0} Chalk for what you have already done");
 }

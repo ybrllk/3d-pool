@@ -2,7 +2,9 @@
 
 #include "app/app_settings.hpp"
 #include "app/audio/audio_engine.hpp"
+#include "app/dev_account.hpp"
 #include "app/launch_options.hpp"
+#include "app/user_files.hpp"
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
 #include "app/input/cursor_policy.hpp"
@@ -87,7 +89,8 @@ private:
     void goOnFrom(const moments::SavedMatch& saved);
     // The player's card (card_play.cpp)
     void loadCard(bool automated);
-    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories(), rank_.points}; }
+    items::Holdings holdings() const { return {progress_, cardBook_.deeds, &purse_.bought, nullptr, stories_.finishedStories(), rank_.points, opts_.dev}; }
+    std::filesystem::path userDir() const { return accountDir(userDataDir(), opts_.dev); }
     void openCard();
     void drawCardScreen();
     cues::Type cardCue(GameRulesetType game) const { return game == GameRulesetType::Snooker ? cues::Type::Snooker : cues::Type::Play; }
@@ -110,6 +113,7 @@ private:
     void giveTitles(uint32_t deeds);
     void saveCard();
     // Chalk and the store (store_play.cpp)
+    bool firstTestRun(const std::filesystem::path& file) const { return opts_.dev && !std::filesystem::exists(file); }
     void loadPurse(bool automated);
     void payRack(const moments::News& news, bool cleared);                    // The rack that has just ended
     void payOnceOnly(text::Key words);             // Stars and lessons that are new
@@ -185,6 +189,9 @@ private:
     void skipReplay();
     const input::CamPose& viewPose() const; // The camera's, or the winning shot's
     void rebuildScene();
+    rooms::Place place() const; // What kind of match is on the table
+    rooms::Room room() const;   // Where it stands
+    void paintRoomsAhead();     // On other threads
     void applyQuality();
     void applyLooks();
     void wearCloth(); // The one in the settings, though another was being tried

@@ -16,9 +16,10 @@ using text::trf;
 
 void GameApp::loadStories(bool automated) {
     if (!opts_.storiesPath.empty()) storiesPath_ = opts_.storiesPath;
-    else if (!automated) storiesPath_ = story::progressFile(userDataDir());
+    else if (!automated) storiesPath_ = story::progressFile(userDir());
     if (storiesPath_.empty()) return;
     bool unreadable = false, fromBackup = false;
+    if (firstTestRun(storiesPath_)) story::saveProgress(devStories(), storiesPath_);
     stories_ = story::loadProgress(storiesPath_, &unreadable, &fromBackup);
     sayRead(unreadable, fromBackup, "Your stories file could not be read. It was kept, and new stories started.");
 }

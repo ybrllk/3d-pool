@@ -445,6 +445,26 @@ bool repeats(Art art) {
     }
 }
 
+int widthOf(Art art) {
+    constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 2048, 1024, 256, 128, 512, 1024, 2048, 512, 640, 1024, 2048};
+    return kWidths[static_cast<std::size_t>(art)];
+}
+
+std::span<const Art> artOf(Room room) {
+    static constexpr Art kClub[] = {Art::Herringbone, Art::Panelling, Art::Rug, Art::Leather, Art::Bar, Art::Fire};
+    static constexpr Art kArena[] = {Art::Screen, Art::Crowd, Art::Ribbon, Art::Beam};
+    static constexpr Art kLoft[] = {Art::Brick, Art::Concrete, Art::Skyline, Art::NeonEight, Art::NeonShot, Art::NeonName};
+    static constexpr Art kStudio[] = {Art::Columns};
+    switch (room) {
+        case Room::Club: return kClub;
+        case Room::Arena: return kArena;
+        case Room::Loft: return kLoft;
+        case Room::Studio: return kStudio;
+        case Room::Plain: break;
+    }
+    return {};
+}
+
 Picture paint(Art art, int width) {
     const Size size = sizeOf(art);
     Page c(width, std::max(1, static_cast<int>(static_cast<float>(width) * size.high / size.wide + 0.5f)), size.wide);
