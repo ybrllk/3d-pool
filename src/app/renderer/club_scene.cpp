@@ -1,7 +1,6 @@
 #include "app/renderer/club_scene.hpp"
 
 #include "app/card/card_art.hpp"
-#include "app/card/card_items.hpp"
 #include "app/renderer/procedural_textures.hpp"
 #include "app/rooms/room_art.hpp"
 
@@ -78,7 +77,10 @@ struct ClubScene::Builder {
         p.clear = clear;
         scene.parts_.push_back(p);
     }
-    Texture2D art(Art a) const { return upload(scene.pictures_.get(a), rooms::repeats(a)); }
+    Texture2D art(Art a) const {
+        const cues::Picture& p = scene.pictures_.get(a);
+        return upload(quality < 1 ? rooms::half(p) : p, rooms::repeats(a));
+    }
     void floor(MeshBuilder& mb, float x, float z, float up, const Surface& s, float across, float turn = 0.0f) const { // One picture is `across` metres wide
         const Vector3 c[4] = {{-x, y0 + up, z}, {x, y0 + up, z}, {x, y0 + up, -z}, {-x, y0 + up, -z}};
         const auto uv = [&](Vector3 p) { return Vector2{(p.x * std::cos(turn) + p.z * std::sin(turn)) / across, (p.z * std::cos(turn) - p.x * std::sin(turn)) / across}; };
@@ -228,8 +230,8 @@ void ClubScene::Builder::club() {
     // Along the sides: button-backed seats, framed paintings with a lamp over each, cue racks
     MeshBuilder hide;
     const Surface skin{{255, 255, 255, 255}, 0.40f, 0.0f};
-    constexpr std::array<std::string_view, 6> kPaintings{"ink", "koi", "rack", "blossom", "sky", "thunder"};
-    std::array<MeshBuilder, 6> canvas;
+    constexpr std::array kPaintings{Art::CanvasInk, Art::CanvasKoi, Art::CanvasRack, Art::CanvasBlossom, Art::CanvasSky, Art::CanvasThunder};
+    std::array<MeshBuilder, kPaintings.size()> canvas;
     int hung = 0;
     for (const Side side : {Side::Left, Side::Right}) {
         const Wall w = wall(side);
@@ -257,10 +259,7 @@ void ClubScene::Builder::club() {
         }
     }
     add(hide, art(Art::Leather));
-    for (std::size_t i = 0; i < canvas.size(); ++i) {
-        const int item = card::itemIndex(card::Part::Background, kPaintings[i]);
-        add(canvas[i], upload(card::paintBackground(item, 512), false), 0.42f);
-    }
+    for (std::size_t i = 0; i < canvas.size(); ++i) add(canvas[i], art(kPaintings[i]), 0.42f);
     add(wood);
     add(brass);
     add(seats);
@@ -476,7 +475,6 @@ void ClubScene::Builder::studio() {
 
 void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room) {
     shutdown();
-    pictures_.setHalf(quality < 1);
     pictures_.now(room);
     Builder b{*this, shader, light, floorY, quality};
     switch (room) {

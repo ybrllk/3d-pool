@@ -461,7 +461,6 @@ cues::Choice GameApp::cueInHand(bool theirs) const {
 
 void GameApp::applyQuality() {
     rebuildScene();
-    paintRoomsAhead(); // Smaller ones for Low
     toast(trf("Graphics: {0}", {text::graphicsName(settings_.quality)}));
 }
 

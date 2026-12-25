@@ -186,7 +186,6 @@ TEST_CASE("Club rooms: what has to be painted for each", "[clubrooms]") {
 
 TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
     Pictures p;
-    p.setHalf(true);
     CHECK(p.ready(Room::Plain));
     CHECK_FALSE(p.ready(Room::Studio));
     p.later(Room::Studio);
@@ -198,15 +197,29 @@ TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     REQUIRE((p.ready(Room::Studio) && p.ready(Room::Arena)));
-    CHECK(p.get(Art::Columns).rgba == paint(Art::Columns, widthOf(Art::Columns) / 2).rgba);
+    CHECK(p.get(Art::Columns).rgba == paint(Art::Columns, widthOf(Art::Columns)).rgba);
     const Picture* kept = &p.get(Art::Ribbon);
     CHECK(&p.get(Art::Ribbon) == kept);
     // Never asked for before: painted while one waits
-    CHECK(p.get(Art::Leather).w == widthOf(Art::Leather) / 2);
-    p.setHalf(false); // Another quality: anew
-    CHECK_FALSE(p.ready(Room::Studio));
-    CHECK(p.get(Art::Ribbon).w == widthOf(Art::Ribbon));
-    p.now(Room::Arena);
-    for (const Art art : artOf(Room::Arena)) p.get(art);
-    CHECK(p.ready(Room::Arena));
+    CHECK(p.get(Art::Leather).w == widthOf(Art::Leather));
+    p.now(Room::Loft);
+    for (const Art art : artOf(Room::Loft)) p.get(art);
+    CHECK(p.ready(Room::Loft));
+}
+
+// Low quality takes the picture there is at half its size, so that a change of quality never waits for a painter
+TEST_CASE("Club rooms: a picture at half its size", "[clubrooms]") {
+    // Two dots wide and three high: red beside clear, then white over black
+    const Picture p{2, 3, {200, 0, 0, 255, 0, 0, 0, 0, 200, 0, 0, 255, 0, 0, 0, 0, 255, 255, 255, 255, 1, 1, 1, 255}};
+    const Picture h = half(p);
+    REQUIRE((h.w == 1 && h.h == 1));
+    CHECK(h.rgba == std::vector<uint8_t>{200, 0, 0, 128}); // What is clear has no colour to give
+
+    const Picture bar = half(paint(Art::Bar, widthOf(Art::Bar)));
+    const Picture painted = paint(Art::Bar, widthOf(Art::Bar) / 2);
+    REQUIRE((bar.w == painted.w && std::abs(bar.h - painted.h) <= 1));
+    double off = 0.0;
+    const std::size_t n = std::min(bar.rgba.size(), painted.rgba.size());
+    for (std::size_t i = 0; i < n; ++i) off += std::abs(int{bar.rgba[i]} - int{painted.rgba[i]});
+    CHECK(off / static_cast<double>(n) < 12.0); // The same picture to the eye
 }

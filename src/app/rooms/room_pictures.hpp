@@ -12,12 +12,14 @@
 
 namespace snooker::rooms {
 
+// For Low quality: made from the picture there is, so that a change of quality waits for no painter.
+Picture half(const Picture& p);
+
 class Pictures {
 public:
-    void setHalf(bool half); // Half as wide: Low quality. Drops what was painted for the other
-    void later(Room room);   // When there is time
-    void poll();             // Every frame: one picture at a time
-    void now(Room room);     // All that are missing, at once
+    void later(Room room); // When there is time
+    void poll();           // Every frame: one picture at a time
+    void now(Room room);   // All that are missing, at once
     const Picture& get(Art art); // Waits for it
     bool ready(Room room) const;
 
@@ -28,8 +30,6 @@ private:
     };
     std::array<Sheet, kArts> all_;
     std::vector<Art> waiting_;
-    std::vector<std::future<Picture>> dropped_; // Still being painted
-    bool half_ = false;
 
     Sheet& at(Art art) { return all_[static_cast<std::size_t>(art)]; }
     void start(Art art);

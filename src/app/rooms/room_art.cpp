@@ -1,6 +1,7 @@
 #include "app/rooms/room_art.hpp"
 
 #include "app/card/card_art.hpp"
+#include "app/card/card_items.hpp"
 #include "app/card/card_page.hpp"
 #include "app/rooms/letters.hpp"
 
@@ -433,8 +434,10 @@ void columns(Page& c) { // 1500 by 460, as on the home screen
 } // namespace
 
 Size sizeOf(Art art) {
+    constexpr Size kCanvas{104.0f * card::kWide / card::kHigh, 104.0f}; // Of a card
     constexpr std::array<Size, kArts> kSizes{{{80, 80}, {200, 460}, {360, 540}, {40, 40}, {640, 300}, {200, 170}, {1100, 330}, {400, 110}, {160, 34}, {100, 400},
-                                              {100, 60}, {300, 300}, {1200, 330}, {220, 220}, {320, 170}, {460, 130}, {1500, 460}}};
+                                              {100, 60}, {300, 300}, {1200, 330}, {220, 220}, {320, 170}, {460, 130}, {1500, 460},
+                                              kCanvas, kCanvas, kCanvas, kCanvas, kCanvas, kCanvas}};
     return kSizes[static_cast<std::size_t>(art)];
 }
 
@@ -446,12 +449,13 @@ bool repeats(Art art) {
 }
 
 int widthOf(Art art) {
-    constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 2048, 1024, 256, 128, 512, 1024, 2048, 512, 640, 1024, 2048};
+    constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 2048, 1024, 256, 128, 512, 1024, 2048, 512, 640, 1024, 2048, 512, 512, 512, 512, 512, 512};
     return kWidths[static_cast<std::size_t>(art)];
 }
 
 std::span<const Art> artOf(Room room) {
-    static constexpr Art kClub[] = {Art::Herringbone, Art::Panelling, Art::Rug, Art::Leather, Art::Bar, Art::Fire};
+    static constexpr Art kClub[] = {Art::Herringbone, Art::Panelling, Art::Rug, Art::Leather, Art::Bar, Art::Fire,
+                                    Art::CanvasInk, Art::CanvasKoi, Art::CanvasRack, Art::CanvasBlossom, Art::CanvasSky, Art::CanvasThunder};
     static constexpr Art kArena[] = {Art::Screen, Art::Crowd, Art::Ribbon, Art::Beam};
     static constexpr Art kLoft[] = {Art::Brick, Art::Concrete, Art::Skyline, Art::NeonEight, Art::NeonShot, Art::NeonName};
     static constexpr Art kStudio[] = {Art::Columns};
@@ -466,6 +470,16 @@ std::span<const Art> artOf(Room room) {
 }
 
 Picture paint(Art art, int width) {
+    const auto canvas = [width](std::string_view ground) { return card::paintBackground(card::itemIndex(card::Part::Background, ground), width); };
+    switch (art) {
+        case Art::CanvasInk: return canvas("ink");
+        case Art::CanvasKoi: return canvas("koi");
+        case Art::CanvasRack: return canvas("rack");
+        case Art::CanvasBlossom: return canvas("blossom");
+        case Art::CanvasSky: return canvas("sky");
+        case Art::CanvasThunder: return canvas("thunder");
+        default: break;
+    }
     const Size size = sizeOf(art);
     Page c(width, std::max(1, static_cast<int>(static_cast<float>(width) * size.high / size.wide + 0.5f)), size.wide);
     const float unit = size.wide / static_cast<float>(width);
@@ -487,6 +501,7 @@ Picture paint(Art art, int width) {
         case Art::NeonShot: neonShot(c, unit); break;
         case Art::NeonName: neonName(c, unit); break;
         case Art::Columns: columns(c); break;
+        default: break;
     }
     return std::move(c.pic);
 }

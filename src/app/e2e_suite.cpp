@@ -411,6 +411,18 @@ private:
         for (int r = 0; r < rooms::kRooms; ++r) a.scene_.expectRoom(static_cast<Room>(r));
         for (const double end = GetTime() + 20.0; !a.scene_.roomPainted(Room::Club) && GetTime() < end;) frames(1);
         ok(a.scene_.roomPainted(Room::Club), "the pictures are painted ahead");
+        a.scene_.setRoom(Room::Plain);
+        const double entering = GetTime();
+        a.scene_.setRoom(Room::Club);
+        const double took = (GetTime() - entering) * 1000.0;
+        ok(took < 250.0, "and going there waits for none: " + std::to_string(took) + " ms");
+        const GraphicsQuality quality = a.settings_.quality;
+        for (const GraphicsQuality q : {quality == GraphicsQuality::Low ? GraphicsQuality::High : GraphicsQuality::Low, quality}) {
+            a.settings_.quality = q;
+            a.applyQuality();
+            frames(1);
+            ok(a.scene_.roomPainted(Room::Club), "and stay when the graphics setting changes");
+        }
         a.settings_.rooms = before.rooms;
         frames(2);
     }
