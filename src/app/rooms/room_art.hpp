@@ -26,6 +26,7 @@ struct Size {
 };
 Size sizeOf(Art art);
 bool repeats(Art art);             // It goes on without a seam, side to side (floors: both ways)
+bool clear(Art art);               // Light with nothing round it: the signs and the beam
 int widthOf(Art art);              // In dots, as painted for a room (Low quality shows it at half the size)
 std::span<const Art> artOf(Room room); // Everything painted for it
 Picture paint(Art art, int width); // Row 0 is the top. Clear where nothing is, for the signs and the beam

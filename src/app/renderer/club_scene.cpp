@@ -68,8 +68,7 @@ struct ClubScene::Builder {
         if (mb.empty()) return;
         Part p;
         p.mesh = mb.upload();
-        p.material = LoadMaterialDefault();
-        p.material.shader = shader.shader();
+        p.material = shader.material();
         p.texture = texture;
         if (texture.id != 0) p.material.maps[MATERIAL_MAP_DIFFUSE].texture = texture;
         p.glow = Vector3Scale(tint, glow);
@@ -79,7 +78,7 @@ struct ClubScene::Builder {
     }
     Texture2D art(Art a) const {
         const cues::Picture& p = scene.pictures_.get(a);
-        return upload(quality < 1 ? rooms::half(p) : p, rooms::repeats(a));
+        return upload(quality < 1 ? rooms::half(p) : p, !rooms::clear(a)); // Like everything solid: PbrShader::material
     }
     void floor(MeshBuilder& mb, float x, float z, float up, const Surface& s, float across, float turn = 0.0f) const { // One picture is `across` metres wide
         const Vector3 c[4] = {{-x, y0 + up, z}, {x, y0 + up, z}, {x, y0 + up, -z}, {-x, y0 + up, -z}};

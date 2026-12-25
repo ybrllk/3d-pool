@@ -172,12 +172,11 @@ std::vector<int> triangulatePolygon(const std::vector<Vector2>& poly) {
     return out;
 }
 
-void TableMesh::addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, Shader& shader) {
+void TableMesh::addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, const PbrShader& shader) {
     if (mesh.vertexCount == 0) return;
     Batch b;
     b.mesh = mesh;
-    b.material = LoadMaterialDefault();
-    b.material.shader = shader;
+    b.material = shader.material();
     if (tex.id != 0) b.material.maps[MATERIAL_MAP_DIFFUSE].texture = tex;
     b.model = model;
     b.clearcoat = clearcoat;
@@ -396,7 +395,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         prof.push_back({r + edgeR + 0.0004f, -0.0005f});
         cloth.lathe(c, prof, latheSegs, kCloth);
     }
-    addBatch(cloth.upload(), ShadingModel::Cloth, Texture2D{}, 0.0f, pbr.shader());
+    addBatch(cloth.upload(), ShadingModel::Cloth, Texture2D{}, 0.0f, pbr);
 
     // ------------------------------------------------------------------ Rail top (ring)
     MeshBuilder rail;
@@ -421,7 +420,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
             }
         }
     }
-    addBatch(rail.upload(), ShadingModel::RailTop, Texture2D{}, 0.0f, pbr.shader());
+    addBatch(rail.upload(), ShadingModel::RailTop, Texture2D{}, 0.0f, pbr);
 
     // ------------------------------------------------------------------ Black lacquer rail sides
     const float railBottom = -0.035f;
@@ -431,7 +430,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         // White pinstripe under the rail top edge
         rectBand(lacquer, ohx + 0.0012f, ohz + 0.0012f, top - 0.0075f, top - 0.0045f, kStripe);
     }
-    addBatch(lacquer.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr.shader());
+    addBatch(lacquer.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr);
 
     // ------------------------------------------------------------------ Espresso apron
     // The X-frame cabinet has a shallow red apron: the ball baskets hang below it in view.
@@ -444,13 +443,13 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                  apronBottom + 0.014f, kStripe);
         rectBand(apron, ohx + apronOut + 0.0012f, ohz + apronOut + 0.0012f, apronTop - 0.010f, apronTop - 0.007f,
                  kStripe);
-        addBatch(apron.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr.shader());
+        addBatch(apron.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr);
     } else {
         MeshBuilder wood;
         rectBand(wood, ohx + apronOut, ohz + apronOut, apronBottom, apronTop, kWhite, 1.4f);
         Texture2D woodTex = proctex::upload(proctex::espressoWood(quality >= 2 ? 1024 : 512, quality >= 2 ? 256 : 128));
         textures_.push_back(woodTex);
-        addBatch(wood.upload(), ShadingModel::Standard, woodTex, 0.35f, pbr.shader());
+        addBatch(wood.upload(), ShadingModel::Standard, woodTex, 0.35f, pbr);
     }
     const Surface& trim = xf ? kGraphite : kGold;
     const Surface& trimSatin = xf ? kGraphite : kGoldSatin;
@@ -518,7 +517,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
             diamond(x, endMid, false);
         }
     }
-    addBatch(misc.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr.shader());
+    addBatch(misc.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr);
 
     // ------------------------------------------------------------------ X-frame base
     if (xf) {
@@ -547,7 +546,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                 base.box({sx * 0.44f, fy + 0.012f, sz * zFoot}, {0.045f, 0.012f, 0.06f}, kGraphite);
         }
         base.box({0.0f, fy + 0.014f, 0.0f}, {0.34f, 0.014f, 0.70f}, kWine);
-        addBatch(base.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr.shader());
+        addBatch(base.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr);
     }
 
     // ------------------------------------------------------------------ Leather pocket rims
@@ -668,11 +667,11 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                 else hoods.quad({X, y0, -h}, {X, y0, h}, {X, y1, h}, {X, y1, -h}, kChrome);
             }
         }
-        addBatch(hoods.upload(), ShadingModel::Standard, Texture2D{}, 0.6f, pbr.shader());
+        addBatch(hoods.upload(), ShadingModel::Standard, Texture2D{}, 0.6f, pbr);
     } else {
         Texture2D leatherTex = proctex::upload(proctex::leather(quality >= 2 ? 256 : 128));
         textures_.push_back(leatherTex);
-        addBatch(hoods.upload(), ShadingModel::Standard, leatherTex, 0.0f, pbr.shader());
+        addBatch(hoods.upload(), ShadingModel::Standard, leatherTex, 0.0f, pbr);
     }
 
     // ------------------------------------------------------------------ Wire ball baskets
@@ -729,7 +728,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
             }
             wire.tube(ring, 0.0035f, sides, kChrome);
         }
-        addBatch(wire.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr.shader());
+        addBatch(wire.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr);
     }
 
     // ------------------------------------------------------------------ Woven nets
@@ -749,7 +748,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         nets.lathe(c, {{0.0f, -0.198f}, {0.028f, -0.19f}, {0.048f, -0.16f}, {0.056f, -0.11f}, {0.050f, -0.06f}, {r + 0.002f, -0.033f}},
                    latheSegs, kNet);
     }
-    if (!nets.empty()) addBatch(nets.upload(), ShadingModel::Net, Texture2D{}, 0.0f, pbr.shader());
+    if (!nets.empty()) addBatch(nets.upload(), ShadingModel::Net, Texture2D{}, 0.0f, pbr);
     if (xf) return; // Unbranded: no nameplates
 
     // ------------------------------------------------------------------ Nameplates
@@ -765,9 +764,11 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         quadUV(plates, {xl, y0, zc + hwp}, {xl, y0, zc - hwp}, {xl, y1, zc - hwp}, {xl, y1, zc + hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
         quadUV(plates, {-xl, y0, zc - hwp}, {-xl, y0, zc + hwp}, {-xl, y1, zc + hwp}, {-xl, y1, zc - hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
     }
-    Texture2D plateTex = proctex::upload(proctex::nameplate(app::brand::kNameplate, 512, 166), false);
+    Image plate = proctex::nameplate(app::brand::kNameplate, 512, 166);
+    ImageResize(&plate, 512, 256); // PbrShader::material
+    Texture2D plateTex = proctex::upload(plate);
     textures_.push_back(plateTex);
-    addBatch(plates.upload(), ShadingModel::Standard, plateTex, 0.0f, pbr.shader());
+    addBatch(plates.upload(), ShadingModel::Standard, plateTex, 0.0f, pbr);
 }
 
 void TableMesh::shutdown() {

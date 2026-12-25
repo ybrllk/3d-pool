@@ -55,7 +55,7 @@ private:
     float floorY_ = -0.80f;
     TableStyle style_ = TableStyle::ClassicGold;
 
-    void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, Shader& shader);
+    void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, const PbrShader& shader);
 };
 
 // Splits a simple polygon (any winding) into triangles. Returns index triples.

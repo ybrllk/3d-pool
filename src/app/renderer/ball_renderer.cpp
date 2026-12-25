@@ -59,8 +59,7 @@ void BallRenderer::init(PbrShader& shader, int quality) {
     shutdown();
     const int rings = quality == 0 ? 14 : quality == 1 ? 22 : 36;
     sphere_ = genBallSphere(rings, rings * 2);
-    material_ = LoadMaterialDefault();
-    material_.shader = shader.shader();
+    material_ = shader.material();
     const int texW = quality >= 2 ? 1024 : 512;
     cue_ = proctex::upload(proctex::cueBall(texW));
     for (int n = 1; n <= 15; ++n) pool_[n] = proctex::upload(proctex::poolBall(n, texW));

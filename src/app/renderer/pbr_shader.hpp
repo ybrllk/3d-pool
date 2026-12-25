@@ -61,6 +61,9 @@ public:
     bool ready() const { return shader_.id != 0; }
 
     Shader& shader() { return shader_; }
+    // For a mesh drawn with it, plain until it gets a picture. Every solid thing has a picture of the same kind: sides that
+    // are powers of two, smaller copies, repeating. A driver may build its program anew for any other, in the middle of a match.
+    Material material() const;
 
     // Call once per frame (inside BeginMode3D) before any draw.
     void beginFrame(const Camera3D& cam, const SceneLighting& light, const ClothParams& cloth,
@@ -77,6 +80,7 @@ public:
 
 private:
     Shader shader_{};
+    Texture2D white_{};
     int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locEmissive_ = -1;
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
     int locFillDir_ = -1, locFillColor_ = -1;

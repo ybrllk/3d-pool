@@ -12,6 +12,9 @@
 
 namespace snooker::rooms {
 
+// Its sides made powers of two, up unless the next one down is near. A graphics driver may need a program of its own for
+// every other shape, and builds it in the middle of a match. `around`: the edges meet, for a picture that repeats.
+Picture evened(const Picture& p, bool around);
 // For Low quality: made from the picture there is, so that a change of quality waits for no painter.
 Picture half(const Picture& p);
 

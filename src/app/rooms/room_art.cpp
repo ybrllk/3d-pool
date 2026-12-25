@@ -448,6 +448,8 @@ bool repeats(Art art) {
     }
 }
 
+bool clear(Art art) { return art == Art::Beam || art == Art::NeonEight || art == Art::NeonShot || art == Art::NeonName; }
+
 int widthOf(Art art) {
     constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 2048, 1024, 256, 128, 512, 1024, 2048, 512, 640, 1024, 2048, 512, 512, 512, 512, 512, 512};
     return kWidths[static_cast<std::size_t>(art)];

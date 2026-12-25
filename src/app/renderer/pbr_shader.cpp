@@ -1,5 +1,7 @@
 #include "app/renderer/pbr_shader.hpp"
 
+#include "app/renderer/procedural_textures.hpp"
+
 #include <raymath.h>
 #include <rlgl.h>
 
@@ -654,12 +656,22 @@ bool PbrShader::init() {
     setModel(ShadingModel::Standard);
     setSurfaceOverride(false);
     setClearcoat(0.0f);
+    white_ = proctex::upload(GenImageColor(2, 2, WHITE));
     return true;
+}
+
+Material PbrShader::material() const {
+    Material m = LoadMaterialDefault();
+    m.shader = shader_;
+    m.maps[MATERIAL_MAP_DIFFUSE].texture = white_;
+    return m;
 }
 
 void PbrShader::shutdown() {
     if (shader_.id != 0) UnloadShader(shader_);
+    if (white_.id != 0) UnloadTexture(white_);
     shader_ = Shader{};
+    white_ = Texture2D{};
 }
 
 void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, const ClothParams& cloth,

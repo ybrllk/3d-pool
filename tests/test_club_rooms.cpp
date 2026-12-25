@@ -10,6 +10,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <set>
@@ -79,17 +80,16 @@ TEST_CASE("Club rooms: what is painted on the walls", "[clubrooms]") {
         CHECK(std::abs(static_cast<float>(p.h) - w * size.high / size.wide) <= 1.0f);
         REQUIRE(p.rgba.size() == static_cast<std::size_t>(p.w) * static_cast<std::size_t>(p.h) * 4);
         CHECK(paint(art, w).rgba == p.rgba); // The same every time
-        const bool clear = art == Art::Beam || art == Art::NeonEight || art == Art::NeonShot || art == Art::NeonName;
         std::set<uint32_t> colours;
         bool solid = true;
         for (std::size_t k = 0; k < p.rgba.size(); k += 4) {
             solid = solid && p.rgba[k + 3] == 255;
             colours.insert(static_cast<uint32_t>(p.rgba[k]) << 16 | static_cast<uint32_t>(p.rgba[k + 1]) << 8 | p.rgba[k + 2]);
         }
-        CHECK(solid != clear);
+        CHECK(solid != clear(art));
         if (art != Art::Beam) CHECK(colours.size() > 20);
         const auto alpha = [&](int x, int y) { return p.rgba[(static_cast<std::size_t>(y) * w + static_cast<std::size_t>(x)) * 4 + 3]; };
-        if (clear && art != Art::Beam) // A glow never ends in a line
+        if (clear(art) && art != Art::Beam) // A glow never ends in a line
             for (int x = 0; x < w; ++x) CHECK((alpha(x, 0) < 6 && alpha(x, p.h - 1) < 6));
         if (repeats(art)) { // The right edge goes on into the left as any column does into the next
             const auto step = [&](int a, int b) {
@@ -197,7 +197,7 @@ TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     REQUIRE((p.ready(Room::Studio) && p.ready(Room::Arena)));
-    CHECK(p.get(Art::Columns).rgba == paint(Art::Columns, widthOf(Art::Columns)).rgba);
+    CHECK(p.get(Art::Columns).rgba == evened(paint(Art::Columns, widthOf(Art::Columns)), false).rgba);
     const Picture* kept = &p.get(Art::Ribbon);
     CHECK(&p.get(Art::Ribbon) == kept);
     // Never asked for before: painted while one waits
@@ -205,6 +205,32 @@ TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
     p.now(Room::Loft);
     for (const Art art : artOf(Room::Loft)) p.get(art);
     CHECK(p.ready(Room::Loft));
+}
+
+// One shape for all: a driver without a graphics card builds a program for every other one, most of a second each
+TEST_CASE("Club rooms: the sides of a picture are powers of two", "[clubrooms]") {
+    Pictures p;
+    std::size_t bytes = 0;
+    for (int i = 0; i < kArts; ++i) {
+        CAPTURE(i);
+        const Picture& pic = p.get(static_cast<Art>(i));
+        CHECK((std::has_single_bit(static_cast<unsigned>(pic.w)) && std::has_single_bit(static_cast<unsigned>(pic.h))));
+        CHECK((pic.w <= 2048 && pic.h <= 2048));
+        REQUIRE(pic.rgba.size() == static_cast<std::size_t>(pic.w) * static_cast<std::size_t>(pic.h) * 4);
+        bytes += pic.rgba.size();
+    }
+    CHECK(bytes < 80u * 1024u * 1024u);
+
+    const Picture even{2, 2, std::vector<uint8_t>(16, 9)};
+    CHECK(evened(even, true).rgba == even.rgba); // Left as it is
+    // Three dots, red, clear and blue, become four; the clear one has no colour to give
+    const Picture three{3, 1, {200, 0, 0, 255, 90, 90, 90, 0, 0, 0, 200, 255}};
+    const Picture four = evened(three, false);
+    REQUIRE((four.w == 4 && four.h == 1));
+    CHECK((four.rgba[0] == 200 && four.rgba[3] == 255));    // The edge is the edge
+    CHECK((four.rgba[4] == 200 && four.rgba[6] == 0 && four.rgba[7] < 200));
+    CHECK((four.rgba[12] == 0 && four.rgba[14] == 200));
+    CHECK(evened(three, true).rgba[2] > 0);                 // Edge to edge: some of the blue
 }
 
 // Low quality takes the picture there is at half its size, so that a change of quality never waits for a painter

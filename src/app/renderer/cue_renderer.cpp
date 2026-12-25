@@ -169,8 +169,7 @@ void CueRenderer::init(PbrShader& shader, int quality) {
     }
     pictureWidth_ = quality >= 2 ? 2048 : 1024;
     ash_ = upload(cues::paintAsh(pictureWidth_ / 2));
-    material_ = LoadMaterialDefault();
-    material_.shader = shader.shader();
+    material_ = shader.material();
     loaded_ = true;
     setCues({});
 }
