@@ -24,7 +24,8 @@ struct Motion {
     float flash = 0.0f; // Lightning over the whole card, 0 to 1
     float gleam = -1.0f; // Where the light on the rim is, 0 to 1 clockwise from the top left; below 0 none
     Rgb gleamColour{};
-    std::span<const Glint> list() const { return {all.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Glint> list() const& { return {all.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Glint> list() const&& = delete; // It would point into something already gone
 };
 Motion motionOf(const Look& look, rank::Tier tier, double t);
 float overWriting(cues::V2 at); // 1 behind the title or the name, where a bright star would spoil a letter; 0 away from them

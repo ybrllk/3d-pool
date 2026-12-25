@@ -68,9 +68,11 @@ TEST_CASE("Card motion: no bright star behind the title or the name", "[card]") 
     CHECK(card::overWriting({120.0f, 290.0f}) == 1.0f);
     CHECK(card::overWriting({280.0f, 180.0f}) == 0.0f);
     for (int tier = 0; tier < rank::kTiers; ++tier)
-        for (double t = 0.0; t < 40.0; t += 0.1)
-            for (const card::Glint& g : card::motionOf(with("plain", "rank"), static_cast<rank::Tier>(tier), t).list())
+        for (double t = 0.0; t < 40.0; t += 0.1) {
+            const card::Motion m = card::motionOf(with("plain", "rank"), static_cast<rank::Tier>(tier), t);
+            for (const card::Glint& g : m.list())
                 if (g.kind == card::Glint::Kind::Star || g.kind == card::Glint::Kind::Spark) REQUIRE(g.alpha <= 1.0f - 0.8f * card::overWriting({g.x, g.y}));
+        }
 }
 
 TEST_CASE("Card motion: the light runs along the middle of the rim", "[card]") {

@@ -42,7 +42,8 @@ struct Extra {
 struct Extras {
     std::array<Extra, 40> all{};
     int count = 0;
-    std::span<const Extra> list() const { return {all.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Extra> list() const& { return {all.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Extra> list() const&& = delete; // It would point into something already gone
 };
 Extras entranceExtras(int entrance, double t);
 Extras winExtras(int entrance, double t);

@@ -55,7 +55,8 @@ struct Aura {
     float turn = 0.0f;  // Degrees
     std::array<Mote, 28> motes{};
     int count = 0;
-    std::span<const Mote> list() const { return {motes.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Mote> list() const& { return {motes.data(), static_cast<std::size_t>(count)}; }
+    std::span<const Mote> list() const&& = delete; // It would point into something already gone
 };
 Aura auraOf(rank::Tier tier, double t);
 
