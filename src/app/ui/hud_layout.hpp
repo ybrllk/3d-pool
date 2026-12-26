@@ -66,6 +66,9 @@ inline constexpr float kQuestionLeft = 24.0f, kQuestionWidth = 560.0f;
 // overhead view it takes the info line's place, or it would sit on the top middle pocket.
 float promptTop(const ScoreBarLayout& bar, float scale, bool overhead);
 
+// What the score bar, its line and the prompt cover of a view along the cue, as a fraction of the window's height.
+double aimTop(float displayW, float displayH);
+
 // Size of a player's remaining-ball tray: seven balls must leave room for the name.
 float trayBallDiameter(int balls, float scale);
 

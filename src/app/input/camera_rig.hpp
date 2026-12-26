@@ -78,6 +78,9 @@ struct CameraContext {
     Vec3 motionFocus{0.0, 0.0, 0.0}; // Weighted centre of moving balls (ShotFollow)
     double tableHalfLength = 1.41;   // Outer cabinet half extents (TopDown framing)
     double tableHalfWidth = 0.77;
+    double clothHalfLength = 1.27;   // Cushion to cushion (CueAim: how far the aim line can run)
+    double clothHalfWidth = 0.635;
+    double aimTop = 0.28;            // CueAim: what the score bar covers from the top, as a fraction of the window
     double aspect = 16.0 / 9.0;
     ViewInsets insets{};
 };
@@ -136,6 +139,10 @@ private:
     };
 
     Polar goalFor(const CameraContext& ctx) const;
+    // The raised cue lifts the eye, which looks down the more. Looks further up the table, and from further back with a
+    // wider lens where that is not enough, until all of the aim line is on the screen below the score bar.
+    void keepLineInView(Polar& g, const CameraContext& ctx) const;
+    double aimPitch(const CameraContext& ctx, double extra) const;
     // Beside and behind the cue of an opponent, so that its stroke can be watched.
     Polar watchGoal(const CameraContext& ctx) const;
     // Raised view down the shot line, dollied out until the whole cabinet fits on screen.

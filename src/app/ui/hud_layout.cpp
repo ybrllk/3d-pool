@@ -209,6 +209,11 @@ float promptTop(const ScoreBarLayout& bar, float scale, bool overhead) {
     return overhead ? bar.bottom : bar.bottom + (ScoreBarLayout::kInfoHeight + 16.0f) * scale;
 }
 
+double aimTop(float displayW, float displayH) {
+    const float s = uiScale(displayW, displayH);
+    return (promptTop(scoreBarLayout(displayW, s, 2, true), s, false) + ScoreBarLayout::kPromptHeight * s) / displayH;
+}
+
 float trayBallDiameter(int balls, float scale) { return (balls <= 4 ? 36.0f : 29.0f) * scale; }
 
 int pillScore(GameRulesetType mode, PlayMode play, int points, int framesWon) {

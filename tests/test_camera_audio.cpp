@@ -186,6 +186,67 @@ TEST_CASE("Cue Aim camera sits behind the cue ball on the aim line", "[camera]")
     }
 }
 
+TEST_CASE("With the cue raised Cue Aim still shows the balls below the score bar", "[camera][ui]") {
+    // Where a point is on the screen, 0 at the top and 1 at the bottom
+    const auto down = [](const CamPose& p, const Vec3& at) {
+        const Vec3 f = (p.target - p.position).normalized(), u = f.cross(p.up).normalized().cross(f), v = at - p.position;
+        REQUIRE(v.dot(f) > 0.0);
+        return 0.5 - 0.5 * v.dot(u) / (v.dot(f) * std::tan(p.fovyDeg * kPi / 360.0));
+    };
+    for (const auto& [w, h] : {std::pair{1280.0f, 720.0f}, {1024.0f, 768.0f}, {1920.0f, 1200.0f}, {2560.0f, 1080.0f}}) {
+        const double top = ui::aimTop(w, h);
+        // Under the bar, its line and the prompt
+        const float s = ui::uiScale(w, h);
+        CHECK(top * h >= ui::promptTop(ui::scoreBarLayout(w, s, 2, true), s, false) + ui::ScoreBarLayout::kPromptHeight * s - 0.01);
+        for (const bool big : {false, true})
+            for (const double from : {-1.0, 0.0, 1.0})
+                for (const double yaw : {0.0, 0.5, -1.2, kPi})
+                    for (double raised = 0.0; raised <= 60.0; raised += 5.0) {
+                        CameraContext c = ctxAt(yaw);
+                        c.aimTop = top;
+                        if (big) c.clothHalfLength = 1.7845, c.clothHalfWidth = 0.889;
+                        c.cueBall = {0.9 * from * c.clothHalfWidth, 0.028575, from == 0.0 ? 0.6 : 0.97 * c.clothHalfLength};
+                        c.elevationDeg = raised;
+                        CAPTURE(w, h, big, from, yaw, raised);
+                        CameraRig rig;
+                        rig.snap(c);
+                        // The cushion the aim line runs to, with a ball against it
+                        const Vec3 aim{std::sin(yaw), 0.0, -std::cos(yaw)};
+                        const double x = std::abs(aim.x) < 1e-9 ? 1e9 : (std::copysign(c.clothHalfWidth, aim.x) - c.cueBall.x) / aim.x;
+                        const double z = std::abs(aim.z) < 1e-9 ? 1e9 : (std::copysign(c.clothHalfLength, aim.z) - c.cueBall.z) / aim.z;
+                        const Vec3 last = c.cueBall + aim * std::min(x, z) + Vec3{0.0, 0.028575, 0.0};
+                        CHECK(down(rig.pose(), last) >= top - 1e-3);
+                        CHECK(down(rig.pose(), c.cueBall) <= 0.90);
+                        CHECK(down(rig.pose(), c.cueBall) > down(rig.pose(), last));
+                        // The eye is over the cue, or the cue would hide the line it is aimed along
+                        const Vec3 eye = rig.pose().position - c.cueBall;
+                        CHECK(std::atan2(eye.y, -eye.dot(aim)) * 180.0 / kPi > raised);
+                    }
+    }
+    // A level cue is seen as ever
+    CameraContext c = ctxAt();
+    c.elevationDeg = 3.0;
+    CameraRig rig, any;
+    rig.snap(c);
+    c.aimTop = 0.0;
+    any.snap(c);
+    CHECK((rig.pose().position - any.pose().position).length() < 1e-9);
+    CHECK((rig.pose().target - any.pose().target).length() < 1e-9);
+}
+
+TEST_CASE("Cue Aim glides as the cue rises", "[camera]") { // No jump where the view starts to step back
+    CameraContext c = ctxAt();
+    c.cueBall.z = 1.2;
+    Vec3 before{};
+    for (double raised = 0.0; raised <= 60.0; raised += 0.25) {
+        c.elevationDeg = raised;
+        CameraRig rig;
+        rig.snap(c);
+        if (raised > 0.0) CHECK((rig.pose().position - before).length() < 0.05);
+        before = rig.pose().position;
+    }
+}
+
 TEST_CASE("Cue Aim holds a steady view while a shot runs", "[camera]") {
     CameraRig rig;
     rig.setShotOverview(false); // "Stay" option

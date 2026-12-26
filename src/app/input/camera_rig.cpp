@@ -18,6 +18,12 @@ constexpr double kOverviewRise = 1.6;   // s, gentle lift off the cue after the 
 constexpr double kOverviewReturn = 1.1; // s, back down to aim once the balls stop
 constexpr double kWatchMove = 0.8;      // s, to the side of an opponent's cue: shorter than its quickest stroke
 constexpr double kWatchSide = 0.42;     // rad off the shot line
+constexpr double kAimAhead = 0.32;      // m, how far in front of the cue ball an aiming player looks
+constexpr double kAimHigh = 0.03;       // m, ... and how high over the cloth
+constexpr double kAimDist = 1.05;       // m, from there to the eye until the player zooms
+constexpr double kBallLowest = 0.84;    // Of the window's height: the cue ball stays above it
+constexpr double kStepBack = 3.3;       // At most so many times as far from the cue ball
+constexpr double kWiden = 13.0;         // deg, at most so much wider a lens
 
 Vec3 eyeDirection(double yaw, double pitch) {
     return {-std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
@@ -62,6 +68,53 @@ CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
     g.fov = baseFov_;
     frameTable(g, ctx);
     return g;
+}
+
+double CameraRig::aimPitch(const CameraContext& ctx, double extra) const {
+    return std::clamp(0.16 + ctx.elevationDeg * kDeg * 0.6 + extra, 0.04, 1.25);
+}
+
+void CameraRig::keepLineInView(Polar& g, const CameraContext& ctx) const {
+    const Vec3 aim{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
+    const auto toCushion = [](double at, double way, double half) { return std::abs(way) < 1e-9 ? 1e9 : (std::copysign(half, way) - at) / way; };
+    const double line = std::clamp(std::min(toCushion(ctx.cueBall.x, aim.x, ctx.clothHalfWidth), toCushion(ctx.cueBall.z, aim.z, ctx.clothHalfLength)), 0.0, 10.0);
+    const double r = ctx.cueBall.y;
+    const auto lens = [&](double more) { return g.fov + std::min(1.0, 4.0 * more) * kWiden; }; // `more`: 0 as the player has it, 1 as far as it goes; the lens first, to stay near
+    const auto back = [](double more) { return 1.0 + more * (kStepBack - 1.0); };
+    // What fits on the screen above and below its middle, as angles
+    const auto above = [&](double more) { return std::atan((1.0 - 2.0 * ctx.aimTop) * std::tan(lens(more) * kDeg * 0.5)); };
+    const auto below = [&](double more) { return std::atan((2.0 * kBallLowest - 1.0) * std::tan(lens(more) * kDeg * 0.5)); };
+    // How far below the horizon the eye sees the cue ball and a ball at the end of the line
+    struct Eye {
+        double back, up; // From the cue ball
+    };
+    const auto eyeAt = [&](double pitch, double dist) { return Eye{dist * std::cos(pitch) - kAimAhead, kAimHigh + dist * std::sin(pitch) - r}; };
+    const auto toBall = [](const Eye& e) { return std::atan2(e.up, e.back); };
+    const auto toEnd = [&](const Eye& e) { return std::atan2(e.up - r, e.back + line); };
+    // Only for the cue: a player who stands up to look down on the ball is not sent away from it
+    const Eye usual = eyeAt(aimPitch(ctx, std::min(cueEye_, 0.0)), kAimDist);
+    const auto fits = [&](double m) {
+        const Eye e{usual.back * back(m), usual.up * back(m)};
+        return toBall(e) - toEnd(e) <= above(m) + below(m);
+    };
+    double more = 0.0;
+    if (!fits(0.0)) {
+        double lo = 0.0, hi = 1.0;
+        for (int i = 0; i < 30; ++i) {
+            const double mid = 0.5 * (lo + hi);
+            if (fits(mid)) hi = mid;
+            else lo = mid;
+        }
+        more = hi;
+    }
+    Eye eye = eyeAt(g.pitch, g.dist);
+    eye = {eye.back * back(more), eye.up * back(more)};
+    const double wanted = std::max(std::min(g.pitch, toEnd(eye) + above(more)), std::min(g.pitch, toBall(eye) - below(more))); // The cue ball comes first
+    if (more == 0.0 && wanted == g.pitch) return;
+    g.pitch = wanted;
+    g.dist *= back(more);
+    g.fov = lens(more);
+    g.target = ctx.cueBall - aim * eye.back + Vec3{0.0, eye.up, 0.0} - eyeDirection(g.yaw, g.pitch) * g.dist;
 }
 
 CameraRig::Polar CameraRig::watchGoal(const CameraContext& ctx) const {
@@ -172,11 +225,12 @@ CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
             if (cueFrozen_) return cueFrozenGoal_;
             if (watching_) return watchGoal(ctx);
             const Vec3 dir{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
-            g.target = ctx.cueBall + dir * 0.32;
-            g.target.y = 0.03;
+            g.target = ctx.cueBall + dir * kAimAhead;
+            g.target.y = kAimHigh;
             g.yaw = ctx.aimYaw;
-            g.pitch = std::clamp(0.16 + ctx.elevationDeg * kDeg * 0.6 + cueEye_, 0.04, 1.25);
+            g.pitch = aimPitch(ctx, cueEye_);
             g.dist = cueDist_;
+            keepLineInView(g, ctx);
             break;
         }
         case CameraMode::FreeOrbit:

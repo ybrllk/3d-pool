@@ -149,7 +149,7 @@ follow the same rule.
 - **Velocity Push-Through**: pull back, then push forward. How fast you push sets the power. On a controller, that is how
   fast you squeeze the right trigger.
 
-**Cameras:** Cue Aim (behind the cue), Free Orbit (anywhere round the table), Top-Down, and Shot Follow.
+**Cameras:** Cue Aim (behind the cue), Free Orbit (anywhere round the table), Top-Down, and Shot Follow. When the cue is raised, Cue Aim steps back as far as it needs to, so that the balls stay clear of the score bar.
 
 ## 5. The games and their rules
 

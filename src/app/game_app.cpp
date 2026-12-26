@@ -997,6 +997,9 @@ input::CameraContext GameApp::cameraContext() const {
     c.motionFocus = c.anyMoving ? focus / wsum : c.cueBall;
     c.tableHalfLength = s.outerLength * 0.5;
     c.tableHalfWidth = s.outerWidth * 0.5;
+    c.clothHalfLength = s.halfLength();
+    c.clothHalfWidth = s.halfWidth();
+    c.aimTop = ui::aimTop(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
     const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), cardAtSide(), c.question);
     c.insets = {hud.left, hud.top, hud.right, hud.bottom};

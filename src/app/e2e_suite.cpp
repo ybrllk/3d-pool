@@ -2646,6 +2646,16 @@ private:
             check(camera_, (prev - lastFinal).length() > 0.05, name + ": distinct framing");
             lastFinal = prev;
         }
+        // The cue raised, by the player here: the balls at the far end do not go under the score bar
+        app_.cam_.setMode(input::CameraMode::CueAim);
+        app_.stroke_.setManualElevationDeg(50.0);
+        for (int i = 0; i < 120; ++i) step(1.0 / 60.0);
+        float highest = 1e9f;
+        for (const BallState& b : app_.mc_.table().balls)
+            if (b.inTable && !b.pocketed) highest = std::min(highest, GetWorldToScreen({static_cast<float>(b.pos.x), static_cast<float>(b.pos.y), static_cast<float>(b.pos.z)}, app_.raylibCamera()).y);
+        const double bar = ui::aimTop(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())) * GetScreenHeight();
+        check(camera_, highest > bar && highest < static_cast<float>(GetScreenHeight()), "a raised cue leaves the balls below the score bar");
+        app_.stroke_.setManualElevationDeg(0.0);
         // Damped orbit sweep
         app_.cam_.setMode(input::CameraMode::FreeOrbit);
         for (int i = 0; i < 150 && app_.cam_.transitioning(); ++i) step(1.0 / 60.0);
