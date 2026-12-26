@@ -2240,8 +2240,10 @@ private:
             raw.set(b, false);
             feed(2);
         };
-        const auto wait = [&](const auto& done, double seconds, double dt = 1.0 / 60.0) { // The line takes real time
-            for (const double end = GetTime() + seconds; !done() && GetTime() < end;) frames(1, dt);
+        // The line takes real time, the match its own: on a slow machine a shot is far from over when the seconds are
+        const auto wait = [&](const auto& done, double seconds, double dt = 1.0 / 60.0) {
+            double played = 0.0;
+            for (const double end = GetTime() + seconds; !done() && (GetTime() < end || played < seconds); played += dt) frames(1, dt);
             return done();
         };
         const auto write = [&](const char* str) {
@@ -2306,9 +2308,11 @@ private:
                 a.act(MatchAction::play(plan.shot, plan.calledPocket));
             }
         };
-        for (const double end = GetTime() + 60.0; GetTime() < end && !((mine > 0 && theirs > 0) || isFrameEndPhase(a.mc_.phase()));) {
+        double played = 0.0; // As in wait
+        for (const double end = GetTime() + 60.0; (GetTime() < end || played < 60.0) && !((mine > 0 && theirs > 0) || isFrameEndPhase(a.mc_.phase()));) {
             play();
             frames(1, kFast);
+            played += kFast;
             watch();
             if (a.theirTurn() && before == TurnPhase::Simulating && !moved) { // Their balls roll on under a menu
                 const Vec3 was = a.mc_.table().cueBall().pos;
