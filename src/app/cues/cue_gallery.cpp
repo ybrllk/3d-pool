@@ -25,9 +25,10 @@ float mist(V2 p, float cell, int rows, int octaves, int seed) {
     for (int o = 0; o < octaves; ++o) {
         const float x = p.x / cell, y = p.y / kRound * static_cast<float>(rows), fx = std::floor(x), fy = std::floor(y), u = x - fx, v = y - fy;
         const int ix = static_cast<int>(fx), iy = static_cast<int>(fy);
-        const auto at = [&](int i, int j) { return chance(i, ((j % rows) + rows) % rows, seed + o); };
+        const int row = ((iy % rows) + rows) % rows, next = row + 1 < rows ? row + 1 : 0;
+        const float a = chance(ix, row, seed + o), b = chance(ix + 1, row, seed + o), d = chance(ix, next, seed + o), e = chance(ix + 1, next, seed + o);
         const float su = u * u * (3.0f - 2.0f * u), sv = v * v * (3.0f - 2.0f * v);
-        const float top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * su, low = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * su;
+        const float top = a + (b - a) * su, low = d + (e - d) * su;
         sum += weight * (top + (low - top) * sv);
         total += weight;
         weight *= 0.5f, cell *= 0.5f, rows *= 2;
@@ -67,13 +68,14 @@ Cell cells(V2 p, float size, int rows, int seed) {
         for (int j = -2; j <= 2; ++j) {
             const int row = (((cy + j) % rows) + rows) % rows;
             const V2 at{(static_cast<float>(cx + i) + 0.15f + 0.7f * chance(cx + i, row, seed)) * size, (static_cast<float>(cy + j) + 0.15f + 0.7f * chance(cx + i, row, seed + 1)) * high};
-            const Near one{at, std::hypot(p.x - at.x, p.y - at.y), (cx + i + 1000) * 16 + row};
+            const Near one{at, away(p.x - at.x, p.y - at.y), (cx + i + 1000) * 16 + row};
             all[static_cast<std::size_t>(n++)] = one;
             if (one.d < a.d) a = one;
         }
     float edge = 1e9f;
     for (const Near& b : all) {
-        const float gap = std::hypot(b.at.x - a.at.x, b.at.y - a.at.y);
+        if (0.5f * (b.d - a.d) > edge + 0.01f) continue; // Too far away to be the second nearest
+        const float gap = away(b.at.x - a.at.x, b.at.y - a.at.y);
         if (gap > 0.01f) edge = std::min(edge, (b.d * b.d - a.d * a.d) / (2.0f * gap));
     }
     return {edge, a.id};
@@ -153,7 +155,7 @@ void goldenSeams(Canvas& c, const Stretch& s) {
         const float light = mist(p, 40.0f, 4, 4, 70);
         Rgb out = blend(blend(glaze, kBlack, 0.30f), blend(glaze, kWhite, kind == 1 ? 0.35f : 0.13f), light);
         if (kind == 1) { // A piece of blue and white, with a wave on it
-            const float r = std::hypot(std::fmod(p.x + 800.0f, 14.0f) - 7.0f, wrapped(p.y - kRound / 6.0f * std::round(p.y * 6.0f / kRound)));
+            const float r = away(std::fmod(p.x + 800.0f, 14.0f) - 7.0f, wrapped(p.y - kRound / 6.0f * std::round(p.y * 6.0f / kRound)));
             const float ring = std::fabs(std::fmod(r, 3.1f) - 1.5f);
             out = blend(out, hex(0x2b4fa0), 0.75f * smooth(0.65f, 0.25f, ring) * smooth(7.4f, 6.6f, r));
         }
@@ -182,7 +184,7 @@ void deepSpace(Canvas& c, const Stretch& s) {
     for (int i = 0; i < stars; ++i) {
         const V2 at{from + chance(i, 1, 110) * (s.end - from), chance(i, 2, 110) * kRound};
         const float k = chance(i, 3, 110), r = std::max(0.42f * c.pixel(), 0.25f + 1.05f * k * k * k * k * k);
-        c.shape(at, {r, r}, [r](V2 q) { return std::hypot(q.x, q.y) - r; }, i % 6 == 0 ? hex(0xffdca8) : i % 5 == 0 ? hex(0xa6d4ff) : kWhite, kGilt);
+        c.shape(at, {r, r}, [r](V2 q) { return away(q.x, q.y) - r; }, i % 6 == 0 ? hex(0xffdca8) : i % 5 == 0 ? hex(0xa6d4ff) : kWhite, kGilt);
         if (k > 0.965f) { // A few large ones with rays
             const float l = 4.0f + 90.0f * (k - 0.965f);
             c.shape(at, {l, l}, [l](V2 q) { return std::min(std::fabs(q.y) * l / 0.9f + std::fabs(q.x) - l, std::fabs(q.x) * l / 0.9f + std::fabs(q.y) - l) * 0.9f / l; }, kWhite, kGilt);
@@ -221,7 +223,7 @@ void fish(Canvas& c, V2 at, float length, float way, Rgb body, Rgb patch, int se
         Rgb out = blend(body, patch, smooth(0.48f, 0.53f, mark));
         out = blend(out, kBlack, 0.34f * across * across);
         if (p.x > 0.16f) out = blend(out, kWhite, scales < 0.12f ? 0.38f : 0.0f);
-        return std::hypot((p.x - 0.075f) * length, std::fabs(p.y - spine(p.x)) - 0.55f * wide(0.075f)) < 0.021f * length ? hex(0x101014) : out;
+        return away((p.x - 0.075f) * length, std::fabs(p.y - spine(p.x)) - 0.55f * wide(0.075f)) < 0.021f * length ? hex(0x101014) : out;
     }, kLacquer);
 }
 
@@ -238,7 +240,7 @@ void twoKoi(Canvas& c, const Stretch& s) {
         for (int k = 0; k < 4; ++k) {
             const V2 at{start + 0.5f * wave * static_cast<float>(i) + wave * 0.5f, kFront + 20.0f * (static_cast<float>(k) + (i % 2 == 0 ? 0.0f : 0.5f))};
             const float r = 11.0f;
-            const auto to = [](V2 q) { return std::hypot(q.x * 0.86f, q.y); };
+            const auto to = [](V2 q) { return away(q.x * 0.86f, q.y); };
             c.shaded(at, {15.0f, r}, [=](V2 q) { return to(q) - r; }, [=](V2 q) { return std::fmod(to(q) + 0.4f, 3.6f) < 1.5f ? hex(0xdff3fa) : hex(0x14508c); }, kLacquer);
         }
     const float size = std::min(150.0f, 0.44f * length);
@@ -278,7 +280,7 @@ void firebird(Canvas& c, const Stretch& s) {
             if (eye) {
                 const V2 m{at.x + 0.36f * l, at.y};
                 for (const auto& [r, colour] : {std::pair{4.6f, hex(0xffd766)}, {3.6f, hex(0x0e7f86)}, {2.3f, hex(0x101c5a)}, {1.0f, hex(0x9ff4ff)}})
-                    c.shape(m, {1.25f * r, r}, [r = r](V2 q) { return std::hypot(q.x * 0.8f, q.y) - r; }, colour, r > 4.0f ? kGilt : kLacquer);
+                    c.shape(m, {1.25f * r, r}, [r = r](V2 q) { return away(q.x * 0.8f, q.y) - r; }, colour, r > 4.0f ? kGilt : kLacquer);
             }
         }
     }
@@ -330,9 +332,9 @@ void stainedGlass(Canvas& c, const Stretch& s) {
             if (side == 1 && i == n - 1) continue;
             constexpr float kR = 18.0f;
             const Rgb outer = i % 2 == 0 ? hex(0xd81f3a) : hex(0xf28a1c), inner = i % 2 == 0 ? hex(0xffb52e) : hex(0xd81f3a);
-            c.shape(at, {kR + 1.6f, kR + 1.6f}, [](V2 q) { return std::hypot(q.x, q.y) - kR - 1.6f; }, hex(0xe2b752), kMetal);
-            c.shaded(at, {kR, kR}, [](V2 q) { return std::hypot(q.x, q.y) - kR; }, [=](V2 q) {
-                const float r = std::hypot(q.x, q.y), a = std::atan2(q.y, q.x) / (2.0f * kPi) * 8.0f, in = std::fabs(a - std::round(a)); // 0 on a petal's middle, 0.5 between two
+            c.shape(at, {kR + 1.6f, kR + 1.6f}, [](V2 q) { return away(q.x, q.y) - kR - 1.6f; }, hex(0xe2b752), kMetal);
+            c.shaded(at, {kR, kR}, [](V2 q) { return away(q.x, q.y) - kR; }, [=](V2 q) {
+                const float r = away(q.x, q.y), a = std::atan2(q.y, q.x) / (2.0f * kPi) * 8.0f, in = std::fabs(a - std::round(a)); // 0 on a petal's middle, 0.5 between two
                 const float petal = 14.6f * std::sqrt(std::max(0.0f, std::cos(kPi * in))) - r, heart = r - 5.0f, spoke = (0.5f - in) * r * 0.785f;
                 const float line = std::min({std::fabs(petal), std::fabs(heart), r > 5.0f && petal > 0.0f ? 9.0f : spoke, kR - r + 0.4f});
                 const Rgb pane = heart < 0.0f ? hex(0xfff0b8) : petal > 0.0f ? blend(inner, outer, smooth(5.0f, 14.0f, r)) : hex(0x173f9e);

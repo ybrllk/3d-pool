@@ -39,7 +39,7 @@ void polygon(Canvas& c, V2 at, float k, std::span<const V2> v, Rgb colour, uint8
 }
 
 void diamond(Canvas& c, V2 at, float w, float h, Rgb colour, uint8_t finish = kLacquer) {
-    const float n = std::hypot(w, h);
+    const float n = away(w, h);
     c.shape(at, {w, h}, [&](V2 q) { return (std::fabs(q.x) * h + std::fabs(q.y) * w - w * h) / n; }, colour, finish);
 }
 
@@ -84,16 +84,16 @@ void flower(Canvas& c, V2 at, float k, Rgb petal, Rgb heart, uint8_t finish = kL
         for (int i = 0; i < 5; ++i) {
             const float a = static_cast<float>(i) * 2.0f * kPi / 5.0f, cs = std::cos(a), sn = std::sin(a);
             const float x = (q.x * cs + q.y * sn) / k, y = (-q.x * sn + q.y * cs) / k + 10.5f;
-            d = std::min(d, (std::hypot(x / 7.0f, y / 10.0f) - 1.0f) * 7.0f * k);
+            d = std::min(d, (away(x / 7.0f, y / 10.0f) - 1.0f) * 7.0f * k);
         }
         return d;
     }, petal, finish);
-    c.shape(at, {5.0f * k, 5.0f * k}, [&](V2 q) { return std::hypot(q.x, q.y) - 5.0f * k; }, heart, kLacquer);
+    c.shape(at, {5.0f * k, 5.0f * k}, [&](V2 q) { return away(q.x, q.y) - 5.0f * k; }, heart, kLacquer);
 }
 
 // A long point lying along the cue: `tip` is its sharp end, `base` where it is `width` wide.
 void point(Canvas& c, float tip, float base, float y, float width, Rgb colour, uint8_t finish) {
-    const float len = base - tip, half = 0.5f * width, n = std::hypot(len, half);
+    const float len = base - tip, half = 0.5f * width, n = away(len, half);
     c.shape({tip, y}, {len, half + 1.0f}, [&](V2 q) { return std::max((std::fabs(q.y) * len - q.x * half) / n, q.x - len); }, colour, finish);
 }
 
@@ -462,7 +462,7 @@ void lit(const Picture& skin, float u, float off, float r, uint8_t* o) {
     const float shine = std::exp(-(n + 0.45f) * (n + 0.45f) * 42.0f) * (std::fabs(finish - 0.5f) < 0.25f ? 0.10f : finish > 0.75f ? 0.55f : 0.42f);
     const float under = finish > 0.75f ? 0.30f * std::exp(-(n - 0.55f) * (n - 0.55f) * 60.0f) : 0.0f; // Metal mirrors the floor as well
     for (int i = 0; i < 3; ++i) o[i] = static_cast<uint8_t>(std::clamp(rgb[i] * body + 255.0f * (shine + under), 0.0f, 255.0f));
-    o[3] = static_cast<uint8_t>(std::lround(cover * 255.0f));
+    o[3] = whole(cover * 255.0f);
 }
 
 Picture clear(int w, int h) { return {w, h, std::vector<uint8_t>(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4)}; }

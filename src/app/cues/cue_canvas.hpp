@@ -25,6 +25,11 @@ constexpr Rgb hex(uint32_t c) {
 inline constexpr Rgb kAsh = hex(0xe5cd9c), kAshGrain = hex(0xa9813f);
 inline constexpr Rgb kSteel = hex(0xc9ccd4), kSilver = hex(0xb9bcc6), kGold = hex(0xd6b062), kPaleGold = hex(0xf1d483);
 
+// The painters call these for every pixel, so they are spelled out: the library's hypot and lround cost a call each.
+inline double squared(float x, float y) { return static_cast<double>(x) * x + static_cast<double>(y) * y; }
+inline float away(float x, float y) { return static_cast<float>(std::sqrt(squared(x, y))); }
+inline uint8_t whole(float v) { return static_cast<uint8_t>(static_cast<int>(static_cast<double>(v) + 0.5)); } // Of 0..255
+
 inline float wrapped(float y) { return y - kRound * std::round(y / kRound); } // The nearer way round
 
 // A picture to paint on in millimetres. Whatever crosses the seam comes in again on the other side.
@@ -47,10 +52,14 @@ public:
         shaded(at, half, distance, [colour](V2) { return colour; }, finish);
     }
     template <class Distance, class Colour> void shaded(V2 at, V2 half, Distance distance, Colour colour, uint8_t finish) {
-        const int c0 = std::max(0, static_cast<int>(std::floor((at.x - half.x - left) / sx)) - 1);
-        const int c1 = std::min(pic.w, static_cast<int>(std::ceil((at.x + half.x - left) / sx)) + 1);
-        const int rows = std::min(pic.h, static_cast<int>(2.0f * half.y / sy) + 4);
-        const int r0 = static_cast<int>(std::floor((at.y - half.y) / sy)) - 1;
+        shaded(at, {-half.x, -half.y}, half, distance, colour, finish);
+    }
+    // `lo` and `hi`: the corners round all of it, from `at`.
+    template <class Distance, class Colour> void shaded(V2 at, V2 lo, V2 hi, Distance distance, Colour colour, uint8_t finish) {
+        const int c0 = std::max(0, static_cast<int>(std::floor((at.x + lo.x - left) / sx)) - 1);
+        const int c1 = std::min(pic.w, static_cast<int>(std::ceil((at.x + hi.x - left) / sx)) + 1);
+        const int rows = std::min(pic.h, static_cast<int>((hi.y - lo.y) / sy) + 4);
+        const int r0 = static_cast<int>(std::floor((at.y + lo.y) / sy)) - 1;
         const auto cover = [&](V2 p) { return std::clamp(0.5f - distance(V2{p.x - at.x, wrapped(p.y - at.y)}) / px, 0.0f, 1.0f); };
         for (int i = 0; i < rows; ++i) {
             const int row = ((r0 + i) % pic.h + pic.h) % pic.h;
@@ -74,7 +83,7 @@ private:
         const Rgb col = colour(p);
         uint8_t* o = &pic.rgba[(static_cast<std::size_t>(row) * static_cast<std::size_t>(pic.w) + static_cast<std::size_t>(c)) * 4];
         const auto mix = [a](uint8_t from, uint8_t to) {
-            return static_cast<uint8_t>(std::lround(static_cast<float>(from) + (static_cast<float>(to) - static_cast<float>(from)) * a));
+            return whole(static_cast<float>(from) + (static_cast<float>(to) - static_cast<float>(from)) * a);
         };
         o[0] = mix(o[0], col.r), o[1] = mix(o[1], col.g), o[2] = mix(o[2], col.b);
         o[3] = mix(o[3], finish);
@@ -82,24 +91,28 @@ private:
 };
 
 // ------------------------------------------------------------------------------------------- shapes
-inline float toSegment(V2 p, V2 a, V2 b) {
+inline double squaredToSegment(V2 p, V2 a, V2 b) {
     const float px = p.x - a.x, py = p.y - a.y, bx = b.x - a.x, by = b.y - a.y;
     const float h = std::clamp((px * bx + py * by) / std::max(1e-9f, bx * bx + by * by), 0.0f, 1.0f);
-    return std::hypot(px - bx * h, py - by * h);
+    return squared(px - bx * h, py - by * h);
 }
+inline float toSegment(V2 p, V2 a, V2 b) { return static_cast<float>(std::sqrt(squaredToSegment(p, a, b))); }
+
+inline bool crosses(V2 p, V2 a, V2 b) { return (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x; } // A ray from p does
 
 inline float toPolygon(V2 p, std::span<const V2> v) { // Negative inside
-    float d = 1e9f;
+    double nearest = 1e18; // Squared: one root at the end is enough
     bool in = false;
     for (std::size_t i = 0, j = v.size() - 1; i < v.size(); j = i++) {
-        d = std::min(d, toSegment(p, v[i], v[j]));
-        if ((v[i].y > p.y) != (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) in = !in;
+        nearest = std::min(nearest, squaredToSegment(p, v[i], v[j]));
+        if (crosses(p, v[i], v[j])) in = !in;
     }
+    const auto d = static_cast<float>(std::sqrt(nearest));
     return in ? -d : d;
 }
 
 inline Rgb blend(Rgb a, Rgb b, float t) {
-    const auto m = [t](uint8_t x, uint8_t y) { return static_cast<uint8_t>(std::lround(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t)); };
+    const auto m = [t](uint8_t x, uint8_t y) { return whole(static_cast<float>(x) + (static_cast<float>(y) - static_cast<float>(x)) * t); };
     return {m(a.r, b.r), m(a.g, b.g), m(a.b, b.b)};
 }
 

@@ -70,18 +70,15 @@ struct Pen {
     V2 to(V2 p) const { return {p.x * kx, p.y * ky}; }
     // Lit from above: `colour` in the middle, lighter on top, deeper below.
     void outline(const std::vector<V2>& v, float grow, Rgb colour, uint8_t finish) const {
-        V2 half{};
-        float top = 1e9f, bottom = -1e9f;
-        for (const V2& p : v) {
-            half = {std::max(half.x, std::fabs(p.x)), std::max(half.y, std::fabs(p.y))};
-            top = std::min(top, p.y), bottom = std::max(bottom, p.y);
-        }
+        V2 lo = v.front(), hi = lo;
+        for (const V2& p : v) lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
+        const float top = lo.y, bottom = hi.y;
         const auto lit = [&](V2 q) {
             if (finish != kGilt) return colour;
             const float t = std::clamp(2.0f * (q.y - top) / (bottom - top) - 1.0f, -1.0f, 1.0f);
             return t < 0.0f ? blend(colour, kLightGold, -0.7f * t) : blend(colour, kDeepGold, 0.75f * t);
         };
-        c.shaded(at, {half.x + grow, half.y + grow}, [&](V2 q) { return toPolygon(q, v) - grow; }, lit, finish);
+        c.shaded(at, {lo.x - grow, lo.y - grow}, {hi.x + grow, hi.y + grow}, [&](V2 q) { return toPolygon(q, v) - grow; }, lit, finish);
     }
     // A closed shape through these points, round or with corners.
     void fill(std::initializer_list<V2> points, Rgb colour, uint8_t finish = kGilt, float edge = 1.0f, bool round = true) const {
@@ -109,12 +106,12 @@ struct Pen {
     void lock(V2 a, V2 by, V2 b, float w0, float w1, Rgb colour, uint8_t finish = kGilt, float edge = 0.9f) const {
         constexpr int n = 14;
         std::array<V2, n + 1> v{};
-        V2 half{};
+        V2 lo{1e9f, 1e9f}, hi{-1e9f, -1e9f};
         for (int i = 0; i <= n; ++i) {
             const float t = static_cast<float>(i) / n, s = 1.0f - t;
             const V2 p = to({s * s * a.x + 2.0f * s * t * by.x + t * t * b.x, s * s * a.y + 2.0f * s * t * by.y + t * t * b.y});
             v[static_cast<std::size_t>(i)] = p;
-            half = {std::max(half.x, std::fabs(p.x)), std::max(half.y, std::fabs(p.y))};
+            lo = {std::min(lo.x, p.x), std::min(lo.y, p.y)}, hi = {std::max(hi.x, p.x), std::max(hi.y, p.y)};
         }
         const auto nearest = [&](V2 q) { // The distance, and how far along
             V2 best{1e9f, 0.0f};
@@ -126,9 +123,10 @@ struct Pen {
         };
         const auto distance = [&](V2 q) { return nearest(q).x; };
         const auto lit = [&](V2 q) { return finish == kGilt ? blend(blend(colour, kDeepGold, 0.7f), blend(colour, kLightGold, 0.5f), nearest(q).y * 1.07f) : colour; };
-        const float reach = std::max(w0, w1) + edge;
-        if (edge > 0.0f) c.shape(at, {half.x + reach, half.y + reach}, [&](V2 q) { return distance(q) - edge; }, kLine, kLacquer);
-        c.shaded(at, {half.x + reach, half.y + reach}, distance, lit, finish);
+        const float reach = 0.5f * std::max(w0, w1) + edge;
+        lo = {lo.x - reach, lo.y - reach}, hi = {hi.x + reach, hi.y + reach};
+        if (edge > 0.0f) c.shaded(at, lo, hi, [&](V2 q) { return distance(q) - edge; }, [](V2) { return kLine; }, kLacquer);
+        c.shaded(at, lo, hi, distance, lit, finish);
     }
 };
 
@@ -188,9 +186,9 @@ void pearl(Canvas& c, V2 at, float r) {
         const float y = (static_cast<float>(i) - 2.0f) * 0.42f * r;
         p.lock({-0.4f * r, y}, {-1.6f * r, 1.9f * y}, {-(3.4f - 0.5f * std::fabs(static_cast<float>(i) - 2.0f)) * r, 1.1f * y}, 0.62f * r, 0.6f, i % 2 == 0 ? kPaleGold : hex(0xe0922a));
     }
-    c.shape(at, {r + 1.2f, r + 1.2f}, [&](V2 q) { return std::hypot(q.x, q.y) - r - 1.2f; }, kLine, kLacquer);
-    c.shape(at, {r, r}, [&](V2 q) { return std::hypot(q.x, q.y) - r; }, hex(0xfff3d2), kLacquer);
-    c.shape({at.x + 0.15f * r, at.y + 0.15f * r}, {0.62f * r, 0.62f * r}, [&](V2 q) { return std::fabs(std::hypot(q.x, q.y) - 0.45f * r) - 0.10f * r; }, hex(0xe8a53a), kLacquer);
+    c.shape(at, {r + 1.2f, r + 1.2f}, [&](V2 q) { return away(q.x, q.y) - r - 1.2f; }, kLine, kLacquer);
+    c.shape(at, {r, r}, [&](V2 q) { return away(q.x, q.y) - r; }, hex(0xfff3d2), kLacquer);
+    c.shape({at.x + 0.15f * r, at.y + 0.15f * r}, {0.62f * r, 0.62f * r}, [&](V2 q) { return std::fabs(away(q.x, q.y) - 0.45f * r) - 0.10f * r; }, hex(0xe8a53a), kLacquer);
 }
 
 // A leg reaching forward from the belly above it, with five claws.
@@ -211,7 +209,7 @@ void leg(Canvas& c, V2 at, float k) {
 void drift(Canvas& c, V2 at, float k) {
     const Pen p{c, at, k, k};
     for (const V2& s : {V2{0, 14}, V2{-14, 5}, V2{-4, -4}}) p.lock({22 + s.x, s.y}, {50 + s.x, s.y + 9}, {84 + s.x, s.y - 2}, 4.0f, 0.9f, kGold, kGilt, 0.0f);
-    c.shape({at.x, at.y - 2.0f * k}, {42.0f * k, 18.0f * k}, [&](V2 q) { return (std::hypot(q.x / 38.0f, (q.y - 4.0f * k) / 15.0f) / k - 1.0f) * 15.0f * k; }, kRed, kLacquer);
+    c.shape({at.x, at.y - 2.0f * k}, {42.0f * k, 18.0f * k}, [&](V2 q) { return (away(q.x / 38.0f, (q.y - 4.0f * k) / 15.0f) / k - 1.0f) * 15.0f * k; }, kRed, kLacquer);
     cloud(c, at, k, kPaleGold, kGilt);
 }
 

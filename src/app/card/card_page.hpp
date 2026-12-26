@@ -40,12 +40,12 @@ inline Rgb along(std::initializer_list<Stop> stops, float t) {
 
 inline float roundBox(V2 p, V2 middle, V2 half, float round) { // Negative inside
     const float x = std::fabs(p.x - middle.x) - half.x + round, y = std::fabs(p.y - middle.y) - half.y + round;
-    return std::hypot(std::max(x, 0.0f), std::max(y, 0.0f)) + std::min(std::max(x, y), 0.0f) - round;
+    return cues::away(std::max(x, 0.0f), std::max(y, 0.0f)) + std::min(std::max(x, y), 0.0f) - round;
 }
 
 inline float ellipse(V2 p, V2 middle, V2 half) { // Near enough at the rim, which is all that shows
     const float x = (p.x - middle.x) / half.x, y = (p.y - middle.y) / half.y;
-    const float r = std::hypot(x, y);
+    const float r = cues::away(x, y);
     return (r - 1.0f) * std::min(half.x, half.y);
 }
 
@@ -66,9 +66,9 @@ inline Shape curve(V2 a, V2 b, V2 c, V2 d, int steps = 24) {
 }
 
 inline float toLine(V2 p, const Shape& line) {
-    float d = 1e9f;
-    for (std::size_t i = 1; i < line.size(); ++i) d = std::min(d, toSegment(p, line[i - 1], line[i]));
-    return d;
+    double nearest = 1e18;
+    for (std::size_t i = 1; i < line.size(); ++i) nearest = std::min(nearest, cues::squaredToSegment(p, line[i - 1], line[i]));
+    return static_cast<float>(std::sqrt(nearest));
 }
 
 // A picture measured in units; shapes are given by their distance, negative inside.
@@ -83,20 +83,26 @@ public:
             for (int x = 0; x < pic.w; ++x) put(x, y, 1.0f, colour(at(x, y)));
     }
     template <class Distance, class Colour> void shaded(V2 from, V2 to, Distance distance, Colour colour, float alpha = 1.0f) {
+        rows(from, to, [](float) {}, distance, colour, alpha);
+    }
+    // `row(y)` is told of each row before its pixels.
+    template <class Row, class Distance, class Colour> void rows(V2 from, V2 to, Row row, Distance distance, Colour colour, float alpha) {
         const int x0 = std::max(0, static_cast<int>(from.x / unit) - 1), x1 = std::min(pic.w, static_cast<int>(to.x / unit) + 2);
         const int y0 = std::max(0, static_cast<int>(from.y / unit) - 1), y1 = std::min(pic.h, static_cast<int>(to.y / unit) + 2);
-        for (int y = y0; y < y1; ++y)
+        for (int y = y0; y < y1; ++y) {
+            row(at(0, y).y);
             for (int x = x0; x < x1; ++x) {
                 const V2 p = at(x, y);
                 const float a = alpha * std::clamp(0.5f - distance(p) / unit, 0.0f, 1.0f);
                 if (a > 0.0f) put(x, y, a, colour(p));
             }
+        }
     }
     template <class Distance> void shape(V2 from, V2 to, Distance distance, Rgb colour, float alpha = 1.0f) {
         shaded(from, to, distance, [colour](V2) { return colour; }, alpha);
     }
     void disc(V2 middle, float r, Rgb colour, float alpha = 1.0f) {
-        shape({middle.x - r, middle.y - r}, {middle.x + r, middle.y + r}, [&](V2 p) { return std::hypot(p.x - middle.x, p.y - middle.y) - r; }, colour, alpha);
+        shape({middle.x - r, middle.y - r}, {middle.x + r, middle.y + r}, [&](V2 p) { return cues::away(p.x - middle.x, p.y - middle.y) - r; }, colour, alpha);
     }
     void box(V2 from, V2 to, Rgb colour, float alpha = 1.0f) {
         const V2 middle{0.5f * (from.x + to.x), 0.5f * (from.y + to.y)}, half{0.5f * (to.x - from.x), 0.5f * (to.y - from.y)};
@@ -105,13 +111,30 @@ public:
     void polygon(const Shape& s, Rgb colour, float alpha = 1.0f) {
         V2 lo = s.front(), hi = lo;
         for (const V2& v : s) lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)}, hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
-        shape(lo, hi, [&](V2 p) { return toPolygon(p, s); }, colour, alpha);
+        edges_.clear();
+        for (std::size_t i = 0, j = s.size() - 1; i < s.size(); j = i++) edges_.push_back({s[i], s[j]});
+        rows(lo, hi, [&](float y) { nearRow(y, unit); }, [&](V2 p) {
+            double nearest = 1e18;
+            bool in = false;
+            for (const Edge& e : near_) {
+                nearest = std::min(nearest, cues::squaredToSegment(p, e.a, e.b));
+                if (cues::crosses(p, e.a, e.b)) in = !in;
+            }
+            const auto d = static_cast<float>(std::sqrt(nearest));
+            return in ? -d : d;
+        }, [colour](V2) { return colour; }, alpha);
     }
     void line(const Shape& s, float width, Rgb colour, float alpha = 1.0f) {
         V2 lo = s.front(), hi = lo;
         for (const V2& v : s) lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)}, hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
         const float half = 0.5f * width;
-        shape({lo.x - half, lo.y - half}, {hi.x + half, hi.y + half}, [&](V2 p) { return toLine(p, s) - half; }, colour, alpha);
+        edges_.clear();
+        for (std::size_t i = 1; i < s.size(); ++i) edges_.push_back({s[i - 1], s[i]});
+        rows({lo.x - half, lo.y - half}, {hi.x + half, hi.y + half}, [&](float y) { nearRow(y, half + unit); }, [&](V2 p) {
+            double nearest = 1e18;
+            for (const Edge& e : near_) nearest = std::min(nearest, cues::squaredToSegment(p, e.a, e.b));
+            return static_cast<float>(std::sqrt(nearest)) - half;
+        }, [colour](V2) { return colour; }, alpha);
     }
     // Another picture, square, laid over this one.
     void picture(const Picture& from, V2 corner, float across, float alpha = 1.0f) {
@@ -130,18 +153,28 @@ public:
         for (int y = 0; y < pic.h; ++y)
             for (int x = 0; x < pic.w; ++x) {
                 uint8_t& a = pic.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(pic.w) + static_cast<std::size_t>(x)) * 4 + 3];
-                a = static_cast<uint8_t>(std::lround(static_cast<float>(a) * std::clamp(0.5f - distance(at(x, y)) / unit, 0.0f, 1.0f)));
+                a = cues::whole(static_cast<float>(a) * std::clamp(0.5f - distance(at(x, y)) / unit, 0.0f, 1.0f));
             }
     }
 
 private:
+    struct Edge {
+        V2 a, b;
+    };
+    std::vector<Edge> edges_, near_; // Of the shape being painted, and those that can touch the row being painted
+    void nearRow(float y, float reach) {
+        near_.clear();
+        for (const Edge& e : edges_)
+            if (std::min(e.a.y, e.b.y) - reach <= y && std::max(e.a.y, e.b.y) + reach >= y) near_.push_back(e);
+    }
+
     float unit;
     V2 at(int x, int y) const { return {(static_cast<float>(x) + 0.5f) * unit, (static_cast<float>(y) + 0.5f) * unit}; }
     void put(int x, int y, float a, Rgb c) { // Over what is there; a clear pixel takes the colour whole
         uint8_t* o = &pic.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(pic.w) + static_cast<std::size_t>(x)) * 4];
         const Rgb now = o[3] == 0 ? c : blend({o[0], o[1], o[2]}, c, a);
         o[0] = now.r, o[1] = now.g, o[2] = now.b;
-        o[3] = static_cast<uint8_t>(std::lround(255.0f * a + static_cast<float>(o[3]) * (1.0f - a)));
+        o[3] = cues::whole(255.0f * a + static_cast<float>(o[3]) * (1.0f - a));
     }
 };
 
