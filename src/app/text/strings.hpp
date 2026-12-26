@@ -357,7 +357,7 @@ inline constexpr Entry kStrings[] = {
     {"Mouse move", "移动鼠标"},
     {"Aim (Cue view) / point to aim (Top-Down, Orbit)", "瞄准（瞄准视角）/ 指向瞄准（俯视、自由视角）"},
     {"Hold Alt", "按住 Alt"},
-    {"Show the cursor to use the spin dial and buttons", "显示光标，可用加塞盘和按钮"},
+    {"Set the spin: the cursor goes to the dial, your aim stays put", "加塞：光标移到加塞盘上，瞄准不变"},
     {"Scroll  ·  Left / Right", "滚轮  ·  左 / 右"},
     {"Micro-aim, live even while pulled back", "微调瞄准，拉杆时也有效"},
     {"0.15x precision aiming", "0.15倍精细瞄准"},

@@ -332,7 +332,8 @@ void Hud::cueGauge(const HudModel& m, HudActions& act, const ImGuiRaylibBackend&
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
                                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar;
-    ImGui::SetNextWindowPos(ImVec2(disp.x - kGaugeEdge * s, disp.y - kGaugeEdge * s), ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    const auto [midX, midY] = dialCentre(disp.x, disp.y);
+    ImGui::SetNextWindowPos(ImVec2(midX, midY), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(D, D), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     if (ImGui::Begin("##hud_cue", nullptr, flags)) {

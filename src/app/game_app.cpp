@@ -1440,16 +1440,23 @@ void GameApp::updateCursorLock(bool deterministic) {
     c.placing = humanPlacing() || hand_.active();
     c.cameraDrag = rmbCameraDrag_ && IsMouseButtonDown(MOUSE_BUTTON_RIGHT);
     c.freeHeld = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
+    c.buttonDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+    c.dial = c.canAim || humanPlacing();
+    const bool wasPointing = cursor_.pointing();
     const input::CursorDecision d = cursor_.update(c);
-    if (d.changed) {
-        if (d.locked) {
-            cursorRestore_ = GetMousePosition();
-            DisableCursor();
-        } else {
-            EnableCursor();
-            pointerHidden_ = false; // It has just become visible
-            SetMousePosition(static_cast<int>(cursorRestore_.x), static_cast<int>(cursorRestore_.y));
-        }
+    const bool toDial = d.pointer == input::PointerMove::ToDial;
+    // Where it comes back to. Not a place on the dial, where Alt had put it.
+    if ((d.changed && d.locked && !wasPointing) || (toDial && !d.changed)) cursorRestore_ = GetMousePosition();
+    if (d.changed && d.locked) DisableCursor();
+    if (d.changed && !d.locked) {
+        EnableCursor();
+        pointerHidden_ = false; // It has just become visible
+    }
+    if (toDial) {
+        const auto [x, y] = ui::dialCentre(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
+        SetMousePosition(static_cast<int>(x), static_cast<int>(y));
+    } else if ((d.changed && !d.locked) || d.pointer == input::PointerMove::Back) {
+        SetMousePosition(static_cast<int>(cursorRestore_.x), static_cast<int>(cursorRestore_.y));
     }
     gui_.setMouseCaptured(d.locked);
     if (d.suppressDelta) suppressMouse_ = true;
@@ -1582,7 +1589,7 @@ void GameApp::handleGameplayInput(double dt) {
     if ((cam_.mode() == input::CameraMode::FreeOrbit && !shift) || ctrl) camZoom = wheel;
     else si.scroll = wheel;
     const bool armed = stroke_.strokeArmed();
-    si.lmbPressed = !overUi && !ctrl && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !humanPlacing();
+    si.lmbPressed = !overUi && !ctrl && !cursor_.pointing() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !humanPlacing();
     si.lmbDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT) && (armed || !overUi);
     si.lmbReleased = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     const bool rmbPressed = !overUi && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT);
@@ -1603,7 +1610,7 @@ void GameApp::handleGameplayInput(double dt) {
     si.spinRight = kb && IsKeyDown(KEY_D);
     si.mouseAim = showcase_.empty() &&
                   (cam_.mode() == input::CameraMode::CueAim || cam_.mode() == input::CameraMode::ShotFollow) &&
-                  !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !overUi;
+                  !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && !overUi && !cursor_.pointing();
     input::padStroke(pad_.frame(), humanPlacing(), si);
     if (humanPlacing()) { // Mouse and arrows move the cue ball, not the aim
         si.mouseDx = si.mouseDy = 0.0;
@@ -1618,7 +1625,7 @@ void GameApp::handleGameplayInput(double dt) {
     }
 
     // Point-to-aim views
-    const bool pointAim = !si.mouseAim && canShoot && !stroke_.strokeArmed() && !overUi &&
+    const bool pointAim = !si.mouseAim && canShoot && !cursor_.pointing() && !stroke_.strokeArmed() && !overUi &&
                           !IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && (md.x != 0.0f || md.y != 0.0f) &&
                           !suppressMouse_ && !ctrl;
     if (pointAim) {
@@ -1662,7 +1669,7 @@ void GameApp::handleGameplayInput(double dt) {
         pi.precise = shift;
         input::padPlacement(pad_.frame(), pi);
     }
-    const bool putDown = (!overUi && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER)) ||
+    const bool putDown = (!overUi && !cursor_.pointing() && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !ctrl) || (kb && IsKeyPressed(KEY_ENTER)) ||
                          pad_.frame().wasPressed(input::PadButton::A);
     if (hand_.active()) {
         updateBallHand(pi, putDown);

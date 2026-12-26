@@ -49,7 +49,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Aim | Move the mouse |
 | Tiny aim steps, even while pulled back | Scroll, or `←` `→` |
 | Slow, precise aim | Hold `Shift` |
-| Spin | `W` `A` `S` `D`, or hold `Alt` and drag the dial |
+| Spin | `W` `A` `S` `D`, or hold `Alt`: the cursor goes to the middle of the dial, and your aim stays put while you drag |
 | Raise or lower the cue | `↑` `↓`, or `Shift` + scroll |
 | Shoot on a touchpad | Press `Space`, glide back, press `Space` again |
 | Place the cue ball in hand | Mouse or arrow keys, then click |

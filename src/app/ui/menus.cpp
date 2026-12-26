@@ -830,7 +830,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
         };
         const std::vector<Row> keys = {
             {tr("Mouse move"), tr("Aim (Cue view) / point to aim (Top-Down, Orbit)")},
-            {tr("Hold Alt"), tr("Show the cursor to use the spin dial and buttons")},
+            {tr("Hold Alt"), tr("Set the spin: the cursor goes to the dial, your aim stays put")},
             {tr("Scroll  ·  Left / Right"), tr("Micro-aim, live even while pulled back")},
             {"Shift", tr("0.15x precision aiming")},
             {tr("Shift + Scroll  ·  Up / Down"), tr("Cue elevation; from 25° you hold the jump cue")},

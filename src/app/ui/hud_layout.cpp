@@ -209,6 +209,11 @@ float promptTop(const ScoreBarLayout& bar, float scale, bool overhead) {
     return overhead ? bar.bottom : bar.bottom + (ScoreBarLayout::kInfoHeight + 16.0f) * scale;
 }
 
+std::pair<float, float> dialCentre(float displayW, float displayH) {
+    const float in = (kGaugeEdge + kGaugeSize * 0.5f) * uiScale(displayW, displayH);
+    return {displayW - in, displayH - in};
+}
+
 double aimTop(float displayW, float displayH) {
     const float s = uiScale(displayW, displayH);
     return (promptTop(scoreBarLayout(displayW, s, 2, true), s, false) + ScoreBarLayout::kPromptHeight * s) / displayH;

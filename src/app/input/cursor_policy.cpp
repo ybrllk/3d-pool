@@ -13,7 +13,16 @@ bool CursorPolicy::wantsLock(const CursorContext& c) {
 
 CursorDecision CursorPolicy::update(const CursorContext& c) {
     CursorDecision d{};
-    const bool want = wantsLock(c);
+    CursorContext now = c;
+    now.freeHeld = c.freeHeld || (pointing_ && c.buttonDown); // Alt let go in the middle of a drag: finish it first
+    const bool want = wantsLock(now);
+    const bool table = !c.automated && c.focused && c.playing && !c.overlayOpen && !c.strokeArmed && !c.cameraDrag;
+    const bool pointing = table && now.freeHeld;
+    if (pointing && !pointing_ && c.dial) d.pointer = PointerMove::ToDial;
+    if (!pointing && onDial_ && table && !want) d.pointer = PointerMove::Back;
+    if (d.pointer != PointerMove::None) settle_ = kSettleFrames;
+    onDial_ = pointing && (onDial_ || d.pointer == PointerMove::ToDial);
+    pointing_ = pointing;
     if (want != locked_) {
         locked_ = want;
         d.changed = true;

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
 namespace snooker::ui {
 
@@ -49,6 +50,8 @@ ScoreBarLayout scoreBarLayout(float displayW, float scale, int players, bool dis
 
 // Bottom-right cue gauge: its diameter and its gap to the window's edges.
 inline constexpr float kGaugeSize = 240.0f, kGaugeEdge = 36.0f;
+// The middle of the spin dial, in window pixels.
+std::pair<float, float> dialCentre(float displayW, float displayH);
 
 // What the match HUD covers at each edge, as fractions of the window, so that whole-table views
 // can keep every pocket clear of it: the score bar and its line on top, the gauge on the

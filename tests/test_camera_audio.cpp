@@ -1948,6 +1948,86 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     CHECK(parse({"--help"}, bad) == "help");
 }
 
+TEST_CASE("Alt hands the mouse to the spin dial and leaves the aim alone", "[cursor]") {
+    using snooker::input::CursorContext;
+    using snooker::input::CursorPolicy;
+    using snooker::input::PointerMove;
+    CursorContext aim{};
+    aim.playing = aim.canAim = aim.dial = true;
+    CursorContext alt = aim;
+    alt.freeHeld = true;
+    for (const bool lookView : {true, false}) { // Cue Aim, where the cursor is locked, and Top-Down, where it points at the table
+        CAPTURE(lookView);
+        aim.mouseLookView = alt.mouseLookView = lookView;
+        CursorPolicy p;
+        CHECK(p.update(aim).pointer == PointerMove::None);
+        CHECK_FALSE(p.pointing()); // The mouse aims
+
+        auto d = p.update(alt);
+        CHECK(p.pointing());
+        CHECK_FALSE(d.locked);
+        CHECK(d.pointer == PointerMove::ToDial);
+        CHECK(d.suppressDelta);
+        d = p.update(alt);
+        CHECK(p.pointing());
+        CHECK(d.pointer == PointerMove::None); // Once: from there on the player moves it
+
+        // Alt let go in the middle of a drag: the dial keeps the mouse until the button is up
+        CursorContext drag = aim;
+        drag.buttonDown = true;
+        d = p.update(drag);
+        CHECK(p.pointing());
+        CHECK_FALSE(d.locked);
+
+        d = p.update(aim);
+        CHECK_FALSE(p.pointing());
+        CHECK(d.locked == lookView);
+        CHECK(d.suppressDelta); // The way back does not turn the aim
+        CHECK(d.pointer == (lookView ? PointerMove::None : PointerMove::Back));
+        // A button alone never takes the mouse from the aim
+        p.update(drag);
+        CHECK_FALSE(p.pointing());
+    }
+
+    aim.mouseLookView = alt.mouseLookView = true;
+    { // Alt in the middle of a stroke changes nothing
+        CursorPolicy p;
+        aim.strokeArmed = alt.strokeArmed = true;
+        p.update(aim);
+        const auto d = p.update(alt);
+        CHECK_FALSE(p.pointing());
+        CHECK(d.locked);
+        CHECK(d.pointer == PointerMove::None);
+        aim.strokeArmed = alt.strokeArmed = false;
+    }
+    { // No dial to set (the opponent's turn): the cursor stays where it is
+        CursorPolicy p;
+        alt.canAim = alt.dial = false;
+        CHECK(p.update(alt).pointer == PointerMove::None);
+        alt.canAim = alt.dial = true;
+    }
+    for (const bool left : {true, false}) { // The menu opened, or Alt+Tab to another window: the cursor is not pulled back
+        CursorPolicy p;
+        aim.mouseLookView = alt.mouseLookView = false;
+        p.update(aim);
+        p.update(alt);
+        CursorContext gone = aim;
+        if (left) gone.focused = false;
+        else gone.overlayOpen = true;
+        CHECK(p.update(gone).pointer == PointerMove::None);
+        CHECK_FALSE(p.pointing());
+    }
+}
+
+TEST_CASE("The spin dial's middle is on the screen, in the corner", "[cursor][ui]") {
+    for (const auto& [w, h] : {std::pair{1280.0f, 720.0f}, {1024.0f, 768.0f}, {3840.0f, 2160.0f}}) {
+        const auto [x, y] = ui::dialCentre(w, h);
+        const float edge = (ui::kGaugeEdge + ui::kGaugeSize * 0.5f) * ui::uiScale(w, h);
+        CHECK(w - x == Approx(edge));
+        CHECK(h - y == Approx(edge));
+    }
+}
+
 TEST_CASE("Cursor locks for mouse-look aiming and frees for pointing", "[cursor]") {
     using snooker::input::CursorContext;
     using snooker::input::CursorPolicy;
