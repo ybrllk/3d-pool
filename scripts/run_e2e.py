@@ -1089,8 +1089,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--timeout",
         type=int,
-        default=900,
-        help="Subprocess timeout per invocation in seconds (default: 900; the suite takes about 8 minutes on the GitHub machines). Guards against a hang; the frame-time budgets judge speed",
+        default=1800,
+        help="Subprocess timeout per invocation in seconds (default: 1800; the suite takes 8 to 16 minutes on the GitHub machines, whichever one it gets). Guards against a hang; the frame-time budgets judge speed",
     )
     parser.add_argument(
         "--max-p95-ms",
