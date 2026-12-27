@@ -17,6 +17,8 @@ struct StoryScreens::Canvas {
     float w, h, s;
     bool ready; // The press that brought this page is over
     theme::MenuKeys keys;
+    double clock = 0.0; // s, for what moves all the time; 0: nothing does
+    double page = 0.0;  // s since the page came
 
     bool hot = false;
     bool hit(const char* id, const UiRect& r) {
@@ -42,7 +44,15 @@ struct StoryScreens::Canvas {
         line(font, size, {r.x + 14.0f * s, r.y, r.w - 28.0f * s, r.h}, 0.5f, fg, label);
     }
     std::string keyed(const char* label, PadSymbol symbol) const { return keyLabel(label, gui.pad().has_value(), gui.pad() ? padText(symbol, *gui.pad()) : std::string{}); }
-    void person(story::Who who, const UiRect& r, bool turned, float light = 1.0f) const;
+    // Somebody with their feet on the lower edge of `r`; turned: looking to the left.
+    void person(story::Who who, const UiRect& r, bool turned, const story::Pose& pose) const;
+    void person(story::Who who, const UiRect& r, bool turned) const { // Only breathing
+        story::Pose pose = story::poseOf({.told = true, .clock = clock, .seed = static_cast<int>(who)});
+        pose.light = 1.0f;
+        person(who, r, turned, pose);
+    }
+    // How far something that comes up with the page is in its place, the i-th a little after the one before.
+    float up(int i) const { return clock > 0.0 ? story::arrival(page - 0.07 * i) : 1.0f; }
     void starRow(ImVec2 left, const std::array<std::string, 3>& goals, const std::array<bool, 3>& got, ImU32 col, float room) const;
 };
 

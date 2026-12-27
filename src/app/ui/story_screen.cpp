@@ -52,12 +52,34 @@ float StoryScreens::Canvas::fitting(ImFont* font, float size, float width, float
     return fit;
 }
 
-void StoryScreens::Canvas::person(story::Who who, const UiRect& r, bool turned, float light) const {
+void StoryScreens::Canvas::person(story::Who who, const UiRect& r, bool turned, const story::Pose& pose) const {
     if (who == story::Who::Nobody) return;
     const unsigned int id = cards.person(who, r.h);
     if (id == 0) return;
-    const int v = static_cast<int>(255.0f * light);
-    dl->AddImage(static_cast<ImTextureID>(id), ImVec2(r.x, r.y), ImVec2(r.right(), r.bottom()), ImVec2(turned ? 1.0f : 0.0f, 0.0f), ImVec2(turned ? 0.0f : 1.0f, 1.0f), rgb(v, v, v));
+    const float to = turned ? -1.0f : 1.0f, w = r.w * pose.size, h = r.h * pose.size;
+    const ImVec2 foot(r.x + r.w * 0.5f + to * pose.aside * r.h, r.bottom() - pose.lift * r.h);
+    const float co = std::cos(pose.tilt), si = std::sin(pose.tilt);
+    const auto place = [&](float u, float v, bool head) { // From a share of the picture to the screen
+        float x = (u - 0.5f) * w, y = (v - 1.0f) * h;
+        if (head) {
+            const float nx = (story::kNeckX - 0.5f) * w, ny = (story::kNeckY - 1.0f) * h, dx = x - nx, dy = y - ny;
+            x = nx + dx * co - dy * si, y = ny + dx * si + dy * co + pose.bow * h;
+        }
+        return ImVec2(foot.x + to * x, foot.y + y * (1.0f + pose.breath));
+    };
+    const auto paint = [&](ImVec2 off, ImU32 col) {
+        for (int part = 0; part < story::kPersonParts; ++part) {
+            const float u0 = static_cast<float>(part) / story::kPersonParts, u1 = static_cast<float>(part + 1) / story::kPersonParts;
+            ImVec2 at[4] = {place(0, 0, part != 1), place(1, 0, part != 1), place(1, 1, part != 1), place(0, 1, part != 1)};
+            for (ImVec2& p : at) p.x += off.x, p.y += off.y;
+            dl->AddImageQuad(static_cast<ImTextureID>(id), at[0], at[1], at[2], at[3], ImVec2(u0, 0), ImVec2(u1, 0), ImVec2(u1, 1), ImVec2(u0, 1), col);
+        }
+    };
+    dl->PushClipRect(ImVec2(0.0f, 0.0f), ImVec2(this->w, r.bottom()), true); // What moves down goes behind the edge they stand on
+    paint(ImVec2(-to * 0.016f * r.h, 0.010f * r.h), IM_COL32(0, 0, 0, 60));
+    const int v = static_cast<int>(255.0f * std::clamp(pose.light, 0.0f, 1.0f));
+    paint(ImVec2(0.0f, 0.0f), rgb(v, v, v));
+    dl->PopClipRect();
 }
 
 void StoryScreens::Canvas::starRow(ImVec2 left, const std::array<std::string, 3>& goals, const std::array<bool, 3>& got, ImU32 col, float room) const {
@@ -137,8 +159,9 @@ StoryActions StoryScreens::drawStories(const story::Progress& progress, int& sho
         g += (target - g) * (1.0f - std::exp(-io.DeltaTime * 14.0f));
         if (std::abs(target - g) < 0.002f) g = target;
     }
+    if (moving_) clock_ += static_cast<double>(io.DeltaTime);
     if (begin("##stories", false)) {
-        Canvas c{ImGui::GetWindowDrawList(), gui, cards, io.DisplaySize.x, io.DisplaySize.y, s, turning_.ready(), keys};
+        Canvas c{ImGui::GetWindowDrawList(), gui, cards, io.DisplaySize.x, io.DisplaySize.y, s, turning_.ready(), keys, moving_ ? clock_ : 0.0};
         const StoriesLayout L = storiesLayout(c.w, c.h, s, grow_);
         for (int i = 0; i < count; ++i) {
             const auto k = static_cast<std::size_t>(i);
@@ -217,7 +240,19 @@ StoryActions StoryScreens::drawPage(const StoryPage& m, CardView& cards, const I
         seen_ = now;
         turned();
     }
-    const bool spoken = m.telling.line() != nullptr;
+    const story::Line* const spoken = m.telling.line();
+    const double dt = static_cast<double>(std::min(io.DeltaTime, 0.1f));
+    clock_ += dt, page_ += dt, line_ += dt;
+    if (spoken && told_ != m.telling.place()) {
+        told_ = m.telling.place();
+        line_ = 0.0;
+        words_.begin(tr(spoken->says));
+    } else if (!spoken) {
+        told_.reset();
+        sides_ = {};
+    }
+    if (page_ > 0.25) words_.update(dt); // Once somebody is there to say it
+    if (!moving_) words_.finish();
     const SceneLayout L = sceneLayout(io.DisplaySize.x, io.DisplaySize.y, s);
     const bool pointer = ImGui::IsMouseDown(ImGuiMouseButton_Left) && !(spoken && within(L.back, io.MousePos));
     const bool down = !covered_ && (ImGui::IsKeyDown(ImGuiKey_Space) || ImGui::IsKeyDown(ImGuiKey_Enter) || ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown) || pointer);
@@ -225,12 +260,15 @@ StoryActions StoryScreens::drawPage(const StoryPage& m, CardView& cards, const I
     const story::Turning::Does does = turning_.update(down, static_cast<double>(io.DeltaTime));
     const bool table = m.telling.page() != Page::Path && m.telling.page() != Page::End;
     if (begin("##story", table)) {
-        Canvas c{ImGui::GetWindowDrawList(), gui, cards, io.DisplaySize.x, io.DisplaySize.y, s, was, covered_ ? MenuKeys{} : menuKeys()};
+        Canvas c{ImGui::GetWindowDrawList(), gui, cards, io.DisplaySize.x, io.DisplaySize.y, s, was, covered_ ? MenuKeys{} : menuKeys(), moving_ ? clock_ : 0.0, page_};
         if (!was) c.keys.ok = false;
         if (spoken) {
-            a.next = does == story::Turning::Does::Next;
+            a.next = does == story::Turning::Does::Next && words_.done();
             a.skip = does == story::Turning::Does::Skip;
-            scene(c, m, a);
+            if (does == story::Turning::Does::Next) words_.finish();
+            scene(c, m);
+            if (c.hit("back", L.back)) a.back = true;
+            c.pill(L.back, c.hot ? kInk : kWhite, c.hot ? kWhite : kInk, gui.body(), 22.0f * s, c.keyed(tr("Back"), PadSymbol::B));
         } else {
             switch (m.telling.page()) {
                 case Page::Path: path(c, m, a); break;
@@ -268,7 +306,8 @@ void StoryScreens::path(Canvas& c, const StoryPage& m, StoryActions& a) {
             const ImVec2 dot(v * v * p.x + 2.0f * v * u * bend.x + u * u * q.x, v * v * p.y + 2.0f * v * u * bend.y + u * u * q.y);
             const UiRect &name = L.names[3], &under = L.stars[3]; // The turn passes behind its name
             if (dot.y > name.y - 4.0f * s && dot.y < under.bottom() + 4.0f * s && dot.x > name.x + name.w * 0.12f) continue;
-            c.dl->AddCircleFilled(dot, 4.5f * s, withAlpha(kWhite, open ? 0.75f : 0.3f));
+            const double pulse = c.clock > 0.0 && open ? std::max(0.0, std::sin(3.2 * c.clock - 0.55 * i)) : 0.0; // They run along to the next ball
+            c.dl->AddCircleFilled(dot, (4.5f + 2.2f * static_cast<float>(pulse * pulse)) * s, withAlpha(kWhite, open ? 0.75f : 0.3f));
         }
     };
     for (int i = 0; i + 1 < story::kChapters; ++i) {
@@ -281,9 +320,10 @@ void StoryScreens::path(Canvas& c, const StoryPage& m, StoryActions& a) {
         const auto k = static_cast<std::size_t>(i);
         const story::ChapterRecord& r = m.progress.at(story, i);
         const UiRect& b = L.balls[k];
-        const ImVec2 at = middle(i);
-        const float R = b.w * 0.5f;
         const bool open = m.progress.open(story, i), on = i == t.chosen();
+        ImVec2 at = middle(i);
+        if (on && c.clock > 0.0) at.y -= 5.0f * s * static_cast<float>(std::abs(std::sin(2.6 * c.clock)));
+        const float R = b.w * 0.5f * std::max(0.0f, c.up(i));
         ImGui::PushID(i);
         if (c.hit("chapter", {b.x - 6.0f * s, b.y - 6.0f * s, b.w + 12.0f * s, b.h + 40.0f * s}) && c.ready && open) picked = i;
         ImGui::PopID();

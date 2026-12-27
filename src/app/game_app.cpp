@@ -1034,9 +1034,11 @@ std::optional<Camera3D> GameApp::showcaseCamera() const {
         c.fovy = 42.0f;
     } else if (storyTable()) { // Low, between the people and above what they say
         const float wide = std::min(1.0f, static_cast<float>(GetScreenWidth()) / static_cast<float>(std::max(1, GetScreenHeight())) / 1.6f);
-        c.position = {0.0f, 1.55f * k / wide, 3.15f * k / wide};
-        c.target = {0.0f, -0.62f * k, 0.55f * k};
-        c.fovy = 46.0f;
+        const float t = storiesMove() ? static_cast<float>(uiClock_) : 0.0f; // Slowly past the table and back
+        const float yaw = 0.42f + 0.16f * std::sin(0.11f * t), away = (3.25f + 0.18f * std::sin(0.07f * t)) * k / wide;
+        c.position = {away * std::sin(yaw), (0.86f + 0.08f * std::sin(0.09f * t + 1.0f)) * k / wide, away * std::cos(yaw)};
+        c.target = {0.0f, -0.34f * k, 0.0f};
+        c.fovy = 50.0f;
     } else if (showcase_ == "pocket") {
         c.position = {hx * 0.48f, 0.30f, hz - 0.47f};
         c.target = {hx - 0.01f, 0.02f, hz - 0.03f};

@@ -8,8 +8,12 @@
 
 namespace snooker::story {
 
-// Their picture is as wide as kPersonWide of its height. Clear round the person, who is cut off at the lower edge.
+// A person is as wide as kPersonWide of their height. Clear round them, and cut off at the lower edge.
 inline constexpr float kPersonWide = 0.68f;
+// Painted in parts that lie over each other in the same place, so that the head can move: side by side in one picture
+// are the hair behind, the body and the head. The hair and the head turn together about the neck.
+inline constexpr int kPersonParts = 3;
+inline constexpr float kNeckX = 0.506f, kNeckY = 0.545f; // In shares of the person's width and height
 cues::Picture paintPerson(Who who, int height);
 cues::Rgb skinOf(Who who);
 cues::Rgb shadeOf(Who who);

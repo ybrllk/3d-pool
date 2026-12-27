@@ -113,6 +113,7 @@ add_library(pool_app_logic STATIC
     src/app/story/stories.cpp
     src/app/story/progress.cpp
     src/app/story/play.cpp
+    src/app/story/acting.cpp
     src/app/story/telling.cpp
     src/app/ui/story_model.cpp
     src/app/story/people.cpp
@@ -319,6 +320,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_story.cpp
         tests/test_story_play.cpp
         tests/test_story_ui.cpp
+        tests/test_story_acting.cpp
         tests/test_story_people.cpp
         tests/test_store_ui.cpp
         tests/test_card.cpp

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 
 namespace snooker::ui::theme {
@@ -23,6 +24,18 @@ float textWidth(ImFont* font, float size, const char* str) { return font->CalcTe
 float paragraph(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float maxW, ImU32 col, const char* str) {
     dl->AddText(font, size, p, col, str, nullptr, maxW);
     return paragraphHeight(font, size, maxW, str);
+}
+
+void paragraphSoFar(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float maxW, ImU32 col, const char* str, std::size_t shown) {
+    const char *end = str + std::strlen(str), *stop = str + std::min(shown, std::strlen(str));
+    for (const char* at = str; at < stop; p.y += size) {
+        const char* broken = font->CalcWordWrapPositionA(size / font->FontSize, at, end, maxW);
+        const char* hard = std::find(at, broken, '\n');
+        dl->AddText(font, size, p, col, at, std::min(hard, stop));
+        at = hard;
+        if (hard == broken) while (at < end && *at == ' ') ++at; // As ImGui does it
+        if (at < end && *at == '\n') ++at;
+    }
 }
 
 float paragraphHeight(ImFont* font, float size, float maxW, const char* str) { return font->CalcTextSizeA(size, 1e9f, maxW, str).y; }

@@ -128,7 +128,8 @@ private:
     void drawStoriesScreen();
     void drawStoryPage();
     void keepPlace();
-    bool storyTable() const;    // The table is behind the page
+    bool storyTable() const;  // The table is behind the page
+    bool storiesMove() const; // Not in pictures of the game, nor with the screen animations off
     void layStoryTable();
     void startChapterAgain();
     ui::CardFace storyPrize() const;

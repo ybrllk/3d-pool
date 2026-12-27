@@ -59,6 +59,7 @@ void GameApp::keepPlace() {
     if (turned) saveStories(); // Lines are written down when the player leaves
 }
 
+bool GameApp::storiesMove() const { return settings_.animations && opts_.screenshot.empty(); }
 bool GameApp::storyTable() const { return screen_ == Screen::Story && telling_.page() != Page::Path && telling_.page() != Page::End; }
 
 story::At GameApp::nextStoryMatch() const { return story::nextMatch(stories_, telling_.story(), telling_.chosen(), telling_.place().option); }
@@ -91,6 +92,7 @@ void GameApp::layStoryTable() {
 
 void GameApp::drawStoriesScreen() {
     storyScreens_.setCovered(showControls_ || showPositions_);
+    storyScreens_.setMoving(storiesMove());
     const int was = storyShown_;
     const ui::StoryActions a = storyScreens_.drawStories(stories_, storyShown_, cards_, gui_);
     if (storyShown_ != was) audio_.play(audio::Sfx::UiTick, 0.5);
@@ -106,6 +108,7 @@ void GameApp::drawStoriesScreen() {
 
 void GameApp::drawStoryPage() {
     storyScreens_.setCovered(showControls_ || showPositions_);
+    storyScreens_.setMoving(storiesMove());
     std::optional<ui::CardFace> prize;
     if (telling_.page() == Page::End) prize = storyPrize();
     gui_.setNames(settings_.onlineName);

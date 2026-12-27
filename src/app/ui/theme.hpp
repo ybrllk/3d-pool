@@ -6,6 +6,7 @@
 #include "app/ui/home_model.hpp"
 #include "core/types.hpp"
 
+#include <cstddef>
 #include <imgui.h>
 
 namespace snooker::ui::theme {
@@ -34,6 +35,8 @@ void text(ImDrawList* dl, ImFont* font, float size, ImVec2 p, float alignX, ImU3
 float textWidth(ImFont* font, float size, const char* str);
 // Wrapped at maxW, from its top left corner. Returns the height it takes.
 float paragraph(ImDrawList* dl, ImFont* font, float size, ImVec2 topLeft, float maxW, ImU32 col, const char* str);
+// Only its first `shown` bytes, each where it stands in the whole.
+void paragraphSoFar(ImDrawList* dl, ImFont* font, float size, ImVec2 topLeft, float maxW, ImU32 col, const char* str, std::size_t shown);
 float paragraphHeight(ImFont* font, float size, float maxW, const char* str);
 // The largest size up to `size` at which the text fits in maxW.
 float fitSize(ImFont* font, float size, float maxW, const char* str);

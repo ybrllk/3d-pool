@@ -139,9 +139,11 @@ private:
 // Fills outlines a row of pixels at a time, in eight thin lines each.
 class Sheet {
 public:
-    Sheet(int w, int h) : pic{w, h, std::vector<uint8_t>(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4)}, unit_(static_cast<float>(h) / kHigh), cover_(static_cast<std::size_t>(w) + 2) {}
+    Sheet(int part, int parts, int h) : pic{part * parts, h, std::vector<uint8_t>(static_cast<std::size_t>(part * parts) * static_cast<std::size_t>(h) * 4)}, unit_(static_cast<float>(h) / kHigh), part_(part), to_(static_cast<float>(part)), cover_(static_cast<std::size_t>(part * parts) + 2) {}
 
     Picture pic;
+
+    void turnTo(int part) { from_ = static_cast<float>(part * part_), to_ = from_ + static_cast<float>(part_); }
 
     void fill(std::string_view path, Rgb colour, float alpha = 1.0f, std::string_view inside = {}) {
         const Outline shape(path);
@@ -172,6 +174,8 @@ private:
         int way;
     };
     float unit_;
+    int part_;
+    float from_ = 0.0f, to_; // The columns painted on
     std::vector<float> cover_;
     std::vector<V2> one_, two_, both_; // From, to
     std::vector<std::pair<float, int>> cross_;
@@ -182,7 +186,7 @@ private:
             float area = 0.0f; // Every loop the same way round, so that two over each other are one shape
             for (std::size_t i = 0, j = loop.size() - 1; i < loop.size(); j = i++) area += loop[j].x * loop[i].y - loop[i].x * loop[j].y;
             for (std::size_t i = 0, j = loop.size() - 1; i < loop.size(); j = i++) {
-                const V2 a{(loop[j].x - kLeft) * unit_, (loop[j].y - kTop) * unit_}, b{(loop[i].x - kLeft) * unit_, (loop[i].y - kTop) * unit_};
+                const V2 a{from_ + (loop[j].x - kLeft) * unit_, (loop[j].y - kTop) * unit_}, b{from_ + (loop[i].x - kLeft) * unit_, (loop[i].y - kTop) * unit_};
                 if (a.y != b.y) out.push_back({a, b, (a.y < b.y) == (area > 0.0f) ? 1 : -1});
             }
         }
@@ -209,7 +213,7 @@ private:
         std::swap(one_, both_);
     }
     void add(float from, float to) {
-        from = std::clamp(from, 0.0f, static_cast<float>(pic.w)), to = std::clamp(to, 0.0f, static_cast<float>(pic.w));
+        from = std::clamp(from, from_, to_), to = std::clamp(to, from_, to_);
         if (to <= from) return;
         const int a = static_cast<int>(from), b = static_cast<int>(to);
         if (a == b) {
@@ -360,17 +364,19 @@ int personHeight(float shown) { return std::clamp((static_cast<int>(std::ceil(sh
 
 Picture paintPerson(Who who, int height) {
     const Person& p = personOf(who);
-    Sheet s(static_cast<int>(std::lround(static_cast<float>(height) * kPersonWide)), height);
+    Sheet s(static_cast<int>(std::lround(static_cast<float>(height) * kPersonWide)), kPersonParts, height);
     const Rgb hair = hex(p.hair), skin = hex(p.skin), shade = hex(p.shade);
     if (!p.back.empty()) s.fill(p.back, hair);
+    s.turnTo(1);
     s.fill(kShoulders, hex(p.top));
     s.fill("M166 250H238V312Q202 348 166 312Z", shade);
+    for (const Layer& l : p.clothes) s.fill(l.path, hex(l.colour), l.alpha, kShoulders);
+    s.fill("M262 312Q366 350 372 520H298Z", {0, 0, 0}, 0.12f, kShoulders);
+    s.turnTo(2);
     s.fill("O130 196 15", skin);
     s.fill("O274 196 15", shade);
     s.fill(kHead, skin);
     s.fill("M224 80L300 80V300H196Q232 260 222 214L206 208Z", shade, 1.0f, kHead);
-    for (const Layer& l : p.clothes) s.fill(l.path, hex(l.colour), l.alpha, kShoulders);
-    s.fill("M262 312Q366 350 372 520H298Z", {0, 0, 0}, 0.12f, kShoulders);
     if (!p.front.empty()) s.fill(p.front, hair);
     for (const Layer& l : p.over) s.fill(l.path, hex(l.colour), l.alpha);
     return std::move(s.pic);

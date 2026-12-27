@@ -84,8 +84,9 @@ struct StoryPathLayout {
 StoryPathLayout storyPathLayout(float width, float height, float scale, bool again);
 
 struct SceneLayout {
-    UiRect stage, left, right, box;
-    UiRect name, words, hint, count, back;
+    UiRect stage, left, right, box; // The box is the band along the bottom
+    UiRect bubble, name, words, hint, count, back;
+    UiRect above, chapter;    // Which chapter this is
     UiRect title, options[2]; // At a choice
 };
 SceneLayout sceneLayout(float width, float height, float scale);

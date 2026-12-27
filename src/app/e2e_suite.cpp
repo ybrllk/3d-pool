@@ -1392,6 +1392,9 @@ private:
         };
         const auto wait = [&] { pass(story::Turning::kSettle + 0.1); }; // Until a page listens
         const auto page = [&] { return a.telling_.page(); };
+        const auto read = [&] { // A line to its last word
+            for (const double until = ImGui::GetTime() + 12.0; !a.storyScreens_.said() && ImGui::GetTime() < until;) frames(1);
+        };
 
         // A Ladder match is left on the way, and has to be there at the end
         a.startCareerMatch(3);
@@ -1423,8 +1426,13 @@ private:
         hands.key(ImGuiKey_Enter);
         ok(page() == Page::Scene && a.telling_.place().line == 0 && a.storyTable(), "the scene, with the table behind it");
         wait();
+        ok(!a.storyScreens_.said(), "the words come as they are said");
         hands.key(ImGuiKey_Space);
-        ok(page() == Page::Scene && a.telling_.place().line == 1, "Space goes on");
+        ok(page() == Page::Scene && a.telling_.place().line == 0 && a.storyScreens_.said(), "Space shows all of a line first");
+        hands.key(ImGuiKey_Space);
+        ok(page() == Page::Scene && a.telling_.place().line == 1, "and then goes on");
+        read();
+        ok(a.storyScreens_.said() && a.telling_.place().line == 1, "a line that is said waits");
         hands.key(ImGuiKey_Escape);
         a.goBack();
         ok(page() == Page::Path && a.telling_.goesOn(a.stories_), "left in the middle of a scene");
@@ -1565,6 +1573,7 @@ private:
         hands.key(ImGuiKey_Enter);
         ok(page() == Page::EndScene, "the first way");
         wait();
+        read();
         hands.key(ImGuiKey_Space);
         a.goBack();
         closeAndOpen();
