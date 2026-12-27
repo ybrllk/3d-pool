@@ -273,8 +273,11 @@ Six short stories, each with a hero, seven chapters and two endings. All six are
 | New Rules | Kofi Lindqvist's tour closes, and the new city plays other games | 9-Ball and Chinese 8-Ball |
 | The Quiet Room | Juno Vale is eighteen and famous, and everybody has a plan | Snooker and Chinese 8-Ball |
 
-A chapter is a short scene, a match with something special, and what they say afterwards. The words come as they are said: press once to see the whole line, and again to go on. You may start a rack behind, have a
-limit on power (the dial shows where it ends), or meet three rivals one after the other. The card before the match says so.
+![A scene](manual/scene-en.jpg)
+
+A chapter is a short scene, a match with something special, and what they say afterwards. The words come as they are said:
+press once to see the whole line, and again to go on. You may start a rack behind, have a limit on power (the dial shows
+where it ends), or meet three rivals one after the other. The card before the match says so.
 
 | To do this | Mouse | Keyboard | Controller |
 |---|---|---|---|

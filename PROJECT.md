@@ -92,6 +92,9 @@ src/app/
   ui/moments_model.hpp/.cpp          # Their words and rows, match point included
   match_seed.hpp                     # New seed per match (`--seed N` repeats one; automated runs use 42)
   gl_probe.hpp/.cpp                  # OpenGL 3.3 check before InitWindow + fatal-error dialog
+  audio/room_synth.hpp/.cpp          # Voices, clapping, the room's air and the game's own music, all synthesised
+  rooms/room_sound.hpp/.cpp          # When the crowd hushes, talks and claps, and where music plays; room_play.cpp ties it to the match
+  story/acting.hpp/.cpp              # How the people in a story move while they speak, and how the words come
   audio/sfx_synth, dsp, mixer        # [M4] Synthesised sounds, echo and limiter, mixing (no Raylib)
   audio/audio_engine.hpp/.cpp        # [M4] Streams the mixer through raudio/miniaudio + Mute
   input/camera_rig.hpp/.cpp          # [M4] Polar-damped 4-mode camera + smooth transitions + wall ray-shortening
@@ -189,7 +192,10 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 M1 to M5 and the Linux and Windows builds are done, with everything the README lists. Each design is in `docs/superpowers/specs/`.
 - **Since then:** Chinese 9-ball, both languages, controller, training, computer's cue, match moments, online play, cues, player card, store, six stories.
 - **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, a room for each kind of match, which the player can change, a check for bugs and exploits.
-- **Open, for the owner:** the sounds (a placeholder for now), a server for room codes, the Steam account with Golden Eights, a play test.
+- **Raising the look (2026-12-27):** a table for each game (12-ft snooker by default; American 9-ball has its own, black with blue cloth
+  and tighter pockets), furnished rooms with shadows, stories whose people move and speak, sounds tuned to the owner's own table, and the
+  sound of the room (off until turned up).
+- **Open, for the owner:** a verdict on the room's sound and music, a server for room codes (ranked plays the computer until there is one), the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts
 

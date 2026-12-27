@@ -44,6 +44,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Rooms:** five (`src/app/rooms/`), and every kind of match has its own: the arena for ranked matches, the club against the
   computer, for two at one PC, online and in the stories, the loft for practice, the studio for training, and in the career from the club up to
   the arena. The pause menu picks another one, for that kind of match or for all.
+- **Room sound:** a crowd that talks, hushes for a shot and claps, and two pieces of music, all synthesised by the game
+  (`src/app/audio/room_synth.*`). Off until turned up in the settings.
 - **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with
   up to three stars each. Progress is kept in `training.ini`, in the same way.
 - **Computer opponent:** its cue lines up, takes practice strokes and hits in view, quicker on easy shots and at each
