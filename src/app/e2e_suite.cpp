@@ -2045,14 +2045,29 @@ private:
         if (!app_.hand_.active()) app_.startMovingBalls();
         const auto cue = [&] { return app_.mc_.table().cueBall().pos; };
         const Vec3 was = cue();
+        // The view settles first: the stick moves the ball along the screen, not along the table
+        const auto screenRight = [&] {
+            const auto& pose = app_.cam_.pose();
+            const Vec2 ahead{pose.target.x - pose.position.x, pose.target.z - pose.position.z};
+            return Vec2{-ahead.z, ahead.x} * (1.0 / std::max(1e-9, ahead.length()));
+        };
+        Vec2 right = screenRight();
+        for (const double end = GetTime() + 20.0; GetTime() < end;) {
+            feed(5);
+            const Vec2 now = screenRight();
+            const double turned = std::hypot(now.x - right.x, now.z - right.z);
+            right = now;
+            if (turned < 1e-4) break;
+        }
+        const auto across = [&] { return (cue().x - was.x) * right.x + (cue().z - was.z) * right.z; };
         press(PadButton::A);
         ok(app_.hand_.held() == kCueBallId, "A picks up the ball under the pointer");
         raw.rightX = 1.0f;
-        for (const double end = GetTime() + 10.0; std::abs(cue().x - was.x) < 0.1 && GetTime() < end;) feed(1); // As far on a fast PC as on a slow one
+        for (const double end = GetTime() + 10.0; across() < 0.1 && GetTime() < end;) feed(1); // As far on a fast PC as on a slow one
         raw.rightX = 0.0f;
         feed(2);
         const Vec3 there = cue();
-        ok(std::abs(there.x - was.x) > 0.05, "the stick carries it");
+        ok(across() > 0.05 && across() > 0.95 * (there - was).length(), "the stick carries it, to the right on the screen");
         press(PadButton::A);
         ok(app_.hand_.held() < 0 && (cue() - there).length() < 1e-9, "A puts it down");
         press(PadButton::A);
