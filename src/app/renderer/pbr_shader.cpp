@@ -42,8 +42,51 @@ void main() {
 }
 )GLSL";
 
-const char* kFragmentShader = R"GLSL(
+// What every fragment shader here starts with: from light to what the screen shows.
+const char* kDisplay = R"GLSL(
 #version 330
+uniform float u_exposure;
+uniform int u_tonemap;
+uniform vec2 u_resolution;
+uniform float u_time;
+
+vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+
+float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+vec3 tonemapACES(vec3 x) {
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+vec3 toDisplay(vec3 color) {
+    color *= u_exposure;
+    if (u_tonemap != 1) return color;
+    color = tonemapACES(color);
+    vec2 uv = gl_FragCoord.xy / max(u_resolution, vec2(1.0));
+    float vig = 1.0 - 0.28 * pow(length(uv - 0.5) * 1.25, 2.2);
+    color *= vig;
+    color = pow(color, vec3(1.0 / 2.2));
+    return color + (hash12(gl_FragCoord.xy + fract(u_time) * 61.0) - 0.5) / 255.0; // dither
+}
+)GLSL";
+
+// Sheer pictures: light and shadow lying over the room. They need no lighting of their own.
+const char* kSheerShader = R"GLSL(
+in vec2 fragUV;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform vec3 u_emissive;
+out vec4 finalColor;
+
+void main() {
+    vec4 tex = texture(texture0, fragUV) * fragColor;
+    finalColor = vec4(toDisplay(u_emissive * toLinear(tex.rgb)), tex.a);
+}
+)GLSL";
+
+const char* kFragmentShader = R"GLSL(
 in vec3 fragPos;
 in vec3 fragNormal;
 in vec2 fragUV;
@@ -66,11 +109,7 @@ uniform vec3 u_ambTop;
 uniform vec3 u_ambBottom;
 uniform vec3 u_fillDir;
 uniform vec3 u_fillColor;
-uniform float u_exposure;
-uniform int u_tonemap;
-uniform vec2 u_resolution;
 uniform int u_quality;
-uniform float u_time;
 
 uniform vec4 u_balls[24];
 uniform int u_ballCount;
@@ -98,13 +137,6 @@ out vec4 finalColor;
 
 const float PI = 3.14159265359;
 
-vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
-
-float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
 float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
@@ -506,10 +538,6 @@ vec3 clothAlbedo(vec3 P, bool markings) {
     return mix(base, vec3(0.80, 0.82, 0.80), m * 0.85);
 }
 
-vec3 tonemapACES(vec3 x) {
-    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
 void main() {
     g_turn = length(fwidth(normalize(fragNormal)));
     vec4 tex = texture(texture0, fragUV);
@@ -652,16 +680,7 @@ void main() {
         alpha = colDiffuse.a;
     }
 
-    color *= u_exposure;
-    if (u_tonemap == 1) {
-        color = tonemapACES(color);
-        vec2 uv = gl_FragCoord.xy / max(u_resolution, vec2(1.0));
-        float vig = 1.0 - 0.28 * pow(length(uv - 0.5) * 1.25, 2.2);
-        color *= vig;
-        color = pow(color, vec3(1.0 / 2.2));
-        color += (hash12(gl_FragCoord.xy + fract(u_time) * 61.0) - 0.5) / 255.0; // dither
-    }
-    finalColor = vec4(color, alpha);
+    finalColor = vec4(toDisplay(color), alpha);
 }
 )GLSL";
 
@@ -670,11 +689,21 @@ void setVec3(Shader& s, int loc, Vector3 v) { SetShaderValue(s, loc, &v, SHADER_
 } // namespace
 
 bool PbrShader::init() {
-    shader_ = LoadShaderFromMemory(kVertexShader, kFragmentShader);
-    if (shader_.id == 0 || shader_.id == rlGetShaderIdDefault()) {
-        shader_ = Shader{};
+    const auto compile = [](Shader& shader, const char* rest) {
+        shader = LoadShaderFromMemory(kVertexShader, (std::string(kDisplay) + rest).c_str());
+        if (shader.id != 0 && shader.id != rlGetShaderIdDefault()) return true;
+        shader = Shader{};
         return false;
-    }
+    };
+    if (!compile(shader_, kFragmentShader)) return false;
+    if (!compile(sheer_, kSheerShader)) return shutdown(), false;
+    sheer_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(sheer_, "matModel");
+    sheer_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(sheer_, "matNormal");
+    locSheerEmissive_ = GetShaderLocation(sheer_, "u_emissive");
+    locSheerExposure_ = GetShaderLocation(sheer_, "u_exposure");
+    locSheerTonemap_ = GetShaderLocation(sheer_, "u_tonemap");
+    locSheerResolution_ = GetShaderLocation(sheer_, "u_resolution");
+    locSheerTime_ = GetShaderLocation(sheer_, "u_time");
     Shader& s = shader_;
     s.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(s, "matModel");
     s.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(s, "matNormal");
@@ -730,8 +759,16 @@ Material PbrShader::material() const {
     return m;
 }
 
+Material PbrShader::sheerMaterial() const {
+    Material m = material();
+    m.shader = sheer_;
+    return m;
+}
+
 void PbrShader::shutdown() {
     if (shader_.id != 0) UnloadShader(shader_);
+    if (sheer_.id != 0) UnloadShader(sheer_);
+    sheer_ = Shader{};
     if (white_.id != 0) UnloadTexture(white_);
     shader_ = Shader{};
     white_ = Texture2D{};
@@ -762,6 +799,10 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     SetShaderValue(s, locResolution_, &resolution, SHADER_UNIFORM_VEC2);
     SetShaderValue(s, locQuality_, &quality, SHADER_UNIFORM_INT);
     SetShaderValue(s, locTime_, &timeSeconds, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(sheer_, locSheerExposure_, &light.exposure, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(sheer_, locSheerTonemap_, &tm, SHADER_UNIFORM_INT);
+    SetShaderValue(sheer_, locSheerResolution_, &resolution, SHADER_UNIFORM_VEC2);
+    SetShaderValue(sheer_, locSheerTime_, &timeSeconds, SHADER_UNIFORM_FLOAT);
 
     const Vector4 table{cloth.halfWidth, cloth.halfLength, cloth.cushionDepth, cloth.railOuter};
     SetShaderValue(s, locTable_, &table, SHADER_UNIFORM_VEC4);
@@ -811,6 +852,10 @@ void PbrShader::setClearcoat(float amount, float roughness) {
 void PbrShader::setRoom(Vector4 room) {
     if (!ready()) return;
     SetShaderValue(shader_, locRoom_, &room, SHADER_UNIFORM_VEC4);
+}
+
+void PbrShader::setSheer(Vector3 radiance) {
+    if (ready()) setVec3(sheer_, locSheerEmissive_, radiance);
 }
 
 void PbrShader::setEmissive(Vector3 radiance) {

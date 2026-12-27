@@ -417,16 +417,19 @@ void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
     bool shining = false;
     for (const Part& p : parts_) {
         if (p.lamp && hideLamp) continue;
+        if (p.clear) { // Last in the list: it lies over the rest
+            shader.setSheer(p.glow);
+            rlDrawRenderBatchActive();
+            rlDisableDepthMask();
+            DrawMesh(p.mesh, p.material, MatrixIdentity());
+            rlEnableDepthMask();
+            continue;
+        }
         const bool shines = p.glow.x + p.glow.y + p.glow.z > 0.0f;
         if (shines) shader.setEmissive(p.glow);
         if (shines != shining) shader.setModel(shines ? ShadingModel::Emissive : ShadingModel::Standard);
         shining = shines;
-        if (p.clear) { // Last in the list: it lies over the rest
-            rlDrawRenderBatchActive();
-            rlDisableDepthMask();
-        }
         DrawMesh(p.mesh, p.material, MatrixIdentity());
-        if (p.clear) rlEnableDepthMask();
     }
     shader.setRoom({});
     shader.setModel(ShadingModel::Standard);

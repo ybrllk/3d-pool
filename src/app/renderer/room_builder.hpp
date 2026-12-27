@@ -58,7 +58,7 @@ struct ClubScene::Builder {
         if (mb.empty()) return;
         Part p;
         p.mesh = mb.upload();
-        p.material = shader.material();
+        p.material = clear ? shader.sheerMaterial() : shader.material();
         p.texture = texture;
         if (texture.id != 0) p.material.maps[MATERIAL_MAP_DIFFUSE].texture = texture;
         p.glow = Vector3Scale(tint, glow);
