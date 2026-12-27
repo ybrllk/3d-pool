@@ -2048,7 +2048,7 @@ private:
         press(PadButton::A);
         ok(app_.hand_.held() == kCueBallId, "A picks up the ball under the pointer");
         raw.rightX = 1.0f;
-        feed(25);
+        for (const double end = GetTime() + 10.0; std::abs(cue().x - was.x) < 0.1 && GetTime() < end;) feed(1); // As far on a fast PC as on a slow one
         raw.rightX = 0.0f;
         feed(2);
         const Vec3 there = cue();
