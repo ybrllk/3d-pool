@@ -1209,6 +1209,73 @@ TEST_CASE("Hard hits are brighter, not only louder", "[audio]") {
     CHECK(brightness(synthesize(Sfx::RailThump, 0.5, 3).samples) < brightness(synthesize(Sfx::CueStrike, 0.5, 3).samples));
 }
 
+namespace {
+// The middle of a sound's pitches from 150 Hz up, in Hz
+double pitchCentre(const std::vector<float>& s, std::size_t length) {
+    double sum = 0.0, all = 1e-12;
+    for (double f = 150.0; f < 12000.0; f += 50.0) {
+        double re = 0.0, im = 0.0;
+        for (std::size_t i = 0; i < std::min(length, s.size()); ++i) {
+            const double a = 2.0 * 3.14159265358979 * f * static_cast<double>(i) / audio::kSampleRate;
+            re += s[i] * std::cos(a);
+            im += s[i] * std::sin(a);
+        }
+        sum += f * (re * re + im * im);
+        all += re * re + im * im;
+    }
+    return sum / all;
+}
+double loudestBetween(const std::vector<float>& s, double from, double to) {
+    double m = 0.0;
+    for (auto i = static_cast<std::size_t>(from * audio::kSampleRate); i < std::min(s.size(), static_cast<std::size_t>(to * audio::kSampleRate)); ++i)
+        m = std::max(m, static_cast<double>(std::abs(s[i])));
+    return m;
+}
+} // namespace
+
+// The figures come from recordings of a real table
+TEST_CASE("Balls click low and round, as on a real table", "[audio]") {
+    using namespace snooker::audio;
+    for (const uint32_t seed : {1u, 2u, 3u, 9u}) {
+        CAPTURE(seed);
+        const double usual = pitchCentre(synthesize(Sfx::BallClack, 0.25, seed).samples, 1440);
+        CHECK(usual > 2000.0);
+        CHECK(usual < 2900.0);
+        CHECK(pitchCentre(synthesize(Sfx::BallClack, 1.0, seed).samples, 1440) < 3500.0); // Even a break is not shrill
+    }
+}
+
+TEST_CASE("The cue is a short tock that does not ring on", "[audio]") {
+    using namespace snooker::audio;
+    for (const uint32_t seed : {1u, 8u, 15u}) {
+        CAPTURE(seed);
+        const PcmBuffer cue = synthesize(Sfx::CueStrike, 0.5, seed);
+        double late = 0.0, all = 1e-12;
+        for (std::size_t i = 0; i < cue.samples.size(); ++i) {
+            const double e = cue.samples[i] * cue.samples[i];
+            all += e;
+            if (i > 240) late += e; // After 5 ms
+        }
+        CHECK(late < 0.15 * all);
+        const double centre = pitchCentre(cue.samples, 1440);
+        CHECK(centre > 600.0);
+        CHECK(centre < 1200.0);
+    }
+}
+
+TEST_CASE("A pocketed ball knocks sharply, then settles against the others", "[audio]") {
+    using namespace snooker::audio;
+    for (const uint32_t seed : {1u, 8u, 15u, 22u, 29u}) {
+        CAPTURE(seed);
+        const PcmBuffer drop = synthesize(Sfx::PocketDrop, 1.0, seed);
+        CHECK(loudestBetween(drop.samples, 0.0, 0.010) == Approx(peakAbs(drop))); // The knock comes first
+        CHECK(pitchCentre(drop.samples, 960) > 1200.0);                          // And is no dull thud
+        const double first = loudestBetween(drop.samples, 0.085, 0.15), later = loudestBetween(drop.samples, 0.28, 0.45);
+        CHECK(first > 0.15 * peakAbs(drop));
+        CHECK(later < 0.5 * first);
+    }
+}
+
 TEST_CASE("The mixer is silent until something happens, then plays it at its moment", "[audio]") {
     using namespace snooker::audio;
     Mixer m;

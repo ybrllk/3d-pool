@@ -1,7 +1,8 @@
 #pragma once
 
 // Every sound is made here, from what makes it in real life: two hard balls pushing apart, a leather
-// tip, rubber, a leather pocket. Nothing is a recording. Deterministic, and needs no sound card.
+// tip, rubber, a pocket. Cue, balls and pockets are tuned to a real table by measuring it; nothing is a
+// recording. Deterministic, and needs no sound card.
 
 #include "core/types.hpp"
 
@@ -11,10 +12,10 @@
 namespace snooker::audio {
 
 enum class Sfx : uint8_t {
-    CueStrike = 0, // Leather tip on the ball: a dull "tock"
+    CueStrike = 0, // Leather tip on the ball: a short "tock"
     BallClack,     // Ball on ball: shorter and sharper the harder the hit
     RailThump,     // Ball into the rubber cushion
-    PocketDrop,    // Ball into the leather and the net, then settling with a clunk
+    PocketDrop,    // Ball knocking into the pocket, then settling against the others
     PocketRattle,  // Ball off the jaw of a pocket
     TableThump,    // The table under a hard break
     UiTick,
