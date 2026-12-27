@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <raylib.h>
 
 #include <cstdint>
@@ -21,6 +22,9 @@ public:
     void clear();
     bool empty() const { return positions_.empty(); }
     std::size_t vertexCount() const { return positions_.size() / 3; }
+
+    // Fewer corners on everything round from here on: for things that are only seen from afar.
+    void setRoundness(float share) { roundness_ = share; }
 
     // Raw triangle with explicit normals and UVs.
     void triangle(Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc,
@@ -50,6 +54,9 @@ private:
     std::vector<float> uvs_;
     std::vector<float> uv2_;
     std::vector<unsigned char> colors_;
+    float roundness_ = 1.0f;
+
+    int corners(int asked) const { return std::min(asked, std::max(5, static_cast<int>(static_cast<float>(asked) * roundness_ + 0.5f))); }
 
     void push(Vector3 p, Vector3 n, Vector2 uv, const Surface& s);
 };

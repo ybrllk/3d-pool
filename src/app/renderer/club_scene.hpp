@@ -33,6 +33,7 @@ private:
     };
     struct Builder;
     std::vector<Part> parts_;
+    Vector4 walls_{}; // For PbrShader::setRoom
     rooms::Pictures pictures_;
 };
 

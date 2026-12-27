@@ -77,6 +77,7 @@ public:
     void setSurfaceOverride(bool enabled, float roughness = 0.5f, float metallic = 0.0f);
     void setClearcoat(float amount, float roughness = 0.06f);
     void setEmissive(Vector3 radiance);
+    void setRoom(Vector4 room); // Half width, half length, floor, height while the room is drawn; all 0 for the rest
 
 private:
     Shader shader_{};
@@ -86,7 +87,7 @@ private:
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
     int locBalls_ = -1, locBallCount_ = -1, locBallColor_ = -1;
-    int locLamp_ = -1, locMirrors_ = -1, locGlows_ = -1, locGlowColor_ = -1, locGlowCount_ = -1;
+    int locLamp_ = -1, locMirrors_ = -1, locGlows_ = -1, locGlowColor_ = -1, locGlowCount_ = -1, locRoom_ = -1;
     int locTable_ = -1, locClothColor_ = -1, locClothEight_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
     int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1, locRailTop_ = -1, locRailCaps_ = -1;
 };

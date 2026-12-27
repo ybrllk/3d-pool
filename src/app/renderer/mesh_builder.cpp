@@ -66,6 +66,7 @@ void MeshBuilder::box(Vector3 c, Vector3 h, const Surface& s, float yawRad) {
 void MeshBuilder::lathe(Vector3 center, const std::vector<Vector2>& profile, int segments,
                         const Surface& s, bool smooth, float angle0, float angle1, bool capEnds) {
     if (profile.size() < 2 || segments < 3) return;
+    segments = corners(segments);
     const bool fullTurn = std::fabs(angle1 - angle0 - 2.0f * PI) < 1e-4f;
     auto ring = [&](float ang, Vector2 rp) {
         return Vector3{center.x + std::cos(ang) * rp.x, center.y + rp.y, center.z + std::sin(ang) * rp.x};
@@ -126,6 +127,7 @@ void MeshBuilder::lathe(Vector3 center, const std::vector<Vector2>& profile, int
 
 void MeshBuilder::tube(const std::vector<Vector3>& path, float radius, int sides, const Surface& s) {
     if (path.size() < 2) return;
+    sides = corners(sides);
     std::vector<Vector3> prev;
     Vector3 up{0, 1, 0};
     for (std::size_t i = 0; i < path.size(); ++i) {

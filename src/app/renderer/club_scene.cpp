@@ -2,112 +2,21 @@
 
 #include "app/card/card_art.hpp"
 #include "app/renderer/procedural_textures.hpp"
-#include "app/rooms/room_art.hpp"
+#include "app/renderer/room_builder.hpp"
 
-#include <raymath.h>
 #include <rlgl.h>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
 
 namespace snooker::renderer {
 
-namespace {
-
 using rooms::Art;
 
-constexpr float kW = 7.5f, kL = 9.0f, kH = 4.6f; // Half width, half length and height of every room
-const Surface kPaint{{255, 255, 255, 255}, 0.9f, 0.0f}, kShine{{255, 255, 255, 255}, 0.5f, 0.0f};
-const Surface kBlackMetal{{22, 22, 25, 255}, 0.5f, 0.0f}, kBrass{{205, 160, 84, 255}, 0.3f, 1.0f}, kChrome{{170, 170, 176, 255}, 0.2f, 1.0f};
-const Surface kWalnut{{70, 40, 22, 255}, 0.45f, 0.0f};
-
-Texture2D upload(const cues::Picture& p, bool repeat) {
+Texture2D ClubScene::Builder::picture(const cues::Picture& p, bool repeat) {
     Image img = GenImageColor(p.w, p.h, BLANK);
     std::copy(p.rgba.begin(), p.rgba.end(), static_cast<unsigned char*>(img.data));
     return proctex::upload(img, repeat);
 }
-
-// Along a wall as one sees it from the table: `u` to the right from its middle, y up from the floor, `off` out into the room.
-enum class Side { Far, Near, Left, Right }; // -Z, +Z, -X, +X
-struct Wall {
-    Side side;
-    float floor;
-    float half() const { return side == Side::Far || side == Side::Near ? kW : kL; }
-    Vector3 at(float u, float y, float off) const {
-        switch (side) {
-            case Side::Far: return {u, floor + y, -kL + off};
-            case Side::Near: return {-u, floor + y, kL - off};
-            case Side::Left: return {-kW + off, floor + y, -u};
-            default: return {kW - off, floor + y, u};
-        }
-    }
-    void sheet(MeshBuilder& mb, float u0, float u1, float y0, float y1, float off, const Surface& s, Vector2 from = {0, 1}, Vector2 to = {1, 0}) const {
-        mb.quad(at(u0, y0, off), at(u1, y0, off), at(u1, y1, off), at(u0, y1, off), from, to, s);
-    }
-    void block(MeshBuilder& mb, float u0, float u1, float y0, float y1, float off0, float off1, const Surface& s) const {
-        const Vector3 a = at(u0, y0, off0), b = at(u1, y1, off1);
-        mb.box({0.5f * (a.x + b.x), 0.5f * (a.y + b.y), 0.5f * (a.z + b.z)}, {0.5f * std::fabs(b.x - a.x), 0.5f * std::fabs(b.y - a.y), 0.5f * std::fabs(b.z - a.z)}, s);
-    }
-};
-
-} // namespace
-
-// A room is a list of parts: what is matte or polished, what shines by itself, and what hangs over the table.
-struct ClubScene::Builder {
-    ClubScene& scene;
-    PbrShader& shader;
-    const SceneLighting& light;
-    float y0;
-    int quality;
-
-    Wall wall(Side s) const { return {s, y0}; }
-    std::array<Wall, 4> walls() const { return {wall(Side::Far), wall(Side::Near), wall(Side::Left), wall(Side::Right)}; }
-
-    void add(const MeshBuilder& mb, Texture2D texture = {}, float glow = 0.0f, bool lamp = false, bool clear = false, Vector3 tint = {1, 1, 1}) {
-        if (mb.empty()) return;
-        Part p;
-        p.mesh = mb.upload();
-        p.material = shader.material();
-        p.texture = texture;
-        if (texture.id != 0) p.material.maps[MATERIAL_MAP_DIFFUSE].texture = texture;
-        p.glow = Vector3Scale(tint, glow);
-        p.lamp = lamp;
-        p.clear = clear;
-        scene.parts_.push_back(p);
-    }
-    Texture2D art(Art a) const {
-        const cues::Picture& p = scene.pictures_.get(a);
-        return upload(quality < 1 ? rooms::half(p) : p, !rooms::clear(a)); // Like everything solid: PbrShader::material
-    }
-    void floor(MeshBuilder& mb, float x, float z, float up, const Surface& s, float across, float turn = 0.0f) const { // One picture is `across` metres wide
-        const Vector3 c[4] = {{-x, y0 + up, z}, {x, y0 + up, z}, {x, y0 + up, -z}, {-x, y0 + up, -z}};
-        const auto uv = [&](Vector3 p) { return Vector2{(p.x * std::cos(turn) + p.z * std::sin(turn)) / across, (p.z * std::cos(turn) - p.x * std::sin(turn)) / across}; };
-        const Vector3 n{0, 1, 0};
-        mb.triangle(c[0], c[1], c[2], n, n, n, uv(c[0]), uv(c[1]), uv(c[2]), s);
-        mb.triangle(c[0], c[2], c[3], n, n, n, uv(c[0]), uv(c[2]), uv(c[3]), s);
-    }
-    void ceiling(const Surface& s) const {
-        MeshBuilder mb;
-        mb.quad({-kW, y0 + kH, -kL}, {kW, y0 + kH, -kL}, {kW, y0 + kH, kL}, {-kW, y0 + kH, kL}, s);
-        const_cast<Builder*>(this)->add(mb);
-    }
-    void rods(MeshBuilder& mb, float x, float z, float from, const Surface& s) const {
-        const Vector3 c = light.canopyCenter;
-        for (const float sx : {-x, x})
-            for (const float sz : {-z, z}) mb.box({c.x + sx, 0.5f * (from + y0 + kH), c.z + sz}, {0.004f, 0.5f * (y0 + kH - from), 0.004f}, s);
-    }
-
-    void plain();
-    void club();
-    void arena();
-    void loft();
-    void studio();
-    void shades();
-    void ring();
-    void tubes();
-    void panel(const Surface& metal, const Surface& trim);
-};
 
 void ClubScene::Builder::plain() {
     const Surface floorWood{{44, 31, 23, 255}, 0.42f, 0.0f};
@@ -476,13 +385,17 @@ void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY
     shutdown();
     pictures_.now(room);
     Builder b{*this, shader, light, floorY, quality};
+    b.things.setRoundness(quality >= 2 ? 1.0f : 0.5f);
+    b.lights.setRoundness(quality >= 2 ? 1.0f : 0.5f);
     switch (room) {
-        case rooms::Room::Plain: b.plain(); break;
-        case rooms::Room::Club: b.club(); break;
-        case rooms::Room::Arena: b.arena(); break;
-        case rooms::Room::Loft: b.loft(); break;
-        case rooms::Room::Studio: b.studio(); break;
+        case rooms::Room::Plain: b.plain(), b.furnishPlain(); break;
+        case rooms::Room::Club: b.club(), b.furnishClub(); break;
+        case rooms::Room::Arena: b.arena(), b.furnishArena(); break;
+        case rooms::Room::Loft: b.loft(), b.furnishLoft(); break;
+        case rooms::Room::Studio: b.studio(), b.furnishStudio(); break;
     }
+    b.furnish();
+    walls_ = {kW, kL, floorY, kH};
 }
 
 void ClubScene::shutdown() {
@@ -500,6 +413,7 @@ void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
     shader.setSurfaceOverride(false);
     shader.setClearcoat(0.0f);
     shader.setModel(ShadingModel::Standard);
+    shader.setRoom(walls_);
     bool shining = false;
     for (const Part& p : parts_) {
         if (p.lamp && hideLamp) continue;
@@ -514,6 +428,7 @@ void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
         DrawMesh(p.mesh, p.material, MatrixIdentity());
         if (p.clear) rlEnableDepthMask();
     }
+    shader.setRoom({});
     shader.setModel(ShadingModel::Standard);
     rlEnableBackfaceCulling();
 }

@@ -84,6 +84,7 @@ uniform int u_glowCount;
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
 uniform int u_clothEight;    // A faint 8 in the middle
+uniform vec4 u_room;          // half width, half length, floor, height; 0: not a part of the room
 uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = inlay line strength
 uniform vec4 u_railCaps;      // chrome pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none)
 uniform int u_markMode;
@@ -638,6 +639,11 @@ void main() {
             shadow *= s;
             ao *= mix(0.45, 1.0, s);
         }
+        if (u_room.x > 0.0) { // Where walls, floor and ceiling meet, little light gets in
+            vec3 off = max(vec3(u_room.x - abs(P.x), min(P.y - u_room.z, u_room.z + u_room.w - P.y), u_room.y - abs(P.z)), 0.0);
+            vec3 open = 1.0 - (0.42 * exp(-off * 5.0) + 0.22 * exp(-off * 1.1)) * (1.0 - abs(N));
+            ao *= open.x * open.y * open.z;
+        }
         if (u_model == 2) {
             // Balls: shadowing from other balls only, plus floor-of-ball darkening
             ao = mix(0.35, 1.0, smoothstep(-0.9, 0.2, N.y));
@@ -678,6 +684,7 @@ bool PbrShader::init() {
     locOverride_ = GetShaderLocation(s, "u_override");
     locClearcoat_ = GetShaderLocation(s, "u_clearcoat");
     locEmissive_ = GetShaderLocation(s, "u_emissive");
+    locRoom_ = GetShaderLocation(s, "u_room");
     locLightCenter_ = GetShaderLocation(s, "u_lightCenter");
     locLightHalf_ = GetShaderLocation(s, "u_lightHalf");
     locLightRad_ = GetShaderLocation(s, "u_lightRadiance");
@@ -799,6 +806,11 @@ void PbrShader::setClearcoat(float amount, float roughness) {
     if (!ready()) return;
     const Vector2 v{amount, roughness};
     SetShaderValue(shader_, locClearcoat_, &v, SHADER_UNIFORM_VEC2);
+}
+
+void PbrShader::setRoom(Vector4 room) {
+    if (!ready()) return;
+    SetShaderValue(shader_, locRoom_, &room, SHADER_UNIFORM_VEC4);
 }
 
 void PbrShader::setEmissive(Vector3 radiance) {

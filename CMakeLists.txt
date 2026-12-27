@@ -96,6 +96,7 @@ add_library(pool_app_logic STATIC
     src/app/opening/opening.cpp
     src/app/rooms/letters.cpp
     src/app/rooms/room_art.cpp
+    src/app/rooms/room_shade.cpp
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
     src/app/rooms/room_pictures.cpp
@@ -259,6 +260,7 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/ball_renderer.cpp
         src/app/renderer/cue_renderer.cpp
         src/app/renderer/club_scene.cpp
+        src/app/renderer/room_furniture.cpp
         src/app/renderer/scene_renderer.cpp
         src/app/renderer/gpu_timer.cpp
         src/app/renderer/trail_renderer.cpp

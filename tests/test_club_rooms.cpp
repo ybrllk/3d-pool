@@ -4,12 +4,14 @@
 #include "app/rooms/room_choice.hpp"
 #include "app/rooms/room_looks.hpp"
 #include "app/rooms/room_pictures.hpp"
+#include "app/rooms/room_shade.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/strings.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <chrono>
 #include <cmath>
@@ -248,4 +250,30 @@ TEST_CASE("Club rooms: a picture at half its size", "[clubrooms]") {
     const std::size_t n = std::min(bar.rgba.size(), painted.rgba.size());
     for (std::size_t i = 0; i < n; ++i) off += std::abs(int{bar.rgba[i]} - int{painted.rgba[i]});
     CHECK(off / static_cast<double>(n) < 12.0); // The same picture to the eye
+}
+
+TEST_CASE("Club rooms: shadows under the furniture", "[clubrooms]") {
+    const std::array things{Footprint{.x = -4.0f, .z = 2.0f, .halfX = 0.8f, .halfZ = 1.4f, .soft = 0.3f, .depth = 0.6f},
+                            Footprint{.x = 3.0f, .z = -5.0f, .halfX = 0.4f, .halfZ = 0.4f, .soft = 0.2f, .depth = 0.5f, .round = true}};
+    const Picture p = shadeOf(things, 7.5f, 9.0f, 300);
+    REQUIRE((p.w == 300 && p.h == 360));
+    const auto dark = [&](float x, float z) {
+        const int col = static_cast<int>((x / 7.5f + 1.0f) * 150.0f), row = static_cast<int>((z / 9.0f + 1.0f) * 180.0f);
+        return p.rgba[static_cast<std::size_t>(row * p.w + col) * 4 + 3];
+    };
+    CHECK(std::abs(dark(-4.0f, 2.0f) - 153) < 3);
+    CHECK((dark(-4.8f, 2.0f) > 40 && dark(-4.8f, 2.0f) < 110)); // Half way out at its edge
+    CHECK(dark(-5.4f, 2.0f) == 0);
+    CHECK(dark(0.0f, 0.0f) == 0);
+    CHECK(std::abs(dark(3.0f, -5.0f) - 128) < 3);
+    CHECK(dark(3.36f, -4.64f) < 40); // Round: nothing at the corner
+    CHECK(p.rgba[0] == 0);
+}
+
+TEST_CASE("Club rooms: a pool of light ends without a line", "[clubrooms]") {
+    const Picture p = softSpot(64);
+    const auto alpha = [&](int x, int y) { return p.rgba[static_cast<std::size_t>(y * 64 + x) * 4 + 3]; };
+    CHECK(alpha(32, 32) > 240);
+    for (int i = 0; i < 64; ++i) CHECK((alpha(i, 0) < 3 && alpha(0, i) < 3 && alpha(63, i) < 3));
+    for (int x = 33; x < 64; ++x) CHECK(alpha(x, 32) <= alpha(x - 1, 32));
 }

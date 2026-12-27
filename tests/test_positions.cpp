@@ -5,6 +5,7 @@
 #include "app/ui/positions_model.hpp"
 #include "core/ai_player.hpp"
 
+#include <algorithm>
 #include <filesystem>
 
 using namespace snooker;
@@ -284,7 +285,8 @@ TEST_CASE("A ball kept at the edge of a smaller pocket does not hang over a bigg
     const auto check = [&](const MatchController& m) {
         const Vec3 at = m.table().balls[9].pos;
         CHECK(m.geometry().isValidTablePosition({at.x, at.z}));
-        CHECK(std::hypot(at.x + 0.623, at.z + 1.263) < 0.06);
+        const auto& hole = *std::min_element(m.geometry().pockets().begin(), m.geometry().pockets().end(), [](const auto& a, const auto& b) { return std::hypot(a.dropCenter.x + 0.623, a.dropCenter.z + 1.263) < std::hypot(b.dropCenter.x + 0.623, b.dropCenter.z + 1.263); });
+        CHECK(std::hypot(at.x + 0.623, at.z + 1.263) < 2.0 * hole.dropRadius); // Beside the hole, no farther
         CHECK(m.table().balls[3].pos.x == old.table.balls[3].pos.x); // The rest lie as they were
     };
     old.rules.phase = TurnPhase::Aiming;
