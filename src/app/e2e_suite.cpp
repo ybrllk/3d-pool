@@ -374,9 +374,12 @@ private:
         a.startMatch(c);
         in(Place::Ranked, Room::Arena, "a ranked match: the arena");
         ok(a.watched(), "with people round it");
-        frames(120);
-        const audio::RoomLevels playing = a.roomSound_.levels(1.0, 1.0);
-        ok(playing.air > 0.0f && playing.music < 0.01f && playing.hall < 0.05f, "who are quiet while somebody is at the table");
+        const auto quiet = [&] {
+            const audio::RoomLevels playing = a.roomSound_.levels(1.0, 1.0);
+            return !a.entranceOn() && playing.air > 0.0f && playing.music < 0.01f && playing.hall < 0.05f;
+        };
+        for (const double end = GetTime() + 30.0; !quiet() && GetTime() < end;) frames(1); // Once the entrance is over
+        ok(quiet(), "who are quiet while somebody is at the table");
 
         // Picked in the pause menu, it is there at once and for this kind of match alone
         a.paused_ = true;
