@@ -139,6 +139,8 @@ AppSettings sanitized(AppSettings s) {
     s.defaultCamera = std::clamp(s.defaultCamera, 0, 3);
     if (s.targetPoints != 20 && s.targetPoints != 50 && s.targetPoints != 100) s.targetPoints = 30;
     s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
+    s.roomVolume = std::clamp(s.roomVolume, 0.0f, 1.0f);
+    s.musicVolume = std::clamp(s.musicVolume, 0.0f, 1.0f);
     s.aiLevel = std::clamp(s.aiLevel, 0, 2);
     s.cloth = std::clamp(s.cloth, 0, career::kLooks - 1);
     for (int& cue : s.cues)
@@ -193,6 +195,8 @@ std::string serializeSettings(const AppSettings& in) {
     o << "\n[audio]\n";
     o << "muted=" << (s.muted ? 1 : 0) << "\n";
     o << "volume=" << fmtFloat(s.masterVolume, b) << "\n";
+    o << "room=" << fmtFloat(s.roomVolume, b) << "\n";
+    o << "music=" << fmtFloat(s.musicVolume, b) << "\n";
     o << "\n[match]\n";
     o << "shot_clock=" << (s.shotClock ? 1 : 0) << "\n";
     o << "ai_level=" << s.aiLevel << "\n";
@@ -276,6 +280,8 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "training.offered") ok = parseBool(val, s.trainingOffered);
         else if (key == "audio.muted") ok = parseBool(val, s.muted);
         else if (key == "audio.volume") ok = parseFloat(val, s.masterVolume);
+        else if (key == "audio.room") ok = parseFloat(val, s.roomVolume);
+        else if (key == "audio.music") ok = parseFloat(val, s.musicVolume);
         else if (key == "match.shot_clock") ok = parseBool(val, s.shotClock);
         else if (key == "match.ai_level") ok = parseInt(val, s.aiLevel);
         else if (key == "match.snooker_full_size") ok = parseBool(val, s.snooker12ft);

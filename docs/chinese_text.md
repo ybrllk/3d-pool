@@ -376,6 +376,8 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Sound | 声音 |
 | Mute (M) | 静音 (M) |
 | Volume | 音量 |
+| Room and crowd | 环境与观众 |
+| Music | 音乐 |
 | Cue Aim | 瞄准视角 |
 | Free Orbit | 自由视角 |
 | Top-Down | 俯视 |

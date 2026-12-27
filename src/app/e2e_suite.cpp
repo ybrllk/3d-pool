@@ -218,7 +218,7 @@ private:
         hands.press(PadButton::Y);
         frames(30);
         ok(!a.menus_.cardTurned() && a.menus_.cardMoving(), "Y shows how it comes in, from the front");
-        frames(200);
+        for (const double end = GetTime() + 20.0; a.menus_.cardMoving() && GetTime() < end;) frames(1); // It takes its time, however fast the PC draws
         ok(!a.menus_.cardMoving(), "which ends");
         hands.press(PadButton::A);
         ok(a.menus_.typing(), "A writes the name");
@@ -373,6 +373,10 @@ private:
         c.ranked = true;
         a.startMatch(c);
         in(Place::Ranked, Room::Arena, "a ranked match: the arena");
+        ok(a.watched(), "with people round it");
+        frames(120);
+        const audio::RoomLevels playing = a.roomSound_.levels(1.0, 1.0);
+        ok(playing.air > 0.0f && playing.music < 0.01f && playing.hall < 0.05f, "who are quiet while somebody is at the table");
 
         // Picked in the pause menu, it is there at once and for this kind of match alone
         a.paused_ = true;
@@ -716,6 +720,7 @@ private:
             return false;
         };
         if (!until(0)) ok(false, "a match is won");
+        ok(a.seen_ == rooms::Event::Match, "the room sees who won");
         for (int i = 0; i < 300 && a.wonFor_ == 0.0; ++i) frames(1);
         ok(a.cardAtResult() && a.wonFor_ > 0.0 && a.wonFor_ < card::kWin, "a match won brings it in beside the result");
         hands.raw.connected = true;

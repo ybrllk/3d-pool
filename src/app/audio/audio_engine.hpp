@@ -4,6 +4,7 @@
 
 #include <raylib.h>
 
+#include <future>
 #include <memory>
 
 namespace snooker::audio {
@@ -22,11 +23,16 @@ public:
     void play(const SoundCue& cue);
     void play(Sfx s, double loudness); // The interface's own sounds
     void setRolling(const RollingGain& gain);
+    // The room's sounds are made on another thread, the first time one of them is to be heard.
+    void setRoom(const RoomLevels& levels, bool wanted);
+    void clap(Clapping c, double volume);
 
 private:
+    std::future<std::unique_ptr<const RoomSounds>> roomComing_;
     std::unique_ptr<Mixer> mixer_;
     AudioStream stream_{};
     bool deviceOpened_ = false;
+    bool roomAsked_ = false;
 };
 
 } // namespace snooker::audio

@@ -1,6 +1,7 @@
 #include "app/audio/audio_engine.hpp"
 
 #include <algorithm>
+#include <chrono>
 
 namespace snooker::audio {
 
@@ -52,6 +53,20 @@ void AudioEngine::play(Sfx s, double loudness) { play(SoundCue{s, loudness, 0.0,
 
 void AudioEngine::setRolling(const RollingGain& gain) {
     if (mixer_) mixer_->setRolling(gain);
+}
+
+void AudioEngine::setRoom(const RoomLevels& levels, bool wanted) {
+    if (!mixer_) return;
+    if (wanted && !roomAsked_) {
+        roomAsked_ = true;
+        roomComing_ = std::async(std::launch::async, [] { return std::unique_ptr<const RoomSounds>(std::make_unique<RoomSounds>(makeRoomSounds())); });
+    }
+    if (roomComing_.valid() && roomComing_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) mixer_->setRoomSounds(roomComing_.get());
+    mixer_->setRoom(levels);
+}
+
+void AudioEngine::clap(Clapping c, double volume) {
+    if (mixer_) mixer_->clap(c, volume);
 }
 
 } // namespace snooker::audio

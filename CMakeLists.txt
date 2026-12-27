@@ -80,6 +80,7 @@ add_library(pool_app_logic STATIC
     src/app/launch_options.cpp
     src/app/audio/dsp.cpp
     src/app/audio/mixer.cpp
+    src/app/audio/room_synth.cpp
     src/app/audio/sfx_synth.cpp
     src/app/window_policy.cpp
     src/app/perf_stats.cpp
@@ -99,6 +100,7 @@ add_library(pool_app_logic STATIC
     src/app/rooms/room_shade.cpp
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
+    src/app/rooms/room_sound.cpp
     src/app/rooms/room_pictures.cpp
     src/app/rank/rank.cpp
     src/app/card/rank_art.cpp
@@ -246,6 +248,7 @@ if(SNOOKER_BUILD_APP)
         src/app/ui/training_screen.cpp
         src/app/ui/online_screen.cpp
         src/app/card_play.cpp
+        src/app/room_play.cpp
         src/app/rank_play.cpp
         src/app/e2e_suite.cpp
         src/app/store_play.cpp
@@ -335,6 +338,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_cues.cpp
         tests/test_cues_ui.cpp
         tests/test_camera_audio.cpp
+        tests/test_room_sound.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
         tests/test_vibration.cpp

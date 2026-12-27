@@ -94,6 +94,8 @@ struct AppSettings {
     // Audio
     bool muted = false;
     float masterVolume = 0.8f;
+    float roomVolume = 0.0f;         // The people and the air of the room; 0 is off, until the owner of the game has heard them
+    float musicVolume = 0.0f;        // Likewise
     // Match defaults
     bool shotClock = false;
     int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro

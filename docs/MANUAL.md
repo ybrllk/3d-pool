@@ -273,7 +273,7 @@ Six short stories, each with a hero, seven chapters and two endings. All six are
 | New Rules | Kofi Lindqvist's tour closes, and the new city plays other games | 9-Ball and Chinese 8-Ball |
 | The Quiet Room | Juno Vale is eighteen and famous, and everybody has a plan | Snooker and Chinese 8-Ball |
 
-A chapter is a short scene, a match with something special, and what they say afterwards. You may start a rack behind, have a
+A chapter is a short scene, a match with something special, and what they say afterwards. The words come as they are said: press once to see the whole line, and again to go on. You may start a rack behind, have a
 limit on power (the dial shows where it ends), or meet three rivals one after the other. The card before the match says so.
 
 | To do this | Mouse | Keyboard | Controller |
@@ -452,7 +452,10 @@ Press `Esc`, or the pause button on a controller.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
 - **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
-- **Language**, **cloth and cue**, and **sound**.
+- **Language**, and **cloth and cue**.
+- **Sound**: how loud the game is. **Room and crowd** adds the room itself: people talking in the club, and in the arena a crowd that
+  falls silent for your shot and claps for long pots, big breaks and won racks. **Music** plays in the menus and in the club, the loft
+  and the studio, and walks the players in in the arena. Both are off until you turn them up.
 - **Your records**: matches won against the computer and friends online, best run, highest snooker break and racks cleared, career included.
 
 Everything is saved by itself. On Windows, your settings, career, stories, training, records, card, Chalk, rank and unfinished matches are in `%APPDATA%\3d-pool`; on Linux, in

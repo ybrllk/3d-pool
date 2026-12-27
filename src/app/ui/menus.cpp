@@ -617,6 +617,10 @@ void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, cons
     ImGui::SameLine();
     ImGui::SetNextItemWidth(inner * 0.5f);
     if (ImGui::SliderFloat(tr("Volume"), &st.masterVolume, 0.0f, 1.0f, "%.2f")) a.settingsChanged = true;
+    for (const auto& [label, value] : {std::pair{tr("Room and crowd"), &st.roomVolume}, std::pair{tr("Music"), &st.musicVolume}}) {
+        ImGui::SetNextItemWidth(inner * 0.56f);
+        if (ImGui::SliderFloat(label, value, 0.0f, 1.0f, *value > 0.0f ? "%.2f" : tr("Off"))) a.settingsChanged = true;
+    }
 
     heading(tr("Your records"), gui);
     if (ImGui::BeginTable("##records", 2)) {

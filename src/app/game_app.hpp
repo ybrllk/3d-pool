@@ -20,6 +20,7 @@
 #include "app/perf_stats.hpp"
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
+#include "app/rooms/room_sound.hpp"
 #include "app/text/language.hpp"
 #include "app/ui/hud.hpp"
 #include "app/ui/hud_layout.hpp"
@@ -275,6 +276,9 @@ private:
     void playPosition(int place);
     void closeSheet(); // The controls or the saved positions
     void processAudio();
+    void soundRoom(double dt);                  // room_play.cpp
+    void applaud(const moments::News& news);    // ... after each look at the match
+    bool watched() const;                       // A match with people round it
     void postShotFeedback();
     ui::HudModel buildHud() const;
     void drawUi();
@@ -480,6 +484,9 @@ private:
     TurnPhase prevPhase_ = TurnPhase::Aiming;
     std::size_t eventsSeen_ = 0;
     double soundTime_ = 0.0;     // Shot time up to which the hits have been heard
+    rooms::RoomSound roomSound_;
+    std::optional<rooms::Event> seen_; // What the room last saw, clapped for or not
+    bool shotSeen_ = false, breakSeen_ = false, walkOnClapped_ = false;
     bool wasSimulating_ = false; // ... at the last look
     std::size_t replayEventIdx_ = 0;
     double prevClock_ = 1e9;

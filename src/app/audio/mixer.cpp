@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace snooker::audio {
 
@@ -118,6 +119,85 @@ void Mixer::setRolling(const RollingGain& g) {
     rollingBeat_.fetch_add(1, std::memory_order_relaxed);
 }
 
+double clapLevel(Clapping c) {
+    switch (c) {
+        case Clapping::Few: return 0.40;
+        case Clapping::Polite: return 0.30;
+        case Clapping::Warm: return 0.45;
+        case Clapping::Long: return 0.68;
+        case Clapping::Count: break;
+    }
+    return 0.0;
+}
+
+void Mixer::setRoomSounds(std::unique_ptr<const RoomSounds> sounds) {
+    if (roomSounds_ || !sounds) return;
+    roomSounds_ = std::move(sounds);
+    roomReady_.store(roomSounds_.get(), std::memory_order_release);
+}
+
+void Mixer::setRoom(const RoomLevels& l) {
+    const float all[] = {l.air, l.club, l.hall, l.music, l.walkOn};
+    for (std::size_t i = 0; i < roomWanted_.size(); ++i) roomWanted_[i].store(all[i], std::memory_order_relaxed);
+}
+
+void Mixer::clap(Clapping c, double volume) {
+    const RoomSounds* room = roomSounds_.get();
+    if (!room || volume <= 0.0 || c >= Clapping::Count || muted_.load(std::memory_order_relaxed)) return;
+    const std::size_t w = clapsWritten_.load(std::memory_order_relaxed);
+    if (w - clapsRead_.load(std::memory_order_acquire) >= kClapQueue) return;
+    clapTake_ = 1 - clapTake_;
+    clapQueue_[w % kClapQueue] = {&room->claps[static_cast<std::size_t>(c)][static_cast<std::size_t>(clapTake_)], 0, static_cast<float>(clapLevel(c) * std::min(volume, 1.0))};
+    clapsWritten_.store(w + 1, std::memory_order_release);
+}
+
+void Mixer::renderRoom(float* left, float* right) {
+    constexpr std::size_t n = Reverb::kBlock;
+    constexpr float kUnit = 1.0f / 32767.0f;
+    const RoomSounds* room = roomReady_.load(std::memory_order_acquire);
+    if (!room) return;
+    const std::array<const WideSound*, 5> loops = {&room->air, &room->club, &room->hall, &room->music, &room->walkOn};
+    for (std::size_t l = 0; l < loops.size(); ++l) {
+        const float target = roomWanted_[l].load(std::memory_order_relaxed), from = roomNow_[l];
+        float to = from + (target - from) * 0.03f; // Over about 90 ms, so that no change is heard as a step
+        if (to < 1e-5f) to = 0.0f;
+        roomNow_[l] = to;
+        if (from == 0.0f && to == 0.0f) {
+            if (l == 4) roomAt_[l] = 0; // The walk-on begins at its beginning each time
+            continue;
+        }
+        const std::vector<int16_t>& s = loops[l]->samples;
+        const std::size_t frames = loops[l]->frames();
+        for (std::size_t i = 0; i < n; ++i) {
+            const float k = (from + (to - from) * static_cast<float>(i) / static_cast<float>(n)) * kUnit;
+            const std::size_t at = (roomAt_[l] + i) % frames * 2;
+            left[i] += s[at] * k;
+            right[i] += s[at + 1] * k;
+        }
+        roomAt_[l] = (roomAt_[l] + n) % frames;
+    }
+    const std::size_t w = clapsWritten_.load(std::memory_order_acquire);
+    std::size_t r = clapsRead_.load(std::memory_order_relaxed);
+    for (; r != w; ++r) { // A free place, or the one that has gone on longest
+        Clap* to = &claps_[0];
+        for (Clap& c : claps_)
+            if (!c.sound || (to->sound && c.at > to->at)) to = &c;
+        *to = clapQueue_[r % kClapQueue];
+    }
+    clapsRead_.store(r, std::memory_order_release);
+    for (Clap& c : claps_) {
+        if (!c.sound) continue;
+        const std::size_t count = std::min(n, c.sound->frames() - c.at);
+        const int16_t* s = c.sound->samples.data() + c.at * 2;
+        for (std::size_t i = 0; i < count; ++i) {
+            left[i] += s[i * 2] * c.gain * kUnit;
+            right[i] += s[i * 2 + 1] * c.gain * kUnit;
+        }
+        c.at += count;
+        if (c.at == c.sound->frames()) c.sound = nullptr;
+    }
+}
+
 void Mixer::start(const Voice& v) {
     // A free voice, or the one nearest its end
     Voice* to = &voices_[0];
@@ -172,6 +252,7 @@ void Mixer::renderBlock() {
     noiseAt_ = (noiseAt_ + n) % noise_[0].size();
 
     reverb_.process(echo.data(), left.data(), right.data());
+    renderRoom(left.data(), right.data());
     const float want = muted_.load(std::memory_order_relaxed) ? 0.0f : 1.0f;
     for (std::size_t i = 0; i < n; ++i) {
         open_ += std::clamp(want - open_, -0.002f, 0.002f); // 10 ms

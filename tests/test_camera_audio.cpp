@@ -943,6 +943,8 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     s.strokeSensitivity = 1.75f;
     s.muted = true;
     s.masterVolume = 0.25f;
+    s.roomVolume = 0.5f;
+    s.musicVolume = 0.75f;
     s.shotClock = true;
     s.aiLevel = 2;
     CHECK(s.snooker12ft); // The full size unless they choose otherwise
@@ -959,6 +961,8 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.strokeSensitivity == Approx(1.75f));
     CHECK(r.muted);
     CHECK(r.masterVolume == Approx(0.25f));
+    CHECK(r.roomVolume == Approx(0.5f));
+    CHECK(r.musicVolume == Approx(0.75f));
     CHECK(r.shotClock);
     CHECK(r.aiLevel == 2);
     CHECK_FALSE(r.snooker12ft);
@@ -980,6 +984,7 @@ TEST_CASE("Defaults match the locked decisions", "[settings]") {
     CHECK(d.quality == app::GraphicsQuality::High);
     CHECK(d.stroke == app::StrokeStyle::PullBackRelease);
     CHECK(d.precisionFactor == Approx(0.15f));
+    CHECK((d.roomVolume == 0.0f && d.musicVolume == 0.0f)); // Off until the owner has heard them
     CHECK(d.pockets == PocketSize::Standard); // Playable WPA pockets unless the player picks Pro
     CHECK_FALSE(app::presetFor(app::GraphicsQuality::High).hdrBloom);
     CHECK(app::presetFor(app::GraphicsQuality::Ultra).hdrBloom);

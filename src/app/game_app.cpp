@@ -805,6 +805,7 @@ void GameApp::matchBegan(const MatchConfig& before) {
 void GameApp::trackMatch() {
     if (drilling() || lagging() || mc_.isPractice()) return;
     const moments::News news = stats_.observe(mc_);
+    applaud(news);
     if (storyMatch_) storyMatch_->observe(news, stats_);
     watchForCard(news);
     if (news.breakMark > 0)
@@ -1186,6 +1187,7 @@ void GameApp::frame(double dt, bool deterministic) {
     const bool written = matchFile_.settled(false), storyWritten = storyFile_.settled(false), rankedWritten = rankedFile_.settled(false);
     if ((!written || !storyWritten || !rankedWritten) && !std::exchange(matchSaveFailed_, true)) // On any screen: leaving the table saves too
         toast(tr("Your match could not be saved"), ui::ToastKind::Warning, 6.0);
+    soundRoom(dt);
     updateVibration(dt);
     updateCamera(dt);
     if (!entranceOn() && !waits) toasts_.update(dt); // Whose break it is waits until it can be read
