@@ -28,8 +28,12 @@ At the start, any key, click or button breaks the rack and opens the home screen
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
-   - 9-Ball adds **Rules** (American or Chinese). Snooker offers a 9-foot or 12-foot **Table**.
+   - 9-Ball adds **Rules** (American or Chinese). Snooker is played on a full-size 12-foot **Table**; a 9-foot one is there too.
 3. Press **Play**.
+
+Each game has its own kind of table. Chinese 8-Ball and Chinese 9-Ball are played on the Chinese one, with green cloth and narrow pockets.
+American 9-Ball has a black tournament table with metal corners, blue cloth and straight-cut pockets. Snooker has the full-size table
+in mahogany. A cloth you pick yourself lies on all of them.
 
 **Stopping half way:** leave whenever you like. Every shot is saved, and the home screen then shows a card,
 **Unfinished match**. Press **Continue** and the table, the score and your opponent are as you left them. One match is kept:
@@ -232,7 +236,8 @@ You still hit the lowest ball first, but you play to a points target: 20, 30, 50
 
 ![The eight ranks](manual/ranks-en.jpg)
 
-Choose **Ranked** as the opponent on the home screen, in any game. The computer is then as good as your rank, which is one for all games.
+Choose **Ranked** as the opponent on the home screen, in any game. Ranked matches are played against the computer, not against other people.
+It is as good as your rank, which is one for all games.
 A match is the best of 3, one frame at snooker, or first to 20 points at Chinese 9-Ball, on Club pockets.
 
 - Eight ranks: Chalk, Bronze, Silver, Gold, Jade, Diamond, Master and Black Eight. The first seven have three steps of 100 points: III, II and I.

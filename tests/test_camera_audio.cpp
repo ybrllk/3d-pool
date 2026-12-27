@@ -1623,6 +1623,7 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     CHECK(c.play == PlayMode::FreePractice);
     ui::stepHomeOption(c, 0, -1);
     CHECK((c.play == PlayMode::VsAI && c.ranked));
+    CHECK(ui::homeOption(c, 0).label == "Against the computer"); // Said where it is chosen
     ui::stepHomeOption(c, 0, -1);
     CHECK((c.play == PlayMode::VsAI && !c.ranked));
     CHECK(c.ai == AIDifficulty::Pro);

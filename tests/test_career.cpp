@@ -347,3 +347,10 @@ TEST_CASE("Career match: the rival plays with their own skill and style", "[care
     mc.startMatch(MatchConfig{}); // An ordinary match is not affected afterwards
     CHECK(mc.ai().profile().minPotChance == 0.0);
 }
+
+TEST_CASE("Career matches play snooker on the full-size table", "[career]") {
+    for (int i = 0; i < career::kRivals; ++i) {
+        const MatchConfig c = career::matchFor(i, 1);
+        CHECK((c.tableSize == TableSizeOption::WPBSA_12ft) == (c.ruleset == GameRulesetType::Snooker));
+    }
+}

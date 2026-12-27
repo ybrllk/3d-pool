@@ -67,6 +67,7 @@ inline constexpr Entry kStrings[] = {
     {"New cue: {0}", "新球杆：{0}"},
     // The ranks
     {"Ranked", "排位赛"},
+    {"Against the computer", "对战电脑"},
     {"Win +{0}", "胜 +{0}"},
     {"Loss -{0}", "负 -{0}"},
     {"{0} points", "{0} 分"},

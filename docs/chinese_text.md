@@ -67,6 +67,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | English | Chinese |
 |---|---|
 | Ranked | 排位赛 |
+| Against the computer | 对战电脑 |
 | Win +{0} | 胜 +{0} |
 | Loss -{0} | 负 -{0} |
 | {0} points | {0} 分 |

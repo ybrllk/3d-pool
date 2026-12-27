@@ -296,6 +296,22 @@ bool TableGeometry::isPositionFree(const TableState& state, const Vec2& pos,
     return true;
 }
 
+void TableGeometry::clearHoles(TableState& state) const {
+    for (auto& b : state.balls) {
+        if (!b.inTable || b.pocketed) continue;
+        for (const auto& pk : pockets_) {
+            const Vec2 out = Vec2{b.pos.x, b.pos.z} - pk.dropCenter;
+            if (out.lengthSq() > pk.dropRadius * pk.dropRadius) continue;
+            const Vec2 in = Vec2{0.0, 0.0} - pk.dropCenter; // Towards the middle, clear of the jaws
+            Vec2 to = pk.dropCenter;
+            double far = pk.dropRadius + spec_.pocketEdgeRadius + 0.002;
+            do to = pk.dropCenter + in / in.length() * far, far += 0.002;
+            while (far < 1.0 && !(isValidTablePosition(to) && isPositionFree(state, to, b.id)));
+            b.pos.x = to.x, b.pos.z = to.z;
+        }
+    }
+}
+
 Vec2 TableGeometry::findValidCueBallSpot(bool behindHeadString, bool inD,
                                          const TableState& state) const {
     const double R = spec_.ballRadius;

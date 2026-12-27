@@ -15,8 +15,8 @@ struct Placed {
 // The end of a rack of 8-ball: the player's solids and the 8 can all be potted, the rival's stripes are no harder.
 constexpr std::array<Placed, 10> kFourEach{{{kCueBallId, {0.02, 0.38}}, {1, {0.34, 0.08}}, {2, {-0.36, -0.28}}, {3, {0.16, -0.62}}, {4, {-0.24, -0.92}}, {8, {0.10, -0.90}},
                                             {9, {0.42, -0.42}}, {10, {-0.44, 0.40}}, {11, {-0.12, 0.88}}, {12, {-0.40, -0.66}}}};
-// Snooker: loose reds round the pink and the black.
-constexpr std::array<Placed, 6> kFiveReds{{{kCueBallId, {-0.02, -0.52}}, {1, {0.36, -0.86}}, {2, {-0.36, -0.88}}, {3, {0.22, -0.74}}, {4, {-0.20, -0.70}}, {5, {0.40, -0.50}}}};
+// Snooker, on the full-size table: loose reds round the pink and the black. Placed so that a good player makes about 18 from here.
+constexpr std::array<Placed, 6> kFiveReds{{{kCueBallId, {-0.15, -1.04}}, {1, {0.66, -1.17}}, {2, {-0.40, -1.37}}, {3, {0.17, -1.16}}, {4, {-0.02, -1.05}}, {5, {0.34, -1.04}}}};
 
 TableState tableOf(Start start, const TableGeometry& g) {
     const bool pool = start == Start::FourEach;
@@ -137,7 +137,6 @@ bool fits(const Watch& watch, const MatchConfig& m) {
     if (!b) return false;
     const MatchConfig like = matchFor(*b, watch.skill, m.rngSeed);
     return m.playMode == like.playMode && m.ruleset == like.ruleset && m.pockets == like.pockets && // On any table: snooker was once played on the 9-ft one
-          
            (b->game == GameRulesetType::ChineseNineBall ? m.targetPoints == like.targetPoints : m.bestOfFrames == like.bestOfFrames) &&
            m.shotClockEnabled == like.shotClockEnabled && (!like.shotClockEnabled || m.shotClockSeconds == like.shotClockSeconds);
 }

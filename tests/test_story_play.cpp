@@ -115,6 +115,12 @@ TEST_CASE("Story match: five reds, thirty behind", "[story][play]") {
     CHECK(ballsLeft(m.table(), [](const BallState&) { return true; }) == 12);
     CHECK((m.phase() == TurnPhase::Aiming && m.activePlayer() == 0 && m.rulesState().snooker.ballOn == BallOnType::Red));
     CHECK(m.rulesState().snooker.threeMissRuleEnabled); // As in any match
+    CHECK(m.config().tableSize == TableSizeOption::WPBSA_12ft);
+    const double pink = m.table().balls[kPinkId].pos.z, black = m.table().balls[kBlackId].pos.z;
+    for (int id = 1; id <= 5; ++id) { // Between the pink and the black
+        const Vec3 at = m.table().balls[static_cast<std::size_t>(id)].pos;
+        CHECK((at.z < pink && at.z > black && std::abs(at.x) < 0.8 * m.geometry().spec().halfWidth()));
+    }
     Hand hand;
     for (int i = 0; i < 900000 && m.phase() != TurnPhase::MatchOver; ++i) hand.step(m);
     CHECK(m.phase() == TurnPhase::MatchOver);
@@ -554,3 +560,18 @@ TEST_CASE("Story played out: No Name", "[story][play][long]") { playedOut(2); }
 TEST_CASE("Story played out: The Other Hand", "[story][play][long]") { playedOut(3); }
 TEST_CASE("Story played out: New Rules", "[story][play][long]") { playedOut(4); }
 TEST_CASE("Story played out: The Quiet Room", "[story][play][long]") { playedOut(5); }
+
+TEST_CASE("Story match: one left unfinished on the smaller snooker table still opens", "[story][play]") {
+    for (int s = 0; s < static_cast<int>(stories().size()); ++s)
+        for (int c = 0; c < kChapters; ++c) {
+            const Bout* b = boutAt({s, c, 0, 0});
+            if (!b || b->game != GameRulesetType::Snooker) continue;
+            Watch w;
+            w.at = {s, c, 0, 0};
+            w.skill = b->skill;
+            MatchConfig m = matchFor(*b, b->skill, 5);
+            CHECK(m.tableSize == TableSizeOption::WPBSA_12ft);
+            m.tableSize = TableSizeOption::JoyQ8_9ft;
+            CHECK(fits(w, m));
+        }
+}

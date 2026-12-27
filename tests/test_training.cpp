@@ -411,6 +411,7 @@ TEST_CASE("The snooker drills can be played for all three stars", "[training][sn
 TEST_CASE("An exercise keeps the shot clock it is given", "[training]") {
     for (const int id : {8, 18}) {
         MatchConfig c = matchFor(id, 0);
+        CHECK((c.tableSize == TableSizeOption::WPBSA_12ft) == (c.ruleset == GameRulesetType::Snooker)); // Full size
         c.shotClockEnabled = true;
         c.shotClockSeconds = 20.0;
         MatchController mc;

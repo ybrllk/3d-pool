@@ -87,6 +87,9 @@ public:
     bool isPositionFree(const TableState& state, const Vec2& pos, int ignoreBallId = -1,
                         double margin = 0.0005) const;
 
+    // Balls saved on a table whose holes were smaller may lie over one of these: they go to its edge
+    void clearHoles(TableState& state) const;
+
     // Finds a valid, unoccupied cue-ball spot honoring kitchen / D constraints
     Vec2 findValidCueBallSpot(bool behindHeadString, bool inD, const TableState& state) const;
 

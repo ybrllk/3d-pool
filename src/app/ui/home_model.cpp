@@ -172,7 +172,7 @@ HomeOption homeOption(const StartChoice& c, int tile) {
         case 0: {
             const std::array<const char*, 6> v{tr("2 players"), tr("Easy AI"), tr("Medium AI"), tr("Pro AI"), tr("Ranked"), tr("Practice")};
             const int i = opponentIndex(c);
-            return {tr("Opponent"), v[static_cast<std::size_t>(i)], i, static_cast<int>(v.size()), true};
+            return {ranked(c) ? tr("Against the computer") : tr("Opponent"), v[static_cast<std::size_t>(i)], i, static_cast<int>(v.size()), true};
         }
         case 1: {
             if (practice) return {tr("Match"), tr("Free play"), 0, 1, false};

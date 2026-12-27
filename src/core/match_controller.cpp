@@ -413,6 +413,7 @@ void MatchController::adopt(const MatchSnapshot& s) {
     if (rules_.phase == TurnPhase::Simulating) return;
     cancelAIPlan();
     table_ = s.table;
+    geometry_->clearHoles(table_);
     const ShotClockState clock = rules_.shotClock;
     rules_ = s.rules;
     rules_.shotClock = clock;
@@ -617,6 +618,7 @@ bool MatchController::setUpPractice(const MatchSnapshot& from) {
     undoStack_.clear();
     hasRetry_ = lastShotUndone_ = false;
     table_ = from.table;
+    geometry_->clearHoles(table_);
     rules_ = r;
     ruleset_->onControllerEdit(rules_, table_);
     syncRenderToTable();

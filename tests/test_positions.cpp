@@ -270,3 +270,29 @@ TEST_CASE("The shot from before goes with the balls it was played at", "[positio
     CHECK_FALSE(mc.replay().hasRecording());
     CHECK_FALSE(mc.canUndo());
 }
+
+TEST_CASE("A ball kept at the edge of a smaller pocket does not hang over a bigger one", "[positions]") {
+    MatchConfig cfg{};
+    cfg.ruleset = GameRulesetType::NineBall;
+    cfg.playMode = PlayMode::FreePractice;
+    cfg.pockets = PocketSize::Pro;
+    MatchController mc;
+    mc.startMatch(cfg);
+    REQUIRE(mc.moveBallInPractice(3, {0.2, 0.1}));
+    MatchSnapshot old = mc.snapshot();
+    old.table.balls[9].pos.x = -0.623, old.table.balls[9].pos.z = -1.263; // On the old table this was the slate
+    const auto check = [&](const MatchController& m) {
+        const Vec3 at = m.table().balls[9].pos;
+        CHECK(m.geometry().isValidTablePosition({at.x, at.z}));
+        CHECK(std::hypot(at.x + 0.623, at.z + 1.263) < 0.06);
+        CHECK(m.table().balls[3].pos.x == old.table.balls[3].pos.x); // The rest lie as they were
+    };
+    old.rules.phase = TurnPhase::Aiming;
+    REQUIRE(mc.setUpPractice(old));
+    check(mc);
+    MatchStanding from = mc.standing();
+    from.now.table = old.table;
+    MatchController again;
+    again.resumeMatch(cfg, from);
+    check(again);
+}

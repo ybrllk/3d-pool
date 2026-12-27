@@ -1,7 +1,7 @@
 # Black Eight
 
 A native C++20 / OpenGL 3.3 billiards simulator: **Chinese 8-Ball** (default), **9-Ball** and
-**Snooker** (9-ft, or a full-size 12-ft table), on a gold-leg tournament table. It ships as a
+**Snooker** (full-size 12-ft table, or a 9-ft one), each on a tournament table of its own kind. It ships as a
 single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 
 "Black Eight" is a working title. The name lives in `src/app/branding.hpp`. This is an independent
@@ -18,7 +18,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   jaws; and a rounded slate edge that lets a ball on the lip roll into the hole.
 - **Pocket sizes** (start menu, `--pockets`): Standard is the default, the WPA pool cut
   (4.5 in corners, 5 in sides, straight facings narrowing into the pocket). Club is 100/108 mm.
-  Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws.
+  Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws. American 9-ball has its own 50 by 100 in
+  table with blue cloth: 4.5/5 in, 4.25/4.75 in, and 4/4.5 in for Pro.
 - **Rules behind one interface:**
   - **Chinese 8-Ball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
     pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
