@@ -414,23 +414,24 @@ void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
     shader.setClearcoat(0.0f);
     shader.setModel(ShadingModel::Standard);
     shader.setRoom(walls_);
+    // Floor and walls are built first: from the back of the list, what stands before them hides them and they cost nothing there
     bool shining = false;
-    for (const Part& p : parts_) {
-        if (p.lamp && hideLamp) continue;
-        if (p.clear) { // Last in the list: it lies over the rest
-            shader.setSheer(p.glow);
-            rlDrawRenderBatchActive();
-            rlDisableDepthMask();
-            DrawMesh(p.mesh, p.material, MatrixIdentity());
-            rlEnableDepthMask();
-            continue;
-        }
-        const bool shines = p.glow.x + p.glow.y + p.glow.z > 0.0f;
-        if (shines) shader.setEmissive(p.glow);
+    for (auto p = parts_.rbegin(); p != parts_.rend(); ++p) {
+        if (p->clear || (p->lamp && hideLamp)) continue;
+        const bool shines = p->glow.x + p->glow.y + p->glow.z > 0.0f;
+        if (shines) shader.setEmissive(p->glow);
         if (shines != shining) shader.setModel(shines ? ShadingModel::Emissive : ShadingModel::Standard);
         shining = shines;
+        DrawMesh(p->mesh, p->material, MatrixIdentity());
+    }
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask();
+    for (const Part& p : parts_) { // They lie over the rest
+        if (!p.clear || (p.lamp && hideLamp)) continue;
+        shader.setSheer(p.glow);
         DrawMesh(p.mesh, p.material, MatrixIdentity());
     }
+    rlEnableDepthMask();
     shader.setRoom({});
     shader.setModel(ShadingModel::Standard);
     rlEnableBackfaceCulling();

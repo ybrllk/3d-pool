@@ -98,6 +98,8 @@ add_library(pool_app_logic STATIC
     src/app/rooms/letters.cpp
     src/app/rooms/room_art.cpp
     src/app/rooms/room_shade.cpp
+    src/app/renderer/cut_sheet.cpp
+    src/app/renderer/shared_corners.cpp
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
     src/app/rooms/room_sound.cpp
@@ -339,6 +341,8 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_cues_ui.cpp
         tests/test_camera_audio.cpp
         tests/test_room_sound.cpp
+        tests/test_cut_sheet.cpp
+        tests/test_shared_corners.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
         tests/test_vibration.cpp

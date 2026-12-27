@@ -33,6 +33,7 @@ public:
     Vector4 railCaps() const;
     void shutdown();
     void draw(PbrShader& shader) const;
+    void drawNets(PbrShader& shader) const; // After all else: one sees through them
 
     // 2D contour (x, z) of the cushion nose / pocket liners, counter-clockwise. Exposed for tests
     // and debugging overlays.
@@ -59,6 +60,7 @@ private:
     float floorY_ = -0.80f;
     TableStyle style_ = TableStyle::ClassicGold;
 
+    void draw(const Batch& batch, PbrShader& shader) const;
     void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, const PbrShader& shader);
 };
 

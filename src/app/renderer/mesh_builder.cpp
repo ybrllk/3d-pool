@@ -1,10 +1,14 @@
 #include "app/renderer/mesh_builder.hpp"
 
+#include "app/renderer/shared_corners.hpp"
+
 #include <raymath.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 namespace snooker::renderer {
 
@@ -157,21 +161,38 @@ void MeshBuilder::tube(const std::vector<Vector3>& path, float radius, int sides
 
 Mesh MeshBuilder::upload() const {
     Mesh m{};
-    const int vc = static_cast<int>(vertexCount());
+    const std::size_t vc = vertexCount();
     if (vc == 0) return m;
-    m.vertexCount = vc;
-    m.triangleCount = vc / 3;
-    auto copyF = [](const std::vector<float>& v) {
-        auto* p = static_cast<float*>(MemAlloc(static_cast<unsigned int>(v.size() * sizeof(float))));
-        std::memcpy(p, v.data(), v.size() * sizeof(float));
+    // Every number of a corner side by side, its colour as one
+    constexpr std::size_t kWidth = 11;
+    std::vector<float> corners(vc * kWidth);
+    for (std::size_t i = 0; i < vc; ++i) {
+        float* c = corners.data() + i * kWidth;
+        std::copy_n(positions_.data() + i * 3, 3, c);
+        std::copy_n(normals_.data() + i * 3, 3, c + 3);
+        std::copy_n(uvs_.data() + i * 2, 2, c + 6);
+        std::copy_n(uv2_.data() + i * 2, 2, c + 8);
+        std::memcpy(c + 10, colors_.data() + i * 4, 4);
+    }
+    const SharedCorners shared = shareCorners(corners, kWidth);
+    const std::size_t count = shared.places.empty() ? vc : shared.first.size();
+    const auto pick = [&](const auto& from, std::size_t width) {
+        using T = typename std::decay_t<decltype(from)>::value_type;
+        auto* p = static_cast<T*>(MemAlloc(static_cast<unsigned int>(count * width * sizeof(T))));
+        for (std::size_t i = 0; i < count; ++i) std::copy_n(from.data() + (shared.places.empty() ? i : shared.first[i]) * width, width, p + i * width);
         return p;
     };
-    m.vertices = copyF(positions_);
-    m.normals = copyF(normals_);
-    m.texcoords = copyF(uvs_);
-    m.texcoords2 = copyF(uv2_);
-    m.colors = static_cast<unsigned char*>(MemAlloc(static_cast<unsigned int>(colors_.size())));
-    std::memcpy(m.colors, colors_.data(), colors_.size());
+    m.vertexCount = static_cast<int>(count);
+    m.triangleCount = static_cast<int>(vc / 3);
+    m.vertices = pick(positions_, 3);
+    m.normals = pick(normals_, 3);
+    m.texcoords = pick(uvs_, 2);
+    m.texcoords2 = pick(uv2_, 2);
+    m.colors = pick(colors_, 4);
+    if (!shared.places.empty()) {
+        m.indices = static_cast<unsigned short*>(MemAlloc(static_cast<unsigned int>(vc * sizeof(unsigned short))));
+        std::copy(shared.places.begin(), shared.places.end(), m.indices);
+    }
     UploadMesh(&m, false);
     return m;
 }

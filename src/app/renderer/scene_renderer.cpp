@@ -200,6 +200,7 @@ void SceneRenderer::render(const SceneFrame& f) {
     if (f.showCue) cue_.drawCue(pbr_, f.table->cueBall().pos, ballRadius_, f.cue);
     table_.draw(pbr_);
     club_.draw(pbr_, f.hideCanopy);
+    table_.drawNets(pbr_);
     if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);
     if (f.showTarget) CueRenderer::drawTargetCircle(f.targetPos, f.targetRadius);
     if (f.showBox) CueRenderer::drawBreakBox(f.boxHalfX, f.boxZ0, f.boxZ1);

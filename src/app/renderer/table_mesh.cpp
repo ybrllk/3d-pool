@@ -1,6 +1,7 @@
 #include "app/renderer/table_mesh.hpp"
 
 #include "app/branding.hpp"
+#include "app/renderer/cut_sheet.hpp"
 #include "app/renderer/mesh_builder.hpp"
 #include "app/renderer/procedural_textures.hpp"
 
@@ -371,8 +372,15 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     MeshBuilder cloth;
     {
         const Vector3 up{0, 1, 0};
-        cloth.triangle({-ohx, 0, -ohz}, {-ohx, 0, ohz}, {ohx, 0, ohz}, up, up, up, {0, 0}, {0, 1}, {1, 1}, kCloth);
-        cloth.triangle({-ohx, 0, -ohz}, {ohx, 0, ohz}, {ohx, 0, -ohz}, up, up, up, {0, 0}, {1, 1}, {1, 0}, kCloth);
+        // The flat slate, cut where the edge of each hole starts to curve
+        std::vector<SheetHole> holes;
+        for (const auto& pz : geom.pockets())
+            holes.push_back({{static_cast<float>(pz.dropCenter.x), static_cast<float>(pz.dropCenter.z)},
+                             static_cast<float>(pz.dropRadius + spec.pocketEdgeRadius)});
+        for (const auto& t : cutSheet(ohx, ohz, holes, latheSegs)) {
+            const auto at = [](const SheetPoint& p) { return Vector3{p.x, 0.0f, p.z}; };
+            cloth.triangle(at(t[0]), at(t[1]), at(t[2]), up, up, up, {}, {}, {}, kCloth);
+        }
         // Cushion rubber face profile (offset along outward normal, height). The nose sits 2.4 mm
         // inside the collision line so a resting ball visibly touches it at nose height.
         const float noseIn = static_cast<float>(
@@ -401,7 +409,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         }
     }
     // Cloth rolled over the rounded slate edge into each drop hole. The flat slate is cut where
-    // the edge starts to curve (hole radius + edge radius, in the shader); this quarter round
+    // the edge starts to curve (hole radius + edge radius); this quarter round
     // carries it down to the hole wall, the same curve a ball rolls over in the physics.
     const float edgeR = static_cast<float>(geom.spec().pocketEdgeRadius);
     for (const auto& pz : geom.pockets()) {
@@ -882,13 +890,26 @@ void TableMesh::shutdown() {
 }
 
 void TableMesh::draw(PbrShader& shader) const {
+    for (const auto& b : batches_)
+        if (b.model != ShadingModel::Net && b.model != ShadingModel::Cloth) draw(b, shader);
+    for (const auto& b : batches_) // The rails hide a good part of it
+        if (b.model == ShadingModel::Cloth) draw(b, shader);
+}
+
+void TableMesh::drawNets(PbrShader& shader) const {
+    rlDrawRenderBatchActive();
+    rlDisableDepthMask(); // The far side of a net shows through the near one
+    for (const auto& b : batches_)
+        if (b.model == ShadingModel::Net) draw(b, shader);
+    rlEnableDepthMask();
+}
+
+void TableMesh::draw(const Batch& b, PbrShader& shader) const {
     rlDisableBackfaceCulling();
-    for (const auto& b : batches_) {
-        shader.setModel(b.model);
-        shader.setSurfaceOverride(false);
-        shader.setClearcoat(b.clearcoat, 0.05f);
-        DrawMesh(b.mesh, b.material, MatrixIdentity());
-    }
+    shader.setModel(b.model);
+    shader.setSurfaceOverride(false);
+    shader.setClearcoat(b.clearcoat, 0.05f);
+    DrawMesh(b.mesh, b.material, MatrixIdentity());
     shader.setClearcoat(0.0f);
     rlEnableBackfaceCulling();
 }

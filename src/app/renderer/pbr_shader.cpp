@@ -156,7 +156,8 @@ float V_SmithJoint(float NoV, float NoL, float a) {
     float gl = NoV * sqrt(NoL * NoL * (1.0 - a2) + a2);
     return 0.5 / max(gv + gl, 1e-5);
 }
-vec3 F_Schlick(vec3 f0, float VoH) { return f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0); }
+float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
+vec3 F_Schlick(vec3 f0, float VoH) { return f0 + (1.0 - f0) * pow5(1.0 - VoH); }
 vec3 envBRDFApprox(vec3 f0, float rough, float NoV) {
     const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
     const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
@@ -261,22 +262,27 @@ void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
 // ---------------------------------------------------------------- The room
 // The lights of the hall: soft on what is matte, streaks on what is polished.
 vec3 hallGlow(vec3 P, vec3 N, vec3 V, vec3 diffuseColor, vec3 f0, float a) {
-    vec3 col = vec3(0.0);
-    float NoV = clamp(dot(N, V), 1e-4, 1.0);
+    vec3 col = vec3(0.0), matte = diffuseColor / PI;
+    float facing = dot(N, V), NoV = clamp(facing, 1e-4, 1.0);
+    bool inTheWay = P.y > -0.02 && abs(P.x) < u_table.x + u_table.w && abs(P.z) < u_table.y + u_table.w; // The table is
+    bool shiny = u_quality > 0 && a < 0.36;
     for (int i = 0; i < u_glowCount; ++i) {
         vec3 D = u_glows[i].xyz - P;
         float d2 = dot(D, D), size = u_glows[i].w;
         vec3 L = D * inversesqrt(max(d2, 1e-6));
         float NoL = dot(N, L);
         float fall = 1.0 / (d2 + size * size);
-        if (P.y > -0.02 && abs(P.x) < u_table.x + u_table.w && abs(P.z) < u_table.y + u_table.w) fall *= smoothstep(-0.02, 0.10, L.y); // The table is in the way
-        col += diffuseColor / PI * u_glowColor[i] * fall * max(0.0, NoL * 0.8 + 0.2);
-        if (u_quality > 0 && a < 0.36 && NoL > 0.0) {
-            vec3 H = normalize(L + V);
-            float aP = clamp(a + 0.5 * size * sqrt(fall), 0.0, 1.0);
-            col += D_GGX(clamp(dot(N, H), 0.0, 1.0), aP) * (a / aP) * (a / aP) * V_SmithJoint(NoV, NoL, aP) *
-                   F_Schlick(f0, clamp(dot(V, H), 0.0, 1.0)) * u_glowColor[i] * fall * NoL;
+        if (inTheWay) fall *= smoothstep(-0.02, 0.10, L.y);
+        vec3 seen = matte * max(0.0, NoL * 0.8 + 0.2);
+        if (shiny && NoL > 0.0) {
+            // With H half way between L and V: its angles to both and to N, without working out H
+            float half2 = max(0.5 + 0.5 * dot(L, V), 1e-5); // (V.H) squared
+            float both = max(NoL + facing, 0.0), NoH2 = min(both * both / (4.0 * half2), 1.0);
+            float aP = clamp(a + 0.5 * size * sqrt(fall), 0.0, 1.0), a2 = aP * aP;
+            float d = NoH2 * (a2 - 1.0) + 1.0;
+            seen += a * a / (PI * d * d) * V_SmithJoint(NoV, NoL, aP) * F_Schlick(f0, sqrt(half2)) * NoL;
         }
+        col += seen * u_glowColor[i] * fall;
     }
     return col;
 }
@@ -405,7 +411,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         if (cc > 0.0 && !mirror) {
             float ca = max(ccRough * ccRough, 0.0009);
             float caP = clamp(ca + srcR / (2.0 * dist), 0.0, 1.0);
-            float Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+            float Fc = 0.04 + 0.96 * pow5(1.0 - VoH);
             ccSpec = vec3(D_GGX(NoH, caP) * V_SmithJoint(NoV, NoL, caP) * Fc * (ca / caP) * (ca / caP)) * cc;
             ccAtten = 1.0 - Fc * cc;
         }
@@ -440,12 +446,12 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     if (mirror) {
         vec4 self = vec4(0.0);
         if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
-        float F = 0.045 + 0.955 * pow(1.0 - NoV, 5.0);
+        float F = 0.045 + 0.955 * pow5(1.0 - NoV);
         return col + mirrored(P, R, self, ccRough > 0.08 && u_model != 2 ? 0.30 : 0.0) * F * mix(0.75, 1.0, ao) * (u_model == 2 ? 1.0 : cc);
     }
     vec3 envR = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
     col += envR * envBRDFApprox(f0, rough, NoV) * ao;
-    if (cc > 0.0) col += envR * (0.04 + 0.96 * pow(1.0 - NoV, 5.0)) * cc * ao;
+    if (cc > 0.0) col += envR * (0.04 + 0.96 * pow5(1.0 - NoV)) * cc * ao;
     return mix(col, dull, matt); // No edge on the carpet
 }
 
@@ -567,11 +573,6 @@ void main() {
             float cw = u_table.z;
             clothRegion = abs(P.x) < u_table.x + cw && abs(P.z) < u_table.y + cw;
         }
-        if (slate && P.y > -0.0004) { // The flat slate only: the cloth lip below it stays
-            for (int i = 0; i < 6; ++i) {
-                if (length(P.xz - u_pockets[i].xy) < u_pockets[i].z) discard;
-            }
-        }
         float shadow, ao;
         ballOcclusion(P, N, shadow, ao);
         if (clothRegion) {
@@ -653,7 +654,7 @@ void main() {
             // Woven net lattice
             vec2 g = vec2(fragUV.x * 28.0 + fragUV.y * 9.0, fragUV.x * 28.0 - fragUV.y * 9.0);
             vec2 f = abs(fract(g) - 0.5);
-            if (min(f.x, f.y) > 0.13) discard;
+            alpha = min(f.x, f.y) > 0.13 ? 0.0 : 1.0; // Without `discard` anywhere, the card may skip what is hidden
             alb *= mix(0.10, 0.45, smoothstep(-0.20, -0.03, P.y)); // The deeper, the darker
         }
         float shadow = 1.0, ao = 1.0;
@@ -677,7 +678,7 @@ void main() {
             ao = mix(0.35, 1.0, smoothstep(-0.9, 0.2, N.y));
         }
         color = shadeSurface(alb, rough, metal, coat, u_clearcoat.y, P, N, V, shadow, ao);
-        alpha = colDiffuse.a;
+        alpha *= colDiffuse.a;
     }
 
     finalColor = vec4(toDisplay(color), alpha);
