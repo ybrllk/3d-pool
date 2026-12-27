@@ -302,8 +302,9 @@ TEST_CASE("Titles: a Big Gold, and a break of a hundred", "[card]") {
                 MatchConfig c = training::matchFor(17, 0);
                 c.playMode = PlayMode::FreePractice;
                 Table t(c);
+                t.hands[0].configure(1.0, AIStyle::Balanced, seed); // Another try, should this one end up with no shot on
                 const auto& f = t.mc.rulesState().snooker;
-                for (int i = 0; i < 700 && f.currentBreak < 100; ++i) {
+                for (int i = 0; i < 150 && f.currentBreak < 100; ++i) {
                     const int before = f.currentBreak;
                     REQUIRE(t.mc.phase() == TurnPhase::Aiming);
                     CHECK((t.seats[0].deeds & which) == 0);

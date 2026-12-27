@@ -4,6 +4,7 @@
 
 #include "app/items/ownership.hpp"
 #include "app/text/strings.hpp"
+#include "core/types.hpp"
 
 #include <array>
 #include <string_view>
@@ -26,6 +27,8 @@ struct ClothLook {
 inline constexpr int kLooks = 9;
 
 const std::array<ClothLook, kLooks>& cloths(); // 1 to 4: what the bosses open, in their order
+// As it lies on that kind of table: the tournament cloth is green, and blue on an American one.
+const ClothLook& clothFor(int look, TableKind table);
 int lookIndex(std::string_view id);            // The first for an unknown word
 items::Thing clothThing(int look);
 

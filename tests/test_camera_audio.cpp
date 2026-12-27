@@ -945,7 +945,9 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     s.masterVolume = 0.25f;
     s.shotClock = true;
     s.aiLevel = 2;
-    s.snooker12ft = true;
+    CHECK(s.snooker12ft); // The full size unless they choose otherwise
+    CHECK(app::parseSettings("[match]\nsnooker_12ft=0\n").snooker12ft); // An old file says 9 ft only because that was the normal one
+    s.snooker12ft = false;
     s.pockets = PocketSize::Club;
     s.defaultCamera = 3;
     const app::AppSettings r = app::parseSettings(app::serializeSettings(s));
@@ -959,7 +961,7 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.masterVolume == Approx(0.25f));
     CHECK(r.shotClock);
     CHECK(r.aiLevel == 2);
-    CHECK(r.snooker12ft);
+    CHECK_FALSE(r.snooker12ft);
     CHECK(r.pockets == PocketSize::Club);
     CHECK(r.defaultCamera == 3);
     CHECK_FALSE(r.chineseNine);
@@ -1641,6 +1643,10 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     ui::stepHomeMode(c, -1);
     CHECK(c.mode == GameRulesetType::Snooker);
     CHECK(ui::homeOption(c, 3).label == "Table");
+    CHECK(ui::homeOption(c, 3).value == "12-ft"); // The full size, unless they want the small one
+    CHECK(ui::matchConfig(c, 1).tableSize == TableSizeOption::WPBSA_12ft);
+    ui::stepHomeOption(c, 3, 1);
+    CHECK(c.table == TableSizeOption::JoyQ8_9ft);
     ui::stepHomeOption(c, 3, 1);
     CHECK(c.table == TableSizeOption::WPBSA_12ft);
     CHECK(ui::homeOption(c, 2).label == "Pockets"); // The pool sizes do not apply

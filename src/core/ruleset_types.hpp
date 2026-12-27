@@ -24,6 +24,10 @@ enum class AIStyle : uint8_t {
     Gambler         // Brilliant one shot, wild the next
 };
 enum class TableSizeOption : uint8_t { JoyQ8_9ft = 0, WPBSA_12ft = 1 };
+// The table a game is played on at tournaments: snooker on the full size, the rest on theirs.
+constexpr TableSizeOption tournamentSize(GameRulesetType game) {
+    return game == GameRulesetType::Snooker ? TableSizeOption::WPBSA_12ft : TableSizeOption::JoyQ8_9ft;
+}
 // Pocket openings. Pro keeps the table's own tight tournament cut (85/88 mm on the JOY Q8);
 // Club and Standard (WPA pool, 114/127 mm) open them up. Sizes scale with the ball.
 enum class PocketSize : uint8_t { Pro = 0, Club = 1, Standard = 2 };

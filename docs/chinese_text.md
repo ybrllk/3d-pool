@@ -532,7 +532,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Continue | 继续 |
 | Play again | 再打一次 |
 | Try again | 再试一次 |
-| Tournament green | 比赛绿 |
+| Tournament cloth | 比赛台呢 |
 | Harbour blue | 海港蓝 |
 | Wine red | 酒红 |
 | Slate grey | 岩石灰 |

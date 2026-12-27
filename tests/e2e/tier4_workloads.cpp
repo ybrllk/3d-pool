@@ -206,7 +206,7 @@ bool tryReplayUpdate(T& r, double dt) {
 
 [[maybe_unused]] TableSpec specForConfig(const MatchConfig& cfg) {
     if (cfg.ruleset == GameRulesetType::Heyball) return TableSpec::joyQ8Heyball();
-    if (cfg.ruleset == GameRulesetType::NineBall) return TableSpec::joyQ8NineBall();
+    if (cfg.ruleset == GameRulesetType::NineBall) return tableSpecFor(cfg.ruleset, cfg.tableSize, cfg.pockets);
     if (cfg.tableSize == TableSizeOption::WPBSA_12ft) return TableSpec::wpbsa12ftSnooker();
     return TableSpec::joyQ8Snooker();
 }

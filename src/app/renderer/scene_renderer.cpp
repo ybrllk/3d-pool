@@ -89,7 +89,7 @@ void SceneRenderer::unloadScene() {
 
 void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     ballRadius_ = geom.spec().ballRadius;
-    table_.init(geom, pbr_, preset_.level, style_);
+    table_.init(geom, pbr_, preset_.level, cabinetFor(geom.spec().kind, style_));
     buildCloth(geom, mode);
     cloth_.railTop = table_.railTopShade();
     cloth_.railCaps = table_.railCaps();

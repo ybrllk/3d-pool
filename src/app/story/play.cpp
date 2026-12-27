@@ -58,6 +58,7 @@ MatchConfig matchFor(const Bout& b, double skill, uint64_t seed) {
     c.ruleset = b.game;
     c.playMode = PlayMode::VsAI;
     c.aiPersona = AIPersona{skill, someone(b.rival).style};
+    c.tableSize = tournamentSize(b.game);
     c.pockets = b.pockets;
     if (b.game == GameRulesetType::ChineseNineBall) c.targetPoints = b.length;
     else c.bestOfFrames = b.length;
@@ -135,7 +136,8 @@ bool fits(const Watch& watch, const MatchConfig& m) {
     const Bout* b = boutAt(watch.at);
     if (!b) return false;
     const MatchConfig like = matchFor(*b, watch.skill, m.rngSeed);
-    return m.playMode == like.playMode && m.ruleset == like.ruleset && m.pockets == like.pockets && m.tableSize == like.tableSize &&
+    return m.playMode == like.playMode && m.ruleset == like.ruleset && m.pockets == like.pockets && // On any table: snooker was once played on the 9-ft one
+          
            (b->game == GameRulesetType::ChineseNineBall ? m.targetPoints == like.targetPoints : m.bestOfFrames == like.bestOfFrames) &&
            m.shotClockEnabled == like.shotClockEnabled && (!like.shotClockEnabled || m.shotClockSeconds == like.shotClockSeconds);
 }
@@ -145,6 +147,7 @@ MatchConfig Solo::match(uint64_t seed) {
     MatchConfig c{};
     c.ruleset = GameRulesetType::Snooker;
     c.playMode = PlayMode::Local2Player;
+    c.tableSize = tournamentSize(c.ruleset);
     c.pockets = PocketSize::Standard;
     c.bestOfFrames = 1;
     c.rngSeed = seed;

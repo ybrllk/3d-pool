@@ -196,7 +196,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "\n[match]\n";
     o << "shot_clock=" << (s.shotClock ? 1 : 0) << "\n";
     o << "ai_level=" << s.aiLevel << "\n";
-    o << "snooker_12ft=" << (s.snooker12ft ? 1 : 0) << "\n";
+    o << "snooker_full_size=" << (s.snooker12ft ? 1 : 0) << "\n";
     o << "pockets=" << kPockets[static_cast<int>(s.pockets)] << "\n";
     o << "nine_ball_rules=" << kNineRules[s.chineseNine ? 1 : 0] << "\n";
     o << "lag=" << (s.lag ? 1 : 0) << "\n";
@@ -278,7 +278,8 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "audio.volume") ok = parseFloat(val, s.masterVolume);
         else if (key == "match.shot_clock") ok = parseBool(val, s.shotClock);
         else if (key == "match.ai_level") ok = parseInt(val, s.aiLevel);
-        else if (key == "match.snooker_12ft") ok = parseBool(val, s.snooker12ft);
+        else if (key == "match.snooker_full_size") ok = parseBool(val, s.snooker12ft);
+        else if (key == "match.snooker_12ft") {} // From before the full size was the normal one: nobody had chosen "no"
         else if (key == "match.lag") ok = parseBool(val, s.lag);
         else if (key == "match.pockets") ok = parseEnum(val, kPockets, s.pockets);
         else if (key == "match.nine_ball_rules") {

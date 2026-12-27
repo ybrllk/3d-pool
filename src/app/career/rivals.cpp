@@ -66,6 +66,7 @@ MatchConfig matchFor(int rival, uint64_t seed) {
     c.ruleset = r.game;
     c.playMode = PlayMode::VsAI;
     c.aiPersona = AIPersona{r.skill, r.style};
+    c.tableSize = tournamentSize(r.game);
     c.pockets = r.pockets;
     c.bestOfFrames = r.bestOf;
     c.rngSeed = seed;

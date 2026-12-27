@@ -17,7 +17,7 @@ struct Bench {
     TableGeometry geom;
     PhysicsSolver solver;
     explicit Bench(int id)
-        : geom(tableSpecFor(exercise(id).balls, TableSizeOption::JoyQ8_9ft, PocketSize::Standard)), solver(geom) {}
+        : geom(tableSpecFor(exercise(id).balls, tournamentSize(exercise(id).balls), PocketSize::Standard)), solver(geom) {}
     double top() const { return geom.spec().maxCueSpeed; }
 };
 

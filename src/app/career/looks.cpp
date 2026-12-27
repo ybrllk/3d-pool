@@ -6,7 +6,7 @@ const std::array<ClothLook, kLooks>& cloths() {
     using items::How;
     constexpr auto boss = [](int stage) { return items::Need{How::Boss, (stage + 1) * kRivalsPerStage - 1}; };
     static const std::array<ClothLook, kLooks> list{{
-        {"green", "Tournament green", {0.0050f, 0.1300f, 0.0460f}, {18, 128, 74}, {}},
+        {"green", "Tournament cloth", {0.0050f, 0.1300f, 0.0460f}, {18, 128, 74}, {}},
         {"harbour", "Harbour blue", {0.0080f, 0.0900f, 0.2300f}, {24, 104, 170}, boss(0)},
         {"wine", "Wine red", {0.0700f, 0.0050f, 0.0130f}, {108, 20, 36}, boss(1)},
         {"slate", "Slate grey", {0.0620f, 0.0700f, 0.0820f}, {92, 98, 108}, boss(2)},
@@ -17,6 +17,16 @@ const std::array<ClothLook, kLooks>& cloths() {
         {"midnight", "Midnight", {0.0050f, 0.0090f, 0.0360f}, {20, 28, 66}, {How::Gold, 20}, true},
     }};
     return list;
+}
+
+const ClothLook& clothFor(int look, TableKind table) {
+    static const ClothLook blue = [] {
+        ClothLook c = cloths()[0];
+        c.linear = {0.0030f, 0.0980f, 0.2900f};
+        c.swatch = {16, 104, 178};
+        return c;
+    }();
+    return look == 0 && table == TableKind::American ? blue : cloths()[static_cast<std::size_t>(look)];
 }
 
 int lookIndex(std::string_view id) {

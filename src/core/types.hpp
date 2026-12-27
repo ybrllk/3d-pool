@@ -229,7 +229,12 @@ struct BallState {
 // ---------------------------------------------------------------------------
 // Table & Physics Specification (Default = JOY Q8 9-Foot Heyball)
 // ---------------------------------------------------------------------------
+// Which kind of table it is: the pockets are cut for it, and the renderer builds its cabinet.
+enum class TableKind : uint8_t { Chinese, American, Snooker };
+
 struct TableSpec {
+    TableKind kind = TableKind::Chinese;
+
     // Playing surface between cushion noses (meters)
     double playWidth = 1.260;    // 1,260 mm JOY Q8 playing width
     double playLength = 2.540;   // 2,540 mm JOY Q8 playing length
@@ -335,6 +340,28 @@ struct TableSpec {
         return joyQ8Heyball();
     }
 
+    // American pool: the 100 x 50 in WPA tournament table, a wider rail, and the straight-cut
+    // pockets of the WPA specification (4.5 in corners, 5 in sides; withPocketSize narrows them).
+    static inline TableSpec americanNineFoot() {
+        TableSpec s = joyQ8Heyball();
+        s.kind = TableKind::American;
+        s.playWidth = 1.270;
+        s.outerWidth = 1.600;
+        s.outerLength = 2.870;
+        s.totalHeight = 0.825;     // Bed at 30.5 in: WPA asks for 29.25 to 31 in
+        s.floorY = -0.775;
+        s.cornerMouthWidth = 0.1143;
+        s.middleMouthWidth = 0.1270;
+        s.cornerKnuckleRadius = 0.010;
+        s.middleKnuckleRadius = 0.008;
+        s.cornerJawFlareDeg = -7.0;    // 142 deg corner cut
+        s.middleJawFlareDeg = -14.0;   // 104 deg side cut
+        s.cornerShelf = 0.028;         // WPA: 1 to 2.25 in
+        s.middleShelf = 0.006;         // WPA: 0 to 0.375 in
+        s.isJoyQ8 = false;
+        return s;
+    }
+
     static inline TableSpec joyQ8Snooker() {
         TableSpec s = joyQ8Heyball();
         s.ballRadius = 0.02625;    // 52.5 mm official snooker ball
@@ -351,6 +378,7 @@ struct TableSpec {
 
     static inline TableSpec wpbsa12ftSnooker() {
         TableSpec s{};
+        s.kind = TableKind::Snooker;
         s.playWidth = 1.778;       // 5 ft 10 in
         s.playLength = 3.569;      // 11 ft 8.5 in
         s.outerWidth = 2.118;

@@ -133,7 +133,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.mode = opts_.mode == "snooker" ? GameRulesetType::Snooker
                    : opts_.mode == "9ball" || opts_.mode == "9ball-cn" ? GameRulesetType::NineBall
                                            : GameRulesetType::Heyball;
-    choice_.table = opts_.table == "12ft" || (opts_.mode == "snooker" && settings_.snooker12ft && opts_.table != "9ft")
+    choice_.table = opts_.table == "12ft" || (settings_.snooker12ft && opts_.table != "9ft")
                         ? TableSizeOption::WPBSA_12ft
                         : TableSizeOption::JoyQ8_9ft;
     choice_.play = opts_.play == "ai" ? PlayMode::VsAI : (opts_.play == "practice" ? PlayMode::FreePractice : PlayMode::Local2Player);
@@ -395,7 +395,7 @@ void GameApp::paintRoomsAhead() {
 
 void GameApp::applyLooks() {
     clothDrawn_ = clothOnTable();
-    scene_.setCloth(career::cloths()[static_cast<std::size_t>(clothDrawn_)]);
+    scene_.setCloth(career::clothFor(clothDrawn_, mc_.geometry().spec().kind));
     syncCues();
 }
 

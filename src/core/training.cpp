@@ -205,7 +205,7 @@ MatchConfig matchFor(int id, int attempt) {
     MatchConfig c{};
     c.ruleset = exercise(id).balls;
     c.playMode = PlayMode::Local2Player;
-    c.tableSize = TableSizeOption::JoyQ8_9ft;
+    c.tableSize = tournamentSize(c.ruleset);
     c.pockets = PocketSize::Standard;
     c.bestOfFrames = 1;
     c.rngSeed = 1;

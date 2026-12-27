@@ -40,6 +40,8 @@ namespace {
 constexpr double kPoolBallDiameter = 0.05715;
 constexpr double kClubCorner = 0.100, kClubMiddle = 0.108;
 constexpr double kWpaCorner = 0.1143, kWpaMiddle = 0.1270;   // 4.5 in / 5 in
+constexpr double kAmericanProCorner = 0.1016, kAmericanProMiddle = 0.1143;   // 4 in / 4.5 in
+constexpr double kAmericanClubCorner = 0.1080, kAmericanClubMiddle = 0.1207; // 4.25 in / 4.75 in
 constexpr double kWpaCornerNose = 0.010, kWpaMiddleNose = 0.008;
 constexpr double kWpaCornerFlareDeg = -7.0;                   // 142 deg corner cut
 constexpr double kWpaMiddleFlareDeg = -14.0;                  // 104 deg side cut
@@ -47,6 +49,12 @@ constexpr double kWpaCornerShelf = 0.028, kWpaMiddleShelf = 0.006; // WPA 1-2.25
 } // namespace
 
 TableSpec withPocketSize(TableSpec spec, PocketSize pockets) {
+    if (spec.kind == TableKind::American) {
+        // The same straight cut in every size. Pro is as narrow as the tightest tournaments play it.
+        if (pockets == PocketSize::Pro) spec.cornerMouthWidth = kAmericanProCorner, spec.middleMouthWidth = kAmericanProMiddle;
+        if (pockets == PocketSize::Club) spec.cornerMouthWidth = kAmericanClubCorner, spec.middleMouthWidth = kAmericanClubMiddle;
+        return spec;
+    }
     if (pockets == PocketSize::Pro) return spec;
     const double scale = (2.0 * spec.ballRadius) / kPoolBallDiameter;
     const bool club = pockets == PocketSize::Club;
@@ -67,7 +75,7 @@ TableSpec tableSpecFor(GameRulesetType type, TableSizeOption size, PocketSize po
     TableSpec spec = TableSpec::joyQ8Heyball();
     switch (type) {
         case GameRulesetType::Heyball:  spec = TableSpec::joyQ8Heyball(); break;
-        case GameRulesetType::NineBall: spec = TableSpec::joyQ8NineBall(); break;
+        case GameRulesetType::NineBall: spec = TableSpec::americanNineFoot(); break;
         case GameRulesetType::ChineseNineBall:
             spec = TableSpec::joyQ8NineBall();
             spec.breakBoxSideGap = ChineseNineBallRules::kBreakBoxSideGap;

@@ -27,7 +27,7 @@ struct Side {
 
 // Plays whole racks of AI against AI through the real physics and rules. False if one never ends.
 bool playRacks(GameRulesetType mode, PocketSize pockets, int racks, uint64_t seed, Side (&side)[2]) {
-    const TableGeometry geom(tableSpecFor(mode, TableSizeOption::JoyQ8_9ft, pockets));
+    const TableGeometry geom(tableSpecFor(mode, tournamentSize(mode), pockets));
     const PhysicsSolver physics(geom);
     const auto rules = makeRuleset(mode, geom);
     AIPlayer ai[2];

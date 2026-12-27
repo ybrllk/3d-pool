@@ -86,7 +86,7 @@ TEST_CASE("The settings of a room", "[online][ui]") {
     CHECK(ui::roomSettings(ui::matchConfig(c, 1)) == "Best of 3  \u00b7  Standard pockets");
     ui::stepOnlineOption(c, 0, -1);
     CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::Snooker);
-    CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("9-ft table") != std::string::npos);
+    CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("12-ft table") != std::string::npos);
     ui::stepOnlineOption(c, 0, -1);
     CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::ChineseNineBall);
     CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("First to 30") == 0);

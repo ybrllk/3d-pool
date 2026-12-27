@@ -416,3 +416,13 @@ TEST_CASE("Career screen: moving around the ladder and the result's words", "[ca
     CHECK(ui::resultNews(r) == "You are the champion.");
     CHECK(ui::careerStart(p) == kRivals - 1);
 }
+
+TEST_CASE("The tournament cloth is green, and blue on the American table", "[career][looks]") {
+    using career::clothFor;
+    for (const TableKind k : {TableKind::Chinese, TableKind::Snooker}) CHECK(clothFor(0, k).linear == career::cloths()[0].linear);
+    const auto& blue = clothFor(0, TableKind::American).linear;
+    CHECK(blue[2] > 2.0f * blue[1]);
+    CHECK(clothFor(0, TableKind::American).id == career::cloths()[0].id); // Still the one they own from the start
+    for (int i = 1; i < career::kLooks; ++i) // A cloth they picked is theirs on every table
+        CHECK(clothFor(i, TableKind::American).linear == career::cloths()[static_cast<std::size_t>(i)].linear);
+}

@@ -209,13 +209,28 @@ Image nameplate(const std::string& text, int width, int height) {
 }
 
 Image leather(int size) {
+    // Across the band (down the picture) it runs from the lip in the pocket to the outer edge, with a row of stitches
+    // beside each; along it one picture is about 55 mm.
     Image img = makeImage(size, size);
-    const Color cream{232, 219, 192, 255}, shade{204, 188, 158, 255};
+    const Color cream{232, 220, 196, 255}, shade{190, 172, 142, 255}, thread{246, 238, 218, 255}, dark{96, 78, 54, 255};
+    constexpr int kStitches = 7;
     for (int j = 0; j < size; ++j) {
         for (int i = 0; i < size; ++i) {
-            const float x = static_cast<float>(i) / size, y = static_cast<float>(j) / size;
-            const float n = fbm(x * 40.0f, y * 40.0f, 4);
-            setPixel(img, i, j, lerpColor(shade, cream, 0.35f + 0.65f * n));
+            const float x = static_cast<float>(i) / static_cast<float>(size), y = static_cast<float>(j) / static_cast<float>(size);
+            // Pebbled: cells with dark creases between them. The noise is folded so that the picture repeats along the band.
+            const float fold = std::fabs(x * 2.0f - 1.0f);
+            const float n = fbm(fold * 14.0f, y * 28.0f, 3), crease = std::fabs(fbm(fold * 22.0f + 9.0f, y * 44.0f, 3) - 0.44f);
+            Color c = lerpColor(shade, cream, 0.45f + 0.75f * n);
+            c = lerpColor(c, shade, std::clamp(1.0f - crease * 16.0f, 0.0f, 1.0f) * 0.55f);
+            for (const float row : {0.60f, 0.82f}) {
+                const float off = std::fabs(y - row);
+                c = lerpColor(c, dark, std::clamp(1.0f - off / 0.030f, 0.0f, 1.0f) * 0.45f); // The groove they lie in
+                const float along = std::fabs(x * kStitches - std::floor(x * kStitches) - 0.5f);
+                if (along < 0.33f && off < 0.014f) c = lerpColor(c, thread, 0.9f);
+                else if (along >= 0.33f && along < 0.42f && off < 0.014f) c = lerpColor(c, dark, 0.8f); // Where the thread goes in
+            }
+            c = lerpColor(c, dark, std::clamp((y - 0.90f) / 0.10f, 0.0f, 1.0f) * 0.6f);
+            setPixel(img, i, j, c);
         }
     }
     return img;

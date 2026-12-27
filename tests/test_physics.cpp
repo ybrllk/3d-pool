@@ -321,9 +321,10 @@ TEST_CASE("JOY Q8 9-ft dimensions, non-overlapping pocket jaws on all 4 presets,
 
     // Verify strictly non-overlapping knuckle exclusion circles vs drop circles (+4.0 mm clearance)
     // and cabinet containment across ALL 4 presets!
-    const std::array<TableSpec, 4> presets = {{
+    const std::array<TableSpec, 5> presets = {{
         TableSpec::joyQ8Heyball(),
         TableSpec::joyQ8NineBall(),
+        TableSpec::americanNineFoot(),
         TableSpec::joyQ8Snooker(),
         TableSpec::wpbsa12ftSnooker()
     }};
@@ -1303,6 +1304,36 @@ bool centreLinePot(const TableGeometry& geom, int p, double offset) {
 }
 } // namespace
 
+TEST_CASE("American 9-ball has its own table; Chinese games keep theirs", "[geometry][pockets]") {
+    const auto at = [](GameRulesetType g, PocketSize p) { return tableSpecFor(g, TableSizeOption::JoyQ8_9ft, p); };
+    using enum PocketSize;
+    const TableSpec wpa = at(GameRulesetType::NineBall, Standard), club = at(GameRulesetType::NineBall, Club), pro = at(GameRulesetType::NineBall, Pro);
+    CHECK(wpa.kind == TableKind::American);
+    CHECK(wpa.playWidth == Approx(1.270)); // 50 x 100 in
+    CHECK(wpa.playLength == Approx(2.540));
+    CHECK(wpa.cornerMouthWidth == Approx(0.1143)); // 4.5 in and 5 in
+    CHECK(wpa.middleMouthWidth == Approx(0.1270));
+    CHECK(pro.cornerMouthWidth == Approx(0.1016)); // 4 in
+    CHECK(pro.cornerMouthWidth < club.cornerMouthWidth);
+    CHECK(club.cornerMouthWidth < wpa.cornerMouthWidth);
+    for (const TableSpec& s : {wpa, club, pro}) {
+        CHECK(s.cornerJawFlareDeg == Approx(-7.0)); // Straight American jaws in every size, never the rounded Chinese cut
+        CHECK(s.cornerKnuckleRadius < 0.02);
+        CHECK(s.middleMouthWidth > s.cornerMouthWidth);
+        const TableGeometry g(s);
+        for (const auto& pk : g.pockets()) { // The holes stay inside the cabinet
+            CHECK(std::abs(pk.dropCenter.x) + pk.dropRadius < s.outerWidth * 0.5);
+            CHECK(std::abs(pk.dropCenter.z) + pk.dropRadius < s.outerLength * 0.5);
+        }
+    }
+    for (const GameRulesetType g : {GameRulesetType::Heyball, GameRulesetType::ChineseNineBall}) {
+        CHECK(at(g, Pro).kind == TableKind::Chinese);
+        CHECK(at(g, Pro).cornerMouthWidth == Approx(0.085));
+    }
+    CHECK(tableSpecFor(GameRulesetType::Snooker, tournamentSize(GameRulesetType::Snooker), Pro).playLength == Approx(3.569));
+    CHECK(tournamentSize(GameRulesetType::Heyball) == TableSizeOption::JoyQ8_9ft);
+}
+
 TEST_CASE("Pocket sizes: Pro keeps the JOY cut, Standard is the WPA pool table", "[geometry][pockets]") {
     const TableSpec pro = tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Pro);
     CHECK(pro.cornerMouthWidth == Approx(0.085));
@@ -1315,7 +1346,7 @@ TEST_CASE("Pocket sizes: Pro keeps the JOY cut, Standard is the WPA pool table",
     CHECK(std_.cornerJawFlareDeg == Approx(-7.0));  // 142 deg corner cut
     CHECK(std_.middleJawFlareDeg == Approx(-14.0)); // 104 deg side cut
 
-    const TableSpec club = tableSpecFor(GameRulesetType::NineBall, TableSizeOption::JoyQ8_9ft, PocketSize::Club);
+    const TableSpec club = tableSpecFor(GameRulesetType::ChineseNineBall, TableSizeOption::JoyQ8_9ft, PocketSize::Club);
     CHECK(club.cornerMouthWidth > pro.cornerMouthWidth);
     CHECK(club.cornerMouthWidth < std_.cornerMouthWidth);
 

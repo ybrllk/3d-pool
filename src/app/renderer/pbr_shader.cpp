@@ -265,7 +265,8 @@ float lampFace(vec2 q, float soft) {
 }
 
 // What a polished thing at P shows in direction R: the lamp, the cloth, the other balls, the hall.
-vec3 mirrored(vec3 P, vec3 R, vec4 self) {
+// `blur` spreads the lamp, in metres for each metre away: a satin finish has no hard picture of it.
+vec3 mirrored(vec3 P, vec3 R, vec4 self, float blur) {
     vec3 seen = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
     for (int i = 0; i < u_glowCount; ++i) {
         vec3 D = u_glows[i].xyz - P;
@@ -303,7 +304,7 @@ vec3 mirrored(vec3 P, vec3 R, vec4 self) {
     if (R.y > 0.02 && cut > 1e5) {
         float t = (u_lightCenter.y - P.y) / R.y;
         vec2 q = (P.xz + R.xz * t - u_lightCenter.xz) / u_lightHalf;
-        if (max(abs(q.x), abs(q.y)) < 1.5) seen += u_lightRadiance * (u_lamp == 0 ? 2.6 : 4.2) * lampFace(q, 0.02 + 0.012 * t);
+        if (max(abs(q.x), abs(q.y)) < 1.5 + 2.0 * blur) seen += u_lightRadiance * (u_lamp == 0 ? 2.6 : 4.2) * lampFace(q, 0.02 + (0.012 + blur) * t) * (blur > 0.0 ? 0.045 : 1.0);
     }
     return seen;
 }
@@ -407,7 +408,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         vec4 self = vec4(0.0);
         if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
         float F = 0.045 + 0.955 * pow(1.0 - NoV, 5.0);
-        return col + mirrored(P, R, self) * F * mix(0.75, 1.0, ao) * (u_model == 2 ? 1.0 : cc);
+        return col + mirrored(P, R, self, ccRough > 0.08 && u_model != 2 ? 0.30 : 0.0) * F * mix(0.75, 1.0, ao) * (u_model == 2 ? 1.0 : cc);
     }
     vec3 envR = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
     col += envR * envBRDFApprox(f0, rough, NoV) * ao;
@@ -425,8 +426,9 @@ vec3 shadeCloth(vec3 albedo, vec3 P, vec3 N, vec3 V, float shadow, float ao) {
     vec3 H = normalize(L + V);
     float NoH = clamp(dot(N, H), 0.0, 1.0);
     float sinH = sqrt(max(0.0, 1.0 - NoH * NoH));
+    NoV = max(NoV, 0.12); // Or the edge of the near cushion lights up as a white line
     float sheenD = (2.0 + 1.0 / 0.6) * pow(sinH, 1.0 / 0.6) / (2.0 * PI);
-    vec3 sheenColor = mix(albedo, vec3(1.0), 0.35) * 0.55;
+    vec3 sheenColor = mix(albedo, vec3(1.0), 0.20) * 0.55; // Mostly its own colour, or the far end turns to mint
     col += sheenColor * sheenD * u_lightRadiance * E * shadow * 0.25 / (4.0 * NoV + 0.5);
     col += albedo * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao * 1.4;
     return col;
@@ -437,15 +439,43 @@ float lineMask(float d, float halfW) {
     return 1.0 - smoothstep(halfW - w, halfW + w, abs(d));
 }
 
+// Worsted wool: threads one over the other, about a millimetre across. Its height, -1 to 1.
+float weaveHeight(vec2 q) {
+    vec2 c = floor(q), f = fract(q) - 0.5;
+    float over = mod(c.x + c.y, 2.0); // Which thread lies on top here
+    float across = over > 0.5 ? f.x : f.y, along = over > 0.5 ? f.y : f.x;
+    return (1.0 - 4.0 * across * across) * (1.0 - 2.0 * along * along) * 2.0 - 1.0;
+}
+// How the threads and the edges of the cushions turn the surface at P.
+vec3 clothNormal(vec3 P, vec3 N) {
+    if (u_quality == 0) return N;
+    // Rubber has no sharp edges: the top rolls over into the face
+    float past = max(abs(P.x) - u_table.x, abs(P.z) - u_table.y);
+    if (P.y > 0.02) {
+        bool side = abs(P.x) - u_table.x > abs(P.z) - u_table.y;
+        vec3 in3 = side ? vec3(-sign(P.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(P.z));
+        if (N.y > 0.9) N = normalize(N + in3 * 0.6 * (1.0 - smoothstep(0.0, 0.008, past)) * clamp(1.5 - fwidth(past) * 400.0, 0.0, 1.0));
+    }
+    vec2 q = (N.y > 0.7 ? P.xz : vec2(P.x + P.z, P.y)) * 900.0;
+    float seen = clamp(1.0 - length(fwidth(q)) * 0.9, 0.0, 1.0);
+    if (seen <= 0.0) return N;
+    float h = weaveHeight(q), hx = weaveHeight(q + vec2(0.2, 0.0)), hz = weaveHeight(q + vec2(0.0, 0.2));
+    vec2 slope = vec2(hx - h, hz - h) * 0.45 * seen;
+    return normalize(N - (N.y > 0.7 ? vec3(slope.x, 0.0, slope.y) : vec3(slope.x * 0.7, slope.y, slope.x * 0.7)));
+}
+
 vec3 clothAlbedo(vec3 P, bool markings) {
     vec3 base = u_clothColor;
     if (u_quality > 0) {
-        // Fine weave and large-scale nap, faded out where it would alias
-        vec2 q = P.xz * 650.0;
-        float fw = clamp(1.0 - length(fwidth(q)) * 0.6, 0.0, 1.0);
-        float weave = (vnoise(q) - 0.5) * 0.10 * fw;
-        float nap = (vnoise(P.xz * 7.0) - 0.5) * 0.06 + (vnoise(P.xz * 31.0) - 0.5) * 0.03;
-        base *= 1.0 + weave + nap;
+        // Threads close by, felt a little further off, and brushed streaks along the table. Each fades out before it would shimmer.
+        vec2 q = P.xz * 900.0;
+        float thread = weaveHeight(q) * 0.10 * clamp(1.0 - length(fwidth(q)) * 0.9, 0.0, 1.0);
+        vec2 m = P.xz * 330.0;
+        float felt = (vnoise(m) - 0.5) * 0.26 * clamp(1.0 - length(fwidth(m)) * 0.8, 0.0, 1.0);
+        vec2 l = P.xz * vec2(95.0, 26.0);
+        float brushed = (vnoise(l) - 0.5) * 0.10 * clamp(1.0 - length(fwidth(l)) * 0.7, 0.0, 1.0);
+        float broad = (vnoise(P.xz * 7.0) - 0.5) * 0.05 + (vnoise(P.xz * 31.0) - 0.5) * 0.04;
+        base *= 1.0 + thread + felt + brushed + broad;
     }
     if (!markings) return base;
     if (u_clothEight == 1) {
@@ -521,8 +551,8 @@ void main() {
             if (slate) {
                 float dx = u_table.x - abs(P.x), dz = u_table.y - abs(P.z);
                 float edge = min(dx, dz);
-                float cushAO = mix(0.55, 1.0, smoothstep(0.0, 0.035, edge));
-                if (edge < 0.0) cushAO = 0.55;
+                float cushAO = mix(0.50, 1.0, pow(clamp(edge / 0.050, 0.0, 1.0), 0.55)); // Deep under the nose, and gone a hand's width out
+                cushAO *= mix(0.62, 1.0, smoothstep(-0.004, 0.006, edge));
                 for (int i = 0; i < 6; ++i) {
                     float dp = length(P.xz - u_pockets[i].xy) - u_pockets[i].z;
                     cushAO *= mix(0.35, 1.0, smoothstep(0.0, 0.03, dp));
@@ -530,15 +560,36 @@ void main() {
                 ao *= cushAO;
                 shadow *= mix(0.6, 1.0, cushAO);
             }
-            color = shadeCloth(alb, P, N, V, shadow, ao);
+            if (!slate && u_model == 4) {
+                // Where the cloth is tucked in beside the rail
+                float tuck = u_table.z - max(abs(P.x) - u_table.x, abs(P.z) - u_table.y);
+                alb *= mix(0.25, 1.0, smoothstep(0.0006, 0.0030, tuck));
+            }
+            color = shadeCloth(alb, P, clothNormal(P, N), V, shadow, ao);
         } else {
             // Black lacquer rail with an inset champagne-gold line
             float ox = u_table.x + u_table.w - abs(P.x);
             float oz = u_table.y + u_table.w - abs(P.z);
             float dEdge = min(ox, oz);
-            float gold = lineMask(dEdge - 0.014, 0.0016) * u_railTop.w;
-            vec3 alb = mix(u_railTop.rgb, toLinear(vec3(0.86, 0.70, 0.40)), gold);
-            float rough = mix(0.32, 0.28, gold), metal = gold;
+            float gold = lineMask(dEdge - 0.014, 0.0016) * step(0.9, u_railTop.w);
+            vec3 wood = u_railTop.rgb;
+            if (u_railTop.w > 0.0 && u_quality > 0) {
+                // Dark veneer: the grain runs along each rail, and they meet at a mitre
+                bool side = ox < oz;
+                vec2 g = side ? P.zx : P.xz;
+                float wave = vnoise(g * vec2(2.2, 26.0) + (side ? 7.0 : 31.0)) * 5.0;
+                float ring = 0.5 + 0.5 * sin(g.y * 330.0 + wave * 2.2);
+                float pore = vnoise(g * vec2(46.0, 900.0));
+                float fw = clamp(1.0 - length(fwidth(g * vec2(8.0, 330.0))) * 0.25, 0.0, 1.0);
+                float grain = mix(0.5, ring * 0.65 + pore * 0.35, fw);
+                wood = mix(u_railTop.rgb * 0.7, u_railTop.w > 0.9 ? vec3(0.052, 0.024, 0.012) : u_railTop.rgb * 1.7, grain * grain * 0.85);
+                wood *= 1.0 - 0.7 * lineMask(ox - oz, 0.0006) * step(max(ox, oz), u_table.w);
+            }
+            // The outer edge is rounded over
+            vec3 out3 = ox < oz ? vec3(sign(P.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(P.z));
+            N = normalize(N + out3 * 0.9 * (1.0 - smoothstep(0.0, 0.006, dEdge)));
+            vec3 alb = mix(wood, toLinear(vec3(0.86, 0.70, 0.40)), gold);
+            float rough = mix(0.54, 0.28, gold), metal = gold;
             // Chrome castings: an L over each corner of the rail, a plate across each waist
             float cap = 0.0;
             if (u_railCaps.x > 0.0) cap = 1.0 - smoothstep(u_railCaps.x - 0.0015, u_railCaps.x, max(ox, oz));
@@ -546,11 +597,15 @@ void main() {
             if (cap > 0.0) {
                 // A dark seam where the casting meets the rail
                 float seam = 1.0 - 0.75 * lineMask(min(abs(max(ox, oz) - u_railCaps.x), abs(abs(P.z) - u_railCaps.y)), 0.0012);
-                alb = mix(alb, vec3(0.62, 0.63, 0.65) * seam, cap);
-                rough = mix(rough, 0.24, cap);
+                vec3 plate = vec3(0.62, 0.63, 0.65);
+                float dull = u_railCaps.z; // Brushed, not polished: fine scratches along the rail
+                if (dull > 0.0) plate = mix(plate, vec3(0.20, 0.205, 0.22), dull) * (0.93 + 0.14 * vnoise((ox < oz ? P.zx : P.xz) * vec2(12.0, 1400.0)) * clamp(1.0 - length(fwidth(P.xz)) * 900.0, 0.0, 1.0));
+                alb = mix(alb, plate * seam, cap);
+                rough = mix(rough, dull > 0.0 ? 0.52 : 0.24, cap);
                 metal = mix(metal, 0.9, cap);
             }
-            color = shadeSurface(alb, rough, metal, 1.0 - max(gold, cap), 0.05, P, N, V, shadow, ao);
+            // Rubbed down, not polished
+            color = shadeSurface(alb, rough, metal, (1.0 - max(gold, cap)) * 0.62, 0.10, P, N, V, shadow, ao);
         }
     } else {
         vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);
@@ -570,6 +625,7 @@ void main() {
             vec2 g = vec2(fragUV.x * 28.0 + fragUV.y * 9.0, fragUV.x * 28.0 - fragUV.y * 9.0);
             vec2 f = abs(fract(g) - 0.5);
             if (min(f.x, f.y) > 0.13) discard;
+            alb *= mix(0.10, 0.45, smoothstep(-0.20, -0.03, P.y)); // The deeper, the darker
         }
         float shadow = 1.0, ao = 1.0;
         if (P.y < -0.25) {
