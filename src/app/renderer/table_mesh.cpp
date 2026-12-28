@@ -897,11 +897,9 @@ void TableMesh::draw(PbrShader& shader) const {
 }
 
 void TableMesh::drawNets(PbrShader& shader) const {
-    rlDrawRenderBatchActive();
-    rlDisableDepthMask(); // The far side of a net shows through the near one
+    // In the same state as the rest: for another one, some drivers build the whole program a second time
     for (const auto& b : batches_)
         if (b.model == ShadingModel::Net) draw(b, shader);
-    rlEnableDepthMask();
 }
 
 void TableMesh::draw(const Batch& b, PbrShader& shader) const {

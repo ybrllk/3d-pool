@@ -106,6 +106,8 @@ src/app/
   renderer/mesh_builder.hpp/.cpp     # [M3] Static material-batched procedural mesh accumulator
   renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, nameplate
   renderer/post_process.hpp/.cpp     # [M3] Ultra-tier RGBA16F HDR bloom/vignette FBO w/ resize rebuild
+  renderer/cut_sheet.hpp/.cpp        # The cloth over the slate, with the pocket holes in its shape (pure)
+  renderer/shared_corners.hpp/.cpp   # Corners that triangles have in common, for the graphics card (pure)
   renderer/table_mesh.hpp/.cpp       # [M3] JOY Q8 Gold-Leg 9-ft (and optional 12-ft) batched 3D table
   renderer/ball_renderer.hpp/.cpp    # [M3] Dynamic-radius PBR clearcoat balls + contact shadows + interpolated poses
   renderer/cue_renderer.hpp/.cpp     # [M3] Tapered cue mesh (dynamic ballRadius) + Full/Short/Pro aim assist
