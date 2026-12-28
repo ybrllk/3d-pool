@@ -20,7 +20,7 @@ After changing Chinese words in `public/js/words.js`, make the font files again 
 
 ## Online
 
-The first time: make the D1 database `black-eight-playtest`, put its id in `wrangler.toml`, then
+The first time (done on 2026-12-28): make the D1 database `black-eight-playtest`, put its id in `wrangler.toml`, then
 
 ```bash
 npx wrangler d1 execute black-eight-playtest --remote --file schema.sql

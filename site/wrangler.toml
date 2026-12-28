@@ -12,7 +12,7 @@ directory = "./public"
 [[d1_databases]]
 binding = "DB"
 database_name = "black-eight-playtest"
-database_id = "" # Given by Cloudflare when the database is made
+database_id = "12cd8c90-c029-4ece-9516-f0b30362918e"
 
 [triggers]
 crons = ["17 * * * *"] # Clears old counts of who posted when
