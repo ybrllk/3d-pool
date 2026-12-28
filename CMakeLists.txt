@@ -14,6 +14,7 @@ option(SNOOKER_BUILD_APP "Build the 3d-pool OpenGL application" ON)
 option(SNOOKER_BUILD_TESTS "Build the Catch2 unit test suite" ON)
 option(POOL_BUILD_E2E_TESTS "Build E2E tests" OFF)
 option(POOL_DEV_ACCOUNT "3d-pool --dev: a test account with everything unlocked. Never in a game for sale" OFF)
+set(POOL_RELEASE 0 CACHE STRING "Number of the testers' game, given by the last job on GitHub; 0: a build that never asks for a newer one")
 
 if(CMAKE_CROSSCOMPILING)
     set(SNOOKER_BUILD_TESTS OFF CACHE BOOL "Disable tests when cross-compiling" FORCE)
@@ -161,10 +162,24 @@ add_library(pool_app_logic STATIC
     src/app/ui/training_model.cpp
     src/app/ui/lag_model.cpp
     src/app/ui/online_model.cpp
+    src/app/update/release.cpp
+    src/app/update/sha256.cpp
+    src/app/update/swap.cpp
+    src/app/update/updater.cpp
+    src/app/update/windows_update.cpp
 )
 target_link_libraries(pool_app_logic PUBLIC pool_net pool_core)
+if(WIN32)
+    target_link_libraries(pool_app_logic PUBLIC winhttp shell32) # Part of Windows
+endif()
 if(POOL_DEV_ACCOUNT)
     target_compile_definitions(pool_app_logic PUBLIC POOL_DEV_ACCOUNT)
+endif()
+if(POOL_RELEASE)
+    if(POOL_DEV_ACCOUNT)
+        message(FATAL_ERROR "The testers' game (POOL_RELEASE) has no test account (POOL_DEV_ACCOUNT)")
+    endif()
+    target_compile_definitions(pool_app_logic PUBLIC POOL_RELEASE=${POOL_RELEASE})
 endif()
 if(MSVC)
     target_compile_options(pool_app_logic PUBLIC /utf-8 PRIVATE /W4) # Our sources hold Chinese characters
@@ -327,6 +342,8 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_career.cpp
         tests/test_career_progress.cpp
         tests/test_store.cpp
+        tests/test_update.cpp
+        tests/test_windows_update.cpp
         tests/test_story.cpp
         tests/test_story_play.cpp
         tests/test_story_ui.cpp
