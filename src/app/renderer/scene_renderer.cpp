@@ -196,9 +196,9 @@ void SceneRenderer::render(const SceneFrame& f) {
         pbr_.setBallColors(tones.data(), BallRenderer::collectColors(*f.table, tones.data(), static_cast<int>(tones.size())));
     }
 
-    balls_.draw(pbr_, *f.table, ballRadius_);
+    balls_.draw(pbr_, *f.table, ballRadius_, f.camera, res.y);
     if (f.showCue) cue_.drawCue(pbr_, f.table->cueBall().pos, ballRadius_, f.cue);
-    table_.draw(pbr_);
+    table_.draw(pbr_, f.camera.position.y);
     club_.draw(pbr_, f.hideCanopy);
     table_.drawNets(pbr_);
     if (f.showAim) CueRenderer::drawAimAssist(f.preview, f.cue.aimYaw, ballRadius_, f.assist);

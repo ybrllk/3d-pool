@@ -521,9 +521,12 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         rectRing(misc, ohx + 0.008f, ohz + 0.008f, ohx - 0.10f, ohz - 0.10f, apronBottom - 0.009f, trimSatin);
     }
     // Underside of the cabinet (hides the inside from low cameras)
-    rectRing(misc, ohx - 0.10f, ohz - 0.10f, 0.0f, 0.0f, apronBottom - 0.009f, kUnderside);
-    misc.quad({-(ohx - 0.1f), apronBottom - 0.009f, -(ohz - 0.1f)}, {ohx - 0.1f, apronBottom - 0.009f, -(ohz - 0.1f)},
-              {ohx - 0.1f, apronBottom - 0.009f, ohz - 0.1f}, {-(ohx - 0.1f), apronBottom - 0.009f, ohz - 0.1f}, kUnderside);
+    undersideY_ = apronBottom - 0.009f;
+    MeshBuilder below;
+    below.quad({-(ohx - 0.1f), undersideY_, -(ohz - 0.1f)}, {ohx - 0.1f, undersideY_, -(ohz - 0.1f)},
+               {ohx - 0.1f, undersideY_, ohz - 0.1f}, {-(ohx - 0.1f), undersideY_, ohz - 0.1f}, kUnderside);
+    addBatch(below.upload(), ShadingModel::Standard, Texture2D{}, 0.0f, pbr);
+    batches_.back().underside = true;
 
     // Slate drop holes (the pocket back liners are leather, drawn with the rims)
     for (const auto& pz : geom.pockets()) {
@@ -874,11 +877,15 @@ void TableMesh::shutdown() {
     textures_.clear();
 }
 
-void TableMesh::draw(PbrShader& shader) const {
+void TableMesh::draw(PbrShader& shader, float eyeY) const {
+    // What lies on top first: the rails hide a good part of the cloth, and the two of them most of the body below, which
+    // costs nothing where it is hidden already
+    const auto isTop = [](const Batch& b) { return b.model == ShadingModel::RailTop || b.model == ShadingModel::Cloth; };
+    for (const ShadingModel top : {ShadingModel::RailTop, ShadingModel::Cloth})
+        for (const auto& b : batches_)
+            if (b.model == top) draw(b, shader);
     for (const auto& b : batches_)
-        if (b.model != ShadingModel::Net && b.model != ShadingModel::Cloth) draw(b, shader);
-    for (const auto& b : batches_) // The rails hide a good part of it
-        if (b.model == ShadingModel::Cloth) draw(b, shader);
+        if (!isTop(b) && b.model != ShadingModel::Net && !(b.underside && eyeY > undersideY_)) draw(b, shader);
 }
 
 void TableMesh::drawNets(PbrShader& shader) const {

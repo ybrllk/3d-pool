@@ -4,6 +4,7 @@
 
 #include <raymath.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -57,8 +58,8 @@ Mesh genBallSphere(int rings, int slices) {
 
 void BallRenderer::init(PbrShader& shader, int quality) {
     shutdown();
-    const int rings = quality == 0 ? 14 : quality == 1 ? 22 : 36;
-    sphere_ = genBallSphere(rings, rings * 2);
+    finest_ = std::clamp(quality, 0, static_cast<int>(kBallRings.size()) - 1);
+    for (std::size_t i = 0; i <= static_cast<std::size_t>(finest_); ++i) spheres_[i] = genBallSphere(kBallRings[i], kBallRings[i] * 2);
     material_ = shader.material();
     const int texW = quality >= 2 ? 1024 : 512;
     cue_ = proctex::upload(proctex::cueBall(texW));
@@ -69,7 +70,10 @@ void BallRenderer::init(PbrShader& shader, int quality) {
 
 void BallRenderer::shutdown() {
     if (!loaded_) return;
-    UnloadMesh(sphere_);
+    for (Mesh& m : spheres_) {
+        if (m.vertexCount > 0) UnloadMesh(m);
+        m = Mesh{};
+    }
     material_.maps[MATERIAL_MAP_DIFFUSE].texture = Texture2D{};
     material_.shader = Shader{};
     RL_FREE(material_.maps);
@@ -121,13 +125,14 @@ int BallRenderer::collectColors(const TableState& table, Vector3* out, int maxCo
     return n;
 }
 
-void BallRenderer::draw(PbrShader& shader, const TableState& table, double radius) const {
+void BallRenderer::draw(PbrShader& shader, const TableState& table, double radius, const Camera3D& cam, float height) const {
     if (!loaded_) return;
     shader.setModel(ShadingModel::Ball);
     shader.setSurfaceOverride(true, 0.07f, 0.0f);
     shader.setClearcoat(0.0f);
     Material mat = material_;
     const float R = static_cast<float>(radius);
+    const float pixels = 0.5f * height / std::tan(0.5f * cam.fovy * DEG2RAD) * R; // Its radius on the screen, a metre away
     for (const auto& b : table.balls) {
         if (!b.inTable) continue;
         if (b.pocketed && (b.dropAnim >= 1.0 || b.pos.y < -0.16)) continue;
@@ -137,7 +142,9 @@ void BallRenderer::draw(PbrShader& shader, const TableState& table, double radiu
         const Matrix xf = MatrixMultiply(MatrixMultiply(MatrixScale(R, R, R), QuaternionToMatrix(q)),
                                          MatrixTranslate(static_cast<float>(b.pos.x), static_cast<float>(b.pos.y),
                                                          static_cast<float>(b.pos.z)));
-        DrawMesh(sphere_, mat, xf);
+        const Vector3 at{static_cast<float>(b.pos.x), static_cast<float>(b.pos.y), static_cast<float>(b.pos.z)};
+        const int detail = ballDetail(pixels / std::max(Vector3Distance(cam.position, at), R), finest_);
+        DrawMesh(spheres_[static_cast<std::size_t>(detail)], mat, xf);
     }
     shader.setSurfaceOverride(false);
 }

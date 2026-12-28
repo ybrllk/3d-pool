@@ -7,6 +7,7 @@
 #include "app/audio/sfx_synth.hpp"
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
+#include "app/renderer/ball_detail.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
 #include "app/input/placement_drag.hpp"
@@ -317,6 +318,21 @@ TEST_CASE("After the shot Cue Aim pulls back over the whole table, then returns"
     fresh.setShotOverview(true);
     fresh.snap(c);
     CHECK((rig.pose().position - fresh.pose().position).length() < 0.02);
+}
+
+TEST_CASE("A ball is built as finely as its size on the screen needs", "[quality]") {
+    using namespace renderer;
+    int before = 0;
+    for (double px = 1.0; px < 400.0; px += 0.5) {
+        const int i = ballDetail(px, 2);
+        CHECK(i >= before); // Never coarser from nearer by
+        before = i;
+        if (i < 2) CHECK(ballOutlineError(kBallRings[static_cast<std::size_t>(i)], px) <= 0.125); // An eighth of a pixel
+        CHECK(ballDetail(px, 0) == 0); // Low has only the coarse one
+        CHECK(ballDetail(px, 1) <= 1);
+    }
+    CHECK(ballDetail(8.0, 2) == 0);   // At the far end of the table
+    CHECK(ballDetail(120.0, 2) == 2); // In front of the cue
 }
 
 TEST_CASE("The TV camera cuts in after the hit and hands back when it is the player's turn", "[camera][tv]") {

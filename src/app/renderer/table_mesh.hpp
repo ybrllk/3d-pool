@@ -33,7 +33,7 @@ public:
     // w = radius of the round corners (0 = square).
     Vector4 railCaps() const;
     void shutdown();
-    void draw(PbrShader& shader) const;
+    void draw(PbrShader& shader, float eyeY) const; // Seen from this height
     void drawNets(PbrShader& shader) const; // After all else: one sees through them
 
     // 2D contour (x, z) of the cushion nose / pocket liners, counter-clockwise. Exposed for tests
@@ -51,6 +51,7 @@ private:
         ShadingModel model = ShadingModel::Standard;
         float clearcoat = 0.0f;
         bool loaded = false;
+        bool underside = false; // Only seen from below it: from above it would be a whole hidden layer under the cloth
     };
 
     std::vector<Vector2> contour_;
@@ -59,6 +60,7 @@ private:
     std::vector<Texture2D> textures_;
     float railTopY_ = 0.05f;
     float floorY_ = -0.80f;
+    float undersideY_ = 0.0f;
     TableStyle style_ = TableStyle::ClassicGold;
 
     void draw(const Batch& batch, PbrShader& shader) const;

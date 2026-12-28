@@ -106,6 +106,7 @@ src/app/
   renderer/mesh_builder.hpp/.cpp     # [M3] Static material-batched procedural mesh accumulator
   renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, nameplate
   renderer/post_process.hpp/.cpp     # [M3] Ultra-tier RGBA16F HDR bloom/vignette FBO w/ resize rebuild
+  renderer/ball_detail.hpp           # How finely a ball is built for its size on the screen (pure)
   renderer/cut_sheet.hpp/.cpp        # The cloth over the slate, with the pocket holes in its shape (pure)
   renderer/rounded_outline.hpp/.cpp  # Outline of the tables with round corners, and how round each kind is (pure)
   renderer/cabinet_parts.hpp/.cpp    # Soft skins and mouldings that cabinets are made of

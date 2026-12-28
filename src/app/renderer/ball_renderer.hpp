@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/renderer/ball_detail.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "core/types.hpp"
 
@@ -16,8 +17,8 @@ public:
     void init(PbrShader& shader, int quality);
     void shutdown();
 
-    // Draws every visible ball (on the slate or still dropping into a pocket).
-    void draw(PbrShader& shader, const TableState& table, double radius) const;
+    // Draws every visible ball (on the slate or still dropping into a pocket), on a picture that is `height` pixels high.
+    void draw(PbrShader& shader, const TableState& table, double radius, const Camera3D& cam, float height) const;
 
     // Sphere occluders (x, y, z, r) for contact shadows on the cloth.
     static int collectOccluders(const TableState& table, double radius, Vector4* out, int maxCount);
@@ -26,7 +27,8 @@ public:
     Texture2D textureFor(const BallState& b) const;
 
 private:
-    Mesh sphere_{};
+    std::array<Mesh, kBallRings.size()> spheres_{}; // Up to finest_
+    int finest_ = 0;
     Material material_{};
     bool loaded_ = false;
     Texture2D cue_{};
