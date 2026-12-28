@@ -26,7 +26,7 @@ void AmericanEightBallRules::evaluateShot(RulesState& rules, TableState& table, 
     }
     const bool missed = tel.firstHitBallId < 0;
     const int rails = pool::countBits(tel.objectBallsHitRailMask);
-    const bool weak = missed || (eight < 0 && others == 0 && rails < kBreakRails);
+    const bool weak = eight < 0 && others == 0 && rails < kBreakRails;
     if (eight < 0 && !weak) { // The break stands: a pot, a dry break or a plain foul
         HeyballRules::evaluateShot(rules, table, tel);
         return;
@@ -72,6 +72,7 @@ void AmericanEightBallRules::applyBreakChoice(RulesState& rules, TableState& tab
         rules.activePlayer = choice == BreakChoice::Rebreak ? chooser : rules.breaker;
         rules.breaker = rules.activePlayer;
         rules.scores = {0, 0};
+        rules.shotClock.extensionUsed = {false, false}; // A new rack
         rules.isBreakShot = true;
         rules.phase = TurnPhase::BallInHandBehindHeadString;
         rules.notice = {.id = NoticeId::ToBreak, .player = rules.breaker};

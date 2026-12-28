@@ -164,6 +164,7 @@ TEST_CASE("Titles: the balls a run takes", "[card]") {
     }
     using R = GameRulesetType;
     CHECK(ranRack(R::Heyball, BallGroup::Solid, t, 0));
+    CHECK(ranRack(R::AmericanEightBall, BallGroup::Solid, t, 0));
     CHECK(ranRack(R::Heyball, BallGroup::Solid, t, ~solids)); // The other player's balls do not matter
     for (int id = 1; id <= 15; ++id)
         if ((solids >> id) & 1u) CHECK_FALSE(ranRack(R::Heyball, BallGroup::Solid, t, 1u << id)); // One was down already

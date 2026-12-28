@@ -13,7 +13,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
   - `types.hpp`: Double-precision SI meters (`1.0 unit = 1.0 m`, `y = 0` slate top), `Vec2/Vec3/Quat`, `BallState`, `TableSpec` presets, `ShotInput`, `ImpactEvent`, `ShotTelemetry`, `TableState`.
   - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop holes at WPA shelf depths (corners behind the knuckle tangents, 25-57 mm; side pockets 6 mm behind the nose line, so a ball whose centre is over the hole drops even while touching a jaw), spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
   - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, groups of touching balls hit all at once (`cluster_impact.cpp`), rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
-  - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (12-ft WPBSA table).
+  - `ruleset.hpp` + `heyball_rules.*` + `american_eightball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), American 8-ball (`heyball_rules` with its own break), 9-Ball (Push-Out, 3-foul), and Snooker (12-ft WPBSA table).
   - `ai_player.*`: Seeded deterministic AI (`Easy / Medium / Pro` with lookahead simulation & safety/BIH planner).
   - `replay_recorder.*`: Pure-core 60 Hz keyframe + `ImpactEvent` shot replay recorder & playback controller.
   - `match_controller.*`: Owns fixed-timestep accumulator (`prevTable_`, `currTable_`, `renderTable_`), active `IRuleset`, `AIPlayer`, `ReplayRecorder`, `ShotClock`, `35s` shot safety timeout, Practice undo/retry/free-drag.
@@ -38,6 +38,7 @@ src/core/
   cluster_impact.cpp                 # Hits on 3+ (nearly) touching balls: Hertz contact, all pairs at once
   ruleset.hpp                        # [M2] IRuleset, GameRulesetType, PlayMode, AIDifficulty, RulesState, ShotClockState
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
+  american_eightball_rules.hpp/.cpp  # American 8-ball: the same with a break of its own
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
   chinese_nineball_rules.hpp/.cpp    # Chinese tournament 9-ball for points (10 / 7 / 4), break choices
   snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (12-ft)
@@ -114,7 +115,7 @@ src/app/
   renderer/cabinet_parts.hpp/.cpp    # Soft skins and mouldings that cabinets are made of
   renderer/tournament_cabinets.hpp/.cpp # Cabinets of the full-size snooker table and the American one
   renderer/shared_corners.hpp/.cpp   # Corners that triangles have in common, for the graphics card (pure)
-  renderer/table_mesh.hpp/.cpp       # [M3] Rails, cushions, pockets and the gold-leg 9-ft table
+  renderer/table_mesh.hpp/.cpp       # [M3] Rails, cushions and pockets, with the cabinet of each table
   renderer/ball_renderer.hpp/.cpp    # [M3] Dynamic-radius PBR clearcoat balls + contact shadows + interpolated poses
   renderer/cue_renderer.hpp/.cpp     # [M3] Tapered cue mesh (dynamic ballRadius) + Full/Short/Pro aim assist
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
@@ -144,6 +145,7 @@ tests/
   test_rules.cpp                     # [M2] Snooker rules Catch2 tests
   test_heyball_rules.cpp             # [M2] WPA Heyball rules Catch2 tests
   test_nineball_rules.cpp            # [M2] 9-Ball rules Catch2 tests
+  test_american_eightball_rules.cpp  # American 8-ball: the break, its choices, the computer
   test_chinese_nineball_rules.cpp    # Chinese 9-ball rules and points matches
   test_break_physics.cpp             # Racks and clusters: symmetric, conserving, spread like elastic contact
   test_online.cpp, test_rooms.cpp    # A match between two copies over a bad line; rooms, codes and the relay
@@ -167,8 +169,8 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 3 | Realistic billiard physics & full English | `0.94–0.96` ball-ball, `0.78–0.85` rail, slide-to-roll cloth, follow/draw/rail-local side/throw/squirt/swerve | M1 | ORIGINAL_REQUEST Phase 1 |
 | 4 | Rounded JOY Q8 pocket jaws | `85 mm` corner / `88 mm` side rounded jaws, throat walls, back-liner arc, WPA shelf depths (corner drop clear of the jaws; side-pocket hole overlaps the jaw zone, as on a real table), realistic rattle/reject. `PocketSize` (`tableSpecFor`/`withPocketSize`): Pro = this JOY cut; Club `100/108 mm` and Standard (app default, WPA `114.3/127 mm`, 142°/104° facings, 10/8 mm jaw noses, 28/6 mm shelves) scale with the ball. Every table has a `10 mm` rounded slate edge (`pocketEdgeRadius`): a ball over it rolls in at `(5/7) g sinθ cosθ` unless rolling resistance holds it (<1 mm in) | M1 | ORIGINAL_REQUEST Phase 1 & 2 + user request 2026-12-20 |
 | 5 | Sleep guards, timeout & zero hot-path allocs | Aligned linear/angular rest thresholds, `35s` shot timeout, `NaN/Inf` guard, pre-reserved vectors/fixed ring buffers, VSync default | M1, M2, M4 | ORIGINAL_REQUEST Phase 1 |
-| 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `2540×1260 mm` play, `2820×1540×850 mm` outer, 6 diamond-faceted gold legs w/ flanged feet & leveling rings | M3 | ORIGINAL_REQUEST Phase 2 |
-| 7 | Espresso apron, black rails, trim & nameplates | Dark mahogany/espresso apron w/ champagne-gold trim & brass cue hooks; satin/gloss black rails w/ gold banding, 18 sight markers & nameplates (`brand::kNameplate`) | M3 | ORIGINAL_REQUEST Phase 2 |
+| 6 | Chinese 9-ft table: exact proportions & 6 gold legs | `2540×1260 mm` play, `2820×1540×850 mm` outer, 6 eight-sided gold legs (new cabinet 2026-12-28) | M3 | ORIGINAL_REQUEST Phase 2 |
+| 7 | Red rails, silver band, red panel & nameplates | Polished red rails with round corners & 18 sight markers, wide silver band, dark red panel over a gold foot, white leather pockets & nameplates (`brand::kNameplate`) | M3 | ORIGINAL_REQUEST Phase 2 |
 | 8 | Leather pocket hoods, woven nets & wire runners | Perforated open slate pockets, cream/white leather hoods, braided/woven nets, curved brass/copper wire ball-catch runners | M3 | ORIGINAL_REQUEST Phase 2 |
 | 9 | Tournament green cloth & mode-aware markings | Napped wool normal/roughness/sheen + crisp head string (`635 mm`), foot spot (`635 mm`), Snooker baulk/D/spots | M3 | ORIGINAL_REQUEST Phase 2 |
 | 10 | Arena lighting, PBR clearcoat balls & presets | Overhead rectangular LED canopy, grounded contact shadows, 6-dot Pro-Cup cue ball, anti-aliased 1–15 solids/stripes & snooker balls, analytical arena IBL, ACES Filmic, dimmed arena, `Low/Medium/High/Ultra` presets (`High` default, `Ultra` HDR bloom) | M3 | ORIGINAL_REQUEST Phase 2 + Follow-up |
@@ -200,9 +202,11 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 M1 to M5 and the Linux and Windows builds are done, with everything the README lists. Each design is in `docs/superpowers/specs/`.
 - **Since then:** Chinese 9-ball, both languages, controller, training, computer's cue, match moments, online play, cues, player card, store, six stories.
 - **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, a room for each kind of match, which the player can change, a check for bugs and exploits.
-- **Raising the look (2026-12-27):** a table for each game (snooker always on the 12-ft one; American 9-ball has its own, black with blue cloth
-  and tighter pockets; both with round corners), furnished rooms with shadows, stories whose people move and speak, sounds tuned to the owner's own table, and the
+- **Raising the look (2026-12-27):** a table for each game (snooker always on the 12-ft one; American pool has its own, black with blue cloth
+  and its own pockets; both with round corners), furnished rooms with shadows, stories whose people move and speak, sounds tuned to the owner's own table, and the
   sound of the room (off until turned up).
+- **American 8-ball and the new Chinese table (2026-12-28):** 8-Ball has a Rules choice as 9-Ball has. The Chinese games got red rails, a silver band,
+  six gold legs and white leather pockets.
 - **Open, for the owner:** a verdict on the room's sound and music, a server for room codes (ranked plays the computer until there is one), the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts
@@ -248,7 +252,7 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
   - `static TableState interpolate(const TableState& prev, const TableState& curr, double alpha);` (linear `pos`/`dropAnim` + shortest-arc `Quat::slerp`).
 
 ### 3. Multi-Mode Ruleset & MatchController (`src/core/ruleset.hpp`, `src/core/match_controller.hpp`)
-- `enum class GameRulesetType { Heyball = 0, NineBall = 1, Snooker = 2 };`
+- `enum class GameRulesetType { Heyball = 0, NineBall = 1, Snooker = 2, ChineseNineBall = 3, AmericanEightBall = 4 };`
 - `enum class PlayMode { FreePractice = 0, Local2Player = 1, VsAI = 2 };`
 - `enum class AIDifficulty { Easy = 0, Medium = 1, Pro = 2 };`
 - `enum class TableSizeOption { JoyQ8_9ft = 0, WPBSA_12ft = 1 };`
@@ -263,7 +267,7 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
   - `void requestShotClockExtension();`
   - `void applyPushOutChoice(bool playFromHere);`
   - `void applyFoulChoice(FoulChoice choice);`
-  - `void applyBreakChoice(BreakChoice choice);` (Chinese 9-ball, after a break that does not stand)
+  - `void applyBreakChoice(BreakChoice choice);` (Chinese 9-ball and American 8-ball, after a break that does not stand)
   - `int playerPoints(int player) const; std::array<int, 2> matchScore() const;` Rule sets that score points (`IRuleset::scoresPoints`) play to `MatchConfig::targetPoints`; the controller asks the rule set who breaks next and what conceding costs.
   - `MatchStanding standing() const; void resumeMatch(const MatchConfig&, const MatchStanding&);` (an unfinished match, kept by `src/app/moments/saved_match.*`; a field added to `RulesState` goes into `src/net/codec.cpp`, and then the version in `saved_match.cpp` goes up)
   - The lag for the break is a match of its own before the match: `startMatch(lagFor(cfg))` plays it by `LagRules` (`src/core/lag_rules.hpp`), and its `matchWinner()` chooses `MatchConfig::firstBreaker`.
@@ -273,7 +277,7 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
 ### 4. CLI Automation & E2E Contract (`src/app/main.cpp`)
 Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture:
 - `--nomenu`: Launch directly into active match (skip start overlay).
-- `--mode <8ball|9ball|9ball-cn|snooker>`: Initial ruleset (`9ball-cn`: 9-Ball by the Chinese tournament rules) (`heyball` still works as an alias of `8ball`).
+- `--mode <8ball|8ball-us|9ball|9ball-cn|snooker>`: Initial ruleset (`8ball-us`: American 8-ball; `9ball-cn`: 9-Ball by the Chinese tournament rules) (`heyball` still works as an alias of `8ball`).
 - `--play <2p|ai|practice>`: Play mode.
 - `--quality <low|medium|high|ultra>`: Initial graphics quality preset. The scene draws into `renderer/scene_target.*`, whose size and MSAA follow the preset live (Low: 75% size, no MSAA); the UI is always full size.
 - `--view <0|1|2|3|hero|cue|orbit|overhead|pocket|legs|side_elevated>`: Camera view/framing preset.
@@ -297,5 +301,5 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay story|story_path|story_scene|story_choice|story_card|story_match|story_result|story_lost|story_ending|story_end`: The stories, page by page. `--story <1-6>`, `--chapter <1-7>`: which one. `--stories-file <path>`: keep them in this file, and the unfinished match in `--match-file` with `.story` added.
 - `--e2e-stages "a,b"` (with `--e2e-suite`): Only these stages of the suite, e.g. `"cues,cues screen"`; several copies can run side by side.
 - `--no-audio`: Do not initialize audio device (for headless CI).
-- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball`, a weak Chinese 9-ball break and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a match won with its winning shot replayed and skipped, a lesson and a drill of Training played to their results, racks that pay Chalk once, things bought, used and tried from the store, a story from its first scene to its ending, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
+- `--e2e-suite`: Run built-in automated GUI verification sequence (shader/context check, mode switching `Heyball -> 9-Ball -> Snooker -> Chinese 9-Ball -> American 8-Ball`, a weak break in Chinese 9-ball and American 8-ball and its choice, 4 camera modes + damped orbit sweep, live shot execution + ball displacement + turn transition, a match started, played and paused on a scripted controller, the computer's turn watched and skipped with a controller, a match won with its winning shot replayed and skipped, a lesson and a drill of Training played to their results, racks that pay Chalk once, things bought, used and tried from the store, a story from its first scene to its ending, borderless fullscreen toggle + resize viewport/ImGui sync, frame-pacing telemetry recording) and exit 0 on pass / non-zero on failure.
 - `--telemetry-out <path.json>`: Write frame-pacing telemetry (`frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) to JSON.

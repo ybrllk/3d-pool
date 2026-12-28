@@ -5,11 +5,11 @@
 #include "app/career/progress.hpp"
 #include "core/ai_player.hpp"
 #include "core/american_eightball_rules.hpp"
+#include "core/match_action.hpp"
 #include "core/match_controller.hpp"
 #include "core/physics_solver.hpp"
 
 #include <initializer_list>
-#include <set>
 #include <string>
 
 using namespace snooker;
@@ -65,8 +65,8 @@ struct Rack {
 TEST_CASE("American 8-ball: fifteen balls on the American table, broken from anywhere behind the line", "[rules][american8]") {
     Rack r;
     CHECK(r.s.ruleset == GameRulesetType::AmericanEightBall);
-    CHECK(r.rackedAnew(0) == false); // Placed already
-    CHECK(r.s.isBreakShot);
+    r.s.phase = TurnPhase::BallInHandBehindHeadString;
+    CHECK(r.rackedAnew(0));
     CHECK(r.t.balls[kEight].group == BallGroup::Eight);
     CHECK(r.geom.spec().kind == TableKind::American);
     CHECK(r.geom.spec().breakBoxSideGap == Approx(0.0));
@@ -152,6 +152,8 @@ TEST_CASE("American 8-ball: a weak break with a foul on top", "[rules][american8
         r.shoot(1, {kCueBallId}, 0b10);
         REQUIRE(r.s.phase == TurnPhase::BreakDecision);
         CHECK(r.s.notice.id == NoticeId::BreakFoulChoice);
+        CHECK(r.s.breakChoices == (kAgain | bit(BreakChoice::Play)));
+        CHECK(r.s.weakBreaks == 1); // Counted, so that the computer does not ask for a new rack for ever
         CHECK(pool::isOnTable(r.t.cueBall()));
         r.rules.applyBreakChoice(r.s, r.t, BreakChoice::Play);
         CHECK(r.s.phase == TurnPhase::BallInHandBehindHeadString);
@@ -186,12 +188,17 @@ TEST_CASE("American 8-ball: the 8 on the break", "[rules][american8]") {
         CHECK_FALSE(pool::isOnTable(r.t.balls[2]));
     }
     SECTION("or breaks again") {
-        r.shoot(1, {kEight});
+        r.shoot(1, {kEight, 2});
         r.rules.applyBreakChoice(r.s, r.t, BreakChoice::Rebreak);
         CHECK(r.rackedAnew(breaker));
+        CHECK(r.s.scores == std::array<int, 2>{0, 0});
+        CHECK(r.s.weakBreaks == 1);
     }
-    SECTION("with a scratch the choice is the opponent's") {
-        r.shoot(1, {kEight, kCueBallId});
+    SECTION("with a foul the choice is the opponent's") {
+        const bool scratch = GENERATE(true, false); // Or a ball off the table
+        if (scratch) r.shoot(1, {kEight, kCueBallId});
+        else r.shoot(1, {kEight}, 0b11110, true);
+        CHECK(r.s.lastFoul.cause.code == (scratch ? FoulCode::CueBallPotted : FoulCode::BallOffTable));
         REQUIRE(r.s.phase == TurnPhase::BreakDecision);
         CHECK(r.s.activePlayer == 1 - breaker);
         CHECK(r.s.breakChoices == (bit(BreakChoice::Play) | bit(BreakChoice::Rebreak)));
@@ -266,7 +273,7 @@ TEST_CASE("American 8-ball: the computer finishes racks, and answers for a break
     r.s.weakBreaks = 2;
     CHECK(ai.chooseBreakChoice(r.rules, r.s, r.t) == BreakChoice::Play); // So a rack always ends
 
-    std::set<int> winners;
+    int asked = 0;
     for (const uint64_t seed : {3u, 4u, 5u}) {
         MatchController mc;
         MatchConfig c{};
@@ -279,11 +286,12 @@ TEST_CASE("American 8-ball: the computer finishes racks, and answers for a break
         int turns = 0;
         for (; turns < 400 && !isFrameEndPhase(mc.phase()); ++turns) {
             const RulesState& s = mc.rulesState();
-            if (mc.phase() == TurnPhase::BreakDecision) mc.applyBreakChoice(ai.chooseBreakChoice(mc.ruleset(), s, mc.table()));
+            if (mc.phase() == TurnPhase::BreakDecision) ++asked, mc.applyBreakChoice(ai.chooseBreakChoice(mc.ruleset(), s, mc.table()));
             else if (isPlacementPhase(mc.phase())) {
                 mc.placeCueBall(ai.planCuePlacement(mc.ruleset(), s, mc.table()));
             } else {
-                const AIPlayer::ShotPlan plan = ai.plan(mc.ruleset(), mc.physics(), s, mc.table());
+                AIPlayer::ShotPlan plan = ai.plan(mc.ruleset(), mc.physics(), s, mc.table());
+                if (s.isBreakShot && asked < 2) plan.shot.cueSpeed = 1.0; // The first two come out weak
                 mc.setCalledPocket(plan.calledPocket);
                 REQUIRE(mc.executeShot(plan.shot));
                 for (int i = 0; i < 60 * 40 && mc.phase() == TurnPhase::Simulating; ++i) mc.update(1.0 / 60.0);
@@ -291,15 +299,41 @@ TEST_CASE("American 8-ball: the computer finishes racks, and answers for a break
         }
         CAPTURE(seed, turns);
         CHECK(isFrameEndPhase(mc.phase()));
-        winners.insert(mc.rulesState().frameWinner);
     }
-    CHECK_FALSE(winners.contains(-1));
+    CHECK(asked >= 2);
+}
+
+TEST_CASE("A break question takes no extra time off the shot clock, and a new rack gives it back", "[rules][clock][american8]") {
+    const GameRulesetType game = GENERATE(GameRulesetType::AmericanEightBall, GameRulesetType::ChineseNineBall);
+    MatchController mc;
+    MatchConfig c{};
+    c.ruleset = game;
+    c.shotClockEnabled = true;
+    mc.startMatch(c);
+    mc.confirmCueBallPlacement();
+    REQUIRE(apply(mc, MatchAction::of(MatchAction::Kind::MoreTime)));
+    CHECK(mc.shotClock().extensionUsed == std::array<bool, 2>{true, false});
+    ShotInput soft{};
+    soft.cueSpeed = 1.0;
+    REQUIRE(mc.executeShot(soft));
+    for (int i = 0; i < 60 * 40 && mc.phase() == TurnPhase::Simulating; ++i) mc.update(1.0 / 60.0);
+    REQUIRE(mc.phase() == TurnPhase::BreakDecision);
+    CHECK_FALSE(mc.canExtendShotClock());
+    CHECK_FALSE(apply(mc, MatchAction::of(MatchAction::Kind::MoreTime))); // No clock runs now
+    mc.requestShotClockExtension();
+    CHECK(mc.shotClock().extensionUsed == std::array<bool, 2>{true, false});
+    mc.applyBreakChoice(BreakChoice::MakeBreakerRebreak);
+    CHECK(mc.shotClock().extensionUsed == std::array<bool, 2>{false, false});
+    CHECK(mc.canExtendShotClock());
 }
 
 TEST_CASE("American 8-ball: a break taken again starts a new visit, and an 8 put back is no pot", "[rules][american8][career]") {
     Rack r;
     r.shoot(1, {kEight, 2});
     CHECK(career::ownBallsPotted(GameRulesetType::AmericanEightBall, r.s, r.t, {kEight, 2}, 0) == 1);
+    r.s.tableOpen = false;
+    r.s.playerGroup = {BallGroup::Stripe, BallGroup::Solid};
+    CHECK(career::ownBallsPotted(GameRulesetType::AmericanEightBall, r.s, r.t, {2}, 0) == 0); // The opponent's
 
     career::MatchTracker t(0);
     t.onPlayerShot(1, false, false, true);
@@ -311,4 +345,20 @@ TEST_CASE("American 8-ball: a break taken again starts a new visit, and an 8 put
     t.onVisitEnd(false);
     CHECK(t.lastVisit().balls == 2);
     CHECK(t.bestRun() == 2);
+
+    // And in a match
+    MatchController mc;
+    MatchConfig c{};
+    c.ruleset = GameRulesetType::AmericanEightBall;
+    mc.startMatch(c);
+    career::MatchTracker watch(0);
+    const auto frame = [&](double dt) { mc.update(dt), watch.observe(mc); };
+    mc.confirmCueBallPlacement();
+    frame(0.0);
+    ShotInput soft{};
+    soft.cueSpeed = 1.0;
+    REQUIRE(mc.executeShot(soft));
+    for (int i = 0; i < 60 * 40 && mc.phase() == TurnPhase::Simulating; ++i) frame(1.0 / 60.0);
+    REQUIRE(mc.phase() == TurnPhase::BreakDecision);
+    CHECK(watch.breaks() == 1);
 }

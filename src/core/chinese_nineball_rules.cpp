@@ -34,6 +34,7 @@ void ChineseNineBallRules::rack(RulesState& rules, TableState& table, int breake
     rules.goldRun = rules.fullTableVisit = false;
     rules.breakChoices = 0;
     rules.breakCrossings = 0;
+    rules.shotClock.extensionUsed = {false, false};
     rules.ballOnId = kOneId;
     rules.phase = TurnPhase::BallInHandBehindHeadString;
     rules.notice = {.id = NoticeId::ToBreak, .player = breaker};

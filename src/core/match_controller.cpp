@@ -375,12 +375,14 @@ void MatchController::resetShotClock() {
     rules_.shotClock.remainingSeconds = rules_.shotClock.limitSeconds;
 }
 
+bool MatchController::canExtendShotClock() const {
+    return shotIsTimed() && !rules_.shotClock.extensionUsed[static_cast<std::size_t>(rules_.activePlayer)];
+}
+
 void MatchController::requestShotClockExtension() {
+    if (!canExtendShotClock()) return;
     auto& c = rules_.shotClock;
-    if (!c.enabled || isFrameEndPhase(rules_.phase) || rules_.phase == TurnPhase::Simulating) return;
-    const int p = rules_.activePlayer;
-    if (c.extensionUsed[p]) return;
-    c.extensionUsed[p] = true;
+    c.extensionUsed[static_cast<std::size_t>(rules_.activePlayer)] = true;
     c.remainingSeconds += c.extensionSeconds;
 }
 

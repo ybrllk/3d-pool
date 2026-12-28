@@ -17,8 +17,8 @@ Every feature in `PROJECT.md § Feature Inventory` is mapped to explicit automat
 | 3 | Realistic billiard physics & full English | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations` | Ball-ball restitution (`~0.94–0.96`), rail rebound (`~0.78–0.85`), follow rolls forward, draw pulls backward, side English alters rail rebound angle, elevated massé swerves |
 | 4 | Rounded JOY Q8 pocket jaws (`85 mm` corner / `82 mm` side) | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations`, `scripts/run_e2e.py` (`03_rounded_pocket.png`) | `throatWalls()` & `pocketBackArcs()` present; straight center-line shot pockets cleanly; severe off-center jaw clip rattles/rejects without rail tunneling; preview PNG non-blank |
 | 5 | Sleep guards, `35s` timeout & zero hot-path allocs | `e2e_tier1_features`, `e2e_tier2_boundaries`, `pool_soak_test`, `scripts/run_e2e.py` | Micro-tap settles cleanly (`isAtRest`); `ShotTelemetry::reset()` preserves capacity; `simulatedSeconds <= 35s`; zero stuck balls in multi-rack soak; frame-pacing p95/max bounds |
-| 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `e2e_tier1_features`, `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | `TableSpec::joyQ8Heyball()` dims (`2.540×1.260 m` play, `2.820×1.540×0.850 m` outer, `isJoyQ8 == true`); visual preview captures & non-blank pixel variance checks |
-| 7 | Espresso apron, black rails, trim & nameplates | `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | Rendered JOY Q8 cabinet, rails, trim & nameplate previews pass valid PNG + non-blank variance + zero GL/shader errors |
+| 6 | Chinese 9-ft table: exact proportions & 6 gold legs | `e2e_tier1_features`, `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | `TableSpec::joyQ8Heyball()` dims (`2.540×1.260 m` play, `2.820×1.540×0.850 m` outer, `isJoyQ8 == true`); visual preview captures & non-blank pixel variance checks |
+| 7 | Red rails, silver band, red panel & nameplates | `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | Rendered JOY Q8 cabinet, rails, trim & nameplate previews pass valid PNG + non-blank variance + zero GL/shader errors |
 | 8 | Leather pocket hoods, woven nets & wire runners | `scripts/run_e2e.py` (`03_rounded_pocket.png`) | Close-up rounded pocket preview PNG renders cleanly with zero shader errors and non-blank geometry |
 | 9 | Tournament green cloth & mode-aware markings | `e2e_tier1_features`, `scripts/run_e2e.py` (`07_overhead_tactical.png`, `09_snooker.png`, `10_snooker_overhead.png`) | `headStringZ == +0.635`, `footSpotZ == -0.635`, Snooker D/baulk/spots geometry checks; overhead cloth preview PNGs |
 | 10 | Arena lighting, PBR clearcoat balls & `Low/Med/High/Ultra` presets | `scripts/run_e2e.py` (`01_hero_chinese8.png`, `11_ultra_hdr_bloom.png`, `--e2e-suite`) | Zero GL/shader errors across `high` and `ultra` HDR bloom presets; rich color-bucket & luminance variance in rendered PNGs |
@@ -111,7 +111,7 @@ scripts/
 ## 4. Automated Headless AI-vs-AI Soak Tester (`pool_soak_test`)
 
 Standalone native executable (`tests/e2e/soak_tester.cpp`, CLI args: `--racks <N>` default `5`, `--seed <S>` default `42`, `--max-turns <T>` default `300`):
-- Simulates `>= 5` complete racks **each** across **WPA Heyball**, **9-Ball**, **Snooker** and **Chinese 9-Ball** (total `>= 20` full racks), cycling `Easy`, `Medium`, and `Pro` AI profiles and deterministically injecting edge-case shots (power breaks, soft safeties, deliberate fouls/scratches, max spin, push-out/foul/break decisions).
+- Simulates `>= 5` complete racks **each** across **WPA Heyball**, **9-Ball**, **Snooker**, **Chinese 9-Ball** and **American 8-Ball** (total `>= 25` full racks), cycling `Easy`, `Medium`, and `Pro` AI profiles and deterministically injecting edge-case shots (power breaks, soft safeties, deliberate fouls/scratches, max spin, push-out/foul/break decisions).
 - Asserts on **every single physics step and turn**:
   - Zero unhandled exceptions.
   - Zero `NaN` or `Inf` in any ball's `pos`, `vel`, `angVel`, or `orientation`.
@@ -141,7 +141,7 @@ Zero external `pip` dependencies (pure Python 3 standard library `struct` + `zli
   - All 5 functional check groups (`viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) strictly evaluate to PASS.
 
 ### Visual Preview PNG Gallery (`--capture-previews <out_dir>`)
-Captures 30 `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
+Captures 36 `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
 1. `01_hero_chinese8.png` (`--mode 8ball --quality high --view hero`)
 2. `02_gold_legs.png` (`--mode 8ball --quality high --view legs`)
 3. `03_rounded_pocket.png` (`--mode 8ball --quality high --view pocket`)

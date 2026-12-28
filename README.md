@@ -1,7 +1,7 @@
 # Black Eight
 
-A native C++20 / OpenGL 3.3 billiards simulator: **Chinese 8-Ball** (default), **9-Ball** and
-**Snooker** (full-size 12-ft table), each on a tournament table of its own kind. It ships as a
+A native C++20 / OpenGL 3.3 billiards simulator: **8-Ball** and **9-Ball**, each by
+Chinese (8-Ball's default) or American rules, and **Snooker** (full-size 12-ft table), each on a tournament table of its own kind. It ships as a
 single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 
 "Black Eight" is a working title. The name lives in `src/app/branding.hpp`. This is an independent
@@ -18,12 +18,14 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   jaws; and a rounded slate edge that lets a ball on the lip roll into the hole.
 - **Pocket sizes** (start menu, `--pockets`): Standard is the default, the WPA pool cut
   (4.5 in corners, 5 in sides, straight facings narrowing into the pocket). Club is 100/108 mm.
-  Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws. American 9-ball has its own 50 by 100 in
+  Pro is the tight 85/88 mm Chinese tournament cut with rounded jaws. American 8-ball and 9-ball have their own 50 by 100 in
   table with blue cloth: 4.5/5 in, 4.25/4.75 in, and 4/4.5 in for Pro.
 - **Rules behind one interface:**
   - **Chinese 8-Ball:** groups and an open table, kitchen ball-in-hand after break fouls, a called
     pocket on the 8 (it follows the aim line; `Q` changes it), and an optional 45 s shot clock
     with one 30 s extension.
+  - **American 8-Ball:** the same groups and called 8 on the American table, with its own break: after a weak one the
+    opponent chooses, and an 8 potted on the break goes back on its spot or the breaker breaks again.
   - **9-Ball:** American rules (push-out and three-foul loss) or Chinese tournament rules: first to
     20, 30, 50 or 100 points, with 大金 Big Gold (10), 小金 Small Gold (7) and 普胜 Win (4), a point
     to the opponent for each foul, and a break that must send enough balls back up the table.
@@ -63,8 +65,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Play modes:** Local 2 Player, vs AI (Easy / Medium / Pro), and Free Practice (set up any position, undo, retry,
   Ctrl+drag any ball, and six saved positions, also from the middle of a match).
 - **Table and room:**
-  - Gold-leg cabinet: 2540 × 1260 mm play area, six faceted gold legs, espresso apron, black rails
-    with 18 sights, cream leather pocket hoods, braided nets.
+  - Chinese table: 2540 × 1260 mm play area, polished red rails with 18 sights, a silver band over a red panel,
+    six gold legs, white leather pockets with nets.
   - Each room has its own lamp and light; the cloth is lit equally well in all of them.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.
@@ -99,7 +101,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 | Skip the wait on the computer's turn | — | `Space` |
 | Balls roll 3x faster (same result; not online) | — | Hold `Space` |
 | Push-out · Shot clock extension | HUD, when they apply | `P` · `E` |
-| Change the called pocket (Chinese 8-Ball) | — | `Q` (`Shift`+`Q` goes back) |
+| Change the called pocket (8-Ball) | — | `Q` (`Shift`+`Q` goes back) |
 | Aim assist (Full / Short / Pro) | — | `Tab` |
 | Borderless fullscreen | Esc menu | `F` / `F11` / `Alt`+`Enter` |
 | Pause drawer (settings) · Controls · Mute | Menu button · Esc menu | `Esc` · `H` · `M` |
@@ -150,7 +152,7 @@ ctest --test-dir build-win -C Release --output-on-failure
 
 ## Command line
 ```
-3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker]
+3d-pool [--nomenu] [--mode 8ball|8ball-us|9ball|9ball-cn|snooker]
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]

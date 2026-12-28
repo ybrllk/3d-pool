@@ -15,6 +15,8 @@ The 8-Ball column gets the tile the 9-Ball column has: **Rules: Chinese / Americ
 - Only the 8 is called. Lucky pots of your own balls count. Groups, fouls and ball in hand as in the Chinese game.
 - A break without a pot and with fewer than 4 balls to a cushion is weak: no foul, but the other player plays on from
   there, has the balls racked and breaks, or has the breaker break again.
+- A weak break that is a foul as well keeps the same three choices; playing on is then with the cue ball in hand behind the
+  head string. A break that misses the rack leaves nothing to play on from: only the two new racks are offered.
 - The 8 on a legal break: it goes back on its spot, and the breaker plays on or breaks again.
 - The 8 on a break with a foul: the other player plays on with the cue ball in hand behind the head string, or breaks.
 - Any other foul on the break: cue ball in hand behind the head string.

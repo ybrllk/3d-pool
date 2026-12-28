@@ -153,6 +153,7 @@ TEST_CASE("Moments: a rack won in one visit is named by how the visit began", "[
 TEST_CASE("Moments: what a rack won in one visit is called", "[moments]") {
     using R = GameRulesetType;
     CHECK(momentOf(R::Heyball, {8, 7, true}, false) == RackMoment::BreakAndRun);
+    CHECK(momentOf(R::AmericanEightBall, {8, 7, true}, false) == RackMoment::BreakAndRun);
     CHECK(momentOf(R::Heyball, {8, 8, false}, false) == RackMoment::Cleared);
     CHECK(momentOf(R::Heyball, {kClearance, 7, false}, false) == RackMoment::Cleared);
     CHECK(momentOf(R::Heyball, {kClearance - 1, 6, false}, false) == RackMoment::None);

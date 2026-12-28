@@ -73,17 +73,17 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
     PreviewSpec(
         "01_hero_chinese8.png",
         ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "hero"),
-        "9-ft gold-leg hero shot + Chinese 8-ball rack",
+        "The Chinese table from a corner, with the 8-ball rack",
     ),
     PreviewSpec(
         "02_gold_legs.png",
         ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "legs"),
-        "6 diamond-faceted gold legs, flanged feet & espresso apron",
+        "Six gold legs, silver band, red panel and ball rails",
     ),
     PreviewSpec(
         "03_rounded_pocket.png",
         ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "pocket"),
-        "Rounded pocket jaws, cream leather hood, braided net & wire runner",
+        "A corner pocket: jaws, cushions and white leather",
     ),
     PreviewSpec(
         "04_cue_pov.png",
@@ -244,6 +244,11 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
         "35_painted_cue.png",
         ("--overlay", "cues", "--cue", "firebird", "--quality", "high"),
         "A painted cue",
+    ),
+    PreviewSpec(
+        "36_american_eight.png",
+        ("--mode", "8ball-us", "--play", "2p", "--overlay", "weak_break", "--quality", "high"),
+        "American 8-ball: the choice after a weak break",
     ),
 )
 

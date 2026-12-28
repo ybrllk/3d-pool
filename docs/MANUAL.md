@@ -22,17 +22,17 @@ At the start, any key, click or button breaks the rack and opens the home screen
 
 ![The home screen](manual/home-en.jpg)
 
-1. Pick a game: Chinese 8-Ball, 9-Ball or Snooker.
+1. Pick a game: 8-Ball, 9-Ball or Snooker.
 2. Set the options along the bottom. Each click moves to the next choice; a right-click goes back one.
    - **Opponent**: two players on this PC (for a friend on another PC, see [Playing a friend online](#11-playing-a-friend-online)), the computer (Easy, Medium, Pro or [Ranked](#ranked)), or practice.
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
-   - 9-Ball adds **Rules** (American or Chinese). Snooker is always played on the full-size 12-foot table, without a shot clock.
+   - 8-Ball and 9-Ball add **Rules** (Chinese or American). Snooker is always played on the full-size 12-foot table, without a shot clock.
 3. Press **Play**.
 
-Each game has its own kind of table. Chinese 8-Ball and Chinese 9-Ball are played on the Chinese one, with green cloth and narrow pockets.
-American 9-Ball has a black tournament table with metal round the rail, blue cloth and straight-cut pockets. Snooker has the full-size
+Each game has its own kind of table. Chinese 8-Ball and Chinese 9-Ball are played on the Chinese one, with green cloth, narrow pockets, red rails
+round a silver band, gold legs and white leather pockets. American 8-Ball and American 9-Ball have a black tournament table with metal round the rail, blue cloth and straight-cut pockets. Snooker has the full-size
 table: dark red rails, gold legs and leather pockets. A cloth you pick yourself lies on all of them.
 
 **Stopping half way:** leave whenever you like. Every shot is saved, and the home screen then shows a card,
@@ -60,7 +60,7 @@ harder the shot. Right-click or `Esc` cancels.
 | Change the camera | `C`, or `1` `2` `3` `4` |
 | Look higher or lower, or round the table | Drag with the right button |
 | Zoom | `Ctrl` + scroll |
-| Change the called pocket (Chinese 8-Ball) | `Q`, or `Shift` + `Q` to go back |
+| Change the called pocket (8-Ball) | `Q`, or `Shift` + `Q` to go back |
 | Push-out (American 9-Ball) | `P` |
 | 30 more seconds on the shot clock | `E` |
 | Skip the wait on the computer's turn, or a replay | `Space` |
@@ -193,6 +193,16 @@ is a foul. If nothing is potted, a ball must touch a cushion after the first con
 - After any other foul, the opponent places the cue ball anywhere.
 - You lose the frame if you pot the 8 early, in the wrong pocket or on a foul. If it goes in on the break, it goes back
   on its spot.
+
+### American 8-Ball
+Played like Chinese 8-Ball, on the American table with its wider pockets. Only the 8 is called: a lucky pot of one of your
+own balls counts. The break is different:
+
+- If it pots nothing and sends fewer than four balls to a cushion, it is weak. That is no foul. Your opponent plays on from
+  there, breaks a new rack, or lets you break again.
+- If the 8 goes in, it goes back on its spot, and you play on or break again. If you also fouled, your opponent chooses:
+  play on with the cue ball in hand behind the head line, or break.
+- After any other foul on the break, the opponent places the cue ball behind the head line.
 
 ### American 9-Ball
 - Hit the lowest ball first. Any ball you then pot counts, and potting the 9 wins the rack.

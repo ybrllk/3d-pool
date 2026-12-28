@@ -1332,9 +1332,7 @@ void GameApp::handlePadButtons() {
     } else if (p.wasPressed(input::PadButton::View) && inLesson()) {
         skipLesson();
     } else if (p.wasPressed(input::PadButton::View)) {
-        const auto& clock = mc_.shotClock();
-        const bool more = clock.enabled && myTurn() &&
-                          !clock.extensionUsed[static_cast<std::size_t>(mc_.rulesState().activePlayer)];
+        const bool more = mc_.canExtendShotClock() && myTurn();
         switch (input::padViewJob(more, mc_.isPractice(), mc_.replay().hasRecording())) {
             case input::PadView::ExtraTime: act(MatchAction::of(MatchAction::Kind::MoreTime)); break;
             case input::PadView::Retry: retryShot(); break;
@@ -1522,7 +1520,7 @@ void GameApp::handleGlobalKeys() {
     if (IsKeyPressed(KEY_R)) toggleReplay();
     if (IsKeyPressed(KEY_U)) undoShot();
     if (IsKeyPressed(KEY_T)) retryShot();
-    if (IsKeyPressed(KEY_E) && mc_.shotClock().enabled && myTurn()) act(MatchAction::of(MatchAction::Kind::MoreTime));
+    if (IsKeyPressed(KEY_E) && mc_.canExtendShotClock() && myTurn()) act(MatchAction::of(MatchAction::Kind::MoreTime));
     if (IsKeyPressed(KEY_P)) callPushOut();
     if (IsKeyPressed(KEY_N)) canTossCoin() ? tossCoin(afterLag_) : skipLesson();
     if (IsKeyPressed(KEY_Q) && canCallPocket()) cyclePocket(IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT) ? -1 : 1);
@@ -1945,7 +1943,7 @@ ui::HudModel GameApp::buildHud() const {
     m.shotClockOn = clock.enabled;
     m.clockRemaining = clock.remainingSeconds;
     m.clockLimit = clock.limitSeconds;
-    m.canExtend = clock.enabled && !clock.extensionUsed[static_cast<std::size_t>(r.activePlayer)] && myTurn();
+    m.canExtend = mc_.canExtendShotClock() && myTurn();
     m.canShoot = humanCanShoot();
     m.strokeArmed = stroke_.strokeArmed();
     m.power = stroke_.powerPreview();

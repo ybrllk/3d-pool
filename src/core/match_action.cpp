@@ -50,12 +50,10 @@ bool apply(MatchController& m, const MatchAction& a) {
             if (!(m.rulesState().breakChoices & (1u << a.choice))) return false;
             m.applyBreakChoice(static_cast<BreakChoice>(a.choice));
             return true;
-        case Kind::MoreTime: {
-            const auto& c = m.shotClock();
-            if (!c.enabled || playerToAct(m) < 0 || c.extensionUsed[static_cast<std::size_t>(m.activePlayer())]) return false;
+        case Kind::MoreTime:
+            if (!m.canExtendShotClock()) return false;
             m.requestShotClockExtension();
             return true;
-        }
         case Kind::TimeFoul:
             if (!m.shotClock().enabled || (phase != TurnPhase::Aiming && !isPlacementPhase(phase))) return false;
             if (isPlacementPhase(phase) && std::isfinite(a.pos.x) && std::isfinite(a.pos.z)) m.setCueBallPosition(a.pos);

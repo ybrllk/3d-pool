@@ -122,6 +122,7 @@ public:
     void applyFoulChoice(FoulChoice choice);
     void applyBreakChoice(BreakChoice choice);
     void requestShotClockExtension();
+    bool canExtendShotClock() const; // The player to act has the clock running and extra time left
     bool clockExpired() const;    // With clockIsCalled: the player at the table is out of time...
     void callTimeFoul();          // ... and this is the foul. Nothing if there is no clock on it.
     void holdShotClock(bool hold) { clockHeld_ = hold; }
