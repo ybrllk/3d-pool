@@ -110,6 +110,102 @@ TEST_CASE("Camera damping is framerate independent", "[camera]") {
     CHECK(CameraRig::dampFactor(10.0, 10.0) == Approx(1.0).margin(1e-9));
 }
 
+TEST_CASE("Cue Aim turns with the player's hand, not after it", "[camera]") {
+    StrokeFixture f;
+    CameraRig rig;
+    const Vec3 ball = f.table.balls[kCueBallId].pos;
+    const auto ctx = [&] {
+        CameraContext c = ctxAt(f.sc.aimYaw());
+        c.cueBall = ball;
+        return c;
+    };
+    // The way the picture looks, and how far the cue ball is to the side of its middle
+    const auto behind = [&] {
+        const CamPose& p = rig.pose();
+        return std::abs(std::remainder(f.sc.aimYaw() - std::atan2(p.target.x - p.position.x, p.position.z - p.target.z), 2.0 * kPi));
+    };
+    const auto aside = [&] {
+        const Vec3 at = ball - rig.pose().position;
+        return std::abs(at.x * std::cos(f.sc.aimYaw()) + at.z * std::sin(f.sc.aimYaw()));
+    };
+    const auto turn = [&](const StrokeInput& in, double dt) {
+        CameraInput hand{};
+        hand.turn = f.step(in, dt).turned;
+        rig.update(ctx(), hand, dt);
+    };
+    rig.snap(ctx());
+    for (const double dt : {1.0 / 144.0, 1.0 / 60.0, 1.0 / 25.0}) {
+        for (int i = 0; i < 20; ++i) {
+            StrokeInput mouse{};
+            mouse.mouseAim = true;
+            mouse.mouseDx = i % 7 * 6.0;
+            turn(mouse, dt);
+            CHECK(behind() < 1e-9);
+            CHECK(aside() < 1e-9);
+        }
+        for (int i = 0; i < 5; ++i) { // The other ways to turn it
+            StrokeInput keys{}, stick{}, wheel{};
+            keys.left = true;
+            stick.aimStick = 0.8;
+            wheel.scroll = 1.0;
+            for (const StrokeInput& in : {keys, stick, wheel}) {
+                turn(in, dt);
+                CHECK(behind() < 1e-9);
+            }
+        }
+    }
+    // What the game turns itself still glides
+    f.sc.setAimYaw(f.sc.aimYaw() + 1.0);
+    turn({}, 1.0 / 60.0);
+    CHECK(behind() > 0.5);
+    for (int i = 0; i < 240; ++i) turn({}, 1.0 / 60.0);
+    CHECK(behind() < 1e-6);
+}
+
+TEST_CASE("Turning the aim while the picture glides back takes it along", "[camera]") {
+    const auto after = [](double turned) {
+        CameraRig rig;
+        rig.setMode(CameraMode::TopDown);
+        rig.snap(ctxAt());
+        rig.setMode(CameraMode::CueAim);
+        double yaw = 0.0;
+        for (int i = 0; i < 12; ++i) {
+            CameraInput hand{};
+            hand.turn = turned / 12.0;
+            rig.update(ctxAt(yaw += hand.turn), hand, 1.0 / 60.0);
+        }
+        return rig.pose();
+    };
+    // Turned back round the cue ball by as much, it is the picture without the turn
+    const double t = 0.4;
+    const CamPose still = after(0.0), moved = after(t);
+    const Vec3 ball = ctxAt().cueBall, d = moved.position - ball;
+    CHECK(ball.x + d.x * std::cos(t) + d.z * std::sin(t) == Approx(still.position.x).margin(0.02));
+    CHECK(ball.z - d.x * std::sin(t) + d.z * std::cos(t) == Approx(still.position.z).margin(0.02));
+}
+
+TEST_CASE("The hand does not turn a picture that is not the aiming view", "[camera]") {
+    CameraInput hand{};
+    hand.turn = 0.3;
+    for (const CameraMode m : {CameraMode::FreeOrbit, CameraMode::TopDown}) {
+        CameraRig rig;
+        rig.setMode(m);
+        rig.snap(ctxAt());
+        const Vec3 at = rig.pose().position;
+        rig.update(ctxAt(0.3), hand, 1.0 / 60.0);
+        CHECK((rig.pose().position - at).length() < 1e-9);
+    }
+    CameraRig tv; // The TV camera's picture while the balls roll
+    tv.setTvCamera(true);
+    CameraContext c = ctxAt();
+    c.simulating = true;
+    tv.snap(c);
+    for (int i = 0; i < 60; ++i) tv.update(c, {}, 1.0 / 60.0);
+    const Vec3 at = tv.pose().position;
+    tv.update(c, hand, 1.0 / 60.0);
+    CHECK((tv.pose().position - at).length() < 1e-9);
+}
+
 TEST_CASE("Camera transition is smooth, not a cut", "[camera]") {
     CameraRig rig;
     rig.setMode(CameraMode::FreeOrbit);

@@ -314,6 +314,18 @@ void CameraRig::applyInput(const CameraInput& in, const CameraContext& ctx) {
     }
 }
 
+void CameraRig::turnWithHand(double turn, const Vec3& cueBall) {
+    if (turn == 0.0 || mode_ != CameraMode::CueAim || tv_ || cueFrozen_ || watching_) return;
+    const double c = std::cos(turn), s = std::sin(turn);
+    const auto round = [&](Polar& p) {
+        const Vec3 d = p.target - cueBall;
+        p.target = {cueBall.x + d.x * c - d.z * s, p.target.y, cueBall.z + d.x * s + d.z * c};
+        p.yaw += turn;
+    };
+    round(cur_);
+    if (transT_ >= 0.0) round(transFrom_);
+}
+
 void CameraRig::buildPose(const CameraContext& ctx) {
     (void)ctx;
     const Vec3 dir = eyeDirection(cur_.yaw, cur_.pitch);
@@ -370,6 +382,7 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
         snap(ctx);
         return;
     }
+    turnWithHand(in.turn, ctx.cueBall);
     const Polar g = goalFor(ctx);
     if (cut) {
         transT_ = -1.0;

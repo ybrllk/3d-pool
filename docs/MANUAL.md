@@ -457,7 +457,7 @@ Press `Esc`, or the pause button on a controller.
 - **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
-- **Camera**: smoothing, field of view, the TV camera during shots, the pull-back after a shot without it, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
+- **Camera**: smoothing (how softly the camera moves by itself; it always turns at once with your aim), field of view, the TV camera during shots, the pull-back after a shot without it, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, and **cloth and cue**.
 - **Sound**: how loud the game is. **Room and crowd** adds the room itself: people talking in the club, and in the arena a crowd that

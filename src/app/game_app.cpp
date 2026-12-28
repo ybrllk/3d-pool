@@ -1623,6 +1623,7 @@ void GameApp::handleGameplayInput(double dt) {
     }
     const bool canShoot = humanCanShoot() && dragBall_ < 0;
     const auto res = stroke_.update(si, settings_, mc_.table(), mc_.geometry(), canShoot, dt);
+    camInput_.turn += res.turned;
     if (res.shot && act(MatchAction::play(*res.shot, mc_.calledPocket()))) {
         eventsSeen_ = 0;
         ++humanShots_; // The control hint fades after the first few

@@ -167,6 +167,7 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     // ---- Live micro-adjustments (also while the cue is drawn back) ----
     // Raising a cue that has risen by itself starts from where it is
     const auto raiseFrom = [&](double by) { return by > 0.0 ? std::max(manualElevationDeg_, effectiveElevationDeg_) : manualElevationDeg_; };
+    const double aimBefore = aimYaw_;
     const double precision = in.shift || in.precise ? static_cast<double>(settings.precisionFactor) : 1.0;
     if (std::abs(in.scroll) > 1e-9) {
         if (in.shift) setManualElevationDeg(raiseFrom(in.scroll) + in.scroll * kScrollElevDeg);
@@ -197,6 +198,7 @@ StrokeResult StrokeController::update(const StrokeInput& in, const app::AppSetti
     // Coarse mouse aim only while no stroke is armed (the aim line is locked during the stroke)
     if (!armed_ && in.mouseAim && !in.lmbDown)
         setAimYaw(aimYaw_ + in.mouseDx * kMouseAimRadPerPixel * static_cast<double>(settings.aimSensitivity) * precision);
+    out.turned = std::remainder(aimYaw_ - aimBefore, 2.0 * kPi);
 
     refreshElevation();
 

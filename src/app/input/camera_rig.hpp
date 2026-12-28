@@ -91,6 +91,7 @@ struct CameraInput {
     double dragDx = 0.0;  // Pixels, while the orbit / look drag is held
     double dragDy = 0.0;
     double zoom = 0.0;    // Scroll notches (+ = closer)
+    double turn = 0.0;    // How far the player turned the aim (rad)
 };
 
 class CameraRig {
@@ -161,6 +162,9 @@ private:
     void frameTable(Polar& g, const CameraContext& ctx) const;
     void startTransition(double duration = 0.0);
     void applyInput(const CameraInput& in, const CameraContext& ctx);
+    // The aiming view turns round the cue ball at once with the player's hand. Smoothing it as well leaves the picture
+    // behind the aim, and still moving after the hand has stopped.
+    void turnWithHand(double turn, const Vec3& cueBall);
     void buildPose(const CameraContext& ctx);
 
     CameraMode mode_ = CameraMode::CueAim;

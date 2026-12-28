@@ -59,6 +59,7 @@ struct StrokeResult {
     std::optional<ShotInput> shot;
     bool consumedRmb = false; // RMB cancelled the stroke; the camera must ignore it this frame
     bool consumedEsc = false; // Esc cancelled the stroke; do not open the pause drawer
+    double turned = 0.0;      // How far the player turned the aim (rad)
 };
 
 class StrokeController {
