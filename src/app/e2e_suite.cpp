@@ -2833,8 +2833,14 @@ private:
         press(PadButton::Down); // Touching it puts the marker on the games, then the first option
         pad(app_.gui_.pad() == ui::Pad(input::PadStyle::PlayStation), "touched, its own symbols show");
         press(PadButton::Right);
-        pad(app_.choice_.play != PlayMode::Local2Player, "home: an option changes");
+        pad(app_.choice_.americanEight, "home: the rules change to American");
         press(PadButton::Left);
+        pad(!app_.choice_.americanEight, "home: and back to Chinese");
+        press(PadButton::Down);
+        press(PadButton::Right);
+        pad(app_.choice_.play != PlayMode::Local2Player, "home: the opponent changes");
+        press(PadButton::Left);
+        press(PadButton::Up);
         press(PadButton::Up);
         press(PadButton::Up);
         press(PadButton::A);
