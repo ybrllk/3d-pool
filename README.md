@@ -79,10 +79,10 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
 - **Light on old PCs:** Low draws the 3D scene at 75% size without edge smoothing and keeps the
   text sharp; quality changes apply at once. The frame rate drops in menus and in the background.
 - **Cameras:** `1` Cue Aim, `2` Free Orbit, `3` Top-Down, `4` Shot Follow. Mode changes are smooth.
-  - In Cue Aim a shot and the opponent's turn are shown by a TV camera high behind one end, with cuts in and out (can be turned off).
-  - After the strike, Cue Aim rises over the whole table, facing down the shot line, and glides back to aiming once the balls stop.
+  - In Cue Aim a shot and the opponent's turn are shown by a TV camera high behind one end, with cuts in and out.
+  - With the TV camera off, Cue Aim rises over the whole table after the strike, facing down the shot line, and glides back to aiming once the balls stop.
   - Each ball leaves a fading trail on the cloth.
-  - Both can be switched off in the pause drawer.
+  - All three can be switched off in the pause drawer.
 
 ## Controls
 | Action | Mouse / touchpad | Keyboard |
