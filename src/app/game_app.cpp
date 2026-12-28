@@ -138,6 +138,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.ai = opts_.ai == "easy" ? AIDifficulty::Easy : (opts_.ai == "pro" ? AIDifficulty::Pro : static_cast<AIDifficulty>(settings_.aiLevel));
     if (opts_.ai != "medium") settings_.aiLevel = static_cast<int>(choice_.ai);
     choice_.chineseNine = opts_.mode == "9ball-cn" || (opts_.mode != "9ball" && settings_.chineseNine);
+    choice_.americanEight = opts_.mode == "8ball-us" || (settings_.americanEight && !(opts_.modeGiven && opts_.mode == "8ball"));
     choice_.target = settings_.targetPoints;
     choice_.shotClock = settings_.shotClock;
     if (!opts_.pockets.empty())
@@ -364,7 +365,7 @@ void GameApp::shutdown() {
 }
 
 void GameApp::rebuildScene() {
-    scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::ClassicGold);
+    scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::Tour);
     scene_.setRoom(room());
     applyLooks();
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
@@ -1850,7 +1851,7 @@ void GameApp::postShotFeedback() {
         stroke_.setTipOffset(0.0, 0.0);
         stroke_.setManualElevationDeg(0.0);
     }
-    if (r.ruleset == GameRulesetType::Heyball && prevTableOpen_ && !r.tableOpen) {
+    if (isEightBall(r.ruleset) && prevTableOpen_ && !r.tableOpen) {
         const int p = r.activePlayer;
         toast(ui::groupAssignedText(names[static_cast<std::size_t>(p)],
                                     r.playerGroup[static_cast<std::size_t>(p)] == BallGroup::Solid),
@@ -1884,7 +1885,7 @@ ui::HudModel GameApp::buildHud() const {
         if (r.targetPoints > 0) p.score = mc_.playerPoints(i);
         p.frames = mc_.framesWon()[static_cast<std::size_t>(i)];
         p.active = r.activePlayer == i && !isFrameEndPhase(r.phase);
-        if (cfg.ruleset == GameRulesetType::Heyball) {
+        if (isEightBall(cfg.ruleset)) {
             const BallGroup g = r.playerGroup[static_cast<std::size_t>(i)];
             if (!r.tableOpen) p.tag = groupName(g); // An open table is in the match line
             if (!r.tableOpen && (g == BallGroup::Solid || g == BallGroup::Stripe)) {
@@ -2052,6 +2053,7 @@ void GameApp::drawUi() {
             settings_.shotClock = choice_.shotClock;
             settings_.pockets = choice_.pockets;
             settings_.chineseNine = choice_.chineseNine;
+            settings_.americanEight = choice_.americanEight;
             settings_.targetPoints = choice_.target;
             settings_.trainingOffered = true; // Knows the way
             settingsDirty_ = true;
@@ -2190,6 +2192,8 @@ void GameApp::drawUi() {
             d.frames[1] = mc_.matchScore()[1];
             d.breakChoices = r.breakChoices;
             d.breakCrossings = r.breakCrossings;
+            d.why = r.notice.id;
+            d.breakRails = r.notice.a;
             d.breakerName = names[static_cast<std::size_t>(std::clamp(r.breaker, 0, 1))];
             d.result = r.rackResult;
             d.resultPoints = r.resultPoints;
@@ -2337,6 +2341,11 @@ void GameApp::drawUi() {
         d.phase = opts_.overlay == "rack_end" ? TurnPhase::FrameOver : TurnPhase::BreakDecision;
         d.breakChoices = 0b1111;
         d.breakCrossings = 2;
+        if (mc_.config().ruleset == GameRulesetType::AmericanEightBall) {
+            d.why = NoticeId::ShortBreak;
+            d.breakChoices = 0b1101;
+            d.breakRails = 2;
+        }
         d.breakerName = d.frameWinner = tr("Player 1");
         d.deciderName = tr("Player 2");
         d.result = RackResult::BigGold;
@@ -2492,14 +2501,14 @@ int runApp(int argc, char** argv) {
     if (!err.empty()) {
         std::printf(
             "%s%s"
-            "Usage: 3d-pool [--lang en|zh] [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker]\n"
+            "Usage: 3d-pool [--lang en|zh] [--nomenu] [--mode 8ball|8ball-us|9ball|9ball-cn|snooker]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
             "               [--overlay opening[_break|_scatter|_eight]|roll_[eight|nine|gold|red]|circle_[open|close]|ranks|rank_[home|unfinished|entrance|up|new|lost]|pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--rank-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
-            "               [--room plain|club|arena|loft|studio] [--table-style classic|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
+            "               [--room plain|club|arena|loft|studio] [--table-style tour|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());
         return err == "help" ? 0 : 64;
     }

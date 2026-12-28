@@ -44,6 +44,7 @@ const char* rulesetName(GameRulesetType r) {
         case GameRulesetType::NineBall: return "9-Ball";
         case GameRulesetType::Snooker: return "Snooker";
         case GameRulesetType::ChineseNineBall: return "Chinese 9-Ball";
+        case GameRulesetType::AmericanEightBall: return "American 8-Ball";
     }
     return "Unknown";
 }
@@ -58,6 +59,7 @@ const char* difficultyName(AIDifficulty d) {
 }
 
 TableSpec specForConfig(const MatchConfig& cfg) {
+    if (cfg.ruleset == GameRulesetType::AmericanEightBall) return tableSpecFor(cfg.ruleset, cfg.tableSize);
     if (cfg.ruleset == GameRulesetType::Heyball) return TableSpec::joyQ8Heyball();
     if (isNineBall(cfg.ruleset)) return tableSpecFor(cfg.ruleset, cfg.tableSize);
     if (cfg.tableSize == TableSizeOption::WPBSA_12ft) return TableSpec::wpbsa12ftSnooker();
@@ -268,7 +270,7 @@ ShotInput planTargetedShot(const TableState& table, const TableGeometry& geom,
             }
         }
         if (lowest != nullptr) targets.push_back(lowest);
-    } else if (ruleset == GameRulesetType::Heyball) {
+    } else if (isEightBall(ruleset)) {
         const int remObj = countActiveObjectBalls(table);
         for (const auto& b : table.balls) {
             if (!b.inTable || b.pocketed || b.id == kCueBallId) continue;
@@ -561,11 +563,12 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    const std::array<GameRulesetType, 4> modes = {
+    const std::array<GameRulesetType, 5> modes = {
         GameRulesetType::Heyball,
         GameRulesetType::NineBall,
         GameRulesetType::Snooker,
         GameRulesetType::ChineseNineBall,
+        GameRulesetType::AmericanEightBall,
     };
     const std::array<AIDifficulty, 3> diffs = {
         AIDifficulty::Easy,

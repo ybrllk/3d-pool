@@ -255,7 +255,8 @@ struct ColumnLook {
 };
 ColumnLook columnLook(GameRulesetType mode) {
     switch (mode) {
-        case GameRulesetType::Heyball: return {kBlue, kWhite};
+        case GameRulesetType::Heyball:
+        case GameRulesetType::AmericanEightBall: return {kBlue, kWhite};
         case GameRulesetType::NineBall:
         case GameRulesetType::ChineseNineBall: return {kAmber, kInk};
         case GameRulesetType::Snooker: return {kGreen, kWhite};
@@ -398,7 +399,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             // Name (two lines when it has two words) and, for the chosen game, one line about it
             const float t = std::clamp((grow_[i] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
             const float x = r.x + 44.0f * s, room = ((offer || ranked) && i == chosenColumn ? std::min(r.right(), L.offer.x + 24.0f * s) - r.x : r.w) - 88.0f * s;
-            std::string word = text::modeName(mode), second;
+            std::string word = text::modeName(mode == GameRulesetType::Heyball && c.americanEight ? GameRulesetType::AmericanEightBall : mode), second; // "Chinese" or "American" 8-Ball
             if (const auto sp = word.find(' '); sp != std::string::npos) {
                 second = word.substr(sp + 1);
                 word.resize(sp);
@@ -855,7 +856,7 @@ void Menus::drawControls(bool* open, const ImGuiRaylibBackend& gui) {
             {tr("Ctrl + LMB drag"), tr("Practice: move any ball (or Move balls in the pause menu)")},
             {"U  ·  T", tr("Practice: undo / retry shot")},
             {"E  ·  P", tr("Shot-clock extension  ·  9-Ball push-out")},
-            {"Q  ·  Shift + Q", tr("Chinese 8-Ball: change the called pocket")},
+            {"Q  ·  Shift + Q", tr("8-Ball: change the called pocket")},
             {"N", tr("Training: skip the lesson. Before a lag: toss a coin")},
             {"F  ·  F11  ·  Alt+Enter", tr("Borderless fullscreen")},
             {"F3", tr("Performance readout (GPU, frame times)")},
@@ -1149,11 +1150,15 @@ MenuActions Menus::drawDecision(const DecisionModel& d, const ImGuiRaylibBackend
             }
             case TurnPhase::BreakDecision: {
                 const bool foul = !d.foulReason.empty();
-                title(foul ? tr("Break foul") : tr("Weak break"), foul ? kRed : kAmber, foul ? kWhite : kInk);
+                const bool eight = d.why == NoticeId::EightOnBreak;
+                title(foul ? tr("Break foul") : eight ? tr("8-ball on the break") : tr("Weak break"), foul ? kRed : kAmber, foul ? kWhite : kInk);
                 if (foul) {
                     ImGui::TextWrapped("%s", text::sentence(d.foulReason).c_str());
                     if (d.penalty > 0) ImGui::TextUnformatted(text::sentence(foulPointsText(d.penalty, d.deciderName)).c_str());
-                } else {
+                }
+                if (eight) ImGui::TextWrapped("%s", tr("The 8 is back on its spot."));
+                else if (!foul && d.why == NoticeId::ShortBreak) ImGui::TextWrapped("%s", shortBreakReason(d.breakRails).c_str());
+                else if (!foul) {
                     ImGui::TextWrapped("%s%s%s", weakBreakReason(d.breakCrossings).c_str(), text::chinese() ? "" : " ",
                                        tr("Each ball that gets past the head line counts one, and each potted ball one more."));
                 }

@@ -31,16 +31,11 @@ float dist2(V2 a, V2 b) { return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y 
 float cross2(V2 a, V2 b, V2 c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
 
 // Surfaces (sRGB albedo, roughness, metallic)
-const Surface kGold{{214, 176, 98, 255}, 0.24f, 1.0f};
-const Surface kGoldSatin{{200, 162, 88, 255}, 0.38f, 1.0f};
-const Surface kLacquer{{8, 8, 9, 255}, 0.30f, 0.0f};
 const Surface kLiner{{34, 28, 24, 255}, 0.70f, 0.0f};
 const Surface kHole{{26, 21, 17, 255}, 0.72f, 0.0f};
 constexpr float kHoleLip = 0.0025f; // Cloth rolls this far over the slate edge into the hole
 const Surface kPearl{{236, 232, 220, 255}, 0.22f, 0.0f};
 const Surface kUnderside{{20, 14, 10, 255}, 0.80f, 0.0f};
-const Surface kWhite{{255, 255, 255, 255}, 0.42f, 0.0f};
-const Surface kLeather{{236, 226, 204, 255}, 0.46f, 0.0f};      // Pocket rim leather (cream)
 // Inside the pocket cut the leather is in the rail's shadow: it darkens toward the slate, so
 // the pocket reads as a hole and not as a lit cylinder standing in the rail.
 Surface linerShade(float t) { // t = 0 at the leather lip, 1 at the slate
@@ -198,21 +193,21 @@ TableStyle cabinetFor(TableKind kind, TableStyle chinese) {
 
 Vector4 TableMesh::railTopShade() const {
     if (style_ == TableStyle::American) return {0.006f, 0.0065f, 0.0075f, 0.0f};
-    if (style_ == TableStyle::FullSize) return {0.078f, 0.0085f, 0.0085f, 0.6f}; // Below 1: polished mahogany, no gold line
-    if (style_ == TableStyle::XFrameRed) return {0.020f, 0.020f, 0.022f, 0.0f}; // Graphite, no inlay
-    return {0.012f, 0.012f, 0.012f, 1.0f};
+    if (style_ == TableStyle::FullSize) return {0.078f, 0.0085f, 0.0085f, 1.0f}; // Polished mahogany
+    if (style_ == TableStyle::XFrameRed) return {0.020f, 0.020f, 0.022f, 0.0f};  // Graphite
+    return {0.150f, 0.0050f, 0.0070f, 1.0f};                                     // Cherry red
 }
 
 Vector4 TableMesh::railCaps() const {
     if (style_ == TableStyle::American) return {0.215f, 0.092f, 0.70f, cabinetShape(TableKind::American).round};
     if (style_ == TableStyle::XFrameRed) return {0.20f, 0.085f, 0.0f, 0.0f};
-    return {0.0f, 0.0f, 0.0f, style_ == TableStyle::FullSize ? cabinetShape(TableKind::Snooker).round : 0.0f};
+    return {0.0f, 0.0f, 0.0f, cabinetShape(style_ == TableStyle::FullSize ? TableKind::Snooker : TableKind::Chinese).round};
 }
 
 void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, TableStyle style) {
     shutdown();
     style_ = style;
-    const bool xf = style == TableStyle::XFrameRed, us = style == TableStyle::American, full = style == TableStyle::FullSize;
+    const bool xf = style == TableStyle::XFrameRed, us = style == TableStyle::American, full = style == TableStyle::FullSize, cn = style == TableStyle::Tour;
     const TableSpec& spec = geom.spec();
     const float hw = static_cast<float>(spec.halfWidth());
     const float hl = static_cast<float>(spec.halfLength());
@@ -224,8 +219,8 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     const int arcSegs = quality >= 2 ? 14 : 8;
     const int backSegs = quality >= 2 ? 28 : 14;
     const int latheSegs = quality >= 2 ? 40 : 20;
-    const CabinetShape shape = us ? cabinetShape(TableKind::American) : full ? cabinetShape(TableKind::Snooker) : CabinetShape{};
-    const bool rounded = shape.round > 0.0f;
+    const CabinetShape shape = xf ? CabinetShape{} : cabinetShape(us ? TableKind::American : full ? TableKind::Snooker : TableKind::Chinese);
+    const bool rounded = !xf;
     const CabinetSize size{ohx, ohz, top, floorY_, shape, quality};
 
     // ------------------------------------------------------------------ Contour
@@ -373,7 +368,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         for (const auto& pz : geom.pockets())
             holes.push_back({{static_cast<float>(pz.dropCenter.x), static_cast<float>(pz.dropCenter.z)},
                              static_cast<float>(pz.dropRadius + spec.pocketEdgeRadius)});
-        for (const auto& t : cutSheet(ohx - shape.clothIn, ohz - shape.clothIn, holes, latheSegs)) {
+        for (const auto& t : roundSheet(cutSheet(ohx - shape.clothIn, ohz - shape.clothIn, holes, latheSegs), ohx - shape.clothIn, ohz - shape.clothIn, shape.round - shape.clothIn)) {
             const auto at = [](const SheetPoint& p) { return Vector3{p.x, 0.0f, p.z}; };
             cloth.triangle(at(t[0]), at(t[1]), at(t[2]), up, up, up, {}, {}, {}, kCloth);
         }
@@ -466,21 +461,22 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     }
     if (us) americanRailEdge(rail, size);
     if (full) snookerRailEdge(rail, size);
+    if (cn) tourRailEdge(rail, size);
     addBatch(rail.upload(), ShadingModel::RailTop, Texture2D{}, 0.0f, pbr);
 
-    // ------------------------------------------------------------------ Black lacquer rail sides
-    const float railBottom = -0.035f; // Of the square tables
+    // ------------------------------------------------------------------ Lacquered rail sides
+    const float railBottom = -0.035f; // Of the square table
     MeshBuilder lacquer;
-    if (!rounded) rectBand(lacquer, ohx, ohz, railBottom, top, xf ? kRedLacquer : kLacquer);
     if (xf) {
+        rectBand(lacquer, ohx, ohz, railBottom, top, kRedLacquer);
         // White pinstripe under the rail top edge
         rectBand(lacquer, ohx + 0.0012f, ohz + 0.0012f, top - 0.0075f, top - 0.0045f, kStripe);
     }
     addBatch(lacquer.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr);
 
-    // ------------------------------------------------------------------ Espresso apron
+    // ------------------------------------------------------------------ Body
     // The X-frame cabinet has a shallow red apron: the ball baskets hang below it in view.
-    const float apronTop = -0.045f, apronBottom = xf ? -0.150f : us ? kAmericanFoot : full ? kSnookerFoot : -0.235f;
+    const float apronTop = -0.045f, apronBottom = xf ? -0.150f : us ? kAmericanFoot : full ? kSnookerFoot : kTourFoot;
     const float apronOut = 0.004f;
     if (xf) {
         MeshBuilder apron;
@@ -501,25 +497,22 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         snookerFrame(frame, size);
         addBatch(frame.upload(), ShadingModel::RailTop, Texture2D{}, 0.0f, pbr); // The wood of the rails
     } else {
-        MeshBuilder wood;
-        rectBand(wood, ohx + apronOut, ohz + apronOut, apronBottom, apronTop, kWhite, 1.4f);
-        Texture2D woodTex = proctex::upload(proctex::espressoWood(quality >= 2 ? 1024 : 512, quality >= 2 ? 256 : 128));
-        textures_.push_back(woodTex);
-        addBatch(wood.upload(), ShadingModel::Standard, woodTex, 0.35f, pbr);
-        batches_.back().grain = quality >= 1 ? 0.0022f : 0.0f;
+        MeshBuilder body, panel;
+        tourBody(body, size);
+        addBatch(body.upload(), ShadingModel::Standard, Texture2D{}, 0.5f, pbr);
+        tourPanel(panel, size);
+        addBatch(panel.upload(), ShadingModel::Standard, Texture2D{}, 1.0f, pbr);
     }
-    const Surface& trim = xf ? kGraphite : kGold;
-    const Surface& trimSatin = xf ? kGraphite : kGoldSatin;
 
-    // ------------------------------------------------------------------ Gold, liners, legs, sights
+    // ------------------------------------------------------------------ Trim, liners, legs, sights
     MeshBuilder misc;
-    // Champagne-gold trim bands above and below the apron, with closing rings.
-    if (!rounded) {
-        rectBand(misc, ohx + 0.007f, ohz + 0.007f, apronTop, railBottom, trim);
-        rectRing(misc, ohx + 0.007f, ohz + 0.007f, ohx, ohz, railBottom, trim);
-        rectRing(misc, ohx + 0.007f, ohz + 0.007f, ohx, ohz, apronTop, trim);
-        rectBand(misc, ohx + 0.008f, ohz + 0.008f, apronBottom - 0.009f, apronBottom, trim);
-        rectRing(misc, ohx + 0.008f, ohz + 0.008f, ohx - 0.10f, ohz - 0.10f, apronBottom - 0.009f, trimSatin);
+    // Trim bands above and below the apron, with closing rings.
+    if (xf) {
+        rectBand(misc, ohx + 0.007f, ohz + 0.007f, apronTop, railBottom, kGraphite);
+        rectRing(misc, ohx + 0.007f, ohz + 0.007f, ohx, ohz, railBottom, kGraphite);
+        rectRing(misc, ohx + 0.007f, ohz + 0.007f, ohx, ohz, apronTop, kGraphite);
+        rectBand(misc, ohx + 0.008f, ohz + 0.008f, apronBottom - 0.009f, apronBottom, kGraphite);
+        rectRing(misc, ohx + 0.008f, ohz + 0.008f, ohx - 0.10f, ohz - 0.10f, apronBottom - 0.009f, kGraphite);
     }
     // Underside of the cabinet (hides the inside from low cameras)
     undersideY_ = apronBottom - 0.009f;
@@ -540,21 +533,12 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
 
     if (us) {
         americanLegs(misc, size);
+    } else if (cn) {
+        tourLegs(misc, size);
+        snookerFittings(misc, size, geom);
     } else if (full) {
         snookerLegs(misc, size);
         snookerFittings(misc, size, geom);
-    } else if (!xf) { // Six diamond-faceted gold legs with flanged feet and levelling rings
-        const std::vector<Vector2> legProfile = {
-            {0.000f, 0.000f}, {0.098f, 0.000f}, {0.098f, 0.012f}, {0.082f, 0.020f}, {0.086f, 0.034f},
-            {0.074f, 0.048f}, {0.078f, 0.090f}, {0.060f, 0.135f}, {0.052f, 0.200f}, {0.050f, 0.330f},
-            {0.056f, 0.390f}, {0.070f, 0.450f}, {0.082f, 0.500f}, {0.088f, 0.540f}, {0.000f, 0.545f}};
-        const float legH = (apronBottom - 0.009f) - floorY_;
-        std::vector<Vector2> prof;
-        for (const auto& p : legProfile) prof.push_back({p.x, p.y / 0.545f * legH});
-        const float lx = ohx - 0.15f, lz = ohz - 0.17f;
-        const Vector3 legs[6] = {{-lx, floorY_, -lz}, {lx, floorY_, -lz}, {-lx, floorY_, 0.0f},
-                                 {lx, floorY_, 0.0f},  {-lx, floorY_, lz}, {lx, floorY_, lz}};
-        for (const auto& c : legs) misc.lathe(c, prof, 8, kGold, false, PI / 8.0f, PI / 8.0f + 2.0f * PI);
     }
 
     // 18 mother-of-pearl diamond sights; a snooker table has none
@@ -654,7 +638,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                     len[static_cast<std::size_t>(i - 1 - r.first)] + std::sqrt(dist2(contour_[i], contour_[i - 1]));
             const float total = std::max(1e-4f, len.back());
             // X-frame: a thin chrome lip; the casting plate itself is drawn by the rail-top shader.
-            const float fullWidth = xf || us ? 0.020f : full ? 0.012f : (r.corner ? 0.042f : 0.034f);
+            const float fullWidth = xf || us ? 0.020f : 0.012f;
             const float ramp = std::min(0.035f, total * 0.25f);
             auto taper = [&](int ci) {
                 const float d = len[static_cast<std::size_t>(ci - r.first)];
@@ -682,16 +666,16 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                     const Vector3 na = nrm(i, k, wi, li), nb = nrm(j, k, wj, lj);
                     const float va = static_cast<float>(k) / static_cast<float>(prof.size() - 1);
                     const float vb = static_cast<float>(k + 1) / static_cast<float>(prof.size() - 1);
-                    const Surface& rim = xf ? kChrome : us ? kPocketRubber : full ? kTanLeather : kLeather;
+                    const Surface& rim = xf ? kChrome : us ? kPocketRubber : full ? kTanLeather : kWhiteLeather;
                     hoods.triangle(a, b, c2, na, nb, nb, {ui, va}, {uj, va}, {uj, vb}, rim);
                     hoods.triangle(a, c2, d, na, nb, na, {ui, va}, {uj, vb}, {ui, vb}, rim);
                 }
             }
         }
     }
-    if (full)
+    if (full || cn)
         for (const CutRange& cut : cuts)
-            pocketLeather(hoods, size, hw + 0.050f, hl + 0.050f, std::vector<V2>(contour_.begin() + cut.first, contour_.begin() + cut.last + 1), cut.corner);
+            pocketLeather(hoods, size, hw + 0.050f, hl + 0.050f, std::vector<V2>(contour_.begin() + cut.first, contour_.begin() + cut.last + 1), cut.corner, cn);
     // Pocket back liners: the same leather lines the inside of the cut, a shade darker
     for (int i = 0; i < nc; ++i) {
         const int j = (i + 1) % nc;
@@ -813,9 +797,8 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     MeshBuilder nets;
     for (const auto& pz : geom.pockets()) {
         if (xf || us) break; // Wire baskets; a ball return in the dark
-        const float r = static_cast<float>(pz.dropRadius);
         // Keep the bag inside the cabinet: it must not poke through the apron below the rail.
-        const float rBag = std::max(r + 0.002f, 0.056f);
+        constexpr float rBag = 0.056f;
         const float lim = 0.012f;
         auto clampAxis = [&](float v, float outer) {
             const float m = outer - lim - rBag;
@@ -829,8 +812,8 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
                        {{0.0f, -0.186f}, {0.026f, -0.181f}, {0.043f, -0.158f}, {0.049f, -0.120f}, {0.052f, -0.060f}}, latheSegs, kNet);
             continue;
         }
-        nets.lathe(c, {{0.0f, -0.198f}, {0.028f, -0.19f}, {0.048f, -0.16f}, {0.056f, -0.11f}, {0.050f, -0.06f}, {r + 0.002f, -0.033f}},
-                   latheSegs, kNet);
+        // From the underside of the rail down
+        nets.lathe(c, {{0.0f, -0.198f}, {0.028f, -0.19f}, {0.048f, -0.16f}, {rBag, -0.11f}, {0.050f, -0.079f}}, latheSegs, kNet);
     }
     if (!nets.empty()) addBatch(nets.upload(), ShadingModel::Net, Texture2D{}, 0.0f, pbr);
     if (us) {
@@ -847,8 +830,8 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     // ------------------------------------------------------------------ Nameplates
     MeshBuilder plates;
     {
-        const float y0 = full ? -0.045f : -0.165f, y1 = full ? -0.001f : -0.110f, hwp = full ? 0.068f : 0.085f, off = 0.0015f;
-        const float back = full ? -shape.skin : apronOut, zf = ohz + back + off, xl = ohx + back + off;
+        const float y0 = full ? -0.045f : -0.044f, y1 = full ? -0.001f : -0.008f, hwp = full ? 0.068f : 0.056f, off = 0.0015f;
+        const float back = -shape.skin, zf = ohz + back + off, xl = ohx + back + off;
         // Head and foot ends (facing +Z / -Z)
         quadUV(plates, {-hwp, y0, zf}, {hwp, y0, zf}, {hwp, y1, zf}, {-hwp, y1, zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
         quadUV(plates, {hwp, y0, -zf}, {-hwp, y0, -zf}, {-hwp, y1, -zf}, {hwp, y1, -zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
@@ -900,9 +883,7 @@ void TableMesh::draw(const Batch& b, PbrShader& shader) const {
     shader.setModel(b.model);
     shader.setSurfaceOverride(false);
     shader.setClearcoat(b.clearcoat, 0.05f);
-    if (b.grain > 0.0f) shader.setGrain(b.grain);
     DrawMesh(b.mesh, b.material, MatrixIdentity());
-    if (b.grain > 0.0f) shader.setGrain(0.0f);
     shader.setClearcoat(0.0f);
     rlEnableBackfaceCulling();
 }

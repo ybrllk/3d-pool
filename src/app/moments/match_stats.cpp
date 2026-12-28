@@ -23,7 +23,7 @@ int decidingBall(const TableState& table, const std::vector<int>& pocketed) {
 
 RackMoment momentOf(GameRulesetType mode, const career::Visit& winning, bool onBreak) {
     // Chinese 9-ball has names of its own for this, and snooker its breaks
-    if (mode != GameRulesetType::Heyball && mode != GameRulesetType::NineBall) return RackMoment::None;
+    if (!isEightBall(mode) && mode != GameRulesetType::NineBall) return RackMoment::None;
     if (onBreak) return RackMoment::NineOnBreak;
     if (winning.fromBreak) return RackMoment::BreakAndRun;
     return winning.balls >= kClearance ? RackMoment::Cleared : RackMoment::None;

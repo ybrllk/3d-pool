@@ -1,4 +1,5 @@
 #include "app/renderer/rounded_outline.hpp"
+#include "core/ruleset.hpp"
 #include "core/table_geometry.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -11,11 +12,10 @@ using namespace snooker;
 using namespace snooker::renderer;
 using Catch::Matchers::WithinAbs;
 
-TEST_CASE("The snooker and the American table have round corners; the Chinese ones keep theirs", "[renderer][outline]") {
+TEST_CASE("Every tournament table has round corners", "[renderer][outline]") {
     CHECK(cabinetShape(TableKind::Snooker).round > 0.10f);
     CHECK(cabinetShape(TableKind::American).round > 0.06f);
-    CHECK(cabinetShape(TableKind::Chinese).round == 0.0f);
-    CHECK(cabinetShape(TableKind::Chinese).clothIn == 0.0f);
+    CHECK(cabinetShape(TableKind::Chinese).round > 0.06f);
 }
 
 TEST_CASE("A rounded outline touches all four sides and turns evenly, without a point at the corner", "[renderer][outline]") {
@@ -43,17 +43,40 @@ TEST_CASE("Outlines of different sizes have the same number of points, so that s
 }
 
 TEST_CASE("Under a rounded rail the cloth sheet stays hidden and still goes round every pocket", "[renderer][outline]") {
-    for (const TableSpec& spec : {TableSpec::americanNineFoot(), TableSpec::wpbsa12ftSnooker()}) {
+    std::vector<TableSpec> tables;
+    for (const GameRulesetType game : {GameRulesetType::Heyball, GameRulesetType::AmericanEightBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker})
+        for (const PocketSize pockets : {PocketSize::Pro, PocketSize::Club, PocketSize::Standard})
+            tables.push_back(tableSpecFor(game, TableSizeOption::WPBSA_12ft, pockets));
+    for (const TableSpec& spec : tables) {
         const CabinetShape shape = cabinetShape(spec.kind);
         const float hx = static_cast<float>(spec.outerWidth * 0.5), hz = static_cast<float>(spec.outerLength * 0.5);
         const float sx = hx - shape.clothIn, sz = hz - shape.clothIn;
-        CHECK(insideEdge({sx, sz}, hx, hz, shape.round) > shape.skin); // Its corner is behind the side of the table
         const TableGeometry geom(spec);
+        std::vector<SheetHole> holes;
+        for (const auto& p : geom.pockets())
+            holes.push_back({{static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z)}, static_cast<float>(p.dropRadius + spec.pocketEdgeRadius)});
+        const auto area = [](const std::vector<std::array<SheetPoint, 3>>& sheet) {
+            double sum = 0.0;
+            for (const auto& t : sheet) sum += 0.5 * std::abs((double(t[1].x) - t[0].x) * (double(t[2].z) - t[0].z) - (double(t[2].x) - t[0].x) * (double(t[1].z) - t[0].z));
+            return sum;
+        };
+        const auto square = cutSheet(sx, sz, holes, 80), round = roundSheet(square, sx, sz, shape.round - shape.clothIn);
+        const double corner = std::pow(shape.round - shape.clothIn, 2.0), gone = area(square) - area(round);
+        CHECK(gone > 4.0 * corner * (1.0 - 0.7854)); // The four corners of the square and nothing else
+        CHECK(gone < 4.0 * corner * (1.0 - 0.7725));
+        bool behind = true, clear = true;
+        for (const auto& t : round)
+            for (const SheetPoint& p : t) {
+                behind = behind && insideEdge(p, hx, hz, shape.round) > shape.skin; // Behind the side of the table
+                for (const SheetHole& h : holes) clear = clear && std::hypot(p.x - h.at.x, p.z - h.at.z) > h.radius - 1e-5f;
+            }
+        CHECK(behind);
+        CHECK(clear);
         for (const auto& p : geom.pockets()) {
             const float r = static_cast<float>(p.dropRadius + spec.pocketEdgeRadius);
             CHECK(std::abs(static_cast<float>(p.dropCenter.x)) + r < sx);
             CHECK(std::abs(static_cast<float>(p.dropCenter.z)) + r < sz);
-            CHECK(insideEdge({static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z)}, hx, hz, shape.round) > r + 0.02f); // Room for the rim
+            CHECK(insideEdge({static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z)}, hx, hz, shape.round) > r + (spec.kind == TableKind::American ? 0.020f : 0.012f)); // Room for the rim
         }
     }
 }

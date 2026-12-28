@@ -320,7 +320,7 @@ TEST_CASE("Chalk: a rack that begins half played pays half", "[store][chalk]") {
 }
 
 TEST_CASE("Chalk: a rack given up is known in every game", "[store][chalk]") {
-    for (const GameRulesetType game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker}) {
+    for (const GameRulesetType game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker, GameRulesetType::AmericanEightBall}) {
         CAPTURE(static_cast<int>(game));
         MatchController mc;
         mc.startMatch(against(AIDifficulty::Medium, game));

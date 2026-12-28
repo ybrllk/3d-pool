@@ -1223,12 +1223,14 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.pockets == PocketSize::Club);
     CHECK(r.defaultCamera == 3);
     CHECK_FALSE(r.chineseNine);
+    CHECK_FALSE(r.americanEight);
     CHECK(r.targetPoints == 30);
     app::AppSettings cn{};
-    cn.chineseNine = true;
+    cn.chineseNine = cn.americanEight = true;
     cn.targetPoints = 100;
     const app::AppSettings back = app::parseSettings(app::serializeSettings(cn));
     CHECK(back.chineseNine);
+    CHECK(back.americanEight);
     CHECK(back.targetPoints == 100);
     CHECK(app::parseSettings("[match]\ntarget_points=7\nnine_ball_rules=Martian\n").targetPoints == 30);
 }
@@ -1890,7 +1892,7 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     CHECK((c.play == PlayMode::VsAI && !c.ranked));
     CHECK(c.ai == AIDifficulty::Pro);
     c.pockets = PocketSize::Standard;
-    CHECK(ui::homeOption(c, 2).label == "Pockets, 114 mm");
+    CHECK(ui::homeOption(c, 2).label == "Pockets");
 
     // Practice has no match length or clock: the tiles say so and do nothing
     c.play = PlayMode::FreePractice;
@@ -1932,11 +1934,11 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
 
 TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a score", "[ui][chinese9]") {
     ui::StartChoice c{};
-    CHECK(ui::homeTiles(c) == std::vector<int>{0, 1, 2, 3});
     c.chineseNine = true; // Remembered from last time: only 9-Ball listens
     CHECK(ui::playedMode(c) == GameRulesetType::Heyball);
     c.mode = GameRulesetType::Snooker;
     CHECK(ui::playedMode(c) == GameRulesetType::Snooker);
+    CHECK(ui::homeTiles(c) == std::vector<int>{0, 1, 2, 3});
     CHECK(ui::homeOption(c, 1).value == "Best of 3");
     c.mode = GameRulesetType::NineBall;
     CHECK(ui::playedMode(c) == GameRulesetType::ChineseNineBall);
@@ -1972,6 +1974,29 @@ TEST_CASE("Home screen: 9-Ball adds a Rules tile, and Chinese rules play to a sc
             CHECK(l.tiles[i].right() < (i < 4 ? l.tiles[i + 1].x : l.training.x));
         }
     }
+}
+
+TEST_CASE("Home screen: 8-Ball is Chinese unless the American rules are picked", "[ui][american8]") {
+    ui::StartChoice c{};
+    CHECK(ui::homeTiles(c) == std::vector<int>{ui::kRulesTile, 0, 1, 2, 3});
+    CHECK(ui::homeOption(c, ui::kRulesTile).value == "Chinese");
+    CHECK(ui::playedMode(c) == GameRulesetType::Heyball);
+    ui::stepHomeOption(c, ui::kRulesTile, 1);
+    CHECK(ui::homeOption(c, ui::kRulesTile).value == "American");
+    CHECK(ui::playedMode(c) == GameRulesetType::AmericanEightBall);
+    CHECK_FALSE(c.chineseNine); // The two games keep their own answer
+    CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::AmericanEightBall);
+    CHECK(ui::homeOption(c, 1).value == "Best of 3");
+    c.mode = GameRulesetType::NineBall;
+    CHECK(ui::playedMode(c) == GameRulesetType::NineBall);
+    c.mode = GameRulesetType::Heyball;
+    c.play = PlayMode::VsAI, c.ranked = true;
+    CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::AmericanEightBall);
+    ui::stepHomeOption(c, ui::kRulesTile, 1);
+    CHECK(ui::playedMode(c) == GameRulesetType::Heyball);
+    CHECK(std::string(ui::modeBlurb(GameRulesetType::AmericanEightBall)) != ui::modeBlurb(GameRulesetType::Heyball));
+    CHECK(ui::shortBreakReason(3) == "Only 3 of the 4 balls needed reached a cushion.");
+    CHECK(ui::shortBreakReason(0) == "No ball reached a cushion, and 4 are needed.");
 }
 
 TEST_CASE("Match HUD: Chinese 9-ball words", "[ui][chinese9]") {
@@ -2226,6 +2251,9 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     }
     {
         LaunchOptions o;
+        CHECK_FALSE(o.modeGiven);
+        CHECK(parse({"--mode", "8ball-us"}, o).empty());
+        CHECK((o.mode == "8ball-us" && o.modeGiven));
         CHECK(parse({"--mode", "9ball-cn"}, o).empty());
         CHECK(o.mode == "9ball-cn");
         CHECK(o.lang.empty()); // Settings file, then the system
@@ -2243,7 +2271,7 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
         CHECK(parse({"--overlay", "perf", "--view", "side_pocket"}, o).empty());
         CHECK(o.view == "side_pocket");
         CHECK(o.overlay == "perf");
-        CHECK(o.tableStyle.empty()); // Classic gold-leg table unless asked
+        CHECK(o.tableStyle.empty()); // The red tournament table unless asked
     }
     {
         LaunchOptions o;

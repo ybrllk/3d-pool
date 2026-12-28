@@ -65,10 +65,12 @@ bool playerSpoiled(GameRulesetType mode, const RulesState& after, int seat) {
 
 int ownBallsPotted(GameRulesetType mode, const RulesState& after, const TableState& table, const std::vector<int>& pocketed,
                    int seat) {
-    const bool groups = mode == GameRulesetType::Heyball && !after.tableOpen;
+    const bool groups = isEightBall(mode) && !after.tableOpen;
     return static_cast<int>(std::count_if(pocketed.begin(), pocketed.end(), [&](int id) {
         if (id == kCueBallId) return false;
-        const BallGroup g = table.balls[static_cast<std::size_t>(id)].group;
+        const BallState& b = table.balls[static_cast<std::size_t>(id)];
+        const BallGroup g = b.group;
+        if (g == BallGroup::Eight && pool::isOnTable(b)) return false; // Potted on the break: back on its spot
         return !groups || g == after.playerGroup[static_cast<std::size_t>(seat)] || g == BallGroup::Eight;
     }));
 }
@@ -93,6 +95,7 @@ bool MatchTracker::observe(const MatchController& match) {
                           ended || r.activePlayer != seat_, break_);
     }
     if (ended && visit_.shots > 0) onVisitEnd(false);
+    if (before == TurnPhase::BreakDecision && r.isBreakShot) onRacked();
     return now == TurnPhase::MatchOver;
 }
 
@@ -116,6 +119,10 @@ void MatchTracker::onPlayerShot(int potted, bool foul, bool turnOver, bool isBre
 }
 
 void MatchTracker::endVisit() { lastVisit_ = std::exchange(visit_, Visit{}); }
+
+void MatchTracker::onRacked() {
+    if (visit_.shots > 0) endVisit();
+}
 
 void MatchTracker::onVisitEnd(bool foul) {
     if (foul) ++fouls_;

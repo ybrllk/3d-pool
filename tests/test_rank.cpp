@@ -107,7 +107,7 @@ TEST_CASE("Rank: the rival grows with the rank and plays each match its own way"
 }
 
 TEST_CASE("Rank: the same terms for everyone", "[rank]") {
-    for (const GameRulesetType g : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker, GameRulesetType::ChineseNineBall}) {
+    for (const GameRulesetType g : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker, GameRulesetType::ChineseNineBall, GameRulesetType::AmericanEightBall}) {
         MatchConfig m = matchFor(g, 1000, 9);
         CHECK(m.ruleset == g);
         CHECK(m.playMode == PlayMode::VsAI);

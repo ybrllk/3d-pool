@@ -445,11 +445,12 @@ TEST_CASE("The home screen's card for an unfinished match", "[saved]") {
 }
 
 TEST_CASE("Going on with a match sets the home screen to it, for another one like it", "[saved]") {
-    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker})
+    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker, GameRulesetType::AmericanEightBall})
         for (const PlayMode play : {PlayMode::Local2Player, PlayMode::VsAI}) {
             ui::StartChoice c{};
             c.chineseNine = mode == GameRulesetType::ChineseNineBall;
-            c.mode = c.chineseNine ? GameRulesetType::NineBall : mode;
+            c.americanEight = mode == GameRulesetType::AmericanEightBall;
+            c.mode = c.chineseNine ? GameRulesetType::NineBall : c.americanEight ? GameRulesetType::Heyball : mode;
             c.play = play;
             c.ai = AIDifficulty::Easy;
             c.pockets = PocketSize::Club;

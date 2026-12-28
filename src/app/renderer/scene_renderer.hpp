@@ -102,7 +102,7 @@ private:
     double ballRadius_ = 0.028575;
     bool ready_ = false;
     int shaderCompiles_ = 0;
-    TableStyle style_ = TableStyle::ClassicGold;
+    TableStyle style_ = TableStyle::Tour;
     career::ClothLook clothLook_ = career::cloths()[0];
     std::array<cues::Choice, 2 * cues::kTypes + 2> cues_{}; // Mine, theirs, the one on show, and the one asked for in its place
 

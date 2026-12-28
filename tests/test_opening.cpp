@@ -89,6 +89,7 @@ TEST_CASE("Opening: the letters stand until the rack is hit and are gone when it
 TEST_CASE("Wipe: every game has its ball", "[wipe]") {
     CHECK(ui::wipeBall(GameRulesetType::Heyball) == ui::Wipe::Ball::Eight);
     CHECK(ui::wipeBall(GameRulesetType::NineBall) == ui::Wipe::Ball::Nine);
+    CHECK(ui::wipeBall(GameRulesetType::AmericanEightBall) == ui::Wipe::Ball::Eight);
     CHECK(ui::wipeBall(GameRulesetType::ChineseNineBall) == ui::Wipe::Ball::GoldNine);
     CHECK(ui::wipeBall(GameRulesetType::Snooker) == ui::Wipe::Ball::Red);
 }

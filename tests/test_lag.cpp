@@ -39,7 +39,7 @@ double perfect(const MatchController& mc) { return mc.ruleset().onlyShot(mc.phys
 } // namespace
 
 TEST_CASE("Lag: the nearer ball breaks", "[lag]") {
-    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall}) {
+    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::AmericanEightBall}) {
         MatchController mc;
         mc.startMatch(lagFor(match(PlayMode::Local2Player, mode)));
         const double best = perfect(mc);

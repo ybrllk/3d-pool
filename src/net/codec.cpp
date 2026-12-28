@@ -37,7 +37,7 @@ template <class A, class C> void causeFields(A& a, C& c) {
 }
 
 template <class A, class N> void noticeFields(A& a, N& n) {
-    a.choice(n.id, NoticeId::ToPlay);
+    a.choice(n.id, NoticeId::Last);
     a.whole(n.player, -1, 1);
     causeFields(a, n.foul);
     a.choice(n.on.kind, BallOnKind::Colour);
@@ -135,7 +135,7 @@ template <class A, class V> void aimFields(A& a, V& v) {
 }
 
 template <class A, class C> void settingsFields(A& a, C& c) {
-    a.choice(c.ruleset, GameRulesetType::ChineseNineBall);
+    a.choice(c.ruleset, GameRulesetType::AmericanEightBall);
     a.choice(c.tableSize, TableSizeOption::WPBSA_12ft);
     a.choice(c.pockets, PocketSize::Standard);
     a.whole(c.bestOfFrames, 1, 99), a.whole(c.targetPoints, 1, 1000);

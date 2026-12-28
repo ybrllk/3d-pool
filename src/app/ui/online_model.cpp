@@ -14,12 +14,15 @@ using text::trf;
 
 namespace {
 
+constexpr int kGames = 5;
+
 int gameIndex(const StartChoice& c) {
     switch (playedMode(c)) {
         case GameRulesetType::Heyball: return 0;
-        case GameRulesetType::NineBall: return 1;
-        case GameRulesetType::ChineseNineBall: return 2;
-        case GameRulesetType::Snooker: return 3;
+        case GameRulesetType::AmericanEightBall: return 1;
+        case GameRulesetType::NineBall: return 2;
+        case GameRulesetType::ChineseNineBall: return 3;
+        case GameRulesetType::Snooker: return 4;
     }
     return 0;
 }
@@ -59,7 +62,7 @@ OnlineLayout onlineLayout(float width, float height, float scale) {
 }
 
 HomeOption onlineOption(const StartChoice& c, const std::string& name, int tile) {
-    if (tile == 0) return {tr("Game"), text::modeName(playedMode(c)), gameIndex(c), 4, true};
+    if (tile == 0) return {tr("Game"), text::modeName(playedMode(c)), gameIndex(c), kGames, true};
     if (tile == kNameTile) return {tr("Your name"), name.empty() ? tr("Player") : name, 0, 0, true};
     StartChoice person = c;
     person.play = PlayMode::Local2Player;
@@ -69,9 +72,10 @@ HomeOption onlineOption(const StartChoice& c, const std::string& name, int tile)
 void stepOnlineOption(StartChoice& c, int tile, int dir) {
     c.play = PlayMode::Local2Player;
     if (tile == 0) {
-        const int i = (gameIndex(c) + dir + 4) % 4;
-        c.mode = i == 0 ? GameRulesetType::Heyball : (i == 3 ? GameRulesetType::Snooker : GameRulesetType::NineBall);
-        if (c.mode == GameRulesetType::NineBall) c.chineseNine = i == 2;
+        const int i = (gameIndex(c) + dir + kGames) % kGames;
+        c.mode = i < 2 ? GameRulesetType::Heyball : (i == 4 ? GameRulesetType::Snooker : GameRulesetType::NineBall);
+        if (c.mode == GameRulesetType::Heyball) c.americanEight = i == 1;
+        if (c.mode == GameRulesetType::NineBall) c.chineseNine = i == 3;
     } else if (tile != kNameTile) {
         stepHomeOption(c, tile, dir);
     }

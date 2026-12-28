@@ -70,13 +70,13 @@ TEST_CASE("The settings of a room", "[online][ui]") {
     c.shotClock = true;
     c.play = PlayMode::VsAI; // Whatever the home screen was left at
     std::set<std::string> games;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         CHECK(ui::onlineOption(c, "", 0).index == i);
         games.insert(ui::onlineOption(c, "", 0).value);
         for (int t = 1; t < ui::kNameTile; ++t) CHECK(ui::onlineOption(c, "", t).enabled == (t != 3 || c.mode != GameRulesetType::Snooker)); // No clock there
         ui::stepOnlineOption(c, 0, 1);
     }
-    CHECK(games == std::set<std::string>{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker"});
+    CHECK(games == std::set<std::string>{"Chinese 8-Ball", "American 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker"});
     CHECK(ui::onlineOption(c, "", 0).index == 0);
     CHECK(c.play == PlayMode::Local2Player);
     CHECK(ui::onlineOption(c, "", ui::kNameTile).value == "Player");

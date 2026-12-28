@@ -40,6 +40,7 @@ add_library(pool_core STATIC
     src/core/ruleset.cpp
     src/core/heyball_rules.cpp
     src/core/nineball_rules.cpp
+    src/core/american_eightball_rules.cpp
     src/core/chinese_nineball_rules.cpp
     src/core/snooker_ruleset.cpp
     src/core/drill_rules.cpp
@@ -319,6 +320,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_rules.cpp
         tests/test_heyball_rules.cpp
         tests/test_nineball_rules.cpp
+        tests/test_american_eightball_rules.cpp
         tests/test_chinese_nineball_rules.cpp
         tests/test_ai.cpp
         tests/test_ai_turn.cpp

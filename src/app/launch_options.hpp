@@ -7,7 +7,8 @@ namespace snooker::app {
 // Command line (PROJECT.md section 4: CLI Automation & E2E Contract).
 struct LaunchOptions {
     bool noMenu = false;
-    std::string mode = "8ball";     // 8ball (Chinese 8-ball) | 9ball | snooker
+    bool modeGiven = false; // Else the 8-ball and 9-ball rules of last time
+    std::string mode = "8ball";     // 8ball (Chinese) | 8ball-us | 9ball | 9ball-cn | snooker
     std::string play = "2p";        // 2p | ai | practice
     std::string ai = "medium";      // easy | medium | pro
     std::string lang;               // en | zh (empty: settings file, then the system)
@@ -40,7 +41,7 @@ struct LaunchOptions {
     std::string matchPath;          // The same for the unfinished match
     int exercise = -1;              // Starts in this lesson or drill (core/training.hpp)
     std::string room;               // Rooms to choose from: plain (default) | club | arena | loft | studio
-    std::string tableStyle;         // Cabinet prototype: classic (default) | xframe
+    std::string tableStyle;         // Of the Chinese table: tour (default) | xframe
     std::string server;             // Room server, host:port (empty: settings file, then online_server.hpp)
     std::string pockets;            // pro | club | standard (empty: settings file)
 };

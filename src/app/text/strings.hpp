@@ -89,10 +89,12 @@ inline constexpr Entry kStrings[] = {
     {"rank|Black Eight", "黑八"},
     // Home
     {"Chinese 8-Ball", "中式八球"},
+    {"American 8-Ball", "美式八球"},
     {"9-Ball", "九球"},
     {"Snooker", "斯诺克"},
     {"Chinese 9-Ball", "中式九球"},
     {"Solids or stripes, then call the 8", "打全色或花色，最后指定袋口打进黑八"},
+    {"Solids or stripes on the blue table", "蓝色球台，打全色或花色，最后打进黑八"},
     {"Lowest ball first, 9 to win", "先打最小号球，打进九号球获胜"},
     {"Reds, then colours", "先打红球，再打彩球"},
     {"Break and clear for 10 points", "开球后一杆清台，得10分"},
@@ -119,7 +121,6 @@ inline constexpr Entry kStrings[] = {
     {"Best of {0}", "{0}局{1}胜"},
     {"First to {0}", "抢{0}分"},
     {"Pockets", "袋口"},
-    {"Pockets, {0} mm", "袋口 {0}毫米"},
     {"Pro", "职业"},
     {"Club", "球房"},
     {"Standard", "标准"},
@@ -271,6 +272,10 @@ inline constexpr Entry kStrings[] = {
     {"Pass it back", "让回对手"},
     {"Break foul", "开球犯规"},
     {"Weak break", "开球力度不足"},
+    {"8-ball on the break", "开球打进黑八"},
+    {"The 8 is back on its spot.", "黑八已放回置球点。"},
+    {"Only {0} of the 4 balls needed reached a cushion.", "需要4颗球碰库，这次只有{0}颗。"},
+    {"No ball reached a cushion, and 4 are needed.", "需要4颗球碰库，这次一颗也没有。"},
     {"Only {0} of the 3 needed.", "需要达到3，这次只有{0}。"},
     {"None of the 3 needed.", "需要达到3，这次是0。"},
     {"Each ball that gets past the head line counts one, and each potted ball one more.", "每颗越过开球线的球算1，每颗进袋的球再加1。"},
@@ -386,7 +391,7 @@ inline constexpr Entry kStrings[] = {
     {"Practice: move any ball (or Move balls in the pause menu)", "练习：移动任意球（或用暂停菜单中的摆球）"},
     {"Practice: undo / retry shot", "练习：撤销 / 重打"},
     {"Shot-clock extension  ·  9-Ball push-out", "延长计时  ·  九球推球"},
-    {"Chinese 8-Ball: change the called pocket", "中式八球：更换指定袋口"},
+    {"8-Ball: change the called pocket", "八球：更换指定袋口"},
     {"Performance readout (GPU, frame times)", "性能数据（显卡、帧时间）"},
     {"Mouse  ·  arrows  ·  Shift", "鼠标  ·  方向键  ·  Shift"},
     {"Keyboard and mouse", "键盘和鼠标"},
@@ -772,6 +777,8 @@ inline constexpr Entry kStrings[] = {
     {"Conceded - {0} wins the rack", "对手认输，{0}赢得本局"},
     {"{0} - {1} to choose", "{0}，由{1}选择"},
     {"Weak break: {1} of 3 - {0} to choose", "开球力度不足（{1}/3），由{0}选择"},
+    {"Weak break: {1} of 4 balls to a cushion - {0} to choose", "开球力度不足（{1}/4颗碰库），由{0}选择"},
+    {"8-ball on the break - {0} to choose", "开球打进黑八，由{0}选择"},
     {"{0} conceded the frame", "{0}本局认输"},
     {"{0} wins the match {1}-{2}", "{0}以{1}比{2}赢得比赛"},
     {"Place cue ball in the D to break off", "把母球放进D区开球"},
@@ -1566,13 +1573,13 @@ std::string trf(Key k, std::initializer_list<std::string> values);
 std::string sentence(const std::string& s);
 
 // Drawn at the largest title size, whose font only holds these characters.
-inline constexpr std::array<Key, 14> kBigTitles{"rank|Chalk", "rank|Bronze", "rank|Silver", "rank|Gold", "rank|Jade", "rank|Diamond", "rank|Master", "rank|Black Eight", "Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
+inline constexpr std::array<Key, 15> kBigTitles{"rank|Chalk", "rank|Bronze", "rank|Silver", "rank|Gold", "rank|Jade", "rank|Diamond", "rank|Master", "rank|Black Eight", "Chinese 8-Ball", "American 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker", "Play", "Locked"};
 // Everything else set in the title font, besides the career rivals' names.
-inline constexpr std::array<Key, 113> kTitles{
+inline constexpr std::array<Key, 114> kTitles{
     "River", "Slipstream", "Folded steel", "Golden seams", "Two koi", "Stained glass", "Deep space", "Firebird",
     "Saved positions", "Player card", "How you play", "Cues", "House cue", "Harbour", "Rosewood", "Carbon", "Blue stain", "Honey maple", "Ember", "Jade", "Glacier",
     "Blue porcelain", "Red lacquer", "Night drive", "Voltage", "Orchid", "Champion's crown", "Golden dragon", "Club regular", "Neon nights", "Store",
-    "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "Match over", "Frame over", "Rack over",
+    "Career", "Paused", "Controls", "Foul", "Push-out", "Break foul", "Weak break", "8-ball on the break", "Match over", "Frame over", "Rack over",
     "Practice rack", "Not this time", "Stage cleared", "You win", "Miscue", "Back Room", "City League", "National Tour", "The Masters",
     "Training", "Lessons", "Drills", "Start", "New here?", "Unfinished match", "Again", "Next drill", "Next lesson",
     "Aim and power", "Stop the white", "Bring it back", "Follow through", "Side spin", "The safe circle", "Jump shots",

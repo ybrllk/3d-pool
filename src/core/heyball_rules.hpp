@@ -12,7 +12,7 @@ namespace snooker {
 // - The 8 is a called-pocket shot: once your group is cleared you name a pocket for the 8.
 //   Potting it there on a legal shot wins; potting it early, with a foul, or in any other pocket
 //   loses. An 8 potted on the break is spotted and play continues.
-class HeyballRules final : public IRuleset {
+class HeyballRules : public IRuleset {
 public:
     explicit HeyballRules(const TableGeometry& geometry) : geom_(geometry) {}
 

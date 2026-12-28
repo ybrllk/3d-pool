@@ -205,7 +205,7 @@ TEST_CASE("Career: a ball that gives the rack away counts as a foul, losing a sn
 
 TEST_CASE("Career: in 8-ball only the player's own balls make a run", "[career][progress]") {
     const TableGeometry geom(tableSpecFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, PocketSize::Standard));
-    const TableState t = geom.createHeyballRack(1);
+    TableState t = geom.createHeyballRack(1);
     std::vector<int> solids, stripes, down{kCueBallId};
     int eight = -1;
     for (const auto& b : t.balls) {
@@ -217,6 +217,8 @@ TEST_CASE("Career: in 8-ball only the player's own balls make a run", "[career][
     REQUIRE(stripes.size() == 7);
     REQUIRE(eight >= 0);
     down.insert(down.end(), {solids[0], stripes[0], stripes[1]});
+    CHECK(ownBallsPotted(GameRulesetType::Heyball, RulesState{}, t, {eight}) == 0); // On the break: back on its spot
+    t.balls[static_cast<std::size_t>(eight)].pocketed = true;
     RulesState r{};
     r.tableOpen = true;
     CHECK(ownBallsPotted(GameRulesetType::Heyball, r, t, down) == 3);

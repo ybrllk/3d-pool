@@ -87,11 +87,12 @@ std::vector<BallOn> everyBallOn() {
 std::vector<Notice> everyNotice() {
     std::vector<Notice> out;
     const FoulCause foul{FoulCode::CueBallPotted}, snookerFoul{FoulCode::WrongColourFirst, static_cast<int>(BallColor::Blue)};
-    for (int i = 1; i <= static_cast<int>(NoticeId::ToPlay); ++i) {
+    for (int i = 1; i <= static_cast<int>(NoticeId::Last); ++i) {
         Notice n{};
         n.id = static_cast<NoticeId>(i);
         n.player = 1;
         n.foul = i >= static_cast<int>(NoticeId::PlaceToBreakOff) ? snookerFoul : foul;
+        if (n.id == NoticeId::EightOnBreak) out.push_back(n), out.back().foul = {};
         n.a = 2;
         n.b = 1;
         n.on = {BallOnKind::Colour, static_cast<int>(BallColor::Red)};
@@ -233,7 +234,7 @@ TEST_CASE("Changing the language rewords a match that is already on", "[text]") 
 TEST_CASE("Chinese reaches the menus, the career and the result panels", "[text][ui]") {
     const InLanguage zh(Language::Chinese);
     std::vector<std::string> all;
-    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker, GameRulesetType::ChineseNineBall}) {
+    for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker, GameRulesetType::ChineseNineBall, GameRulesetType::AmericanEightBall}) {
         all.push_back(text::modeName(mode));
         all.push_back(ui::modeBlurb(mode));
     }

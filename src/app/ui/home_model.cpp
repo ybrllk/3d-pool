@@ -39,6 +39,7 @@ bool toPoints(const StartChoice& c) { return playedMode(c) == GameRulesetType::C
 } // namespace
 
 GameRulesetType playedMode(const StartChoice& c) {
+    if (c.mode == GameRulesetType::Heyball && c.americanEight) return GameRulesetType::AmericanEightBall;
     return c.mode == GameRulesetType::NineBall && c.chineseNine ? GameRulesetType::ChineseNineBall : c.mode;
 }
 
@@ -61,7 +62,8 @@ StartChoice choiceOf(const moments::SavedMatch& match, StartChoice c) {
     if (match.rival >= 0) return c;
     const MatchConfig& m = match.config;
     c.chineseNine = m.ruleset == GameRulesetType::ChineseNineBall || (m.ruleset != GameRulesetType::NineBall && c.chineseNine);
-    c.mode = m.ruleset == GameRulesetType::ChineseNineBall ? GameRulesetType::NineBall : m.ruleset;
+    c.americanEight = m.ruleset == GameRulesetType::AmericanEightBall || (m.ruleset != GameRulesetType::Heyball && c.americanEight);
+    c.mode = isNineBall(m.ruleset) ? GameRulesetType::NineBall : isEightBall(m.ruleset) ? GameRulesetType::Heyball : m.ruleset;
     c.play = m.playMode;
     c.ranked = false;
     c.ai = m.aiDifficulty;
@@ -104,7 +106,7 @@ int homeColumn(GameRulesetType mode) {
 }
 
 std::vector<int> homeTiles(const StartChoice& c) {
-    if (c.mode == GameRulesetType::NineBall) return {kRulesTile, 0, 1, 2, 3};
+    if (c.mode != GameRulesetType::Snooker) return {kRulesTile, 0, 1, 2, 3};
     return {0, 1, 2, 3};
 }
 
@@ -159,6 +161,7 @@ const char* modeBlurb(GameRulesetType mode) {
         case GameRulesetType::Heyball: return tr("Solids or stripes, then call the 8");
         case GameRulesetType::NineBall: return tr("Lowest ball first, 9 to win");
         case GameRulesetType::Snooker: return tr("Reds, then colours");
+        case GameRulesetType::AmericanEightBall: return tr("Solids or stripes on the blue table");
         case GameRulesetType::ChineseNineBall: return tr("Break and clear for 10 points");
     }
     return "";
@@ -183,18 +186,16 @@ HomeOption homeOption(const StartChoice& c, int tile) {
                     static_cast<int>(kLengths.size()), true};
         }
         case 2: {
-            // Corner opening for pool balls; snooker's pockets scale down with its smaller balls
-            const std::array<const char*, 3> mm{"85", "100", "114"};
             const int i = static_cast<int>(ranked(c) ? same.pockets : c.pockets);
-            const bool narrow = c.mode == GameRulesetType::NineBall; // Its fifth tile leaves no room for the size
-            const std::string label = narrow || c.mode == GameRulesetType::Snooker ? tr("Pockets") : trf("Pockets, {0} mm", {mm[static_cast<std::size_t>(i)]});
-            return {label, text::pocketsName(static_cast<PocketSize>(i)), i, static_cast<int>(mm.size()), !ranked(c)};
+            return {tr("Pockets"), text::pocketsName(static_cast<PocketSize>(i)), i, 3, !ranked(c)};
         }
         case 3: {
             if (practice || ranked(c) || c.mode == GameRulesetType::Snooker) return {tr("Shot clock"), tr("Off"), 0, 1, false};
             return {tr("Shot clock"), c.shotClock ? trf("{0} s", {"45"}) : tr("Off"), c.shotClock ? 1 : 0, 2, true};
         }
-        case kRulesTile: return {tr("Rules"), c.chineseNine ? tr("Chinese") : tr("American"), c.chineseNine ? 1 : 0, 2, true};
+        case kRulesTile:
+            if (c.mode == GameRulesetType::Heyball) return {tr("Rules"), c.americanEight ? tr("American") : tr("Chinese"), c.americanEight ? 1 : 0, 2, true};
+            return {tr("Rules"), c.chineseNine ? tr("Chinese") : tr("American"), c.chineseNine ? 1 : 0, 2, true};
         default: return {};
     }
 }
@@ -213,7 +214,7 @@ void stepHomeOption(StartChoice& c, int tile, int dir) {
             if (toPoints(c)) c.target = kTargets[static_cast<std::size_t>(i)];
             else c.bestOf = kLengths[static_cast<std::size_t>(i)];
             break;
-        case kRulesTile: c.chineseNine = i == 1; break;
+        case kRulesTile: (c.mode == GameRulesetType::Heyball ? c.americanEight : c.chineseNine) = i == 1; break;
         case 2: c.pockets = static_cast<PocketSize>(i); break;
         case 3: c.shotClock = i == 1; break;
         default: break;

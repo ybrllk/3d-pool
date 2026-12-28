@@ -82,6 +82,7 @@ constexpr const char* kAim[] = {"Full", "Short", "Off"};
 constexpr const char* kStroke[] = {"PullBackRelease", "VelocityPushThrough"};
 constexpr const char* kPockets[] = {"Pro", "Club", "Standard"};
 constexpr const char* kNineRules[] = {"American", "Chinese"};
+constexpr const char* kEightRules[] = {"Chinese", "American"};
 
 constexpr std::string_view kCueKeys[cues::kTypes] = {"cue_play", "cue_break", "cue_jump", "cue_snooker"};
 
@@ -202,6 +203,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "shot_clock=" << (s.shotClock ? 1 : 0) << "\n";
     o << "ai_level=" << s.aiLevel << "\n";
     o << "pockets=" << kPockets[static_cast<int>(s.pockets)] << "\n";
+    o << "eight_ball_rules=" << kEightRules[s.americanEight ? 1 : 0] << "\n";
     o << "nine_ball_rules=" << kNineRules[s.chineseNine ? 1 : 0] << "\n";
     o << "lag=" << (s.lag ? 1 : 0) << "\n";
     o << "target_points=" << s.targetPoints << "\n";
@@ -288,7 +290,11 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "match.snooker_full_size" || key == "match.snooker_12ft") {} // From when snooker had a choice of tables
         else if (key == "match.lag") ok = parseBool(val, s.lag);
         else if (key == "match.pockets") ok = parseEnum(val, kPockets, s.pockets);
-        else if (key == "match.nine_ball_rules") {
+        else if (key == "match.eight_ball_rules") {
+            int rules = 0;
+            ok = parseEnum(val, kEightRules, rules);
+            if (ok) s.americanEight = rules == 1;
+        } else if (key == "match.nine_ball_rules") {
             int rules = 0;
             ok = parseEnum(val, kNineRules, rules);
             if (ok) s.chineseNine = rules == 1;

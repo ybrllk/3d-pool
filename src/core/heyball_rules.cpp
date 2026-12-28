@@ -38,7 +38,7 @@ void HeyballRules::startFrame(RulesState& rules, TableState& table, int breaker,
                               bool practice) const {
     const ShotClockState clock = rules.shotClock;
     rules = RulesState{};
-    rules.ruleset = GameRulesetType::Heyball;
+    rules.ruleset = type();
     rules.shotClock = clock;
     rules.shotClock.extensionUsed = {false, false};
     rules.shotClock.remainingSeconds = clock.limitSeconds;

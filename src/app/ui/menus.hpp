@@ -40,9 +40,11 @@ struct DecisionModel {
     std::string matchWinner;
     int frameScore[2] = {0, 0};
     int frames[2] = {0, 0};
-    // Chinese 9-ball
+    // A break that does not stand (Chinese 9-ball, American 8-ball)
     uint32_t breakChoices = 0;    // A bit per BreakChoice
     int breakCrossings = 0;
+    NoticeId why = NoticeId::WeakBreak; // ... or ShortBreak or EightOnBreak
+    int breakRails = 0;
     std::string breakerName;
     RackResult result = RackResult::None;
     int resultPoints = 0;

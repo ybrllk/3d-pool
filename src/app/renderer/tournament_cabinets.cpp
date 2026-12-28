@@ -195,7 +195,8 @@ void snookerFittings(MeshBuilder& mb, const CabinetSize& c, const TableGeometry&
     }
 }
 
-void pocketLeather(MeshBuilder& mb, const CabinetSize& c, float clothX, float clothZ, const std::vector<Vector2>& cut, bool corner) {
+void pocketLeather(MeshBuilder& mb, const CabinetSize& c, float clothX, float clothZ, const std::vector<Vector2>& cut, bool corner, bool white) {
+    const Surface& leather = white ? kWhiteLeather : kTanLeather;
     const auto pastCloth = [&](V2 p) { return std::max(std::fabs(p.x) - clothX, std::fabs(p.y) - clothZ); };
     int f = 0, l = static_cast<int>(cut.size()) - 1;
     while (f < l && pastCloth(cut[f]) < 0.0f) ++f;
@@ -239,8 +240,8 @@ void pocketLeather(MeshBuilder& mb, const CabinetSize& c, float clothX, float cl
         const float n = std::hypot(q.x, q.y);
         return V2{sx * q.x / n, sz * q.y / n};
     };
-    // (share of the way out, height over the rail)
-    const std::vector<Vector2> dome = {{0.0f, -0.014f}, {0.0f, -0.002f}, {0.02f, 0.0035f}, {0.07f, 0.0070f}, {0.18f, 0.0090f}, {0.45f, 0.0095f}, {0.72f, 0.0085f}, {0.88f, 0.0060f}};
+    // (share of the way out, height over the rail); a little over the edge of the cut, in front of its lining
+    const std::vector<Vector2> dome = {{-0.012f, -0.014f}, {-0.010f, -0.002f}, {0.02f, 0.0035f}, {0.07f, 0.0070f}, {0.18f, 0.0090f}, {0.45f, 0.0095f}, {0.72f, 0.0085f}, {0.88f, 0.0060f}};
     std::vector<std::vector<Vector3>> rows;
     const std::size_t n = shares.size();
     const auto low = [&](std::size_t i) { return i == 0 || i + 1 == n ? 0.0f : i == 1 || i + 2 == n ? 0.65f : 1.0f; };
@@ -258,7 +259,7 @@ void pocketLeather(MeshBuilder& mb, const CabinetSize& c, float clothX, float cl
         }
         rows.push_back(row);
     }
-    skin(mb, rows, kTanLeather, {0.0f, 1.0f, 0.0f}, 11.0f);
+    skin(mb, rows, leather, {0.0f, 1.0f, 0.0f}, 11.0f);
     // Skirt: hangs from the roll, its lower edge cut in scallops
     const int fine = c.quality >= 2 ? 144 : 72, scallops = corner ? 12 : 5;
     std::vector<float> even;
@@ -269,19 +270,67 @@ void pocketLeather(MeshBuilder& mb, const CabinetSize& c, float clothX, float cl
         std::vector<Vector3> row;
         for (int i = 0; i <= fine; ++i) {
             const V2 o = outward2(ps[static_cast<std::size_t>(i)]);
-            const float w = std::fabs(std::sin(PI * static_cast<float>(scallops) * static_cast<float>(i) / static_cast<float>(fine)));
-            const float y0 = c.top - 0.016f, y1 = -0.072f - 0.004f * std::sqrt(w), t = static_cast<float>(k) / 4.0f;
+            const float along = PI * static_cast<float>(i) / static_cast<float>(fine), t = static_cast<float>(k) / 4.0f;
+            const float y0 = c.top - 0.016f, y1 = white ? -0.052f - (corner ? 0.034f : 0.018f) * std::sin(along)
+                                                        : -0.072f - 0.004f * std::sqrt(std::fabs(std::sin(static_cast<float>(scallops) * along)));
             row.push_back({ps[static_cast<std::size_t>(i)].x + o.x * (0.0035f + 0.012f * t * t), y0 + (y1 - y0) * t, ps[static_cast<std::size_t>(i)].y + o.y * (0.0035f + 0.012f * t * t)});
         }
         hang.push_back(row);
     }
     const V2 o = outward2(ps[static_cast<std::size_t>(fine / 2)]);
-    skin(mb, hang, kTanLeather, {o.x, 0.0f, o.y}, 11.0f);
+    skin(mb, hang, leather, {o.x, 0.0f, o.y}, 11.0f);
     for (int i = 2; i + 2 < fine; i += 3) { // Stitches under the roll
         const V2 p = ps[static_cast<std::size_t>(i)], q = ps[static_cast<std::size_t>(i + 2)], o = outward2(p), o2 = outward2(q);
         const float e = 0.0048f, y = c.top - 0.0265f, h = 0.0009f;
         mb.quad({p.x + o.x * e, y - h, p.y + o.y * e}, {q.x + o2.x * e, y - h, q.y + o2.y * e}, {q.x + o2.x * e, y + h, q.y + o2.y * e}, {p.x + o.x * e, y + h, p.y + o.y * e}, kThread);
     }
+}
+
+// ---------------------------------------------------------------------- Chinese tournament
+namespace {
+const Surface kSilver{{206, 204, 198, 255}, 0.46f, 0.0f};
+const Surface kInk{{16, 16, 20, 255}, 0.30f, 0.0f};
+const Surface kUnder{{2, 2, 2, 255}, 1.0f, 0.0f};
+const Surface kCherry{{140, 14, 22, 255}, 0.24f, 0.0f};
+} // namespace
+
+void tourRailEdge(MeshBuilder& mb, const CabinetSize& c) {
+    auto edge = rolledEdge(c);
+    edge.insert(edge.end(), {{0.0f, 0.020f}, {-0.004f, 0.015f}, {-0.012f, 0.014f}});
+    moulding(mb, c.halfX, c.halfZ, c.shape.round, c.segs(), edge, kPlain);
+}
+
+void tourBody(MeshBuilder& mb, const CabinetSize& c) {
+    const auto ring = [&](const std::vector<Vector2>& p, const Surface& s) { moulding(mb, c.halfX, c.halfZ, c.shape.round, c.segs(), p, s); };
+    ring({{-0.012f, 0.014f}, {-0.012f, 0.007f}, {-0.005f, 0.007f}}, kInk);            // A dark groove under the wood
+    ring({{-0.005f, 0.007f}, {-c.shape.skin, 0.003f}, {-c.shape.skin, -0.053f}, {-0.005f, -0.057f}}, kSilver); // The wide silver band
+    ring({{-0.005f, -0.057f}, {0.001f, -0.060f}, {0.001f, -0.070f}, {-0.006f, -0.076f}, {-0.030f, -0.078f}}, kInk);
+    levelRing(mb, c, 0.028f, 0.130f, -0.0775f, kUnder); // Under it, back to the body. Seen through the pockets too: no shine
+    const auto in = [&](const std::vector<Vector2>& p, const Surface& s) { moulding(mb, c.halfX - 0.100f, c.halfZ - 0.100f, 0.03f, c.segs(), p, s); };
+    in({{0.008f, -0.182f}, {0.014f, -0.186f}, {0.014f, -0.212f}, {0.006f, kTourFoot + 0.004f}, {0.0f, kTourFoot - 0.009f}}, kGoldPaint);
+}
+
+void tourPanel(MeshBuilder& mb, const CabinetSize& c) {
+    moulding(mb, c.halfX - 0.100f, c.halfZ - 0.100f, 0.03f, c.segs(), {{0.0f, -0.077f}, {0.0f, -0.182f}, {0.008f, -0.182f}}, kCherry);
+}
+
+void tourLegs(MeshBuilder& mb, const CabinetSize& c) {
+    // Six eight-sided legs under a square post: a collar, a deep urn, a waist, a long panel and a stepped foot
+    const std::vector<Vector2> legProfile = {
+        {0.000f, 0.000f}, {0.090f, 0.000f}, {0.090f, 0.030f}, {0.078f, 0.050f}, {0.084f, 0.075f}, {0.076f, 0.105f}, {0.066f, 0.125f}, {0.078f, 0.300f},
+        {0.074f, 0.330f}, {0.054f, 0.365f}, {0.050f, 0.420f}, {0.058f, 0.450f}, {0.076f, 0.560f}, {0.094f, 0.690f}, {0.098f, 0.760f}, {0.090f, 0.815f},
+        {0.066f, 0.850f}, {0.066f, 0.875f}, {0.088f, 0.900f}, {0.088f, 0.950f}, {0.070f, 0.975f}, {0.070f, 1.000f}};
+    constexpr float kPost = 0.078f, kPostFoot = -0.236f;
+    const float legH = kPostFoot - c.floor, lx = c.halfX - 0.172f, lz = c.halfZ - 0.175f;
+    std::vector<Vector2> prof;
+    for (const auto& p : legProfile) prof.push_back({p.x, p.y * legH});
+    for (const float sx : {-1.0f, 1.0f})
+        for (const float z : {-lz, 0.0f, lz}) {
+            mb.box({sx * lx, 0.5f * (kPostFoot - 0.078f), z}, {kPost, 0.5f * (-0.078f - kPostFoot), kPost}, kGoldPaint);
+            mb.box({sx * (lx + kPost), -0.130f, z}, {0.003f, 0.036f, 0.050f}, kCherry);
+            if (z != 0.0f) mb.box({sx * lx, -0.130f, z + (z > 0.0f ? kPost : -kPost)}, {0.050f, 0.036f, 0.003f}, kCherry);
+            mb.lathe({sx * lx, c.floor, z}, prof, 8, kGoldPaint, false, PI / 8.0f, PI / 8.0f + 2.0f * PI);
+        }
 }
 
 // ---------------------------------------------------------------------- American

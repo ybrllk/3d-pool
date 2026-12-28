@@ -36,6 +36,7 @@ StartChoice rankedChoiceOf(const moments::SavedMatch& match, StartChoice c) {
     const StartChoice of = choiceOf(match, c);
     c.mode = of.mode;
     c.chineseNine = of.chineseNine;
+    c.americanEight = of.americanEight;
     c.play = PlayMode::VsAI;
     c.ranked = true;
     return c;

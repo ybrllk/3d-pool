@@ -155,7 +155,7 @@ ctest --test-dir build-win -C Release --output-on-failure
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]
         [--e2e-suite] [--telemetry-out t.json] [--settings file.ini] [--overlay pause|controls]
-        [--pockets pro|club|standard] [--table-style classic|xframe] [--seed N]
+        [--pockets pro|club|standard] [--table-style tour|xframe] [--seed N]
         [--lang en|zh] [--pad letters|shapes|swapped]
 ```
 Every match gets its own racks; `--seed N` repeats one. `--pad` shows the game as if that kind of controller were in use.

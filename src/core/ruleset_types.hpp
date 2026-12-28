@@ -10,7 +10,8 @@ enum class GameRulesetType : uint8_t {
     Heyball = 0,
     NineBall = 1,
     Snooker = 2,
-    ChineseNineBall = 3 // Tournament 9-ball for points; chosen inside the 9-Ball menu
+    ChineseNineBall = 3,  // Tournament 9-ball for points; chosen inside the 9-Ball menu
+    AmericanEightBall = 4 // On the American table; chosen inside the 8-Ball menu
 };
 enum class PlayMode : uint8_t { FreePractice = 0, Local2Player = 1, VsAI = 2 };
 enum class AIDifficulty : uint8_t { Easy = 0, Medium = 1, Pro = 2 };
@@ -49,7 +50,7 @@ enum class TurnPhase : uint8_t {
     Simulating,                 // Balls moving
     PushOutDecision,            // 9-Ball: opponent accepts or passes back a push-out
     FoulDecision,               // Snooker: non-offender chooses after a foul
-    BreakDecision,              // Chinese 9-Ball: opponent chooses after a weak or fouled break
+    BreakDecision,              // Chinese 9-Ball, American 8-Ball: a player chooses after a break that does not stand
     FrameOver,
     MatchOver
 };
@@ -60,7 +61,7 @@ enum class FoulChoice : uint8_t {
     RestoreAndReplay  // Foul & a Miss: restore pre-shot positions, offender replays
 };
 
-// Chinese 9-Ball, after a break that does not stand. "I" is the player choosing.
+// Chinese 9-Ball and American 8-Ball, after a break that does not stand. "I" is the player choosing.
 enum class BreakChoice : uint8_t {
     Play,              // I play on
     MakeBreakerPlay,   // They play on
@@ -75,12 +76,18 @@ constexpr bool isNineBall(GameRulesetType r) {
     return r == GameRulesetType::NineBall || r == GameRulesetType::ChineseNineBall;
 }
 
+// Solids, stripes and the 8.
+constexpr bool isEightBall(GameRulesetType r) {
+    return r == GameRulesetType::Heyball || r == GameRulesetType::AmericanEightBall;
+}
+
 constexpr const char* rulesetDisplayName(GameRulesetType r) {
     switch (r) {
         case GameRulesetType::Heyball:  return "Chinese 8-Ball"; // The generic name of the game
         case GameRulesetType::NineBall: return "9-Ball";
         case GameRulesetType::Snooker:  return "Snooker";
         case GameRulesetType::ChineseNineBall: return "Chinese 9-Ball";
+        case GameRulesetType::AmericanEightBall: return "American 8-Ball";
     }
     return "Unknown";
 }

@@ -93,6 +93,7 @@ RackResultText rackResultText(RackResult r);
 std::string breakChoiceLabel(BreakChoice c, const std::string& breaker);
 // Why: "Only 2 of the 3 needed."
 std::string weakBreakReason(int crossings);
+std::string shortBreakReason(int rails); // American 8-ball: "Only 2 of the 4 balls needed reached a cushion."
 // What a foul cost: "1 point to Player 2".
 std::string foulPointsText(int points, const std::string& to);
 

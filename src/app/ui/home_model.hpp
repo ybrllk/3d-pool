@@ -22,6 +22,7 @@ struct StartChoice {
     int bestOf = 3;
     bool chineseNine = false; // 9-Ball by the Chinese tournament rules, first to `target` points
     int target = 30;
+    bool americanEight = false; // 8-Ball by the American rules, on the American table
     bool ranked = false;      // Against the computer the player's rank asks for; `ai` waits
 };
 
@@ -59,7 +60,7 @@ struct UiRect {
 inline constexpr std::array<GameRulesetType, 3> kHomeModes{GameRulesetType::Heyball, GameRulesetType::NineBall,
                                                            GameRulesetType::Snooker};
 inline constexpr int kHomeOptions = 4;       // Opponent, match, pockets, shot clock (snooker: table)
-inline constexpr int kRulesTile = 4;         // 9-Ball only: American or Chinese
+inline constexpr int kRulesTile = 4;         // 8-Ball and 9-Ball: Chinese or American
 // The tiles the chosen game shows, left to right.
 std::vector<int> homeTiles(const StartChoice& c);
 inline constexpr float kColumnWide = 2.2f;   // The chosen game's column against the others' 1.0

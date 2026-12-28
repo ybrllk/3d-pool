@@ -159,23 +159,6 @@ Image cueBall(int width) {
 
 Image plainBall(Color c, int width) { return GenImageColor(width, width / 2, c); }
 
-Image espressoWood(int width, int height) {
-    Image img = makeImage(width, height);
-    const Color dark{30, 17, 11, 255}, mid{54, 31, 20, 255}, light{78, 47, 30, 255};
-    for (int j = 0; j < height; ++j) {
-        for (int i = 0; i < width; ++i) {
-            const float x = static_cast<float>(i) / width, y = static_cast<float>(j) / height;
-            const float warp = fbm(x * 3.0f, y * 1.5f, 4) * 6.0f;
-            const float grain = 0.5f + 0.5f * std::sin((y * 38.0f + warp) * kPi);
-            const float fine = fbm(x * 220.0f, y * 14.0f, 3);
-            Color c = lerpColor(dark, mid, grain * 0.8f + fine * 0.3f);
-            c = lerpColor(c, light, std::pow(std::max(0.0f, grain - 0.75f) * 4.0f, 2.0f) * 0.35f);
-            setPixel(img, i, j, c);
-        }
-    }
-    return img;
-}
-
 Image nameplate(const std::string& text, int width, int height) {
     Image img = makeImage(width, height);
     const Color gold{214, 178, 104, 255}, goldDark{168, 132, 70, 255}, ink{30, 24, 18, 255};

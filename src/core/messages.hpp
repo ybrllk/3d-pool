@@ -95,6 +95,10 @@ enum class NoticeId : uint8_t {
     PlaceInD,
     PlayFreeBall,
     ToPlay,
+    // American 8-ball
+    ShortBreak,       // player: who chooses; a: balls that reached a cushion, of 4
+    EightOnBreak,     // player: who chooses; foul (may be None)
+    Last = EightOnBreak,
 };
 
 enum class EightLoss : uint8_t { OnFoul, Early, NotCalled, WrongPocket };

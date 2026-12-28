@@ -46,12 +46,12 @@ Reading readLast(const MatchController& match) {
 } // namespace
 
 bool ranRack(GameRulesetType mode, BallGroup group, const TableState& end, uint32_t downBefore) {
-    if (mode == GameRulesetType::Snooker || (mode == GameRulesetType::Heyball && group == BallGroup::Cue)) return false;
+    if (mode == GameRulesetType::Snooker || (isEightBall(mode) && group == BallGroup::Cue)) return false;
     const uint32_t down = downNow(end);
     uint32_t need = 0;
     for (const BallState& b : end.balls) {
         if (b.id < 1) continue;
-        const bool wanted = mode == GameRulesetType::Heyball ? b.group == group || b.group == BallGroup::Eight : b.number >= 1 && b.number <= 9;
+        const bool wanted = isEightBall(mode) ? b.group == group || b.group == BallGroup::Eight : b.number >= 1 && b.number <= 9;
         if (wanted) need |= 1u << b.id;
     }
     return need != 0 && (need & down) == need && (need & downBefore) == 0;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace snooker::renderer {
 
@@ -25,11 +26,41 @@ float insideEdge(SheetPoint p, float halfX, float halfZ, float round) {
     return cx > 0.0f && cz > 0.0f ? round - std::hypot(cx, cz) : std::min(ox, oz);
 }
 
+std::vector<std::array<SheetPoint, 3>> roundSheet(const std::vector<std::array<SheetPoint, 3>>& sheet, float halfX, float halfZ, float round) {
+    if (round <= 0.0f) return sheet;
+    constexpr int kSides = 5; // Of a round corner, cut one after the other
+    std::vector<std::array<SheetPoint, 3>> out;
+    for (const auto& t : sheet) {
+        std::vector<SheetPoint> poly(t.begin(), t.end());
+        const SheetPoint mid{(t[0].x + t[1].x + t[2].x) / 3.0f, (t[0].z + t[1].z + t[2].z) / 3.0f};
+        const float sx = mid.x < 0.0f ? -1.0f : 1.0f, sz = mid.z < 0.0f ? -1.0f : 1.0f;
+        const float step = 0.5f * std::numbers::pi_v<float> / kSides;
+        for (int k = 0; k < kSides && !poly.empty(); ++k) { // What is left on the inner side of each chord
+            const float a = step * (static_cast<float>(k) + 0.5f), nx = sx * std::cos(a), nz = sz * std::sin(a);
+            const float edge = nx * sx * (halfX - round) + nz * sz * (halfZ - round) + round * std::cos(0.5f * step);
+            const auto over = [&](SheetPoint p) { return nx * p.x + nz * p.z - edge; };
+            std::vector<SheetPoint> kept;
+            for (std::size_t i = 0; i < poly.size(); ++i) {
+                const SheetPoint p = poly[i], q = poly[(i + 1) % poly.size()];
+                const float op = over(p), oq = over(q);
+                if (op <= 0.0f) kept.push_back(p);
+                if ((op < 0.0f && oq > 0.0f) || (op > 0.0f && oq < 0.0f)) {
+                    const float u = op / (op - oq);
+                    kept.push_back({p.x + (q.x - p.x) * u, p.z + (q.z - p.z) * u});
+                }
+            }
+            poly = std::move(kept);
+        }
+        for (std::size_t i = 2; i < poly.size(); ++i) out.push_back({poly[0], poly[i - 1], poly[i]});
+    }
+    return out;
+}
+
 CabinetShape cabinetShape(TableKind kind) {
     switch (kind) {
         case TableKind::American: return {0.090f, 0.010f, 0.033f, 0.006f};
-        case TableKind::Snooker: return {0.135f, 0.012f, 0.055f, 0.016f};
-        case TableKind::Chinese: break;
+        case TableKind::Snooker: return {0.135f, 0.012f, 0.040f, 0.016f};
+        case TableKind::Chinese: return {0.070f, 0.012f, 0.006f, 0.002f};
     }
     return {};
 }

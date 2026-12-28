@@ -75,6 +75,7 @@ public:
     void onPlayerShot(int potted, bool foul, bool turnOver, bool isBreak);
     // The visit ended some other way: the frame finished, or the clock ran out (a foul).
     void onVisitEnd(bool foul);
+    void onRacked(); // The break is taken again: what they had potted on the last one is not part of the next visit
 
     int fouls() const { return fouls_; }
     int bestRun() const { return bestRun_; }

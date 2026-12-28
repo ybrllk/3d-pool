@@ -9,6 +9,7 @@ const char* modeName(GameRulesetType mode) {
         case GameRulesetType::Heyball: return tr("Chinese 8-Ball");
         case GameRulesetType::NineBall: return tr("9-Ball");
         case GameRulesetType::Snooker: return tr("Snooker");
+        case GameRulesetType::AmericanEightBall: return tr("American 8-Ball");
         case GameRulesetType::ChineseNineBall: return tr("Chinese 9-Ball");
     }
     return "";

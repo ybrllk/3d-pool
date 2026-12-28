@@ -55,7 +55,7 @@ void checkSameBalls(const TableState& a, const TableState& b) {
 } // namespace
 
 TEST_CASE("A position from a match goes to file and on to the practice table", "[positions]") {
-    for (const auto game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker}) {
+    for (const auto game : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker, GameRulesetType::AmericanEightBall}) {
         for (int shots = 2; shots < 9; shots += 3) {
             CAPTURE(static_cast<int>(game), shots);
             MatchController match;

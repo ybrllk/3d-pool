@@ -162,6 +162,7 @@ TEST_CASE("Own maths: the edges", "[same]") {
 // happen is one build passing and another failing.
 TEST_CASE("Shots end the same on every PC and compiler", "[same][physics]") {
     CHECK(played(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft) == 0x7be3525d09142b4eULL);
+    CHECK(played(GameRulesetType::AmericanEightBall, TableSizeOption::JoyQ8_9ft) == 0x164c92695e1f3729ULL);
     CHECK(played(GameRulesetType::NineBall, TableSizeOption::JoyQ8_9ft) == 0xbc70c0ba25d87ddaULL);
     CHECK(played(GameRulesetType::ChineseNineBall, TableSizeOption::JoyQ8_9ft) == 0x11187234c31cf8c9ULL);
     CHECK(played(GameRulesetType::Snooker, TableSizeOption::JoyQ8_9ft) == 0x89752a6f140ce21bULL);

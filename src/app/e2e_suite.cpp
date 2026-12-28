@@ -2463,11 +2463,12 @@ private:
             GameRulesetType type;
             int balls;
         };
-        const M list[] = {{GameRulesetType::Heyball, 16}, {GameRulesetType::NineBall, 10}, {GameRulesetType::Snooker, 22}, {GameRulesetType::ChineseNineBall, 10}};
+        const M list[] = {{GameRulesetType::Heyball, 16}, {GameRulesetType::NineBall, 10}, {GameRulesetType::Snooker, 22}, {GameRulesetType::ChineseNineBall, 10}, {GameRulesetType::AmericanEightBall, 16}};
         for (const auto& m : list) {
             ui::StartChoice c{};
             c.chineseNine = m.type == GameRulesetType::ChineseNineBall;
-            c.mode = c.chineseNine ? GameRulesetType::NineBall : m.type;
+            c.americanEight = m.type == GameRulesetType::AmericanEightBall;
+            c.mode = c.chineseNine ? GameRulesetType::NineBall : c.americanEight ? GameRulesetType::Heyball : m.type;
             app_.startMatch(c);
             frames(12);
             check(mode_, app_.sceneReady_, std::string(rulesetDisplayName(m.type)) + ": renderer rebuilt");
@@ -2545,6 +2546,22 @@ private:
         app_.mc_.concedeFrame();
         frames(3);
         check(mode_, app_.mc_.phase() == TurnPhase::FrameOver && app_.mc_.playerPoints(1) >= 7, "Chinese 9-Ball: rack scored in points");
+
+        c = {};
+        c.americanEight = true;
+        app_.startMatch(c);
+        check(mode_, app_.mc_.config().ruleset == GameRulesetType::AmericanEightBall && app_.mc_.geometry().spec().kind == TableKind::American,
+              "American 8-Ball: its own rules on the American table");
+        app_.autoPlaceCueBall();
+        app_.aimAtRack();
+        soft.aimYaw = app_.stroke_.aimYaw();
+        check(mode_, app_.mc_.executeShot(soft), "American 8-Ball: break played");
+        for (int i = 0; i < 60 * 40 && app_.mc_.phase() == TurnPhase::Simulating; ++i) app_.mc_.update(1.0 / 60.0);
+        frames(3);
+        check(mode_, app_.mc_.phase() == TurnPhase::BreakDecision && app_.mc_.activePlayer() == 1 && app_.overlayOpen(), "American 8-Ball: a weak break asks the opponent");
+        app_.mc_.applyBreakChoice(BreakChoice::Play);
+        frames(3);
+        check(mode_, app_.mc_.phase() == TurnPhase::Aiming && app_.mc_.activePlayer() == 1, "American 8-Ball: the opponent plays on");
     }
 
     // The language changes in the middle of a match, and the fonts can draw all of it

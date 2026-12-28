@@ -253,6 +253,10 @@ std::string weakBreakReason(int crossings) {
     return crossings > 0 ? trf("Only {0} of the 3 needed.", {std::to_string(crossings)}) : tr("None of the 3 needed.");
 }
 
+std::string shortBreakReason(int rails) {
+    return rails > 0 ? trf("Only {0} of the 4 balls needed reached a cushion.", {std::to_string(rails)}) : tr("No ball reached a cushion, and 4 are needed.");
+}
+
 std::string foulPointsText(int points, const std::string& to) {
     std::string name = to;
     if (name == "You") name = "you";

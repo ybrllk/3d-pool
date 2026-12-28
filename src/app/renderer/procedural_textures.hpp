@@ -20,8 +20,6 @@ Image cueBall(int width);
 // Plain snooker ball (sRGB colour).
 Image plainBall(Color c, int width);
 
-// Espresso/dark mahogany apron wood, tiling along U.
-Image espressoWood(int width, int height);
 // Nameplate with the given text (shrunk to fit): champagne gold plate with dark engraved lettering and border.
 Image nameplate(const std::string& text, int width, int height);
 // Cream leather with a fine grain (pocket hoods).

@@ -174,6 +174,9 @@ std::string noticeText(const Notice& n, bool placing, int activePlayer, const st
         case NoticeId::PlaceInD: return placing ? trf("{0} - Place cue ball in the D", {who}) : trf("{0} to play", {who});
         case NoticeId::PlayFreeBall: return trf("{0} - FREE BALL (select any ball or play ball on)", {who});
         case NoticeId::ToPlay: return trf("{0} to play", {who});
+        case NoticeId::ShortBreak: return trf("Weak break: {1} of 4 balls to a cushion - {0} to choose", {who, a});
+        case NoticeId::EightOnBreak:
+            return n.foul.any() ? trf("{0} - {1} to choose", {foul, who}) : trf("8-ball on the break - {0} to choose", {who});
     }
     return {};
 }

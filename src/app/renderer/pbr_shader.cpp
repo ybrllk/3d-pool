@@ -125,7 +125,7 @@ uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
 uniform int u_clothEight;    // A faint 8 in the middle
 uniform vec4 u_room;          // half width, half length, floor, height; 0: not a part of the room
-uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = inlay line strength
+uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = 1: polished wood, 0: plain
 uniform vec4 u_railCaps;      // metal pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none), z = how dark; w = radius of round corners (0 = square)
 uniform int u_markMode;
 uniform float u_lineZ;
@@ -135,7 +135,6 @@ uniform int u_spotCount;
 uniform vec3 u_pockets[6];
 uniform vec4 u_cueTip;       // The cue over the table: xyz, radius (0: none)
 uniform vec4 u_cueButt;
-uniform float u_grain;       // Of wood: how deep the pattern of its picture is cut (m)
 
 out vec4 finalColor;
 
@@ -635,7 +634,7 @@ void main() {
             }
             color = shadeCloth(alb, P, clothNormal(P, N), V, shadow, ao);
         } else {
-            // Black lacquer rail with an inset champagne-gold line
+            // Wood, satin metal or lacquer: the table says which
             float ox = u_table.x + u_table.w - abs(P.x);
             float oz = u_table.y + u_table.w - abs(P.z);
             float dEdge = min(ox, oz), rd = u_railCaps.w;
@@ -643,10 +642,10 @@ void main() {
             vec2 cr = vec2(rd) - vec2(ox, oz); // Past the start of a round corner on both sides
             bool round_ = rd > 0.0 && cr.x > 0.0 && cr.y > 0.0;
             if (round_) dEdge = rd - length(cr);
-            float gold = lineMask(dEdge - 0.014, 0.0016) * step(0.9, u_railTop.w), cut = 0.0;
+            float cut = 0.0;
             vec3 wood = u_railTop.rgb;
             if (u_railTop.w > 0.0 && u_quality > 0) {
-                // Dark veneer: the grain runs along each rail, and they meet at a mitre
+                // Veneer: the grain runs along each rail, and they meet at a mitre
                 bool side = ox < oz;
                 vec2 g = side ? P.zx : P.xz;
                 if (rd > 0.0) g.y += P.y; // On down the side
@@ -656,14 +655,14 @@ void main() {
                 float fw = clamp(1.0 - length(fwidth(g * vec2(8.0, 330.0))) * 0.25, 0.0, 1.0);
                 float grain = mix(0.5, ring * 0.65 + pore * 0.35, fw);
                 cut = 0.00055 * ring * fw + 0.00016 * pore * clamp(1.0 - fwidth(g.y) * 1400.0, 0.0, 1.0); // The fine part fades before it would sparkle
-                wood = mix(u_railTop.rgb * 0.7, u_railTop.w > 0.9 ? vec3(0.052, 0.024, 0.012) : u_railTop.rgb * 1.7, grain * grain * (u_railTop.w > 0.9 ? 0.85 : 0.42));
+                wood = mix(u_railTop.rgb * 0.7, u_railTop.rgb * 1.7, grain * grain * 0.42);
                 wood *= 1.0 - 0.7 * lineMask(ox - oz, 0.0006) * step(0.98, N.y) * step(max(ox, oz), u_table.w);
             }
             // The outer edge is rounded over
             vec3 out3 = ox < oz ? vec3(sign(P.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(P.z));
             if (rd <= 0.0) N = normalize(N + out3 * 0.9 * (1.0 - smoothstep(0.0, 0.006, dEdge)));
-            vec3 alb = mix(wood, toLinear(vec3(0.86, 0.70, 0.40)), gold);
-            float rough = mix(0.54, 0.28, gold), metal = gold;
+            vec3 alb = wood;
+            float rough = 0.54, metal = 0.0;
             // Chrome castings: an L over each corner of the rail, a plate across each waist
             float cap = 0.0;
             float reach = u_railCaps.x, waist = u_railCaps.y;
@@ -690,13 +689,13 @@ void main() {
                 rough = mix(rough, dull > 0.0 ? 0.40 : 0.24, cap);
                 metal = mix(metal, 0.9, cap);
             }
-            if (cut > 0.0 && max(cap, gold) < 0.5) N = relief(P, N, cut); // The grain can be felt
+            if (cut > 0.0 && cap < 0.5) N = relief(P, N, cut); // The grain can be felt
             if (u_quality > 0) {
                 for (int i = 0; i < 6; ++i) ao *= mix(0.35, 1.0, smoothstep(0.0, 0.06, length(P.xz - u_pockets[i].xy) - u_pockets[i].z));
                 shadow *= cueShadow(P);
             }
             // Rubbed down, not polished
-            color = shadeSurface(alb, rough, metal, (1.0 - max(gold, cap)) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
+            color = shadeSurface(alb, rough, metal, (1.0 - cap) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
         }
     } else {
         vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);
@@ -748,7 +747,6 @@ void main() {
                 shadow *= mix(0.45, 1.0, near);
             }
         }
-        if (u_grain > 0.0) N = relief(P, N, u_grain * dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
         color = shadeSurface(alb, rough, metal, coat, u_clearcoat.y, P, N, V, shadow, ao);
         if (u_model == 2 && u_quality > 0) {
             // Light goes a little way into the resin and comes out beside where it went in: past the edge of the shadow, at
@@ -813,7 +811,6 @@ bool PbrShader::init() {
     locBallColor_ = GetShaderLocation(s, "u_ballColor");
     locCueTip_ = GetShaderLocation(s, "u_cueTip");
     locCueButt_ = GetShaderLocation(s, "u_cueButt");
-    locGrain_ = GetShaderLocation(s, "u_grain");
     locLamp_ = GetShaderLocation(s, "u_lamp");
     locMirrors_ = GetShaderLocation(s, "u_mirrors");
     locGlows_ = GetShaderLocation(s, "u_glows");
@@ -922,10 +919,6 @@ void PbrShader::setCueShade(const CueShade& c) {
     const Vector4 tip = v(c.tip, c.tipRadius), butt = v(c.butt, c.buttRadius);
     SetShaderValue(shader_, locCueTip_, &tip, SHADER_UNIFORM_VEC4);
     SetShaderValue(shader_, locCueButt_, &butt, SHADER_UNIFORM_VEC4);
-}
-
-void PbrShader::setGrain(float depth) {
-    if (ready()) SetShaderValue(shader_, locGrain_, &depth, SHADER_UNIFORM_FLOAT);
 }
 
 void PbrShader::setModel(ShadingModel m) {

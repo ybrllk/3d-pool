@@ -174,7 +174,7 @@ void playSome(Pair& p, int actions, int rackLength, std::minstd_rand& dice) {
 } // namespace
 
 TEST_CASE("Online: the same match on both sides, in every game", "[online]") {
-    const GameRulesetType modes[] = {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker};
+    const GameRulesetType modes[] = {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker, GameRulesetType::AmericanEightBall};
     for (const auto mode : modes) {
         CAPTURE(static_cast<int>(mode));
         Pair p(settingsFor(mode));
@@ -373,7 +373,7 @@ TEST_CASE("Online: where the tables differ the shooter's is taken", "[online]") 
 
 TEST_CASE("Online: a match goes on the same from what is handed over", "[online]") {
     // Nothing the rules remember may be missing from the message
-    for (const auto mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker}) {
+    for (const auto mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::ChineseNineBall, GameRulesetType::Snooker, GameRulesetType::AmericanEightBall}) {
         CAPTURE(static_cast<int>(mode));
         MatchConfig c = settingsFor(mode);
         c.clockIsCalled = true;

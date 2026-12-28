@@ -101,6 +101,7 @@ struct AppSettings {
     bool shotClock = false;
     int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro
     PocketSize pockets = PocketSize::Standard; // Pro is the tight 85 mm tournament cut
+    bool americanEight = false;      // 8-Ball by the American rules
     bool chineseNine = false;        // 9-Ball by the Chinese tournament rules
     bool lag = true;                 // A lag decides who breaks first; off: a coin
     int targetPoints = 30;           // ... first to 20, 30, 50 or 100
