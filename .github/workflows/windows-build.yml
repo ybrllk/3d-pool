@@ -76,13 +76,7 @@ jobs:
           ctest --test-dir build-win -C Release --output-on-failure
       - name: Check the exe needs no extra DLLs
         shell: pwsh
-        run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-          $dumpbin = Get-ChildItem -Recurse -Filter dumpbin.exe "$vs\VC\Tools\MSVC" | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1
-          $deps = & $dumpbin.FullName /dependents build-win/Release/3d-pool.exe | Select-String '\.dll' | ForEach-Object { $_.ToString().Trim().ToLower() }
-          Write-Host "DLL imports:`n$($deps -join "`n")"
-          $bad = $deps | Where-Object { $_ -match '^(msvcp|vcruntime|ucrtbase|libgcc|libstdc|libwinpthread|raylib|glfw)' }
-          if ($bad) { Write-Error "Non-system runtime DLLs: $bad"; exit 1 }
+        run: scripts/check_dlls.ps1 build-win/Release/3d-pool.exe
       - name: Package Standalone Windows ZIP
         shell: pwsh
         run: |
@@ -96,3 +90,61 @@ jobs:
         with:
           name: 3d-pool-windows-x64
           path: 3d-pool-windows-x64.zip
+
+  # The game that testers get from the site, and that their copies update to. Only when everything above has passed, only
+  # from the development branch, and only when something in the game has changed (scripts/next_release.py).
+  release:
+    name: Publish the testers' version
+    needs: [test-linux, sanitizers-linux, gui-e2e-linux, build-windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/claude/wonderful-archimedes-2nlu2m'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: testers-version
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which number
+        id: next
+        run: |
+          number=$(python scripts/next_release.py number)
+          echo "number=${number//[!0-9]/}" >> "$GITHUB_OUTPUT"
+          echo "Version: ${number:-none, the game has not changed}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build it, without the test account
+        if: steps.next.outputs.number != ''
+        run: |
+          cmake -S . -B build-testers -DSNOOKER_BUILD_APP=ON -DSNOOKER_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DPOOL_DEV_ACCOUNT=OFF -DPOOL_RELEASE=${{ steps.next.outputs.number }}
+          cmake --build build-testers --config Release --parallel
+          mkdir out && cp build-testers/Release/3d-pool.exe out/Black.Eight.exe
+      - name: Check it
+        if: steps.next.outputs.number != ''
+        shell: pwsh
+        run: |
+          scripts/check_dlls.ps1 out/Black.Eight.exe
+          $asked = Start-Process out/Black.Eight.exe -ArgumentList '--dev' -Wait -PassThru
+          if ($asked.ExitCode -ne 64) { Write-Error "--dev was not refused: $($asked.ExitCode)"; exit 1 }
+      - name: Publish it, once both files are in
+        if: steps.next.outputs.number != ''
+        env:
+          TAG: playtest-${{ steps.next.outputs.number }}
+        run: |
+          python scripts/next_release.py version ${{ steps.next.outputs.number }} out/Black.Eight.exe > out/version.json
+          cat out/version.json
+          gh release create "$TAG" out/Black.Eight.exe out/version.json --draft --target "$GITHUB_SHA" --title "Black Eight ${{ steps.next.outputs.number }}" --notes "The version for testers."
+          gh release edit "$TAG" --draft=false --latest
+      - name: Look at it as the site does
+        if: steps.next.outputs.number != ''
+        run: |
+          for i in 1 2 3 4 5 6; do
+            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/version.json" -o seen.json && cmp seen.json out/version.json && exit 0
+            sleep 10
+          done
+          exit 1

@@ -598,4 +598,13 @@ TEST_CASE("Home screen: every row and chip can be reached without a mouse", "[pa
     CHECK(stepHomeFocus(kFocusOfferStart, -1, 4, true) == kFocusControls);
     CHECK(stepHomeFocus(kFocusControls, 1, 4, true) == kFocusOfferStart);
     CHECK(stepHomeChip(kFocusLanguage, -1) == kFocusLanguage);
+
+    // The newer version, beside the name: only while there is one
+    CHECK(stepHomeChip(kFocusLanguage, -1, 2, true) == kFocusUpdate);
+    CHECK(stepHomeChip(kFocusUpdate, -1, 2, true) == kFocusUpdate);
+    CHECK(stepHomeChip(kFocusUpdate, 1, 2, true) == kFocusLanguage);
+    CHECK(stepHomeChip(kFocusOfferStart, -1, 2, true) == kFocusOfferStart);
+    CHECK(stepHomeFocus(kFocusUpdate, 1, 4) == kFocusGames);
+    CHECK(stepHomeFocus(kFocusUpdate, 1, 4, true) == kFocusOfferStart);
+    CHECK(stepHomeFocus(kFocusUpdate, -1, 4) == kFocusUpdate);
 }

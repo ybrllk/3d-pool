@@ -26,6 +26,7 @@ struct LaunchOptions {
     int seed = 0;                   // Racks and AI errors; 0: a new one every match
     std::string overlay;            // Screenshot aid: pause | controls | perf | career | training | new_here | training_result
                                     // | opponent[_hit|_jump|_pushout] (a rival's turn in a real match), jump_foul (snooker)
+                                    // | update[_loading|_failed] (a newer version, on the home screen)
                                     // | online | room | friend_turn | friend_lost | friend_result ...
     std::string pad;                // Screenshot aid: as if a controller were in use, by its symbols: letters | shapes | swapped (A and B)
     std::string cue;                // Screenshot aid: this cue in hand, owned or not: porcelain:play | :break | :jump | :snooker

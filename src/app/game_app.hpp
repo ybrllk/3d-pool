@@ -47,6 +47,7 @@
 #include "app/ui/story_screens.hpp"
 #include "app/ui/toast_queue.hpp"
 #include "app/ui/wipe_view.hpp"
+#include "app/update/updater.hpp"
 #include "app/window_manager.hpp"
 #include "core/lag_rules.hpp"
 #include "core/match_action.hpp"
@@ -215,6 +216,12 @@ private:
     void drawWipe();
     void poseWipe(); // For the pictures of them
 
+    // ---- a newer version of the game (update_play.cpp) ----
+    void setUpUpdates();
+    void updateUpdates(); // Every frame
+    void pressUpdate();
+    bool changingOver() const; // The new one is starting: nothing here may change any more
+
     // ---- online (online_play.cpp) ----
     std::optional<net::ServerName> roomServer() const;
     std::string onlineName() const;
@@ -368,6 +375,10 @@ private:
     RulesState lagBefore_{};
     bool winReplays_ = true;           // Off in automated runs unless they ask for it
     std::optional<ui::CareerResult> careerResult_;
+
+    std::unique_ptr<update::Updater> updater_; // Only in the testers' game
+    bool updateGoesOn_ = false;                // Pressed, and the player has stayed on the home screen since
+    bool updateFailed_ = false;                // Has been said
 
     rank::Standing rank_{};
     std::filesystem::path rankPath_;   // Empty: nothing is kept

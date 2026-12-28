@@ -7,6 +7,7 @@
 #include "app/card/how_you_play.hpp"
 #include "app/ui/cues_model.hpp"
 #include "app/ui/home_model.hpp"
+#include "app/update/updater.hpp"
 #include "app/ui/imgui_raylib.hpp"
 #include "app/ui/moments_model.hpp"
 #include "app/ui/store_model.hpp"
@@ -85,6 +86,7 @@ struct MenuActions {
     bool useGood = false, tryGood = false; // The one on show in the store
     bool myCard = false;       // The "My card" screen
     std::optional<card::Look> card; // Something else was put on it there
+    bool update = false;       // The newer version
     bool quit = false;
     bool settingsChanged = false;
     bool vibrationChanged = false;
@@ -214,6 +216,8 @@ public:
     MenuActions drawTrainingResult(const TrainingResult& r, const ImGuiRaylibBackend& gui);
     // training: an exercise is being played
     const std::array<UiRect, rooms::kRooms>& roomTiles() const { return roomTiles_; } // Where the pause menu last drew them
+    void setUpdate(const update::Shown& u) { update_ = u; } // The newer version, on the home screen
+    const UiRect& updateBall() const { return updateBall_; } // Where it was last drawn
     void setTestAccount(bool on) { testAccount_ = on; } // Said under the name on the home screen
     MenuActions drawPause(app::AppSettings& settings, const items::Holdings& mine, const moments::Records& records, bool fullscreen, bool snooker, bool canRestart, bool canConcede, bool replayAvailable,
                           std::optional<bool> moveBalls, bool positions, bool training, bool online, const char* cameraName, rooms::Place place, rooms::Room room, const ImGuiRaylibBackend& gui);
@@ -252,6 +256,8 @@ private:
 
     bool covered_ = false;
     bool testAccount_ = false;
+    update::Shown update_{};
+    UiRect updateBall_{};
     std::array<UiRect, rooms::kRooms> roomTiles_{};
     float cueScroll_ = 0.0f, cueScrollTo_ = -1.0f; // Below zero: to the cue on show, once the width is known
     float cardScroll_ = 0.0f, cardScrollTo_ = -1.0f, cardTurned_ = 0.0f;

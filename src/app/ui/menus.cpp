@@ -264,6 +264,41 @@ ColumnLook columnLook(GameRulesetType mode) {
     return {kBlue, kWhite};
 }
 
+// The newer version: its number on a ball, and a badge that says what a press does.
+void newerBall(ImDrawList* dl, const ImGuiRaylibBackend& gui, const UiRect& at, const update::Shown& u, bool hot, bool marked) {
+    using update::Stage;
+    const ImVec2 c(at.x + at.w * 0.5f, at.y + at.h * 0.5f);
+    const float r = at.w * 0.5f * (hot ? 1.08f : 1.0f);
+    dl->AddCircleFilled(ImVec2(c.x + r * 0.08f, c.y + r * 0.16f), r * 1.1f, withAlpha(kInk, 0.25f));
+    dl->AddCircleFilled(c, r * 1.1f, kWhite);
+    theme::ball(dl, gui.bold(), c, r, u.number, kInk);
+    const bool loading = u.stage == Stage::Loading || u.stage == Stage::Loaded || u.stage == Stage::Starting;
+    if (loading) {
+        constexpr float kTop = -1.5707963f;
+        dl->AddCircle(c, r * 1.3f, withAlpha(kInk, 0.35f), 0, r * 0.2f);
+        dl->PathArcTo(c, r * 1.3f, kTop, kTop + 6.2831853f * u.done, 48);
+        dl->PathStroke(kWhite, 0, r * 0.2f);
+    }
+    if (marked) dl->AddCircle(c, r * 1.54f, kWhite, 0, r * 0.13f);
+    if (loading && u.stage != Stage::Loaded) return;
+    const ImVec2 b(c.x + r * 0.78f, c.y + r * 0.72f);
+    const float q = r * 0.5f, k = q * 0.42f, w = q * 0.24f;
+    dl->AddCircleFilled(b, q * 1.18f, kWhite);
+    dl->AddCircleFilled(b, q, u.stage == Stage::Failed ? kBlue : kGreen);
+    const auto line = [&](float x0, float y0, float x1, float y1) { dl->AddLine(ImVec2(b.x + x0 * k, b.y + y0 * k), ImVec2(b.x + x1 * k, b.y + y1 * k), kWhite, w); };
+    if (u.stage == Stage::Offered) { // Down
+        line(0.0f, -1.2f, 0.0f, 1.0f);
+        const ImVec2 v[3]{{b.x - k, b.y + 0.1f * k}, {b.x, b.y + 1.15f * k}, {b.x + k, b.y + 0.1f * k}};
+        dl->AddPolyline(v, 3, kWhite, 0, w);
+    } else if (u.stage == Stage::Loaded) { // Play
+        dl->AddTriangleFilled(ImVec2(b.x - 0.7f * k, b.y - 1.1f * k), ImVec2(b.x - 0.7f * k, b.y + 1.1f * k), ImVec2(b.x + 1.2f * k, b.y), kWhite);
+    } else { // Out, to the website
+        line(-0.95f, 0.95f, 0.85f, -0.85f);
+        const ImVec2 v[3]{{b.x - 0.45f * k, b.y - 0.95f * k}, {b.x + 0.95f * k, b.y - 0.95f * k}, {b.x + 0.95f * k, b.y + 0.45f * k}};
+        dl->AddPolyline(v, 3, kWhite, 0, w);
+    }
+}
+
 } // namespace
 
 MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedMatch* unfinished, const HomeRank& mine, const ImGuiRaylibBackend& gui) {
@@ -279,14 +314,15 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
     const HomeCard about = ranked ? homeCard(false, mine.unfinished, c.mode) : homeCard(newHere, unfinished, c.mode);
     const bool offer = about.kind != HomeCard::Kind::None, resumes = about.kind == HomeCard::Kind::Unfinished;
     if (resumes && focus_ == kFocusOfferSkip) focus_ = kFocusOfferStart;
-    if (!offer && focus_ <= kFocusOfferSkip) focus_ = gui.pad() ? kFocusGames : kFocusNone;
+    const bool newer = update_.stage != update::Stage::None;
+    if ((!newer && focus_ == kFocusUpdate) || (!offer && (focus_ == kFocusOfferStart || focus_ == kFocusOfferSkip))) focus_ = gui.pad() ? kFocusGames : kFocusNone;
     if (gui.pad() && focus_ == kFocusNone) focus_ = offer ? kFocusOfferStart : kFocusGames;
     if (!io.WantTextInput && !covered_) {
         const MenuKeys k = menuKeys();
         focus_ = stepHomeFocus(focus_, k.down, nTiles, offer);
         if (k.right != 0) {
             if (focus_ == kFocusNone) focus_ = kFocusGames;
-            if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right, about.buttons());
+            if (focus_ < kFocusNone) focus_ = stepHomeChip(focus_, k.right, about.buttons(), newer);
             else if (focus_ == kFocusGames) stepHomeMode(c, k.right);
             else if (focus_ <= nTiles) stepHomeOption(c, tiles[static_cast<std::size_t>(focus_ - 1)], k.right);
             else focus_ = std::clamp(focus_ + k.right, nTiles + 1, nTiles + 4);
@@ -298,6 +334,7 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             else if (focus_ == kFocusCard) a.myCard = true;
             else if (focus_ == kFocusStore) a.store = true;
             else if (focus_ == kFocusQuit) a.quit = true;
+            else if (focus_ == kFocusUpdate) a.update = true;
             else if (focus_ == kFocusOfferStart) (resumes ? a.resumeMatch : a.offerStart) = true;
             else if (focus_ == kFocusOfferSkip) a.offerSkip = true;
             else if (focus_ == nTiles + 1) a.training = true;
@@ -363,6 +400,14 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
         const bool storeHot = ImGui::IsItemHovered() || focus_ == kFocusStore;
         if (hit("language", lang)) a.language = otherLanguage;
         const bool langHot = ImGui::IsItemHovered() || focus_ == kFocusLanguage;
+
+        // The name, and beside it the newer version of the game
+        const float ns = 66.0f * s;
+        ImFont* nf = gui.display(ns);
+        const float nameW = textWidth(nf, ns, app::brand::kName), ballR = 30.0f * s;
+        updateBall_ = newer ? UiRect{44.0f * s + nameW + 36.0f * s, 58.0f * s - ballR, 2.0f * ballR, 2.0f * ballR} : UiRect{};
+        if (newer && hit("update", updateBall_)) a.update = true;
+        const bool updateHot = newer && ImGui::IsItemHovered();
 
         // The game picked with this frame's press has its card from the next one
         const bool card = offer && grow_[chosenColumn] >= kColumnWide && c.mode == kHomeModes[chosenColumn];
@@ -457,12 +502,11 @@ MenuActions Menus::drawStart(StartChoice& c, bool newHere, const moments::SavedM
             if (!resumes) pill(L.offerSkip, skipHot, focus_ == kFocusOfferSkip, kPaper, kPaperHover, kInk, tr("Skip"));
         }
         // The name sits on the first column's ball once that column narrows, so it gets a dark plate there
-        const float ns = 66.0f * s;
-        ImFont* nf = gui.display(ns);
         const float narrow = 1.0f - std::clamp((grow_[0] - 1.0f) / (kColumnWide - 1.0f), 0.0f, 1.0f);
-        dl->AddRectFilled(ImVec2(20.0f * s, 26.0f * s), ImVec2(68.0f * s + textWidth(nf, ns, app::brand::kName), 90.0f * s),
+        dl->AddRectFilled(ImVec2(20.0f * s, 26.0f * s), ImVec2(68.0f * s + nameW, 90.0f * s),
                           withAlpha(kInk, narrow), 32.0f * s);
         theme::text(dl, nf, ns, ImVec2(44.0f * s, 58.0f * s), 0.0f, kWhite, app::brand::kName);
+        if (newer) newerBall(dl, gui, updateBall_, update_, updateHot, focus_ == kFocusUpdate);
         if (testAccount_) chip(dl, gui.body(), chipSize, ImVec2(44.0f * s, 122.0f * s), 0.0f, kOrange, kWhite, tr("Test account: everything unlocked"));
         chip(dl, gui.body(), chipSize, ImVec2(quit.x, quit.y + chipH * 0.5f), 0.0f, quitHot ? kInk : kWhite,
              quitHot ? kWhite : kInk, tr("Quit"));

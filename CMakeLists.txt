@@ -271,6 +271,7 @@ if(SNOOKER_BUILD_APP)
         src/app/rank_play.cpp
         src/app/e2e_suite.cpp
         src/app/store_play.cpp
+        src/app/update_play.cpp
         src/app/online_play.cpp
         src/app/ui/theme.cpp
         src/app/ui/fonts_data.cpp
@@ -396,6 +397,7 @@ if(SNOOKER_BUILD_TESTS)
         add_test(NAME branding_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_branding.py)
         add_test(NAME core_math_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_core_math.py)
         add_test(NAME chinese_text_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_chinese_text.py)
+        add_test(NAME release_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_next_release.py)
     endif()
 endif()
 

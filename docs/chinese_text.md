@@ -11,6 +11,7 @@ which is where to change it. `{0}` and `{1}` stand for a name or a number.
 | Press any button | 按任意按钮开始 |
 | Screen animations | 画面动画 |
 | Test account: everything unlocked | 测试账号：全部解锁 |
+| The new version could not be installed. It is on the website. | 新版本未能安装，请到网站下载。 |
 
 ## The rooms
 

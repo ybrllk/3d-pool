@@ -43,6 +43,10 @@ New to the game? Press **Start** on the "New here?" card, or **Training** at any
 
 The button at the top right switches between English and 中文. **Controls** shows every key and button at any time.
 
+**A newer version:** when there is one, a small ball with its number and an arrow appears beside the name on the home
+screen. Press it: the ring fills while it loads, then the game closes and opens again as the new version. Your settings, progress, Chalk and
+unfinished matches stay. You can play on while it loads; back on the home screen, press the ball again. Only the version from the playtest website has this button.
+
 ## 2. Playing with mouse and keyboard
 
 **To shoot:** move the mouse to aim, hold the left button, pull the mouse back, and let go. The further you pull, the

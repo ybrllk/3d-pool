@@ -25,6 +25,7 @@
 #include "app/story/stories.hpp"
 #include "app/text/strings.hpp"
 #include "app/user_files.hpp"
+#include "app/update/sha256.hpp"
 #include "net/codec.hpp"
 #include "core/miscue.hpp"
 #include "core/ruleset.hpp"
@@ -35,10 +36,13 @@
 #include <raymath.h>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <thread>
 #include <utility>
 
 namespace snooker::app {
@@ -86,6 +90,7 @@ public:
             {"moments", &E2ESuite::moments},
             {"lag", &E2ESuite::lagForTheBreak},
             {"unfinished match", &E2ESuite::unfinishedMatch},
+            {"update", &E2ESuite::updateStage},
             {"chalk", &E2ESuite::chalk},
             {"store", &E2ESuite::storeScreen},
             {"stories", &E2ESuite::storiesStage},
@@ -1674,6 +1679,123 @@ private:
         a.startMatch(a.choice_);
         a.enterTable();
         frames(2);
+    }
+
+    // The newer version on the home screen, with a made-up site and PC
+    void updateStage() {
+        using input::PadButton;
+        using update::Stage;
+        using Screen = GameApp::Screen;
+        const auto ok = [&](bool good, const std::string& what) { check(mode_, good, "update: " + what); };
+        struct Site {
+            std::atomic<int> newest{13}, asked{0}, started{0};
+            std::atomic<bool> held{false}, broken{false}, starts{true};
+        };
+        struct Web : update::Web {
+            std::shared_ptr<Site> site;
+            bool get(const std::string& path, double, const std::function<bool(const char*, std::size_t)>& piece) override {
+                ++site->asked;
+                if (path == "/version") {
+                    update::Sha256 h;
+                    h.add("new game", 8);
+                    const std::string a = "{\"number\":" + std::to_string(site->newest) + ",\"size\":8,\"sha256\":\"" + h.hex() + "\"}";
+                    return piece(a.data(), a.size());
+                }
+                if (!piece("new ", 4)) return false;
+                while (site->held)
+                    if (std::this_thread::sleep_for(std::chrono::milliseconds(1)); !piece("", 0)) return false;
+                return !site->broken && piece("game", 4);
+            }
+        };
+        struct Pc : update::Pc {
+            std::shared_ptr<Site> site;
+            bool rename(const std::filesystem::path&, const std::filesystem::path&) override { return true; }
+            bool remove(const std::filesystem::path&) override { return true; }
+            bool start(const std::filesystem::path&) override {
+                ++site->started;
+                return site->starts;
+            }
+        };
+        GameApp& a = app_;
+        CardHands hands(*this);
+        std::error_code ec;
+        const std::filesystem::path dir = std::filesystem::temp_directory_path(ec) / "3d-pool-e2e-update";
+        std::filesystem::create_directories(dir, ec);
+        const auto open = [&](const std::shared_ptr<Site>& site) {
+            auto web = std::make_unique<Web>();
+            auto pc = std::make_unique<Pc>();
+            web->site = pc->site = site;
+            a.updater_ = std::make_unique<update::Updater>(12, dir / "game.exe", std::move(web), std::move(pc));
+        };
+        const auto until = [&](Stage s) {
+            for (int i = 0; i < 400 && a.updater_->shown().stage != s; ++i) frames(1), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            frames(2);
+            return a.updater_->shown().stage == s;
+        };
+        a.paused_ = false;
+        a.toMainMenu();
+        a.scriptedInput_ = false;
+        hands.feed(2);
+
+        auto site = std::make_shared<Site>();
+        site->newest = 12;
+        open(site);
+        for (int i = 0; i < 400 && (site->asked == 0 || a.updater_->busy()); ++i) frames(1), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        frames(2);
+        ok(site->asked == 1 && a.menus_.updateBall().w == 0.0f, "nothing shows while this is the newest");
+
+        // With the controller; a match begun meanwhile is left alone
+        site = std::make_shared<Site>();
+        site->held = true;
+        open(site);
+        ok(until(Stage::Offered) && a.menus_.updateBall().w > 0.0f, "a newer one shows");
+        for (int i = 0; i < 3; ++i) hands.press(PadButton::Up);
+        for (int i = 0; i < 9; ++i) hands.press(PadButton::Left);
+        hands.press(PadButton::A);
+        ok(until(Stage::Loading) && a.screen_ == Screen::Start, "A loads it");
+        a.startMatch(a.choice_);
+        a.enterTable();
+        frames(3);
+        site->held = false;
+        ok(until(Stage::Loaded), "it loads on during a match");
+        frames(10);
+        ok(site->started == 0 && a.screen_ == Screen::Playing && !a.quit_, "which goes on");
+        a.toMainMenu();
+        frames(10);
+        ok(site->started == 0, "back home it waits");
+        hands.click(a.menus_.updateBall());
+        ok(until(Stage::Started) && a.quit_, "until a click: the new one runs and this one closes");
+        a.quit_ = false;
+
+        // With the mouse, straight through; it does not start, so this one goes on
+        site = std::make_shared<Site>();
+        site->starts = false;
+        open(site);
+        until(Stage::Offered);
+        hands.click(a.menus_.updateBall());
+        ok(until(Stage::Failed) && site->started == 1 && !a.quit_, "a new one that does not start leaves this one open");
+        ok(a.menus_.updateBall().w > 0.0f && !a.toasts_.toasts().empty(), "and says so");
+        hands.key(ImGuiKey_DownArrow);
+        ok(a.screen_ == Screen::Start, "which can still be used");
+
+        // With the keys; the line breaks
+        a.toasts_.clear();
+        site = std::make_shared<Site>();
+        site->broken = true;
+        open(site);
+        until(Stage::Offered);
+        for (int i = 0; i < 12; ++i) hands.key(ImGuiKey_UpArrow);
+        for (int i = 0; i < 9; ++i) hands.key(ImGuiKey_LeftArrow);
+        hands.key(ImGuiKey_Enter);
+        ok(until(Stage::Failed) && site->started == 0 && !a.quit_, "a broken download changes nothing");
+
+        a.updater_.reset();
+        a.menus_.setUpdate({});
+        a.toasts_.clear();
+        std::filesystem::remove_all(dir, ec);
+        frames(2);
+        ok(a.menus_.updateBall().w == 0.0f, "gone again");
+        a.scriptedInput_ = true;
     }
 
     void storeScreen() {

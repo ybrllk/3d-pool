@@ -231,13 +231,16 @@ int stepHomeFocus(int focus, int down, int tiles, bool card) {
     if (down == 0) return focus;
     const int top = card ? kFocusOfferStart : kFocusGames;
     if (focus == kFocusNone) return top; // The first press only shows where it is
+    if (focus == kFocusUpdate) return down > 0 ? top : focus;
     if (focus <= kFocusOfferSkip) return down > 0 ? kFocusGames : kFocusControls;
     if (focus < kFocusNone) return down > 0 ? top : focus;
     if (focus == kFocusGames && down < 0) return card ? kFocusOfferStart : kFocusControls;
     return std::clamp(focus + down, 0, tiles + 4);
 }
 
-int stepHomeChip(int focus, int right, int cardButtons) {
+int stepHomeChip(int focus, int right, int cardButtons, bool update) {
+    if (focus == kFocusUpdate) return right > 0 ? kFocusLanguage : focus;
+    if (focus == kFocusLanguage && right < 0 && update) return kFocusUpdate;
     if (focus <= kFocusOfferSkip) return std::clamp(focus + right, kFocusOfferStart, kFocusOfferStart + cardButtons - 1);
     return std::clamp(focus + right, kFocusLanguage, kFocusQuit);
 }

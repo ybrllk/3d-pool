@@ -23,6 +23,7 @@
 #include "app/text/names.hpp"
 #include "app/story/stories.hpp"
 #include "app/text/strings.hpp"
+#include "app/update/windows_update.hpp"
 #include "app/user_files.hpp"
 #include "net/codec.hpp"
 #include "core/miscue.hpp"
@@ -95,6 +96,7 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
         moments::adoptCareer(records_, progress_); // Saved with the next match
     }
     menus_.setTestAccount(opts_.dev);
+    setUpUpdates();
     winReplays_ = !automated;
     wipesOn_ = !automated;
     scene_.waitForCues(automated);
@@ -2038,6 +2040,7 @@ ui::HudModel GameApp::buildHud() const {
 }
 
 void GameApp::drawUi() {
+    updateUpdates();
     uiDt_ = GetFrameTime();
     uiClock_ += uiDt_;
     cards_.setRank(rank::placeOf(rank_.points).tier);
@@ -2045,7 +2048,10 @@ void GameApp::drawUi() {
     menus_.setCovered(showControls_ || showPositions_);
     if (screen_ != Screen::Playing) hud_.menuToasts(toasts_, gui_);
     if (screen_ == Screen::Start) {
-        const auto a = menus_.drawStart(choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, {rank_, savedRanked_ ? &*savedRanked_ : nullptr, emblemTime(), cards_}, gui_);
+        ui::StartChoice waiting = choice_;
+        auto a = menus_.drawStart(changingOver() ? waiting : choice_, !settings_.trainingOffered, saved_ ? &*saved_ : nullptr, {rank_, savedRanked_ ? &*savedRanked_ : nullptr, emblemTime(), cards_}, gui_);
+        if (changingOver()) a = {};
+        if (a.update) pressUpdate();
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
@@ -2484,12 +2490,14 @@ int GameApp::run() {
         if (deterministic && frames == 7) captureNow_ = opts_.screenshot;
         if (!deterministic) paceFrames(dt);
         frame(dt, deterministic);
+        if (framesRun_ == 1) update::sayRunning();
         if (deterministic && ++frames >= 8) break;
     }
     putMatchAway();
     matchFile_.settled();
     saveSettingsIfDirty();
     shutdown();
+    updater_.reset(); // With the window gone, nobody sees it wait for the line
     return 0;
 }
 
@@ -2504,7 +2512,7 @@ int runApp(int argc, char** argv) {
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"
             "               [--e2e-suite [--e2e-stages a,b]] [--telemetry-out t.json] [--settings file.ini] [--seed N] [--server host:port]\n"
-            "               [--overlay opening[_break|_scatter|_eight]|roll_[eight|nine|gold|red]|circle_[open|close]|ranks|rank_[home|unfinished|entrance|up|new|lost]|pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
+            "               [--overlay opening[_break|_scatter|_eight]|roll_[eight|nine|gold|red]|circle_[open|close]|ranks|rank_[home|unfinished|entrance|up|new|lost]|pause|controls|perf|career|weak_break|rack_end|placing|move_balls|positions|training|new_here|training_result|opponent[_hit|_jump|_pushout]|jump_foul|winning_shot|match_result|career_result|match_point|lag|lag_turn|lag_result|unfinished|update[_loading|_failed]|online|room|card[_back|_backgrounds|_titles|_balls|_entrances|_win]|store[_gold|_card|_tables|_sets|_ask|_short]|entrance|friend_entrance|friend_turn|friend_lost|friend_result]\n"
             "               [--career-file file.ini] [--records-file file.ini] [--training-file file.ini] [--card-file file.ini] [--chalk-file file.ini] [--rank-file file.ini] [--match-file file.sav] [--exercise lesson1..7|drill1..12]\n"
             "               [--room plain|club|arena|loft|studio] [--table-style tour|xframe] [--pockets pro|club|standard] [--pad letters|shapes|swapped]\n",
             err == "help" ? "" : "error: ", err == "help" ? "" : (err + "\n").c_str());

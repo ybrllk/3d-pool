@@ -136,6 +136,12 @@ Built with `-DPOOL_DEV_ACCOUNT=ON`, `3d-pool --dev` starts an account in which e
 and chapter is open and there is Chalk to spend. It has files of its own (`test-account` in the settings folder), so real progress
 is not touched. The Windows download made by GitHub has it, with a file to double-click. **Leave it out of a build for sale.**
 
+### The testers' version
+Testers get the game from the owner's playtest site (`docs/superpowers/specs/2026-12-28-playtest-website-design.md`). When all checks of a push
+to the development branch pass and something in the game has changed, the last job on GitHub builds it with
+`-DPOOL_RELEASE=<number>`, without the test account, and publishes it as release `playtest-<number>` (`scripts/next_release.py`).
+Only that build asks the site for a newer version and shows the ball beside the name (`src/app/update/`). Numbers only go up: mend a bad version with a newer one.
+
 ### Windows `.exe` cross-compile from Linux (MinGW-w64, fully static)
 ```bash
 cmake -S . -B build-win -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64-x86_64.cmake -DCMAKE_BUILD_TYPE=Release

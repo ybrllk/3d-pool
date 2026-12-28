@@ -74,6 +74,7 @@ src/app/
   opening/* / opening_play.cpp       # The break at the start and the ball or circle between screens
   rooms/room_looks.* / room_art.* / letters.* # The rooms' light, the painter of their walls, floors and signs, and its letters
   rooms/room_choice.* / room_pictures.* # Which room each kind of match has; the pictures painted ahead on other threads
+  update/*, update_play.cpp          # The testers' game asks the site for a newer version, loads it, takes its place (windows_update.* = WinHTTP and files)
   dev_account.*                      # The test account (--dev) of builds for testers
   e2e_suite.cpp                      # The game checking itself (--e2e-suite)
   items/ownership.*                  # One item of any kind, how it is had (free, won, Chalk, Golden Eights), and who has it
@@ -291,6 +292,7 @@ Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture
 - `--overlay winning_shot|match_result|career_result|match_point`: Play a match on to that moment (for pictures; combine with `--mode`, `--play ai --ai easy`). `--records-file <path>`: use this records file.
 - `--overlay lag|lag_turn|lag_result`: The lag for the break, before the first roll, before the second, or with its result. Automated runs have no lag otherwise.
 - `--overlay unfinished`: Play into the second rack and go back to the home screen, which offers the match. `--match-file <path>`: keep the unfinished match in this file.
+- `--overlay update|update_loading|update_failed`: The home screen with a newer version beside the name.
 - `--overlay cues`: The Cues screen. `--cue <style>[:play|break|jump|snooker]`: the cue on show there, or in the player's hand at the table, owned or not (`porcelain:jump`).
 - `--overlay card|card_back|card_backgrounds|card_titles|card_balls|card_entrances`: The My card screen. `entrance`, `friend_entrance`: the card before a match; `card_win` (with `--play ai`): beside the result.
 - `--overlay store|store_gold|store_card|store_tables|store_sets|store_ask|store_short`: The Store screen, on each tab and with its small window, with some Chalk in hand. `--cloth <id>`: this cloth on the table. `--chalk-file <path>`: keep the Chalk in this file.
