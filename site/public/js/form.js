@@ -29,6 +29,7 @@ export function setForm(form, { posted }) {
         if (!chosen || busy || form.classList.contains("words-only")) return;
         const mine = (reading = {}); // A later picture wins over one still being read
         drop.classList.add("reading");
+        post.disabled = true;
         tell(null);
         try {
             const small = await shrink(chosen);
@@ -39,6 +40,7 @@ export function setForm(form, { posted }) {
         if (mine !== reading) return;
         reading = null;
         drop.classList.remove("reading");
+        post.disabled = false;
     }
     file.addEventListener("change", () => take(file.files[0]));
     away.addEventListener("click", () => { put(null); file.focus(); });
@@ -59,7 +61,7 @@ export function setForm(form, { posted }) {
     });
     addEventListener("paste", (event) => {
         const image = [...(event.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-        if (!image) return;
+        if (!image || event.clipboardData.getData("text/plain")) return; // Table programs add a picture of the words
         event.preventDefault();
         take(image);
     });

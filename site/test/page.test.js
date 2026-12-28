@@ -215,6 +215,28 @@ test("a picture dropped anywhere, or pasted, or taken away again", async () => {
     fine();
 });
 
+test("words copied from a table program stay words, though a picture comes with them", async () => {
+    const page = await visit();
+    const stopped = await page.evaluate(() => {
+        const data = new DataTransfer();
+        data.items.add(new File([new Uint8Array(9)], "x.png", { type: "image/png" }));
+        data.setData("text/plain", "Nice break");
+        const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+        document.querySelector("[name=text]").dispatchEvent(event);
+        return event.defaultPrevented;
+    });
+    assert.equal(stopped, false);
+});
+
+test("while a picture is being read, Post waits", async () => {
+    const page = await visit(DESKTOP, { setUp: () => { const real = createImageBitmap; window.createImageBitmap = async (f) => { await new Promise((go) => { window.go = go; }); return real(f); }; } });
+    await page.setInputFiles("[type=file]", { name: "x.png", mimeType: "image/png", buffer: await photo(page, 300, 200, "image/png") });
+    assert.equal(await page.isDisabled(".post"), true);
+    await page.evaluate(() => window.go());
+    await page.waitForSelector(".drop.full");
+    assert.equal(await page.isDisabled(".post"), false);
+});
+
 test("words when something is missing or wrong, and nothing typed is lost", async () => {
     const page = await visit();
     await page.click(".post");
@@ -330,6 +352,7 @@ test("the owner: signs in, deletes, pauses, takes the list along", async () => {
     await site.send("/api/comments", post({ email: "two@example.com", text: "Goes", name: "=1+1" }));
     const page = await visit(DESKTOP, { path: "/owner" });
     assert.equal(await page.locator(".tile").count(), 0);
+    assert.equal(await page.locator(".desk").isVisible(), false);
     await page.fill("[type=password]", "wrong");
     await page.keyboard.press("Enter");
     await page.locator(".wrong", { hasText: "Wrong password" }).waitFor();

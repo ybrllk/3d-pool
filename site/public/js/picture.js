@@ -1,5 +1,5 @@
 // A screenshot made small enough to send: drawn again, which also drops whatever the file says about where and when.
-const SIDE = 1600, AIM = 300 * 1024, MOST = 400 * 1024;
+const SIDE = 1600, AIM = 220 * 1024, MOST = 400 * 1024;
 
 const toBlob = (canvas, type, quality) => new Promise((done) => canvas.toBlob(done, type, quality));
 

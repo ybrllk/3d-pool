@@ -103,3 +103,7 @@ test("the site still answers when its tables do not", async () => {
     assert.equal((await lost.ask("/api/wall")).status, 500);
     await lost.stop();
 });
+
+test("the browser is told to use the secure address only, by pages and answers alike", async () => {
+    for (const path of ["/", "/owner", "/version", "/api/wall"]) assert.match((await site.ask(path)).headers.get("strict-transport-security") ?? "", /max-age=31536000/, path);
+});

@@ -27,6 +27,9 @@ npx wrangler d1 execute black-eight-playtest --remote --file schema.sql
 npx wrangler secret put OWNER_PASSWORD
 ```
 
+Then, for this address only, a redirect rule in Cloudflare from `http://` to `https://` (Rules, Redirect Rules), and check that
+`http://blackeight.barryhuong.com` really ends at `https://`: a password must never travel openly.
+
 Every time:
 
 ```bash

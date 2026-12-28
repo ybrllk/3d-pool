@@ -82,6 +82,18 @@ test("an address is never in anything the public can load", async () => {
     assert.deepEqual(await site.db.prepare("SELECT email, name, comments FROM testers").first(), { email: "secret.person@example.com", name: "Side spin", comments: 2 });
 });
 
+test("only the address goes from a comment, whatever stands around it", async () => {
+    for (const [text, left, email] of [
+        ["开球很棒，但是白球太快。联系我barry@qq.com，谢谢大家", "开球很棒，但是白球太快。联系我•••，谢谢大家"],
+        ["Mail x.y+z@mail.example.co.uk!", "Mail •••!"],
+        ["我是李雷@例子.中国。球很好", "我是•••。球很好", "李雷@例子.中国"],
+        ["See you @home, 5@7", "See you @home, 5@7"],
+    ]) {
+        const { comment } = await (await site.send("/api/comments", post({ text, ...(email && { email }) }))).json();
+        assert.equal(comment.text, left);
+    }
+});
+
 test("one tester, however the address is written", async () => {
     for (const email of ["A.b@Example.com", " a.B@example.com "]) await site.send("/api/comments", post({ email }));
     assert.equal(await rows("testers"), 1);

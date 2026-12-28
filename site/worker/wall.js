@@ -6,7 +6,7 @@ const AT_ONCE = 24;
 const PICTURE = 400 * 1024, SIDE = 1600;
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const EMAIL = /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\.]+(\.[^\s@<>()[\],;:"\\.]+)+$/;
-const ANY_EMAIL = /[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\.]+(\.[^\s@<>()[\],;:"\\.]+)+/g;
+const ANY_EMAIL = /[\w.+%'-]+@[\w-]+(\.[\w-]+)+/g; // Only the letters of an address: Chinese puts no space around it
 
 /** How full the free 500 MB are, 0 to 1. Pictures are taken up to 0.9. */
 export const used = (env, meta) => meta.size_after / (env.ROOM ?? 500_000_000);
@@ -59,7 +59,7 @@ export async function comment(request, env) {
     if (email.length > 254 || !EMAIL.test(email)) return fail("email");
     const typed = plain(form.name).replace(/\s+/g, " ").trim();
     const name = typed.includes("@") ? "" : [...typed].slice(0, 24).join("").trim(); // Browsers like to fill in the address here
-    const safe = text.replace(ANY_EMAIL, "•••");
+    const safe = text.replaceAll(email, "•••").replace(ANY_EMAIL, "•••");
     const image = form.picture ? readPicture(form.picture) : form.picture === undefined ? null : "picture";
     if (typeof image === "string") return fail(image);
 

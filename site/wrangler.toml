@@ -17,5 +17,6 @@ database_id = "" # Given by Cloudflare when the database is made
 [triggers]
 crons = ["17 * * * *"] # Clears old counts of who posted when
 
-[observability]
+[observability.logs]
 enabled = true
+invocation_logs = false # They would keep the visitors' network addresses

@@ -7,6 +7,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Only the last job may write, and says so itself
+permissions:
+  contents: read
+
 jobs:
   test-linux:
     name: Catch2 + E2E tiers + soak (Linux)

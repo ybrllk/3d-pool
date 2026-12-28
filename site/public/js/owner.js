@@ -73,6 +73,7 @@ async function open() {
     pause.checked = state.paused;
     desk.querySelector(".full").hidden = state.used < 0.9;
     list();
+    desk.hidden = false;
     enter.hidden = true;
     document.querySelector(".wall").hidden = false;
     wall ??= setWall(document.querySelector(".wall"), {
