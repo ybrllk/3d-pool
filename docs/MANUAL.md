@@ -454,7 +454,7 @@ Press `Esc`, or the pause button on a controller.
   at one PC, online and in the stories in the club; practice in the loft; lessons and drills in the studio. The career starts in the
   club and ends in the arena. Click a picture and the kind of match you are playing moves there at once. **Use in every match** takes
   one room for all of them, and **Usual rooms** goes back. If the game feels slow, the plain room is the lightest.
-- **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
+- **Graphics**: if the game feels slow, choose Low or Medium. Low leaves out the shadow of the cue and other fine light. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
 - **Camera**: smoothing (how softly the camera moves by itself; it always turns at once with your aim), field of view, the TV camera during shots, the pull-back after a shot without it, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.

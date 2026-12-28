@@ -191,6 +191,7 @@ void SceneRenderer::render(const SceneFrame& f) {
     std::array<Vector4, 24> occ{};
     const int n = BallRenderer::collectOccluders(*f.table, ballRadius_, occ.data(), static_cast<int>(occ.size()));
     pbr_.setBallOccluders(occ.data(), n);
+    pbr_.setCueShade(f.showCue ? cueShade(f.table->cueBall().pos, ballRadius_, f.cue, preset_.level) : CueShade{});
     if (light_.mirrors) {
         std::array<Vector3, 24> tones{};
         pbr_.setBallColors(tones.data(), BallRenderer::collectColors(*f.table, tones.data(), static_cast<int>(tones.size())));
@@ -250,6 +251,7 @@ void SceneRenderer::renderShowroom(float turn, float bottom) {
     BeginMode3D(cam);
     pbr_.beginFrame(cam, light_, cloth_, preset_.level, !hdr, {w, h}, static_cast<float>(GetTime()));
     pbr_.setBallOccluders(nullptr, 0);
+    pbr_.setCueShade({});
     const Vector3 tip = Vector3Add(mid, {-0.62f * k, -0.13f * k, -0.33f * k}), butt = Vector3Add(mid, {0.62f * k, 0.07f * k, 0.36f * k});
     const Vector3 along = Vector3Normalize(Vector3Subtract(butt, tip));
     cue_.drawAt(pbr_, cue, tip, Vector3Add(tip, Vector3Scale(along, len)), turn);

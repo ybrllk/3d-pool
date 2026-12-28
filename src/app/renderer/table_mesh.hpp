@@ -50,6 +50,7 @@ private:
         Material material{};
         ShadingModel model = ShadingModel::Standard;
         float clearcoat = 0.0f;
+        float grain = 0.0f;     // Of wood: how deep the pattern of its picture is cut (m)
         bool loaded = false;
         bool underside = false; // Only seen from below it: from above it would be a whole hidden layer under the cloth
     };

@@ -1,5 +1,6 @@
 #include "app/renderer/pbr_shader.hpp"
 
+#include "app/renderer/grade.hpp"
 #include "app/renderer/procedural_textures.hpp"
 
 #include <raymath.h>
@@ -44,9 +45,8 @@ void main() {
 
 // What every fragment shader here starts with: from light to what the screen shows.
 const char* kDisplay = R"GLSL(
-#version 330
 uniform float u_exposure;
-uniform int u_tonemap;
+uniform int u_tonemap;       // 0: left as light, 1: for the screen, 2: with the last touch of colour
 uniform vec2 u_resolution;
 uniform float u_time;
 
@@ -62,12 +62,13 @@ vec3 tonemapACES(vec3 x) {
 }
 vec3 toDisplay(vec3 color) {
     color *= u_exposure;
-    if (u_tonemap != 1) return color;
+    if (u_tonemap < 1) return color;
     color = tonemapACES(color);
     vec2 uv = gl_FragCoord.xy / max(u_resolution, vec2(1.0));
     float vig = 1.0 - 0.28 * pow(length(uv - 0.5) * 1.25, 2.2);
     color *= vig;
     color = pow(color, vec3(1.0 / 2.2));
+    if (u_tonemap > 1) color = graded(color);
     return color + (hash12(gl_FragCoord.xy + fract(u_time) * 61.0) - 0.5) / 255.0; // dither
 }
 )GLSL";
@@ -132,6 +133,9 @@ uniform float u_dRadius;
 uniform vec3 u_spots[8];
 uniform int u_spotCount;
 uniform vec3 u_pockets[6];
+uniform vec4 u_cueTip;       // The cue over the table: xyz, radius (0: none)
+uniform vec4 u_cueButt;
+uniform float u_grain;       // Of wood: how deep the pattern of its picture is cut (m)
 
 out vec4 finalColor;
 
@@ -257,6 +261,36 @@ void ballOcclusion(vec3 P, vec3 N, out float shadow, out float ao) {
         }
     }
     if (u_quality >= 2) shadow = 0.25 * (s1 + s2 + s3 + s4);
+}
+
+// How much of the lamp the cue leaves to be seen from P. On the face of the lamp it is a band, wide where the cue is near:
+// its share of that face takes one sum, where rays to points of the lamp would take many and still leave stripes.
+float cueShadow(vec3 P) {
+    if (u_cueTip.w <= 0.0) return 1.0;
+    vec3 a = u_cueTip.xyz - P, along = u_cueButt.xyz - u_cueTip.xyz;
+    float H = u_lightCenter.y - P.y, rise = max(along.y, 1e-4);
+    along.y = rise; // Never quite level
+    float s0 = clamp((0.002 - a.y) / rise, 0.0, 1.0), s1 = clamp((0.9 * H - a.y) / rise, 0.0, 1.0); // What is above P and below the lamp
+    if (s1 <= s0) return 1.0;
+    vec3 A = a + along * s0, B = a + along * s1;
+    vec2 centre = u_lightCenter.xz - P.xz, p = A.xz * H / A.y - centre, t = B.xz * H / B.y - centre - p;
+    float len = length(t);
+    t /= max(len, 1e-5);
+    vec2 n = vec2(-t.y, t.x), h = u_lightHalf * 0.75;
+    float across = dot(abs(n), h), wide = dot(abs(t), h), off = dot(p, n), from = dot(p, t);
+    float u = clamp(-from / max(len, 1e-5), 0.0, 1.0); // Where it passes the middle of the lamp
+    float s = u * A.y / mix(B.y, A.y, u);
+    float half_ = mix(u_cueTip.w, u_cueButt.w, mix(s0, s1, s)) * H / mix(A.y, B.y, s);
+    float share = smoothstep(-1.0, 1.0, (off + half_) / across) - smoothstep(-1.0, 1.0, (off - half_) / across);
+    return 1.0 - share * (smoothstep(-1.0, 1.0, (from + len) / wide) - smoothstep(-1.0, 1.0, from / wide));
+}
+
+// Turns the surface by a height (m) that is not in its shape.
+vec3 relief(vec3 P, vec3 N, float height) {
+    vec3 px = dFdx(P), py = dFdy(P), r1 = cross(py, N), r2 = cross(N, px);
+    float det = dot(px, r1);
+    vec3 slope = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2) / max(abs(det), 1e-12);
+    return normalize(N - slope / max(1.0, length(slope) * 4.0)); // At most a quarter: steeper only glitters
 }
 
 // ---------------------------------------------------------------- The room
@@ -587,9 +621,13 @@ void main() {
                     float dp = length(P.xz - u_pockets[i].xy) - u_pockets[i].z;
                     cushAO *= mix(0.35, 1.0, smoothstep(0.0, 0.03, dp));
                 }
+                if (u_quality > 0) cushAO *= mix(0.60, 1.0, smoothstep(0.0, 0.14, edge)); // The rails keep some of the hall's light off
                 ao *= cushAO;
                 shadow *= mix(0.6, 1.0, cushAO);
+            } else if (u_quality > 0) {
+                ao *= mix(0.55, 1.0, smoothstep(0.0, 0.035, P.y)); // Down the face of the cushion
             }
+            if (u_quality > 0) shadow *= cueShadow(P) * mix(0.5, 1.0, ao);
             if (!slate && u_model == 4) {
                 // Where the cloth is tucked in beside the rail
                 float tuck = u_table.z - max(abs(P.x) - u_table.x, abs(P.z) - u_table.y);
@@ -605,7 +643,7 @@ void main() {
             vec2 cr = vec2(rd) - vec2(ox, oz); // Past the start of a round corner on both sides
             bool round_ = rd > 0.0 && cr.x > 0.0 && cr.y > 0.0;
             if (round_) dEdge = rd - length(cr);
-            float gold = lineMask(dEdge - 0.014, 0.0016) * step(0.9, u_railTop.w);
+            float gold = lineMask(dEdge - 0.014, 0.0016) * step(0.9, u_railTop.w), cut = 0.0;
             vec3 wood = u_railTop.rgb;
             if (u_railTop.w > 0.0 && u_quality > 0) {
                 // Dark veneer: the grain runs along each rail, and they meet at a mitre
@@ -617,6 +655,7 @@ void main() {
                 float pore = vnoise(g * vec2(46.0, 900.0));
                 float fw = clamp(1.0 - length(fwidth(g * vec2(8.0, 330.0))) * 0.25, 0.0, 1.0);
                 float grain = mix(0.5, ring * 0.65 + pore * 0.35, fw);
+                cut = 0.00055 * ring * fw + 0.00016 * pore * clamp(1.0 - fwidth(g.y) * 1400.0, 0.0, 1.0); // The fine part fades before it would sparkle
                 wood = mix(u_railTop.rgb * 0.7, u_railTop.w > 0.9 ? vec3(0.052, 0.024, 0.012) : u_railTop.rgb * 1.7, grain * grain * (u_railTop.w > 0.9 ? 0.85 : 0.42));
                 wood *= 1.0 - 0.7 * lineMask(ox - oz, 0.0006) * step(0.98, N.y) * step(max(ox, oz), u_table.w);
             }
@@ -650,6 +689,11 @@ void main() {
                 alb = mix(alb, plate * seam, cap);
                 rough = mix(rough, dull > 0.0 ? 0.40 : 0.24, cap);
                 metal = mix(metal, 0.9, cap);
+            }
+            if (cut > 0.0 && max(cap, gold) < 0.5) N = relief(P, N, cut); // The grain can be felt
+            if (u_quality > 0) {
+                for (int i = 0; i < 6; ++i) ao *= mix(0.35, 1.0, smoothstep(0.0, 0.06, length(P.xz - u_pockets[i].xy) - u_pockets[i].z));
+                shadow *= cueShadow(P);
             }
             // Rubbed down, not polished
             color = shadeSurface(alb, rough, metal, (1.0 - max(gold, cap)) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
@@ -693,8 +737,28 @@ void main() {
         if (u_model == 2) {
             // Balls: shadowing from other balls only, plus floor-of-ball darkening
             ao = mix(0.35, 1.0, smoothstep(-0.9, 0.2, N.y));
+            if (u_quality > 0) { // Dark where another ball is close, and down by the cloth
+                float r = max(u_balls[0].w, 0.01), near = 1.0;
+                for (int i = 0; i < u_ballCount; ++i) {
+                    vec3 o = P - u_balls[i].xyz;
+                    float d2 = dot(o, o);
+                    if (d2 > 1.1 * r * r && d2 < 25.0 * r * r) near *= 1.0 - 0.95 * sphOcclusion(P, N, u_balls[i]);
+                }
+                ao *= near * mix(0.35, 1.0, smoothstep(0.0, 1.1 * r, P.y));
+                shadow *= mix(0.45, 1.0, near);
+            }
         }
+        if (u_grain > 0.0) N = relief(P, N, u_grain * dot(tex.rgb, vec3(0.299, 0.587, 0.114)));
         color = shadeSurface(alb, rough, metal, coat, u_clearcoat.y, P, N, V, shadow, ao);
+        if (u_model == 2 && u_quality > 0) {
+            // Light goes a little way into the resin and comes out beside where it went in: past the edge of the shadow, at
+            // the rim, and up from the lit cloth
+            float lit = dot(N, normalize(u_lightCenter - P));
+            float round_ = clamp((lit + 0.75) / 1.75, 0.0, 1.0);
+            float rim = clamp(1.0 - abs(dot(N, V)), 0.0, 1.0);
+            vec3 deep = pow(max(alb, vec3(0.004)), vec3(0.70, 0.86, 0.95));
+            color += (deep * (0.30 * max(round_ * round_ - 0.65 * max(lit, 0.0), 0.0) + 0.045 * rim * rim * sqrt(rim)) + u_clothColor * alb * 0.5 * max(-N.y, 0.0)) * u_lightRadiance * ao;
+        }
         alpha *= colDiffuse.a;
     }
 
@@ -708,7 +772,7 @@ void setVec3(Shader& s, int loc, Vector3 v) { SetShaderValue(s, loc, &v, SHADER_
 
 bool PbrShader::init() {
     const auto compile = [](Shader& shader, const char* rest) {
-        shader = LoadShaderFromMemory(kVertexShader, (std::string(kDisplay) + rest).c_str());
+        shader = LoadShaderFromMemory(kVertexShader, (std::string("#version 330\n") + kGradeGlsl + kDisplay + rest).c_str());
         if (shader.id != 0 && shader.id != rlGetShaderIdDefault()) return true;
         shader = Shader{};
         return false;
@@ -747,6 +811,9 @@ bool PbrShader::init() {
     locBalls_ = GetShaderLocation(s, "u_balls");
     locBallCount_ = GetShaderLocation(s, "u_ballCount");
     locBallColor_ = GetShaderLocation(s, "u_ballColor");
+    locCueTip_ = GetShaderLocation(s, "u_cueTip");
+    locCueButt_ = GetShaderLocation(s, "u_cueButt");
+    locGrain_ = GetShaderLocation(s, "u_grain");
     locLamp_ = GetShaderLocation(s, "u_lamp");
     locMirrors_ = GetShaderLocation(s, "u_mirrors");
     locGlows_ = GetShaderLocation(s, "u_glows");
@@ -812,7 +879,7 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     SetShaderValueV(s, locGlowColor_, light.glowColors.data(), SHADER_UNIFORM_VEC3, 8);
     const int glowCount = std::clamp(quality == 0 ? std::min(light.glowCount, 4) : light.glowCount, 0, 8);
     SetShaderValue(s, locGlowCount_, &glowCount, SHADER_UNIFORM_INT);
-    const int tm = tonemap ? 1 : 0;
+    const int tm = !tonemap ? 0 : quality > 0 ? 2 : 1;
     SetShaderValue(s, locTonemap_, &tm, SHADER_UNIFORM_INT);
     SetShaderValue(s, locResolution_, &resolution, SHADER_UNIFORM_VEC2);
     SetShaderValue(s, locQuality_, &quality, SHADER_UNIFORM_INT);
@@ -847,6 +914,18 @@ void PbrShader::setBallOccluders(const Vector4* balls, int count) {
 
 void PbrShader::setBallColors(const Vector3* colors, int count) {
     if (ready() && count > 0) SetShaderValueV(shader_, locBallColor_, colors, SHADER_UNIFORM_VEC3, std::min(count, 24));
+}
+
+void PbrShader::setCueShade(const CueShade& c) {
+    if (!ready()) return;
+    const auto v = [](const Vec3& a, double r) { return Vector4{static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z), static_cast<float>(r)}; };
+    const Vector4 tip = v(c.tip, c.tipRadius), butt = v(c.butt, c.buttRadius);
+    SetShaderValue(shader_, locCueTip_, &tip, SHADER_UNIFORM_VEC4);
+    SetShaderValue(shader_, locCueButt_, &butt, SHADER_UNIFORM_VEC4);
+}
+
+void PbrShader::setGrain(float depth) {
+    if (ready()) SetShaderValue(shader_, locGrain_, &depth, SHADER_UNIFORM_FLOAT);
 }
 
 void PbrShader::setModel(ShadingModel m) {

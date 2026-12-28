@@ -1,5 +1,7 @@
 #pragma once
 
+#include "app/renderer/cue_line.hpp"
+
 #include <raylib.h>
 
 #include <array>
@@ -75,10 +77,13 @@ public:
     void setBallOccluders(const Vector4* balls, int count);
     void setBallColors(const Vector3* colors, int count); // Linear, in the same order: what they look like in each other
 
+    void setCueShade(const CueShade& cue); // The cue that keeps the lamp off the cloth and the rails
+
     void setModel(ShadingModel m);
     // Overrides texcoord2 roughness/metallic for meshes without per-vertex surface data.
     void setSurfaceOverride(bool enabled, float roughness = 0.5f, float metallic = 0.0f);
     void setClearcoat(float amount, float roughness = 0.06f);
+    void setGrain(float depth); // Wood: how deep the pattern of its picture is cut (m); 0 for the rest
     void setEmissive(Vector3 radiance);
     void setSheer(Vector3 radiance); // The light of what has the sheer material
     void setRoom(Vector4 room); // Half width, half length, floor, height while the room is drawn; all 0 for the rest
@@ -91,7 +96,7 @@ private:
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;
-    int locBalls_ = -1, locBallCount_ = -1, locBallColor_ = -1;
+    int locBalls_ = -1, locBallCount_ = -1, locBallColor_ = -1, locCueTip_ = -1, locCueButt_ = -1, locGrain_ = -1;
     int locLamp_ = -1, locMirrors_ = -1, locGlows_ = -1, locGlowColor_ = -1, locGlowCount_ = -1, locRoom_ = -1;
     int locTable_ = -1, locClothColor_ = -1, locClothEight_ = -1, locMarkMode_ = -1, locLineZ_ = -1, locDRadius_ = -1;
     int locSpots_ = -1, locSpotCount_ = -1, locPockets_ = -1, locRailTop_ = -1, locRailCaps_ = -1;

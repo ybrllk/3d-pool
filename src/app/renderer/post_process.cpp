@@ -1,8 +1,11 @@
 #include "app/renderer/post_process.hpp"
 
+#include "app/renderer/grade.hpp"
+
 #include <rlgl.h>
 
 #include <algorithm>
+#include <string>
 
 namespace snooker::renderer {
 
@@ -79,11 +82,13 @@ uniform float u_time;
 out vec4 finalColor;
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+)GLSL";
+const char* kCompositeMain = R"GLSL(
 void main() {
     vec3 hdr = texture(texture0, uv).rgb + texture(u_bloom, uv).rgb * u_bloomStrength;
     vec3 c = aces(hdr);
     float vig = 1.0 - 0.28 * pow(length(uv - 0.5) * 1.25, 2.2);
-    c = pow(c * vig, vec3(1.0 / 2.2));
+    c = graded(pow(c * vig, vec3(1.0 / 2.2)));
     c += (hash12(gl_FragCoord.xy + fract(u_time) * 61.0) - 0.5) / 255.0;
     float luma = dot(c, vec3(0.299, 0.587, 0.114));
     finalColor = vec4(c, luma);
@@ -172,7 +177,7 @@ bool PostProcess::init(int width, int height) {
     prefilter_ = LoadShaderFromMemory(kVS, kPrefilter);
     down_ = LoadShaderFromMemory(kVS, kDown);
     up_ = LoadShaderFromMemory(kVS, kUp);
-    composite_ = LoadShaderFromMemory(kVS, kComposite);
+    composite_ = LoadShaderFromMemory(kVS, (std::string(kComposite) + kGradeGlsl + kCompositeMain).c_str());
     fxaa_ = LoadShaderFromMemory(kVS, kFxaa);
     const unsigned def = rlGetShaderIdDefault();
     for (Shader* s : {&prefilter_, &down_, &up_, &composite_, &fxaa_}) {

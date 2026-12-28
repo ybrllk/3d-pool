@@ -286,24 +286,9 @@ void CueRenderer::drawAt(PbrShader& shader, const cues::Choice& cue, Vector3 tip
 
 void CueRenderer::drawCue(PbrShader& shader, const Vec3& cueBallPos, double ballRadius, const CuePose& pose) const {
     if (!loaded_) return;
-    const float yaw = static_cast<float>(pose.aimYaw);
-    const float elev = static_cast<float>(pose.elevationDeg) * DEG2RAD;
-    const Vector3 aimFlat{std::sin(yaw), 0.0f, -std::cos(yaw)};
-    const Vector3 up{0, 1, 0};
-    const Vector3 right = Vector3Normalize(Vector3CrossProduct(aimFlat, up));
-    // Cue axis points forward (toward the ball) and down by the elevation angle.
-    const Vector3 fwd = Vector3Normalize(Vector3Subtract(Vector3Scale(aimFlat, std::cos(elev)), Vector3Scale(up, std::sin(elev))));
-    const Vector3 up2 = Vector3CrossProduct(right, fwd);
-    const float R = static_cast<float>(ballRadius);
-    const float ox = std::clamp(static_cast<float>(pose.tipOffsetX), -0.8f, 0.8f);
-    const float oy = std::clamp(static_cast<float>(pose.tipOffsetY), -0.8f, 0.8f);
-    const float depth = std::sqrt(std::max(0.0f, 1.0f - ox * ox - oy * oy));
-    const Vector3 C{static_cast<float>(cueBallPos.x), static_cast<float>(cueBallPos.y), static_cast<float>(cueBallPos.z)};
-    const Vector3 contact = Vector3Add(C, Vector3Add(Vector3Scale(fwd, -R * depth),
-                                                     Vector3Add(Vector3Scale(right, ox * R), Vector3Scale(up2, oy * R))));
-    const float gap = 0.006f + static_cast<float>(std::max(0.0, pose.pullBack));
-    const Vector3 tip = Vector3Subtract(contact, Vector3Scale(fwd, gap));
-    draw(shader, pose.choice, placed(tip, right, Vector3Negate(fwd)));
+    const CueLine line = cueLine(cueBallPos, ballRadius, pose);
+    const auto v = [](const Vec3& a) { return Vector3{static_cast<float>(a.x), static_cast<float>(a.y), static_cast<float>(a.z)}; };
+    draw(shader, pose.choice, placed(v(line.tip), v(line.right), v(-line.forward)));
 }
 
 void CueRenderer::drawAimAssist(const AimPreview& p, double aimYaw, double ballRadius, AimAssist mode, Color tint) {

@@ -506,6 +506,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         Texture2D woodTex = proctex::upload(proctex::espressoWood(quality >= 2 ? 1024 : 512, quality >= 2 ? 256 : 128));
         textures_.push_back(woodTex);
         addBatch(wood.upload(), ShadingModel::Standard, woodTex, 0.35f, pbr);
+        batches_.back().grain = quality >= 1 ? 0.0022f : 0.0f;
     }
     const Surface& trim = xf ? kGraphite : kGold;
     const Surface& trimSatin = xf ? kGraphite : kGoldSatin;
@@ -899,7 +900,9 @@ void TableMesh::draw(const Batch& b, PbrShader& shader) const {
     shader.setModel(b.model);
     shader.setSurfaceOverride(false);
     shader.setClearcoat(b.clearcoat, 0.05f);
+    if (b.grain > 0.0f) shader.setGrain(b.grain);
     DrawMesh(b.mesh, b.material, MatrixIdentity());
+    if (b.grain > 0.0f) shader.setGrain(0.0f);
     shader.setClearcoat(0.0f);
     rlEnableBackfaceCulling();
 }

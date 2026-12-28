@@ -4,6 +4,7 @@
 #include "app/cues/cue_shape.hpp"
 #include "app/cues/cue_trial.hpp"
 #include "app/cues/cue_styles.hpp"
+#include "app/renderer/cue_line.hpp"
 #include "app/settings_io.hpp"
 #include "app/text/language.hpp"
 
@@ -425,4 +426,31 @@ TEST_CASE("Cues: every style glows in a colour of its own", "[cues]") {
     const Rgb porcelain = glowColour(styleIndex("porcelain")), jade = glowColour(styleIndex("jade"));
     CHECK((porcelain.b > porcelain.r && porcelain.b > porcelain.g));
     CHECK((jade.g > jade.r && jade.g > jade.b));
+}
+
+TEST_CASE("The cue's shadow is cast from where the cue is drawn", "[cues][light]") {
+    using namespace snooker::renderer;
+    const Vec3 ball{0.1, 0.0285, 0.5};
+    const double R = 0.0285;
+    for (const Type type : {Type::Play, Type::Break, Type::Jump, Type::Snooker})
+        for (const double yaw : {0.0, 0.7, -2.4, 3.1})
+            for (const double elev : {2.0, 35.0, 70.0}) {
+                CuePose pose;
+                pose.aimYaw = yaw, pose.elevationDeg = elev, pose.pullBack = 0.12;
+                pose.tipOffsetX = 0.3, pose.tipOffsetY = -0.4;
+                pose.choice.type = type;
+                const CueLine line = cueLine(ball, R, pose);
+                CHECK(std::abs(line.forward.length() - 1.0) < 1e-9);
+                CHECK(std::abs(line.forward.dot(line.right)) < 1e-9);
+                // On the way forward the tip meets the ball, after the pull and the 6 mm in front of it
+                CHECK(std::abs((line.tip + line.forward * 0.126 - ball).length() - R) < 1e-9);
+                const CueShade shade = cueShade(ball, R, pose, 2);
+                CHECK((shade.tip - line.tip).length() < 1e-9);
+                CHECK(std::abs((shade.butt - shade.tip).length() - length(type)) < 1e-9);
+                CHECK(shade.butt.y > shade.tip.y);
+                CHECK(shade.tipRadius == radius(type, 0.0));
+                CHECK(shade.buttRadius > shade.tipRadius);
+            }
+    CHECK(cueShade(ball, R, {}, 0).tipRadius == 0.0); // Low has no shadow of the cue, Medium has
+    CHECK(cueShade(ball, R, {}, 1).tipRadius > 0.0);
 }

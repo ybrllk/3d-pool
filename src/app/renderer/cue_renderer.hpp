@@ -2,6 +2,7 @@
 
 #include "app/cues/cue_art.hpp"
 #include "app/cues/cue_rack.hpp"
+#include "app/renderer/cue_line.hpp"
 #include "app/renderer/pbr_shader.hpp"
 #include "core/physics_solver.hpp"
 #include "core/types.hpp"
@@ -30,15 +31,6 @@ private:
     bool wait_ = false;
     std::array<std::array<Texture2D, cues::kStyles>, cues::kTypes> views_{};
     std::array<unsigned int, cues::kStyles> ids_{};
-};
-
-struct CuePose {
-    double aimYaw = 0.0;       // Core convention: 0 = -Z, + = right
-    double elevationDeg = 3.0;
-    double tipOffsetX = 0.0;   // In ball radii
-    double tipOffsetY = 0.0;
-    double pullBack = 0.0;     // Metres the tip is drawn back from the ball
-    cues::Choice choice{};
 };
 
 // The cues, each a shape for its type with a painted picture round the handle, and the
