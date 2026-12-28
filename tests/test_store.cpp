@@ -303,7 +303,7 @@ TEST_CASE("Chalk: losing on purpose earns nothing", "[store][chalk]") {
 
 TEST_CASE("Chalk: a ranked rack pays by how good the rival is", "[store][chalk][rank]") {
     const auto won = [](rank::Tier tier) {
-        const MatchConfig c = rank::matchFor(GameRulesetType::Heyball, TableSizeOption::JoyQ8_9ft, static_cast<int>(tier) * rank::kPerTier, 5);
+        const MatchConfig c = rank::matchFor(GameRulesetType::Heyball, static_cast<int>(tier) * rank::kPerTier, 5);
         return payFor({.match = c, .won = true, .balls = 8, .ranked = tier}).sum();
     };
     CHECK(won(rank::Tier::Chalk) == payFor({.match = against(AIDifficulty::Easy), .won = true}).sum()); // The rival is the same

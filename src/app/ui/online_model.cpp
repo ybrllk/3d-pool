@@ -108,7 +108,6 @@ RoomLayout roomLayout(float width, float height, float scale) {
 std::string roomSettings(const MatchConfig& c) {
     std::string s = c.ruleset == GameRulesetType::ChineseNineBall ? trf("First to {0}", {std::to_string(c.targetPoints)}) : matchLengthText(c.bestOfFrames);
     s += "  ·  " + trf("{0} pockets", {text::pocketsName(c.pockets)});
-    if (c.ruleset == GameRulesetType::Snooker) s += std::string("  ·  ") + (c.tableSize == TableSizeOption::WPBSA_12ft ? tr("12-ft table") : tr("9-ft table"));
     if (c.shotClockEnabled) s += "  ·  " + trf("{0} s a shot", {std::to_string(std::lround(c.shotClockSeconds))});
     return s;
 }

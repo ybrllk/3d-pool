@@ -28,12 +28,12 @@ At the start, any key, click or button breaks the rack and opens the home screen
    - **Match**: how many frames, or how many points in Chinese 9-Ball.
    - **Pockets**: Standard is the widest, Club is tighter, Pro is the hardest.
    - **Shot clock**: off, or 45 seconds a shot, with one 30-second extension.
-   - 9-Ball adds **Rules** (American or Chinese). Snooker is played on a full-size 12-foot **Table**; a 9-foot one is there too.
+   - 9-Ball adds **Rules** (American or Chinese). Snooker is always played on the full-size 12-foot table, without a shot clock.
 3. Press **Play**.
 
 Each game has its own kind of table. Chinese 8-Ball and Chinese 9-Ball are played on the Chinese one, with green cloth and narrow pockets.
-American 9-Ball has a black tournament table with metal corners, blue cloth and straight-cut pockets. Snooker has the full-size table
-in mahogany. A cloth you pick yourself lies on all of them.
+American 9-Ball has a black tournament table with metal round the rail, blue cloth and straight-cut pockets. Snooker has the full-size
+table: dark red rails, gold legs and leather pockets. A cloth you pick yourself lies on all of them.
 
 **Stopping half way:** leave whenever you like. Every shot is saved, and the home screen then shows a card,
 **Unfinished match**. Press **Continue** and the table, the score and your opponent are as you left them. One match is kept:

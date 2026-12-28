@@ -72,57 +72,57 @@ class PreviewSpec:
 PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
     PreviewSpec(
         "01_hero_chinese8.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "hero"),
         "9-ft gold-leg hero shot + Chinese 8-ball rack",
     ),
     PreviewSpec(
         "02_gold_legs.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "legs"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "legs"),
         "6 diamond-faceted gold legs, flanged feet & espresso apron",
     ),
     PreviewSpec(
         "03_rounded_pocket.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "pocket"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "pocket"),
         "Rounded pocket jaws, cream leather hood, braided net & wire runner",
     ),
     PreviewSpec(
         "04_cue_pov.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "cue"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "cue"),
         "Heyball Cue Aim POV + aim assist + Broadcast HUD + Spin Dial",
     ),
     PreviewSpec(
         "05_side_rail_elevated_pov.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "side_elevated"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "side_elevated"),
         "Side-rail high-elevation cue POV regression check",
     ),
     PreviewSpec(
         "06_free_orbit_view.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "orbit"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "orbit"),
         "Free 3D Orbit camera framing",
     ),
     PreviewSpec(
         "07_overhead_tactical.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "overhead"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "high", "--view", "overhead"),
         "Top-Down Tactical overhead view (head string, foot spot, cloth markings)",
     ),
     PreviewSpec(
         "08_nineball_rack.png",
-        ("--mode", "9ball", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
+        ("--mode", "9ball", "--play", "2p", "--quality", "high", "--view", "hero"),
         "9-Ball diamond rack & HUD",
     ),
     PreviewSpec(
-        "09_snooker_9ft.png",
-        ("--mode", "snooker", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "hero"),
-        "Snooker 15-red + 6 colors on the 9-ft table",
+        "09_snooker.png",
+        ("--mode", "snooker", "--play", "2p", "--quality", "high", "--view", "hero"),
+        "Snooker: 15 reds and 6 colours on the full-size table",
     ),
     PreviewSpec(
-        "10_snooker_12ft_overhead.png",
-        ("--mode", "snooker", "--table", "12ft", "--play", "2p", "--quality", "high", "--view", "overhead"),
+        "10_snooker_overhead.png",
+        ("--mode", "snooker", "--play", "2p", "--quality", "high", "--view", "overhead"),
         "12-ft WPBSA Snooker table toggle overhead view",
     ),
     PreviewSpec(
         "11_ultra_hdr_bloom.png",
-        ("--mode", "8ball", "--table", "9ft", "--play", "2p", "--quality", "ultra", "--view", "cue"),
+        ("--mode", "8ball", "--play", "2p", "--quality", "ultra", "--view", "cue"),
         "Ultra preset RGBA16F HDR bloom + HUD check",
     ),
     PreviewSpec(
@@ -132,7 +132,7 @@ PREVIEW_GALLERY: tuple[PreviewSpec, ...] = (
     ),
     PreviewSpec(
         "13_chinese_nineball.png",
-        ("--mode", "9ball-cn", "--table", "9ft", "--play", "2p", "--quality", "high", "--view", "overhead", "--overlay", "rack_end"),
+        ("--mode", "9ball-cn", "--play", "2p", "--quality", "high", "--view", "overhead", "--overlay", "rack_end"),
         "Chinese 9-ball: rack with the 9 on the spot, score to 30, Big Gold panel",
     ),
     PreviewSpec(

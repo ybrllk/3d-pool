@@ -1,7 +1,7 @@
 # Black Eight
 
 A native C++20 / OpenGL 3.3 billiards simulator: **Chinese 8-Ball** (default), **9-Ball** and
-**Snooker** (full-size 12-ft table, or a 9-ft one), each on a tournament table of its own kind. It ships as a
+**Snooker** (full-size 12-ft table), each on a tournament table of its own kind. It ships as a
 single standalone `3d-pool.exe` (no DLLs) and a Linux `3d-pool` binary.
 
 "Black Eight" is a working title. The name lives in `src/app/branding.hpp`. This is an independent
@@ -149,7 +149,7 @@ ctest --test-dir build-win -C Release --output-on-failure
 
 ## Command line
 ```
-3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]
+3d-pool [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker]
         [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]
         [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]
         [--width N --height N] [--screenshot out.png] [--no-audio]

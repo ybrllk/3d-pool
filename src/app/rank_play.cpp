@@ -36,7 +36,7 @@ void GameApp::startRankedMatch() {
     careerRival_ = -1;
     ranked_ = true;
     rankedAt_ = rank_.points;
-    openMatch(rank::matchFor(ui::playedMode(choice_), choice_.table, rank_.points, rank::nextSeed(rank_)));
+    openMatch(rank::matchFor(ui::playedMode(choice_), rank_.points, rank::nextSeed(rank_)));
     keepRankedFromHere();
 }
 

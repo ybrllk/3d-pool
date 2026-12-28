@@ -73,7 +73,7 @@ TEST_CASE("The settings of a room", "[online][ui]") {
     for (int i = 0; i < 4; ++i) {
         CHECK(ui::onlineOption(c, "", 0).index == i);
         games.insert(ui::onlineOption(c, "", 0).value);
-        for (int t = 1; t < ui::kNameTile; ++t) CHECK(ui::onlineOption(c, "", t).enabled);
+        for (int t = 1; t < ui::kNameTile; ++t) CHECK(ui::onlineOption(c, "", t).enabled == (t != 3 || c.mode != GameRulesetType::Snooker)); // No clock there
         ui::stepOnlineOption(c, 0, 1);
     }
     CHECK(games == std::set<std::string>{"Chinese 8-Ball", "9-Ball", "Chinese 9-Ball", "Snooker"});
@@ -86,7 +86,8 @@ TEST_CASE("The settings of a room", "[online][ui]") {
     CHECK(ui::roomSettings(ui::matchConfig(c, 1)) == "Best of 3  \u00b7  Standard pockets");
     ui::stepOnlineOption(c, 0, -1);
     CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::Snooker);
-    CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("12-ft table") != std::string::npos);
+    CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("table") == std::string::npos); // Every game has its one table
+    CHECK(ui::matchConfig(c, 1).tableSize == TableSizeOption::WPBSA_12ft);
     ui::stepOnlineOption(c, 0, -1);
     CHECK(ui::matchConfig(c, 1).ruleset == GameRulesetType::ChineseNineBall);
     CHECK(ui::roomSettings(ui::matchConfig(c, 1)).find("First to 30") == 0);

@@ -17,7 +17,6 @@ struct StartChoice {
     GameRulesetType mode = GameRulesetType::Heyball;
     PlayMode play = PlayMode::Local2Player;
     AIDifficulty ai = AIDifficulty::Medium;
-    TableSizeOption table = TableSizeOption::WPBSA_12ft; // Snooker only
     PocketSize pockets = PocketSize::Standard;
     bool shotClock = false;
     int bestOf = 3;

@@ -43,13 +43,13 @@ GameRulesetType playedMode(const StartChoice& c) {
 }
 
 MatchConfig matchConfig(const StartChoice& c, uint64_t seed) {
-    if (ranked(c)) return rank::matchFor(playedMode(c), c.table, 0, seed);
+    if (ranked(c)) return rank::matchFor(playedMode(c), 0, seed);
     MatchConfig cfg{};
     cfg.ruleset = playedMode(c);
     cfg.targetPoints = c.target;
     cfg.playMode = c.play;
     cfg.aiDifficulty = c.ai;
-    cfg.tableSize = c.mode == GameRulesetType::Snooker ? c.table : TableSizeOption::JoyQ8_9ft;
+    cfg.tableSize = tournamentSize(cfg.ruleset);
     cfg.pockets = c.pockets;
     cfg.rngSeed = seed;
     cfg.bestOfFrames = c.play == PlayMode::FreePractice ? 1 : c.bestOf;
@@ -65,8 +65,7 @@ StartChoice choiceOf(const moments::SavedMatch& match, StartChoice c) {
     c.play = m.playMode;
     c.ranked = false;
     c.ai = m.aiDifficulty;
-    if (c.mode == GameRulesetType::Snooker) c.table = m.tableSize;
-    else c.shotClock = m.shotClockEnabled;
+    if (c.mode != GameRulesetType::Snooker) c.shotClock = m.shotClockEnabled;
     c.pockets = m.pockets;
     if (m.ruleset == GameRulesetType::ChineseNineBall) c.target = m.targetPoints;
     else c.bestOf = m.bestOfFrames;
@@ -192,11 +191,7 @@ HomeOption homeOption(const StartChoice& c, int tile) {
             return {label, text::pocketsName(static_cast<PocketSize>(i)), i, static_cast<int>(mm.size()), !ranked(c)};
         }
         case 3: {
-            if (c.mode == GameRulesetType::Snooker) {
-                const bool full = c.table == TableSizeOption::WPBSA_12ft;
-                return {tr("Table"), full ? tr("12-ft") : tr("9-ft"), full ? 1 : 0, 2, true};
-            }
-            if (practice || ranked(c)) return {tr("Shot clock"), tr("Off"), 0, 1, false};
+            if (practice || ranked(c) || c.mode == GameRulesetType::Snooker) return {tr("Shot clock"), tr("Off"), 0, 1, false};
             return {tr("Shot clock"), c.shotClock ? trf("{0} s", {"45"}) : tr("Off"), c.shotClock ? 1 : 0, 2, true};
         }
         case kRulesTile: return {tr("Rules"), c.chineseNine ? tr("Chinese") : tr("American"), c.chineseNine ? 1 : 0, 2, true};
@@ -220,10 +215,7 @@ void stepHomeOption(StartChoice& c, int tile, int dir) {
             break;
         case kRulesTile: c.chineseNine = i == 1; break;
         case 2: c.pockets = static_cast<PocketSize>(i); break;
-        case 3:
-            if (c.mode == GameRulesetType::Snooker) c.table = i == 1 ? TableSizeOption::WPBSA_12ft : TableSizeOption::JoyQ8_9ft;
-            else c.shotClock = i == 1;
-            break;
+        case 3: c.shotClock = i == 1; break;
         default: break;
     }
 }

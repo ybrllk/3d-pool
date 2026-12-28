@@ -13,7 +13,7 @@ Native **C++20 + Raylib 5.5 (OpenGL 3.3 Core) + Dear ImGui v1.91.6 + `raudio` (`
   - `types.hpp`: Double-precision SI meters (`1.0 unit = 1.0 m`, `y = 0` slate top), `Vec2/Vec3/Quat`, `BallState`, `TableSpec` presets, `ShotInput`, `ImpactEvent`, `ShotTelemetry`, `TableState`.
   - `table_geometry.*`: Single-source-of-truth parametric rails, C1-tangent circular pocket knuckles, angled jaw throat walls, curved back-liner arcs, drop holes at WPA shelf depths (corners behind the knuckle tangents, 25-57 mm; side pockets 6 mm behind the nose line, so a ball whose centre is over the hole drops even while touching a jaw), spots/D/head-string/kitchen validation, racks for WPA Heyball (15-ball), 9-Ball (diamond), and Snooker (15-red).
   - `physics_solver.*`: Strict `1/240s` fixed timestep with event-driven swept TOI CCD (sphere-sphere, sphere-rail, sphere-knuckle), interleaved ball/wall projection, groups of touching balls hit all at once (`cluster_impact.cpp`), rail-local spin & nose-height torque, full English (follow/draw/side/throw/squirt/swerve), aligned sleep guards, `NaN/Inf` sanitizer, `computeAimPreview`, `interpolateTableState`.
-  - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (12-ft WPBSA default + optional 9-ft).
+  - `ruleset.hpp` + `heyball_rules.*` + `nineball_rules.*` + `chinese_nineball_rules.*` + `snooker_rules.*`: Modular `IRuleset` architecture covering WPA Heyball (default, optional 45s shot clock + 30s extension), 9-Ball (Push-Out, 3-foul), and Snooker (12-ft WPBSA table).
   - `ai_player.*`: Seeded deterministic AI (`Easy / Medium / Pro` with lookahead simulation & safety/BIH planner).
   - `replay_recorder.*`: Pure-core 60 Hz keyframe + `ImpactEvent` shot replay recorder & playback controller.
   - `match_controller.*`: Owns fixed-timestep accumulator (`prevTable_`, `currTable_`, `renderTable_`), active `IRuleset`, `AIPlayer`, `ReplayRecorder`, `ShotClock`, `35s` shot safety timeout, Practice undo/retry/free-drag.
@@ -40,7 +40,7 @@ src/core/
   heyball_rules.hpp/.cpp             # [M2] WPA Heyball (Chinese 8-Ball) ruleset
   nineball_rules.hpp/.cpp            # [M2] 9-Ball ruleset (lowest-ball, Push-Out, 3-foul)
   chinese_nineball_rules.hpp/.cpp    # Chinese tournament 9-ball for points (10 / 7 / 4), break choices
-  snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (12-ft default + 9-ft toggle)
+  snooker_rules.hpp/.cpp             # [M2] WPBSA Snooker (12-ft)
   ai_player.hpp/.cpp                 # [M2] Seeded Easy/Medium/Pro AI shot & safety planner; side spin, jumps, push-outs; kicks off the cushions when snookered
   jump_watch.hpp/.cpp                # Which ball the cue ball jumped over, by the snooker definition
   ai_stroke.hpp/.cpp                 # Timing of the computer's visible stroke: study, practice strokes, backswing, hit
@@ -107,8 +107,11 @@ src/app/
   renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, nameplate
   renderer/post_process.hpp/.cpp     # [M3] Ultra-tier RGBA16F HDR bloom/vignette FBO w/ resize rebuild
   renderer/cut_sheet.hpp/.cpp        # The cloth over the slate, with the pocket holes in its shape (pure)
+  renderer/rounded_outline.hpp/.cpp  # Outline of the tables with round corners, and how round each kind is (pure)
+  renderer/cabinet_parts.hpp/.cpp    # Soft skins and mouldings that cabinets are made of
+  renderer/tournament_cabinets.hpp/.cpp # Cabinets of the full-size snooker table and the American one
   renderer/shared_corners.hpp/.cpp   # Corners that triangles have in common, for the graphics card (pure)
-  renderer/table_mesh.hpp/.cpp       # [M3] JOY Q8 Gold-Leg 9-ft (and optional 12-ft) batched 3D table
+  renderer/table_mesh.hpp/.cpp       # [M3] Rails, cushions, pockets and the gold-leg 9-ft table
   renderer/ball_renderer.hpp/.cpp    # [M3] Dynamic-radius PBR clearcoat balls + contact shadows + interpolated poses
   renderer/cue_renderer.hpp/.cpp     # [M3] Tapered cue mesh (dynamic ballRadius) + Full/Short/Pro aim assist
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
@@ -171,7 +174,7 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 | 13 | Aim assist & Spin Dial | `Full / Short / Pro Off` Ghost Ball, aim line, object path & cue tangent; interactive Spin Dial w/ a safe circle (`0.60R` soft to `0.50R` full power) outside which the tip slips (`src/core/miscue.*`) | M3, M4, M5 | ORIGINAL_REQUEST Phase 3 |
 | 14 | WPA Heyball (Default Mode) | `57.15 mm` 15-ball rack, flukes legal (group balls), called pocket on the 8, 4-rail-or-pot break, open after break, kitchen/full BIH, optional 45s shot clock w/ 10s warn, 5s countdown, `1×30s` ext | M2, M5 | ORIGINAL_REQUEST Phase 4 |
 | 15 | 9-Ball Mode | `57.15 mm` diamond rack, lowest-ball-first, early legal 9-ball win, Push-Out after legal break, 3-consecutive-fouls loss | M2, M5 | ORIGINAL_REQUEST Phase 4 |
-| 16 | Snooker Mode (12-ft + optional 9-ft) | `52.5 mm` 15 reds + 6 colors, red-color alternation, auto respot, clearance order, 4–7 pt fouls, break counter, touching/free ball, 12-ft default + 9-ft toggle, Solo Practice fix | M2, M5 | ORIGINAL_REQUEST Phase 4 + Follow-up |
+| 16 | Snooker Mode (12-ft) | `52.5 mm` 15 reds + 6 colors, red-color alternation, auto respot, clearance order, 4–7 pt fouls, break counter, touching/free ball, Solo Practice fix | M2, M5 | ORIGINAL_REQUEST Phase 4 + Follow-up |
 | 17 | Play Modes (2P / AI / Free Practice) | Local 2-Player, vs. AI (`Easy / Medium / Pro` lookahead), Free Practice (free ball placement, undo, retry) | M2, M5 | ORIGINAL_REQUEST Phase 4 |
 | 18 | Borderless Fullscreen & resize integrity | `F`/`F11`/`Alt+Enter` + HUD button, `Esc` opens Pause Drawer, focus-loss & minimize guards, FBO/aspect/ImGui resize sync | M4, M5 | ORIGINAL_REQUEST Phase 5 + Follow-up |
 | 19 | Broadcast HUD, Replay & Settings Drawer | Responsive scoreboard, ball group trays, shot clock, animated Foul Reason Toasts, Instant Shot Replay (`0.5×`/`1.0×`), compact Pause/Settings drawer, Controls cheatsheet, INI persistence | M2, M5 | ORIGINAL_REQUEST Phase 5 |
@@ -194,8 +197,8 @@ Every feature from `ORIGINAL_REQUEST.md` and Phase 0 survey is assigned a Milest
 M1 to M5 and the Linux and Windows builds are done, with everything the README lists. Each design is in `docs/superpowers/specs/`.
 - **Since then:** Chinese 9-ball, both languages, controller, training, computer's cue, match moments, online play, cues, player card, store, six stories.
 - **Polish round (2026-12-24):** opening, transitions, ranks, moving cards, eight more cues, a room for each kind of match, which the player can change, a check for bugs and exploits.
-- **Raising the look (2026-12-27):** a table for each game (12-ft snooker by default; American 9-ball has its own, black with blue cloth
-  and tighter pockets), furnished rooms with shadows, stories whose people move and speak, sounds tuned to the owner's own table, and the
+- **Raising the look (2026-12-27):** a table for each game (snooker always on the 12-ft one; American 9-ball has its own, black with blue cloth
+  and tighter pockets; both with round corners), furnished rooms with shadows, stories whose people move and speak, sounds tuned to the owner's own table, and the
   sound of the room (off until turned up).
 - **Open, for the owner:** a verdict on the room's sound and music, a server for room codes (ranked plays the computer until there is one), the Steam account with Golden Eights, a play test.
 
@@ -268,7 +271,6 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
 Used by both `scripts/run_e2e.py` (E2E Testing Track) and visual preview capture:
 - `--nomenu`: Launch directly into active match (skip start overlay).
 - `--mode <8ball|9ball|9ball-cn|snooker>`: Initial ruleset (`9ball-cn`: 9-Ball by the Chinese tournament rules) (`heyball` still works as an alias of `8ball`).
-- `--table <9ft|12ft>`: Table size option (for Snooker).
 - `--play <2p|ai|practice>`: Play mode.
 - `--quality <low|medium|high|ultra>`: Initial graphics quality preset. The scene draws into `renderer/scene_target.*`, whose size and MSAA follow the preset live (Low: 75% size, no MSAA); the UI is always full size.
 - `--view <0|1|2|3|hero|cue|orbit|overhead|pocket|legs|side_elevated>`: Camera view/framing preset.

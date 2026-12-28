@@ -2470,10 +2470,9 @@ private:
         }
         ui::StartChoice c{};
         c.mode = GameRulesetType::Snooker;
-        c.table = TableSizeOption::WPBSA_12ft;
         app_.startMatch(c);
         frames(8);
-        check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: full-size 12-ft table option");
+        check(mode_, app_.mc_.geometry().spec().outerLength > 3.0, "Snooker: the full-size 12-ft table");
         check(mode_, app_.scene_.shaderCompiles() == 1, "changing mode or table keeps the compiled shader (no freeze)");
     }
 

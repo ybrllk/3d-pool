@@ -8,7 +8,6 @@ namespace snooker::app {
 struct LaunchOptions {
     bool noMenu = false;
     std::string mode = "8ball";     // 8ball (Chinese 8-ball) | 9ball | snooker
-    std::string table;              // 9ft | 12ft (snooker; empty: settings file)
     std::string play = "2p";        // 2p | ai | practice
     std::string ai = "medium";      // easy | medium | pro
     std::string lang;               // en | zh (empty: settings file, then the system)

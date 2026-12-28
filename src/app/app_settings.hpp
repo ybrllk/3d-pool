@@ -99,7 +99,6 @@ struct AppSettings {
     // Match defaults
     bool shotClock = false;
     int aiLevel = 1;                 // 0 Easy, 1 Medium, 2 Pro
-    bool snooker12ft = true;         // The full-size WPBSA table for Snooker (9-ft otherwise)
     PocketSize pockets = PocketSize::Standard; // Pro is the tight 85 mm tournament cut
     bool chineseNine = false;        // 9-Ball by the Chinese tournament rules
     bool lag = true;                 // A lag decides who breaks first; off: a coin

@@ -61,7 +61,7 @@ std::optional<Change> book(Standing& s, uint64_t match, bool won); // Nothing fo
 double skillAt(int points);
 AIPersona rivalAt(int points, uint64_t match);
 // Best of three, or one frame of snooker, or first to 20; pockets of the club size. `table` is for snooker.
-MatchConfig matchFor(GameRulesetType game, TableSizeOption table, int points, uint64_t seed);
+MatchConfig matchFor(GameRulesetType game, int points, uint64_t seed);
 // Whether an unfinished match could have been a ranked one.
 bool fits(const MatchConfig& match);
 

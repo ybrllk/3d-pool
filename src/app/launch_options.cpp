@@ -57,11 +57,6 @@ std::string parseLaunchOptions(int argc, char** argv, LaunchOptions& o) {
             if (v == "heyball" || v == "8-ball") v = "8ball";
             if (!oneOf(v, {"8ball", "9ball", "9ball-cn", "snooker"})) return "unknown --mode '" + v + "'";
             o.mode = v;
-        } else if (a == "--table") {
-            if (!value(v)) return "--table needs a value";
-            v = lower(v);
-            if (!oneOf(v, {"9ft", "12ft"})) return "unknown --table '" + v + "'";
-            o.table = v;
         } else if (a == "--play") {
             if (!value(v)) return "--play needs a value";
             v = lower(v);

@@ -452,7 +452,6 @@ TEST_CASE("Going on with a match sets the home screen to it, for another one lik
             c.mode = c.chineseNine ? GameRulesetType::NineBall : mode;
             c.play = play;
             c.ai = AIDifficulty::Easy;
-            c.table = TableSizeOption::WPBSA_12ft;
             c.pockets = PocketSize::Club;
             c.shotClock = true;
             c.bestOf = 5;

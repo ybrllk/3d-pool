@@ -384,7 +384,6 @@ TEST_CASE("Cues: numbers from the line that are no style", "[cues][online]") {
 TEST_CASE("Cues: the table one is tried on", "[cues]") {
     ui::StartChoice last{};
     last.play = PlayMode::VsAI;
-    last.table = TableSizeOption::WPBSA_12ft;
     for (const GameRulesetType mode : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker})
         for (int t = 0; t < kTypes; ++t) {
             CAPTURE(static_cast<int>(mode), t);

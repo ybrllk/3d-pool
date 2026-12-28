@@ -96,12 +96,12 @@ AIPersona rivalAt(int points, uint64_t match) {
     return {skillAt(points), kStyles[style]};
 }
 
-MatchConfig matchFor(GameRulesetType game, TableSizeOption table, int points, uint64_t seed) {
+MatchConfig matchFor(GameRulesetType game, int points, uint64_t seed) {
     MatchConfig c{};
     c.ruleset = game;
     c.playMode = PlayMode::VsAI;
     c.aiPersona = rivalAt(points, seed);
-    c.tableSize = game == GameRulesetType::Snooker ? table : TableSizeOption::JoyQ8_9ft;
+    c.tableSize = tournamentSize(game);
     c.pockets = PocketSize::Club;
     c.bestOfFrames = game == GameRulesetType::Snooker ? 1 : 3;
     c.targetPoints = 20;
@@ -110,8 +110,9 @@ MatchConfig matchFor(GameRulesetType game, TableSizeOption table, int points, ui
 }
 
 bool fits(const MatchConfig& m) {
-    const MatchConfig like = matchFor(m.ruleset, m.tableSize, 0, m.rngSeed);
-    return m.playMode == PlayMode::VsAI && m.pockets == like.pockets && m.tableSize == like.tableSize && !m.shotClockEnabled &&
+    const MatchConfig like = matchFor(m.ruleset, 0, m.rngSeed);
+    return m.playMode == PlayMode::VsAI && m.pockets == like.pockets && // Whatever the table: snooker was once played on the 9-ft one too
+           (m.tableSize == like.tableSize || m.ruleset == GameRulesetType::Snooker) && !m.shotClockEnabled &&
            (m.ruleset == GameRulesetType::ChineseNineBall ? m.targetPoints == like.targetPoints : m.bestOfFrames == like.bestOfFrames);
 }
 

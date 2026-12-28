@@ -947,9 +947,8 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     s.musicVolume = 0.75f;
     s.shotClock = true;
     s.aiLevel = 2;
-    CHECK(s.snooker12ft); // The full size unless they choose otherwise
-    CHECK(app::parseSettings("[match]\nsnooker_12ft=0\n").snooker12ft); // An old file says 9 ft only because that was the normal one
-    s.snooker12ft = false;
+    CHECK(app::parseSettings("[match]\nsnooker_12ft=0\nsnooker_full_size=0\nai_level=2\n").aiLevel == 2); // From when snooker had a choice of tables
+    CHECK(app::serializeSettings(s).find("snooker_") == std::string::npos);
     s.pockets = PocketSize::Club;
     s.defaultCamera = 3;
     const app::AppSettings r = app::parseSettings(app::serializeSettings(s));
@@ -965,7 +964,6 @@ TEST_CASE("Settings round-trip through INI", "[settings]") {
     CHECK(r.musicVolume == Approx(0.75f));
     CHECK(r.shotClock);
     CHECK(r.aiLevel == 2);
-    CHECK_FALSE(r.snooker12ft);
     CHECK(r.pockets == PocketSize::Club);
     CHECK(r.defaultCamera == 3);
     CHECK_FALSE(r.chineseNine);
@@ -1645,16 +1643,23 @@ TEST_CASE("Home screen: every option can be reached by clicking through its tile
     CHECK(c.bestOf == 5);
     CHECK_FALSE(c.shotClock);
 
-    // Snooker swaps the clock for its table, against anyone
+    // Snooker has one table, the full-size one, and no clock
     ui::stepHomeMode(c, -1);
     CHECK(c.mode == GameRulesetType::Snooker);
-    CHECK(ui::homeOption(c, 3).label == "Table");
-    CHECK(ui::homeOption(c, 3).value == "12-ft"); // The full size, unless they want the small one
     CHECK(ui::matchConfig(c, 1).tableSize == TableSizeOption::WPBSA_12ft);
-    ui::stepHomeOption(c, 3, 1);
-    CHECK(c.table == TableSizeOption::JoyQ8_9ft);
-    ui::stepHomeOption(c, 3, 1);
-    CHECK(c.table == TableSizeOption::WPBSA_12ft);
+    for (const PlayMode play : {PlayMode::Local2Player, PlayMode::VsAI, PlayMode::FreePractice}) {
+        ui::StartChoice other = c;
+        other.play = play;
+        other.shotClock = true; // Chosen for another game
+        const ui::HomeOption clock = ui::homeOption(other, 3);
+        CHECK(clock.label == "Shot clock");
+        CHECK(clock.value == "Off");
+        CHECK_FALSE(clock.enabled);
+        ui::stepHomeOption(other, 3, 1);
+        CHECK(other.shotClock);
+        CHECK(ui::matchConfig(other, 1).tableSize == TableSizeOption::WPBSA_12ft);
+        CHECK_FALSE(ui::matchConfig(other, 1).shotClockEnabled);
+    }
     CHECK(ui::homeOption(c, 2).label == "Pockets"); // The pool sizes do not apply
     ui::stepHomeMode(c, 1);
     CHECK(c.mode == GameRulesetType::Heyball);
@@ -1946,14 +1951,13 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     }
     {
         LaunchOptions o;
-        CHECK(parse({"--mode", "9-Ball", "--table", "12FT", "--play", "ai", "--ai", "pro", "--quality", "ultra",
+        CHECK(parse({"--mode", "9-Ball", "--play", "ai", "--ai", "pro", "--quality", "ultra",
                      "--view", "side_elevated", "--screenshot", "out.png", "--overlay", "pause", "--cue", "jade:jump", "--e2e-stages", "cues,online"},
                     o)
                   .empty());
         CHECK(o.mode == "9ball");
         CHECK(o.cue == "jade:jump");
         CHECK(o.e2eStages == "cues,online");
-        CHECK(o.table == "12ft");
         CHECK(o.play == "ai");
         CHECK(o.ai == "pro");
         CHECK(o.quality == "ultra");
@@ -2011,7 +2015,7 @@ TEST_CASE("Command line follows the E2E / preview contract", "[cli]") {
     LaunchOptions bad;
     for (const char* v : {"0", "-3", "abc", "12x"}) CHECK_FALSE(parse({"--seed", v}, bad).empty());
     CHECK_FALSE(parse({"--seed"}, bad).empty());
-    CHECK_FALSE(parse({"--table", "joyq8"}, bad).empty());
+    CHECK_FALSE(parse({"--table", "9ft"}, bad).empty()); // Each game has its one table
     CHECK_FALSE(parse({"--table-style", "joy"}, bad).empty());
     CHECK_FALSE(parse({"--pockets", "huge"}, bad).empty());
     CHECK_FALSE(parse({"--pockets"}, bad).empty());

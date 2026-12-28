@@ -133,9 +133,6 @@ GameApp::GameApp(LaunchOptions opts) : opts_(std::move(opts)) {
     choice_.mode = opts_.mode == "snooker" ? GameRulesetType::Snooker
                    : opts_.mode == "9ball" || opts_.mode == "9ball-cn" ? GameRulesetType::NineBall
                                            : GameRulesetType::Heyball;
-    choice_.table = opts_.table == "12ft" || (settings_.snooker12ft && opts_.table != "9ft")
-                        ? TableSizeOption::WPBSA_12ft
-                        : TableSizeOption::JoyQ8_9ft;
     choice_.play = opts_.play == "ai" ? PlayMode::VsAI : (opts_.play == "practice" ? PlayMode::FreePractice : PlayMode::Local2Player);
     choice_.ai = opts_.ai == "easy" ? AIDifficulty::Easy : (opts_.ai == "pro" ? AIDifficulty::Pro : static_cast<AIDifficulty>(settings_.aiLevel));
     if (opts_.ai != "medium") settings_.aiLevel = static_cast<int>(choice_.ai);
@@ -2048,7 +2045,6 @@ void GameApp::drawUi() {
         if (a.startMatch) {
             settings_.aiLevel = static_cast<int>(choice_.ai);
             settings_.shotClock = choice_.shotClock;
-            settings_.snooker12ft = choice_.table == TableSizeOption::WPBSA_12ft;
             settings_.pockets = choice_.pockets;
             settings_.chineseNine = choice_.chineseNine;
             settings_.targetPoints = choice_.target;
@@ -2491,7 +2487,7 @@ int runApp(int argc, char** argv) {
     if (!err.empty()) {
         std::printf(
             "%s%s"
-            "Usage: 3d-pool [--lang en|zh] [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker] [--table 9ft|12ft]\n"
+            "Usage: 3d-pool [--lang en|zh] [--nomenu] [--mode 8ball|9ball|9ball-cn|snooker]\n"
             "               [--play 2p|ai|practice] [--ai easy|medium|pro] [--quality low|medium|high|ultra]\n"
             "               [--view 0..3|hero|cue|orbit|overhead|pocket|side_pocket|legs|side_elevated]\n"
             "               [--width N --height N] [--screenshot out.png] [--no-audio]\n"

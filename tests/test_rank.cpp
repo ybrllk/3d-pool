@@ -108,13 +108,16 @@ TEST_CASE("Rank: the rival grows with the rank and plays each match its own way"
 
 TEST_CASE("Rank: the same terms for everyone", "[rank]") {
     for (const GameRulesetType g : {GameRulesetType::Heyball, GameRulesetType::NineBall, GameRulesetType::Snooker, GameRulesetType::ChineseNineBall}) {
-        MatchConfig m = matchFor(g, TableSizeOption::WPBSA_12ft, 1000, 9);
+        MatchConfig m = matchFor(g, 1000, 9);
         CHECK(m.ruleset == g);
         CHECK(m.playMode == PlayMode::VsAI);
         CHECK(m.pockets == PocketSize::Club);
         CHECK(m.bestOfFrames == (g == GameRulesetType::Snooker ? 1 : 3));
         CHECK((m.tableSize == TableSizeOption::WPBSA_12ft) == (g == GameRulesetType::Snooker));
         CHECK(fits(m));
+        MatchConfig small = m; // One begun when snooker was also played on the 9-ft table can still be finished
+        small.tableSize = TableSizeOption::JoyQ8_9ft;
+        CHECK(fits(small));
         MatchConfig easy = m;
         easy.pockets = PocketSize::Standard;
         CHECK_FALSE(fits(easy));

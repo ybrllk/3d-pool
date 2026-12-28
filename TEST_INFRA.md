@@ -20,17 +20,17 @@ Every feature in `PROJECT.md § Feature Inventory` is mapped to explicit automat
 | 6 | JOY Q8 9-ft exact proportions & 6 gold legs | `e2e_tier1_features`, `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | `TableSpec::joyQ8Heyball()` dims (`2.540×1.260 m` play, `2.820×1.540×0.850 m` outer, `isJoyQ8 == true`); visual preview captures & non-blank pixel variance checks |
 | 7 | Espresso apron, black rails, trim & nameplates | `scripts/run_e2e.py` (`01_hero_chinese8.png`, `02_gold_legs.png`) | Rendered JOY Q8 cabinet, rails, trim & nameplate previews pass valid PNG + non-blank variance + zero GL/shader errors |
 | 8 | Leather pocket hoods, woven nets & wire runners | `scripts/run_e2e.py` (`03_rounded_pocket.png`) | Close-up rounded pocket preview PNG renders cleanly with zero shader errors and non-blank geometry |
-| 9 | Tournament green cloth & mode-aware markings | `e2e_tier1_features`, `scripts/run_e2e.py` (`07_overhead_tactical.png`, `09_snooker_9ft.png`, `10_snooker_12ft_overhead.png`) | `headStringZ == +0.635`, `footSpotZ == -0.635`, Snooker D/baulk/spots geometry checks; overhead cloth preview PNGs |
+| 9 | Tournament green cloth & mode-aware markings | `e2e_tier1_features`, `scripts/run_e2e.py` (`07_overhead_tactical.png`, `09_snooker.png`, `10_snooker_overhead.png`) | `headStringZ == +0.635`, `footSpotZ == -0.635`, Snooker D/baulk/spots geometry checks; overhead cloth preview PNGs |
 | 10 | Arena lighting, PBR clearcoat balls & `Low/Med/High/Ultra` presets | `scripts/run_e2e.py` (`01_hero_chinese8.png`, `11_ultra_hdr_bloom.png`, `--e2e-suite`) | Zero GL/shader errors across `high` and `ultra` HDR bloom presets; rich color-bucket & luminance variance in rendered PNGs |
 | 11 | Framerate-independent 4-mode damped camera (`1–4`) | `scripts/run_e2e.py` (`--e2e-suite` `camera_checks`, previews `04`–`07`) | Automated `--e2e-suite` verifies 4 camera modes + damped orbit progression (`camera_checks`); previews for Cue POV, Side-Rail Elevated, Free Orbit, Top-Down Overhead |
 | 12 | Precision controls, dual stroke, touchpad & controller | `e2e_tier1_features`, `e2e_tier2_boundaries`, `test_gamepad.cpp`, `scripts/run_e2e.py` (`--e2e-suite` `shot_checks`, the `controller` stage in `mode_checks`, `04_cue_pov.png`) | `ShotInput` micro-yaw, micro-speed, and clamped spin contracts; live GUI shot displacement & turn transition (`shot_checks`) |
 | 13 | Aim assist (`Full/Short/Pro`) & Spin Dial (miscue circle `0.60–0.50R`) | `e2e_tier1_features`, `e2e_tier2_boundaries`, `scripts/run_e2e.py` (`04_cue_pov.png`) | `computeAimPreview` ghost-ball hit detection, object path & cue tangent orthogonality; `0.75R` radial spin clamping without miscue explosion |
 | 14 | WPA Heyball (Default Mode) | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `pool_soak_test`, `scripts/run_e2e.py` | 57.15 mm 15-ball rack (8-ball center, solid+stripe corners), 4-rail-or-pot break, open table after break, fluke allowed, called pocket on the 8 (wrong or uncalled pocket loses), early 8-ball loss, scratch BIH, 45s shot clock + 30s extension |
 | 15 | 9-Ball Mode | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `pool_soak_test`, `scripts/run_e2e.py` (`08_nineball_rack.png`) | 57.15 mm 9-ball diamond (1 apex, 9 center), lowest-ball-first, early legal 9-ball win, Push-Out after legal break, 3-consecutive-fouls loss |
-| 16 | Snooker Mode (JOY Q8 9-ft default + 12-ft WPBSA toggle) | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `pool_soak_test`, `scripts/run_e2e.py` (`09_snooker_9ft.png`, `10_snooker_12ft_overhead.png`) | 52.5 mm 15 reds + 6 colors, red-color alternation, auto color respot, clearance order, 4–7 pt fouls, break counter, JOY Q8 default + 12-ft WPBSA toggle |
+| 16 | Snooker Mode (full-size 12-ft table; the core still knows the 9-ft one for matches saved on it) | `e2e_tier1_features`, `e2e_tier2_boundaries`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `pool_soak_test`, `scripts/run_e2e.py` (`09_snooker.png`, `10_snooker_overhead.png`) | 52.5 mm 15 reds + 6 colors, red-color alternation, auto color respot, clearance order, 4–7 pt fouls, break counter, JOY Q8 default + 12-ft WPBSA toggle |
 | 17 | Play Modes (2P / vs. AI Easy-Med-Pro / Free Practice) | `e2e_tier1_features`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `pool_soak_test` | Local 2P turn rotation, deterministic seeded AI across Easy/Medium/Pro in all 3 modes, Free Practice undo/retry/free-ball-move |
 | 18 | Borderless Fullscreen & resize integrity | `scripts/run_e2e.py` (`--e2e-suite` at `1440x900` & `1280x720`) | `viewport_checks` and `fullscreen_checks` verified at both desktop (`1440×900`) and laptop (`1280×720`) viewports |
-| 19 | Broadcast HUD, Instant Shot Replay & Settings Drawer | `e2e_tier1_features`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `scripts/run_e2e.py` (`04_cue_pov.png`, `08_nineball_rack.png`, `09_snooker_9ft.png`) | Replay recorder captures & replays shot keyframes/events; mode switches (`mode_checks`); HUD visible & non-corrupted across all 3 modes |
+| 19 | Broadcast HUD, Instant Shot Replay & Settings Drawer | `e2e_tier1_features`, `e2e_tier3_combinations`, `e2e_tier4_workloads`, `scripts/run_e2e.py` (`04_cue_pov.png`, `08_nineball_rack.png`, `09_snooker.png`) | Replay recorder captures & replays shot keyframes/events; mode switches (`mode_checks`); HUD visible & non-corrupted across all 3 modes |
 | 20 | Procedural velocity-scaled SFX & `--no-audio` safety | `e2e_tier1_features`, `scripts/run_e2e.py` | Physics emits velocity-scaled `ImpactEvent` impulses (`CueStrike`, `BallBall`, `BallCushion`, `BallJaw`, `BallPocketed`); `--no-audio` headless execution exits 0 cleanly |
 | 21 | Automated test suite, `3d-pool.exe` & visual previews | `tests/e2e/*`, `scripts/run_e2e.py`, `scripts/run_all_tests.sh` | Unified runner orchestrates Linux build, Catch2 unit + E2E Tiers 1–4, `pool_soak_test`, dual-viewport GL E2E, MinGW `3d-pool.exe` + `objdump -p` DLL check, and preview PNG gallery |
 
@@ -142,17 +142,17 @@ Zero external `pip` dependencies (pure Python 3 standard library `struct` + `zli
 
 ### Visual Preview PNG Gallery (`--capture-previews <out_dir>`)
 Captures 30 `1280×720` PNG previews (launching with `cwd=<out_dir>` to guard against Raylib `TakeScreenshot()` filename stripping) covering:
-1. `01_hero_chinese8.png` (`--mode 8ball --table 9ft --quality high --view hero`)
-2. `02_gold_legs.png` (`--mode 8ball --table 9ft --quality high --view legs`)
-3. `03_rounded_pocket.png` (`--mode 8ball --table 9ft --quality high --view pocket`)
-4. `04_cue_pov.png` (`--mode 8ball --table 9ft --quality high --view cue`)
-5. `05_side_rail_elevated_pov.png` (`--mode 8ball --table 9ft --quality high --view side_elevated`)
-6. `06_free_orbit_view.png` (`--mode 8ball --table 9ft --quality high --view orbit`)
-7. `07_overhead_tactical.png` (`--mode 8ball --table 9ft --quality high --view overhead`)
-8. `08_nineball_rack.png` (`--mode 9ball --table 9ft --quality high --view hero`)
-9. `09_snooker_9ft.png` (`--mode snooker --table 9ft --quality high --view hero`)
-10. `10_snooker_12ft_overhead.png` (`--mode snooker --table 12ft --quality high --view overhead`)
-11. `11_ultra_hdr_bloom.png` (`--mode 8ball --table 9ft --quality ultra --view cue`)
+1. `01_hero_chinese8.png` (`--mode 8ball --quality high --view hero`)
+2. `02_gold_legs.png` (`--mode 8ball --quality high --view legs`)
+3. `03_rounded_pocket.png` (`--mode 8ball --quality high --view pocket`)
+4. `04_cue_pov.png` (`--mode 8ball --quality high --view cue`)
+5. `05_side_rail_elevated_pov.png` (`--mode 8ball --quality high --view side_elevated`)
+6. `06_free_orbit_view.png` (`--mode 8ball --quality high --view orbit`)
+7. `07_overhead_tactical.png` (`--mode 8ball --quality high --view overhead`)
+8. `08_nineball_rack.png` (`--mode 9ball --quality high --view hero`)
+9. `09_snooker.png` (`--mode snooker --quality high --view hero`)
+10. `10_snooker_overhead.png` (`--mode snooker --quality high --view overhead`)
+11. `11_ultra_hdr_bloom.png` (`--mode 8ball --quality ultra --view cue`)
 12. `12_career_ladder.png` (`--overlay career`, a new player's ladder)
 13. `13_chinese_nineball.png` (`--mode 9ball-cn --view overhead --overlay rack_end`)
 14. `14_training_list.png` (`--overlay training`)

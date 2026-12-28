@@ -31,7 +31,7 @@ TEST_CASE("Rank UI: Ranked is an opponent, and fixes the terms", "[rank][ui]") {
     CHECK(rank::fits(matchConfig(c, 5)));
     c.mode = GameRulesetType::Snooker;
     CHECK(homeOption(c, 1).value == "1 frame");
-    CHECK(homeOption(c, 3).enabled); // The table is still the player's
+    CHECK_FALSE(homeOption(c, 3).enabled);
     CHECK(rank::fits(matchConfig(c, 5)));
     c.mode = GameRulesetType::NineBall, c.chineseNine = true;
     CHECK(homeOption(c, 1).value == "First to 20");
@@ -59,7 +59,7 @@ TEST_CASE("Rank UI: the card on the home screen", "[rank][ui]") {
     CHECK(c.points == "60 points");
 
     MatchController mc;
-    mc.startMatch(rank::matchFor(GameRulesetType::Snooker, TableSizeOption::WPBSA_12ft, 1045, 8));
+    mc.startMatch(rank::matchFor(GameRulesetType::Snooker, 1045, 8));
     moments::SavedMatch m{};
     m.config = mc.config();
     m.at = mc.standing();
@@ -72,7 +72,7 @@ TEST_CASE("Rank UI: the card on the home screen", "[rank][ui]") {
     CHECK(now.ranked);
     CHECK(now.play == PlayMode::VsAI);
     CHECK(now.mode == GameRulesetType::Snooker);
-    CHECK(now.table == TableSizeOption::WPBSA_12ft);
+    CHECK(matchConfig(now, 1).tableSize == TableSizeOption::WPBSA_12ft);
     CHECK(now.bestOf == 5);                 // The player's own options stay
     CHECK(now.pockets == was.pockets);
     CHECK_FALSE(choiceOf(m, now).ranked);
