@@ -340,6 +340,7 @@ inline constexpr Entry kStrings[] = {
     {"Camera", "镜头"},
     {"Smoothing", "平滑度"},
     {"Field of view", "视野"},
+    {"TV camera during shots", "击球时用转播机位"},
     {"Pull back after the shot", "出杆后拉远"},
     {"Ball trails", "球路轨迹"},
     {"Sound", "声音"},

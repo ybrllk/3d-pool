@@ -202,8 +202,8 @@ void ClubScene::Builder::furnishClub() {
     const Surface oxblood{{112, 30, 24, 255}, 0.38f, 0.0f}, green{{26, 70, 48, 255}, 0.42f, 0.0f}, dark{{52, 28, 16, 255}, 0.35f, 0.0f}, whisky{{176, 92, 20, 255}, 0.12f, 0.0f};
     const Surface terracotta{{128, 66, 40, 255}, 0.7f, 0.0f};
     const Vector3 lampWarm{4.4f, 3.7f, 2.6f};
-    otherTable(-4.75f, -4.3f, kWalnut, {0.09f, 0.62f, 0.26f}, lampWarm, true);
-    otherTable(4.75f, 4.3f, kWalnut, {0.09f, 0.62f, 0.26f}, lampWarm, true);
+    otherTable(-4.75f, -4.3f, kWalnut, {0.14f, 0.62f, 0.08f}, lampWarm, true);
+    otherTable(4.75f, 4.3f, kWalnut, {0.14f, 0.62f, 0.08f}, lampWarm, true);
     for (const float s : {-1.0f, 1.0f}) { // A corner to sit and watch
         const float x = -4.75f * s, z = 3.9f * s;
         roundTable(x, z, 0.62f, 0.34f, dark, kBrass);

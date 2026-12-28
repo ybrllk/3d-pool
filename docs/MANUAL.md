@@ -155,12 +155,16 @@ follow the same rule.
 
 **Cameras:** Cue Aim (behind the cue), Free Orbit (anywhere round the table), Top-Down, and Shot Follow. When the cue is raised, Cue Aim steps back as far as it needs to, so that the balls stay clear of the score bar.
 
+**TV camera:** in Cue Aim, the picture cuts to a high camera behind the end of the table just after you hit, as on television. It stays
+there while the balls roll and while your opponent plays, and cuts back behind your cue when it is your turn. **TV camera during shots** in
+the pause menu turns it off.
+
 ## 5. The games and their rules
 
 **Against the computer**, you see each shot being played: its cue comes out, takes a practice stroke or more, pulls back and
 hits. The dial shows its spin and power. It takes longer over hard shots, and each career rival has a pace of their own. The
 stronger ones use side spin, jump over a ball in their way, and call push-outs in American 9-Ball. Press `Space` to skip the
-wait. In Cue Aim the camera moves beside its cue; the other cameras stay where you left them.
+wait. In Cue Aim you watch from the TV camera, or from beside its cue if that is off; the other cameras stay where you left them.
 
 **The first break** is decided by a lag, as in a tournament. Each player rolls the white up the table and back, and the ball
 that stops nearest the cushion behind you wins. Pull back about halfway. It must touch the far cushion once and nothing else but
@@ -453,7 +457,7 @@ Press `Esc`, or the pause button on a controller.
 - **Graphics**: if the game feels slow, choose Low or Medium. The change is immediate.
 - **Frame rate**: VSync gives the smoothest picture. A cap keeps a laptop cooler.
 - **Aim and stroke**: aim help, the way you shoot, and the speed of the mouse and controller.
-- **Camera**: smoothing, field of view, the pull-back after a shot, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
+- **Camera**: smoothing, field of view, the TV camera during shots, the pull-back after a shot without it, ball trails, the replay of the winning shot, and **Screen animations**: the opening, the change from one screen to another, and everything that moves on cards.
 - **Lag for the break**: turn it off and a coin decides who breaks first.
 - **Language**, and **cloth and cue**.
 - **Sound**: how loud the game is. **Room and crowd** adds the room itself: people talking in the club, and in the arena a crowd that

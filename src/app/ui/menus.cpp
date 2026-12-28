@@ -604,7 +604,10 @@ void Menus::settingsBody(app::AppSettings& st, const items::Holdings& mine, cons
     if (ImGui::SliderFloat(tr("Smoothing"), &st.cameraDamping, 2.0f, 30.0f, "%.0f")) a.settingsChanged = true;
     ImGui::SetNextItemWidth(inner * 0.56f);
     if (ImGui::SliderFloat(tr("Field of view"), &st.fieldOfView, 30.0f, 75.0f, "%.0f°")) a.settingsChanged = true;
+    if (ImGui::Checkbox(tr("TV camera during shots"), &st.tvCamera)) a.settingsChanged = true;
+    ImGui::BeginDisabled(st.tvCamera); // What the cue view does without it
     if (ImGui::Checkbox(tr("Pull back after the shot"), &st.shotOverview)) a.settingsChanged = true;
+    ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Checkbox(tr("Ball trails"), &st.ballTrails)) a.settingsChanged = true;
     if (ImGui::Checkbox(tr("Replay the winning shot"), &st.winReplay)) a.settingsChanged = true;

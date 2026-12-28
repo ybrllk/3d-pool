@@ -760,14 +760,21 @@ private:
         ok(app_.playUntil([](const AITurn& t) { return !t.cueOut && t.progress > 0.0; }, 200000), "its turn comes");
         frames(2);
         ok(!app_.humanCanShoot() && !app_.opponentShot(), "it studies the table first");
+        frames(24);
+        ok(app_.cam_.onTv(), "seen by the TV camera");
+        const bool tv = std::exchange(app_.settings_.tvCamera, false);
         int n = 0;
         for (; n < 60 * 9 && !app_.opponentShot(); ++n) frames(1);
         const auto shot = app_.opponentShot();
         ok(shot.has_value(), "its cue comes out");
-        if (!shot) return;
+        if (!shot) {
+            app_.settings_.tvCamera = tv;
+            return;
+        }
         frames(55);
         const double beside = std::abs(input::CameraRig::angleDelta(app_.cam_.yaw(), shot->aimYaw));
-        ok(beside > 0.2 && beside < 0.8, "the camera stands beside it");
+        ok(beside > 0.2 && beside < 0.8, "the camera stands beside it without the TV camera");
+        app_.settings_.tvCamera = tv;
         ok(app_.mc_.phase() == TurnPhase::Aiming && !app_.mc_.aiTurn().hitting, "it is still practising");
         input::PadRaw raw{};
         raw.connected = true;

@@ -419,10 +419,18 @@ TEST_CASE("Career screen: moving around the ladder and the result's words", "[ca
 
 TEST_CASE("The tournament cloth is green, and blue on the American table", "[career][looks]") {
     using career::clothFor;
-    for (const TableKind k : {TableKind::Chinese, TableKind::Snooker}) CHECK(clothFor(0, k).linear == career::cloths()[0].linear);
+    // On television: a pure green for snooker, a brighter and yellower one for Chinese pool; neither leans to blue
+    const auto &snooker = clothFor(0, TableKind::Snooker).linear, &chinese = clothFor(0, TableKind::Chinese).linear;
+    for (const auto& green : {snooker, chinese}) {
+        CHECK(green[1] > 7.0f * green[0]);
+        CHECK(green[1] > 7.0f * green[2]);
+    }
+    CHECK(chinese[0] > 2.0f * snooker[0]);
+    CHECK(clothFor(0, TableKind::Chinese).id == career::cloths()[0].id);
     const auto& blue = clothFor(0, TableKind::American).linear;
     CHECK(blue[2] > 2.0f * blue[1]);
     CHECK(clothFor(0, TableKind::American).id == career::cloths()[0].id); // Still the one they own from the start
     for (int i = 1; i < career::kLooks; ++i) // A cloth they picked is theirs on every table
-        CHECK(clothFor(i, TableKind::American).linear == career::cloths()[static_cast<std::size_t>(i)].linear);
+        for (const TableKind k : {TableKind::American, TableKind::Chinese, TableKind::Snooker})
+            CHECK(clothFor(i, k).linear == career::cloths()[static_cast<std::size_t>(i)].linear);
 }

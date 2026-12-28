@@ -319,6 +319,121 @@ TEST_CASE("After the shot Cue Aim pulls back over the whole table, then returns"
     CHECK((rig.pose().position - fresh.pose().position).length() < 0.02);
 }
 
+TEST_CASE("The TV camera cuts in after the hit and hands back when it is the player's turn", "[camera][tv]") {
+    CameraRig rig;
+    CHECK_FALSE(rig.onTv());
+    rig.setTvCamera(true);
+    CameraContext c = ctxAt(0.2);
+    c.aimTop = 0.28;
+    rig.snap(c);
+    const Vec3 aiming = rig.pose().position;
+    const auto run = [&](double seconds) {
+        for (int i = 0; i < static_cast<int>(std::lround(seconds * 60.0)); ++i) rig.update(c, {}, 1.0 / 60.0);
+    };
+    // The hit itself is seen from behind the cue
+    c.simulating = true;
+    run(0.2);
+    CHECK_FALSE(rig.onTv());
+    CHECK((rig.pose().position - aiming).length() < 1e-6);
+    run(0.25);
+    REQUIRE(rig.onTv());
+    CHECK_FALSE(rig.transitioning()); // A cut, not a flight
+    const CamPose tv = rig.pose();
+    CHECK(std::abs(tv.position.x) < 0.02); // Behind the middle of one end, high up
+    CHECK(tv.position.z > c.tableHalfLength + 1.0);
+    CHECK(tv.position.y > 2.0);
+    CHECK(tv.fovyDeg < 45.0); // A long lens from far away
+    // Nothing the balls do moves it, nor whose turn it is while somebody else plays
+    c.cueBall.x += 0.3;
+    c.aimYaw += 1.4;
+    run(3.0);
+    c.simulating = false;
+    c.opponentTurn = true;
+    run(2.0);
+    c.opponentCue = true;
+    run(1.5);
+    c.opponentCue = false;
+    c.simulating = true;
+    run(2.0);
+    CHECK(rig.onTv());
+    CHECK((rig.pose().position - tv.position).length() < 1e-6);
+    // A result is read from the same place
+    c.simulating = c.opponentTurn = false;
+    c.rackOver = true;
+    run(2.0);
+    CHECK(rig.onTv());
+    // The player's turn: a moment on the balls, then behind the cue at once
+    c.rackOver = false;
+    run(0.3);
+    CHECK(rig.onTv());
+    run(0.4);
+    CHECK_FALSE(rig.onTv());
+    CHECK_FALSE(rig.transitioning());
+    CameraRig fresh;
+    fresh.snap(c);
+    CHECK((rig.pose().position - fresh.pose().position).length() < 0.02);
+
+    // A match the opponent starts begins there; a question about the balls is asked there
+    c.opponentTurn = true;
+    rig.snap(c);
+    CHECK(rig.onTv());
+    c.opponentTurn = false;
+    c.question = true;
+    run(1.0);
+    CHECK(rig.onTv());
+    c.question = false;
+    run(1.0);
+    CHECK_FALSE(rig.onTv());
+
+    // Snooker is shown from the other end, over the black
+    c.simulating = true;
+    c.tvYaw = kPi;
+    rig.snap(c);
+    CHECK(rig.pose().position.z < -c.tableHalfLength - 1.0);
+}
+
+TEST_CASE("The TV camera belongs to the cue view and can be switched off", "[camera][tv]") {
+    CameraContext c = ctxAt(0.2);
+    const auto run = [&](CameraRig& rig, double seconds) {
+        for (int i = 0; i < static_cast<int>(std::lround(seconds * 60.0)); ++i) rig.update(c, {}, 1.0 / 60.0);
+    };
+    for (const CameraMode m : {CameraMode::FreeOrbit, CameraMode::TopDown, CameraMode::ShotFollow}) { // The view they chose stays theirs
+        CameraRig rig;
+        rig.setTvCamera(true);
+        rig.setMode(m);
+        c.simulating = false;
+        rig.snap(c);
+        c.simulating = true;
+        run(rig, 2.0);
+        CHECK_FALSE(rig.onTv());
+    }
+    // Another view chosen while it is on, and back: glides, as between any two views
+    CameraRig rig;
+    rig.setTvCamera(true);
+    rig.snap(c);
+    REQUIRE(rig.onTv());
+    const Vec3 tv = rig.pose().position;
+    for (const CameraMode m : {CameraMode::TopDown, CameraMode::CueAim}) {
+        rig.setMode(m);
+        const Vec3 before = rig.pose().position;
+        run(rig, 1.0 / 60.0);
+        CHECK((rig.pose().position - before).length() < 0.1);
+        CHECK(rig.onTv() == (m == CameraMode::CueAim));
+        run(rig, 2.0);
+    }
+    CHECK((rig.pose().position - tv).length() < 1e-6);
+    // Switched off during the opponent's turn: beside its cue, as without it
+    c.simulating = false;
+    c.opponentTurn = c.opponentCue = true;
+    run(rig, 1.0);
+    CHECK(rig.onTv());
+    rig.setTvCamera(false);
+    run(rig, 2.0);
+    CHECK_FALSE(rig.onTv());
+    const double off = CameraRig::angleDelta(rig.yaw(), c.aimYaw);
+    CHECK((off > 0.25 && off < 0.8));
+}
+
 TEST_CASE("The lamp canopy is hidden only when it blocks the view of the table", "[camera]") {
     const CanopyBox lamp{}; // Hangs 1.05 m over the slate
     CameraRig rig;
@@ -485,6 +600,35 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
             top.setMode(CameraMode::TopDown);
             top.snap(c);
             check(top.pose());
+            // The TV camera, from either end: below the prompts too, and as big as that leaves it
+            for (const double end : {0.0, kPi}) {
+                CAPTURE(end);
+                CameraContext shown = c;
+                shown.aimTop = ui::aimTop(sz.w, sz.h);
+                shown.tvYaw = end;
+                shown.simulating = true;
+                CameraRig tv;
+                tv.setTvCamera(true);
+                tv.snap(shown);
+                REQUIRE(tv.onTv());
+                const CamPose& p = tv.pose();
+                const Vec3 f = (p.target - p.position).normalized();
+                const Vec3 r = f.cross(p.up).normalized();
+                const Vec3 u = r.cross(f);
+                const double tanV = std::tan(p.fovyDeg * kPi / 360.0), tanH = tanV * c.aspect;
+                double top = 1.0, bottom = 0.0, left = 1.0, right = 0.0;
+                for (double sx : {-1.0, 1.0})
+                    for (double sz2 : {-1.0, 1.0}) {
+                        const Vec3 v = Vec3{sx * c.tableHalfWidth, 0.0, sz2 * c.tableHalfLength} - p.position;
+                        const double x = 0.5 + 0.5 * v.dot(r) / (v.dot(f) * tanH), y = 0.5 - 0.5 * v.dot(u) / (v.dot(f) * tanV);
+                        top = std::min(top, y), bottom = std::max(bottom, y), left = std::min(left, x), right = std::max(right, x);
+                    }
+                CHECK(top >= shown.aimTop - 0.004);
+                CHECK(bottom <= 1.0);
+                CHECK(right <= 1.0 - (ui::kGaugeSize + ui::kGaugeEdge) * s / sz.w + 0.004); // The opponent's dial
+                CHECK(left >= 0.0);
+                CHECK((bottom - top > 0.55 || right - left > 0.55)); // And it fills what is left
+            }
             // A question about the balls: the table beside its panel, whichever way the shot went
             for (const double yaw : {0.0, 0.7, 1.57, -2.0}) {
                 CAPTURE(yaw);
@@ -1008,8 +1152,10 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     s.quality = app::GraphicsQuality::Low;
     s.fieldOfView = 55.0f;
     CHECK(s.shotOverview); // The after-shot camera and trails are on by default
+    CHECK(s.tvCamera);
     CHECK(s.ballTrails);
     CHECK(s.miscues);
+    s.tvCamera = false;
     s.shotOverview = false;
     s.ballTrails = false;
     s.miscues = false;
@@ -1020,6 +1166,7 @@ TEST_CASE("Settings save and load from disk", "[settings]") {
     CHECK(r.quality == app::GraphicsQuality::Low);
     CHECK(r.fieldOfView == Approx(55.0f));
     CHECK_FALSE(r.shotOverview);
+    CHECK_FALSE(r.tvCamera);
     CHECK_FALSE(r.ballTrails);
     CHECK_FALSE(r.miscues);
     REQUIRE(app::saveSettings(r, path)); // Overwrite works (Windows rename semantics)

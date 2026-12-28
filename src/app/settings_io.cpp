@@ -175,6 +175,7 @@ std::string serializeSettings(const AppSettings& in) {
     o << "damping=" << fmtFloat(s.cameraDamping, b) << "\n";
     o << "fov=" << fmtFloat(s.fieldOfView, b) << "\n";
     o << "default_view=" << s.defaultCamera << "\n";
+    o << "tv_camera=" << (s.tvCamera ? 1 : 0) << "\n";
     o << "shot_overview=" << (s.shotOverview ? 1 : 0) << "\n";
     o << "winning_replay=" << (s.winReplay ? 1 : 0) << "\n";
     o << "ball_trails=" << (s.ballTrails ? 1 : 0) << "\n";
@@ -251,6 +252,7 @@ AppSettings parseSettings(std::string_view text, std::vector<std::string>* warni
         else if (key == "camera.damping") ok = parseFloat(val, s.cameraDamping);
         else if (key == "camera.fov") ok = parseFloat(val, s.fieldOfView);
         else if (key == "camera.default_view") ok = parseInt(val, s.defaultCamera);
+        else if (key == "camera.tv_camera") ok = parseBool(val, s.tvCamera);
         else if (key == "camera.shot_overview") ok = parseBool(val, s.shotOverview);
         else if (key == "camera.winning_replay") ok = parseBool(val, s.winReplay);
         else if (key == "camera.ball_trails") ok = parseBool(val, s.ballTrails);

@@ -97,7 +97,7 @@ src/app/
   story/acting.hpp/.cpp              # How the people in a story move while they speak, and how the words come
   audio/sfx_synth, dsp, mixer        # [M4] Synthesised sounds, echo and limiter, mixing (no Raylib)
   audio/audio_engine.hpp/.cpp        # [M4] Streams the mixer through raudio/miniaudio + Mute
-  input/camera_rig.hpp/.cpp          # [M4] Polar-damped 4-mode camera + smooth transitions + wall ray-shortening
+  input/camera_rig.hpp/.cpp          # [M4] Polar-damped 4-mode camera + smooth transitions + wall ray-shortening; the TV camera of the cue view
   input/stroke_controller.hpp/.cpp   # [M4] Dual Pull-Release / Push-Through stroke, scroll/arrow live micro-aim, touchpad Space, controller triggers
   input/gamepad.hpp/.cpp             # Controllers: dead zones, triggers, the pad in use, menu keys, which device the hints follow
   input/pad_play.hpp/.cpp            # The controller layout: what each stick and button does in a match

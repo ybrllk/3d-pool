@@ -80,7 +80,8 @@ struct CameraContext {
     double tableHalfWidth = 0.77;
     double clothHalfLength = 1.27;   // Cushion to cushion (CueAim: how far the aim line can run)
     double clothHalfWidth = 0.635;
-    double aimTop = 0.28;            // CueAim: what the score bar covers from the top, as a fraction of the window
+    double tvYaw = 0.0;              // The end the TV camera stands behind: 0 the head of the table, pi the foot
+    double aimTop = 0.28;            // CueAim and TV: what the score bar covers from the top, as a fraction of the window
     double aspect = 16.0 / 9.0;
     ViewInsets insets{};
 };
@@ -106,6 +107,10 @@ public:
     // aiming view), then glide back to aiming once the balls stop.
     void setShotOverview(bool on) { shotOverview_ = on; }
     bool shotOverview() const { return shotOverview_; }
+    // Cue Aim: a shot, an opponent's whole turn, a question and a result are shown as on television instead, by a
+    // cut to a high camera behind one end that never moves, and a cut back when it is the player's turn.
+    void setTvCamera(bool on) { tvCamera_ = on; }
+    bool onTv() const { return tv_; }
     void setFieldOfView(double deg) { baseFov_ = deg; }
     void setRoom(const RoomBounds& r) { room_ = r; }
 
@@ -147,6 +152,10 @@ private:
     Polar watchGoal(const CameraContext& ctx) const;
     // Raised view down the shot line, dollied out until the whole cabinet fits on screen.
     Polar overviewGoal(const CameraContext& ctx) const;
+    Polar tvGoal(const CameraContext& ctx) const;
+    bool wantsTv(const CameraContext& ctx) const;
+    // Which picture is on. True on the frame of a cut.
+    bool switchTv(const CameraContext& ctx, double dt);
     // Picks g's distance and target (and a wider lens under a low ceiling) so that every cabinet
     // corner sits inside the insets, as large as possible and no further off centre than needed.
     void frameTable(Polar& g, const CameraContext& ctx) const;
@@ -178,6 +187,11 @@ private:
     bool watching_ = false; // ... or stands beside the opponent's cue
     Polar cueFrozenGoal_{};
     bool shotOverview_ = true;
+
+    bool tvCamera_ = false;
+    bool tv_ = false;                          // Its picture is on
+    double tvWait_ = 0.0;                      // s since it should have changed
+    CameraMode tvMode_ = CameraMode::CueAim;   // The mode of the last frame
 
     Polar cur_{};
     bool initialised_ = false;

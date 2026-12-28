@@ -37,6 +37,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <numbers>
 #include <utility>
 
 namespace snooker::app {
@@ -186,6 +187,7 @@ bool GameApp::initWindowAndRenderer() {
     audio_.setVolume(settings_.masterVolume);
 
     cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setTvCamera(settings_.tvCamera);
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
     openTable();
@@ -997,6 +999,7 @@ input::CameraContext GameApp::cameraContext() const {
     c.tableHalfWidth = s.outerWidth * 0.5;
     c.clothHalfLength = s.halfLength();
     c.clothHalfWidth = s.halfWidth();
+    c.tvYaw = mc_.config().ruleset == GameRulesetType::Snooker ? std::numbers::pi : 0.0; // Snooker is shown over the black
     c.aimTop = ui::aimTop(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()));
     c.aspect = static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight());
     const ui::HudInsets hud = ui::hudInsets(static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight()), cardAtSide(), c.question);
@@ -1723,6 +1726,7 @@ void GameApp::handleGameplayInput(double dt) {
 
 void GameApp::updateCamera(double dt) {
     cam_.setDampingRate(settings_.cameraDamping);
+    cam_.setTvCamera(settings_.tvCamera);
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
     const input::CameraInput in = camInput_;
@@ -1984,7 +1988,7 @@ ui::HudModel GameApp::buildHud() const {
     }
     onlineHud(m);
     m.placingCueBall = humanPlacing();
-    m.dial = !storyResult_ && (replaying() || drilling() || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn())));
+    m.dial = !(rolling && cam_.onTv()) && !storyResult_ && (replaying() || drilling() || !(isFrameEndPhase(mc_.phase()) || (isDecision(mc_.phase()) && myTurn())));
     if (hand_.active()) {
         m.moving = hand_.held() >= 0 ? (handRoom_ ? ui::Moving::Held : ui::Moving::NoRoom)
                    : hand_.over(mc_.table(), mc_.geometry().spec().ballRadius) >= 0 ? ui::Moving::Over : ui::Moving::Point;

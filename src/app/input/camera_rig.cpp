@@ -17,6 +17,11 @@ constexpr double kTransMax = 1.40;   // s
 constexpr double kOverviewRise = 1.6;   // s, gentle lift off the cue after the strike
 constexpr double kOverviewReturn = 1.1; // s, back down to aim once the balls stop
 constexpr double kWatchMove = 0.8;      // s, to the side of an opponent's cue: shorter than its quickest stroke
+constexpr double kTvCutIn = 0.30;       // s behind the cue after the hit, so that the hit is seen
+constexpr double kTvCutOut = 0.50;      // s on the balls after they stop
+constexpr double kTvPitch = 0.56;       // rad: the whole table, and still its depth
+constexpr double kTvLens = 20.0;        // deg at first; the ceiling keeps it nearer, with a wider one
+constexpr double kTvBottom = 0.03;      // Of the window: the table may reach down beside the control hint
 constexpr double kWatchSide = 0.42;     // rad off the shot line
 constexpr double kAimAhead = 0.32;      // m, how far in front of the cue ball an aiming player looks
 constexpr double kAimHigh = 0.03;       // m, ... and how high over the cloth
@@ -68,6 +73,36 @@ CameraRig::Polar CameraRig::overviewGoal(const CameraContext& ctx) const {
     g.fov = baseFov_;
     frameTable(g, ctx);
     return g;
+}
+
+CameraRig::Polar CameraRig::tvGoal(const CameraContext& ctx) const {
+    Polar g{};
+    g.yaw = ctx.tvYaw;
+    g.pitch = kTvPitch;
+    g.fov = kTvLens;
+    CameraContext shown = ctx;
+    shown.insets.top = std::max(ctx.insets.top, ctx.aimTop);
+    shown.insets.bottom = kTvBottom;
+    frameTable(g, shown);
+    return g;
+}
+
+bool CameraRig::wantsTv(const CameraContext& ctx) const {
+    return tvCamera_ && mode_ == CameraMode::CueAim && (ctx.simulating || ctx.opponentTurn || ctx.question || (ctx.rackOver && tv_));
+}
+
+bool CameraRig::switchTv(const CameraContext& ctx, double dt) {
+    const bool want = wantsTv(ctx), otherMode = mode_ != tvMode_;
+    tvMode_ = mode_;
+    if (want == tv_) {
+        tvWait_ = 0.0;
+        return false;
+    }
+    tvWait_ += std::max(dt, 0.0);
+    if (!otherMode && tvWait_ < (want ? kTvCutIn : kTvCutOut)) return false;
+    tv_ = want;
+    tvWait_ = 0.0;
+    return !otherMode; // Between two views the player chose it glides
 }
 
 double CameraRig::aimPitch(const CameraContext& ctx, double extra) const {
@@ -222,6 +257,7 @@ CameraRig::Polar CameraRig::goalFor(const CameraContext& ctx) const {
     g.fov = baseFov_;
     switch (mode_) {
         case CameraMode::CueAim: {
+            if (tv_) return tvGoal(ctx);
             if (cueFrozen_) return cueFrozenGoal_;
             if (watching_) return watchGoal(ctx);
             const Vec3 dir{std::sin(ctx.aimYaw), 0.0, -std::cos(ctx.aimYaw)};
@@ -290,6 +326,9 @@ void CameraRig::buildPose(const CameraContext& ctx) {
 
 void CameraRig::snap(const CameraContext& ctx) {
     transT_ = -1.0;
+    tv_ = wantsTv(ctx);
+    tvMode_ = mode_;
+    tvWait_ = 0.0;
     cur_ = goalFor(ctx);
     initialised_ = true;
     buildPose(ctx);
@@ -300,7 +339,9 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
     // and pulls back over the whole table, then eases back to aiming once the balls stop.
     // A question about the table is answered with the whole table in view, and a result is read
     // from the same place.
-    const bool ask = ctx.question && !ctx.simulating && mode_ == CameraMode::CueAim;
+    const bool cut = initialised_ && switchTv(ctx, dt);
+    const bool rise = shotOverview_ && !tvCamera_;
+    const bool ask = ctx.question && !ctx.simulating && !tvCamera_ && mode_ == CameraMode::CueAim;
     if (ask && !asked_) {
         CameraContext from = ctx;
         if (cueFrozen_) from.aimYaw = cueFrozenGoal_.yaw; // Seen the way the shot was: no swing round the table
@@ -308,19 +349,20 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
         cueFrozen_ = true;
         startTransition(kOverviewRise);
     }
-    const bool glideBack = shotOverview_ || asked_;
+    const bool glideBack = rise || asked_;
     asked_ = ask;
     if (ctx.simulating && !cueFrozen_ && mode_ == CameraMode::CueAim) {
-        cueFrozenGoal_ = shotOverview_ ? overviewGoal(ctx) : goalFor(ctx);
+        cueFrozenGoal_ = rise ? overviewGoal(ctx) : goalFor(ctx);
         cueFrozen_ = true;
-        if (shotOverview_) startTransition(kOverviewRise);
+        if (rise) startTransition(kOverviewRise);
     } else if (!ctx.simulating && cueFrozen_ && !ctx.question && !ctx.rackOver && !(ctx.opponentTurn && !ctx.opponentCue)) {
         // An opponent studying the table is watched from where the last shot was
         cueFrozen_ = false;
         if (mode_ == CameraMode::CueAim && !ctx.opponentCue && glideBack) startTransition(kOverviewReturn);
     }
-    if (ctx.opponentCue != watching_) {
-        watching_ = ctx.opponentCue;
+    const bool watch = ctx.opponentCue && !tvCamera_;
+    if (watch != watching_) {
+        watching_ = watch;
         if (mode_ == CameraMode::CueAim && !cueFrozen_) startTransition(watching_ ? kWatchMove : kOverviewReturn);
     }
     applyInput(in, ctx);
@@ -329,6 +371,12 @@ void CameraRig::update(const CameraContext& ctx, const CameraInput& in, double d
         return;
     }
     const Polar g = goalFor(ctx);
+    if (cut) {
+        transT_ = -1.0;
+        cur_ = g;
+        buildPose(ctx);
+        return;
+    }
     if (transT_ >= 0.0) {
         const Polar& a = transFrom_;
         if (transDur_ <= 0.0) {
