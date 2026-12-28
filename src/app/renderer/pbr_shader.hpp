@@ -51,7 +51,7 @@ struct ClothParams {
     int spotCount = 0;
     std::array<Vector3, 6> pockets{}; // x, z, drop radius
     Vector4 railTop{0.012f, 0.012f, 0.012f, 1.0f}; // Rail top albedo (linear), w = gold inlay line
-    Vector4 railCaps{0.0f, 0.0f, 0.0f, 0.0f};      // Chrome castings: corner reach, waist half-length
+    Vector4 railCaps{0.0f, 0.0f, 0.0f, 0.0f};      // Metal castings: corner reach, waist half-length, how dark; w = radius of the round corners
 };
 
 class PbrShader {

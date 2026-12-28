@@ -14,8 +14,8 @@ namespace snooker::renderer {
 //   ClassicGold:   JOY Q8 gold legs, espresso apron, cream leather pocket rims, woven nets.
 //   XFrameRed: red lacquer rails, chrome pocket castings, open wire ball baskets, X-frame base
 //              (a common Chinese 8-ball club cabinet; unbranded).
-//   American:    black satin rails, brushed metal pocket castings, a slab cabinet on two pedestals, closed pockets.
-//   FullSize:    the snooker table: mahogany, eight turned legs, brown pocket leathers on brass plates, no sights.
+//   American:    black satin rails with metal round them and round corners, a black body on four leaning legs, closed pockets.
+//   FullSize:    the snooker table: dark red rails with round corners, a gold band and eight fluted legs, leather pockets, no sights.
 enum class TableStyle : uint8_t { ClassicGold = 0, XFrameRed = 1, American = 2, FullSize = 3 };
 // American and full-size snooker tables have one cabinet; `chinese` is the one for the others.
 TableStyle cabinetFor(TableKind kind, TableStyle chinese);
@@ -29,7 +29,8 @@ public:
     TableStyle style() const { return style_; }
     // Rail top albedo (linear rgb) and gold inlay strength for the cloth shader.
     Vector4 railTopShade() const;
-    // Metal pocket castings drawn on the rail top: corner reach, waist half-length (0 = none), z = how dark they are.
+    // Metal pocket castings drawn on the rail top: corner reach, waist half-length (0 = none), z = how dark they are;
+    // w = radius of the round corners (0 = square).
     Vector4 railCaps() const;
     void shutdown();
     void draw(PbrShader& shader) const;

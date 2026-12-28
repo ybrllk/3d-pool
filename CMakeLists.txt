@@ -99,6 +99,7 @@ add_library(pool_app_logic STATIC
     src/app/rooms/room_art.cpp
     src/app/rooms/room_shade.cpp
     src/app/renderer/cut_sheet.cpp
+    src/app/renderer/rounded_outline.cpp
     src/app/renderer/shared_corners.cpp
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
@@ -263,6 +264,8 @@ if(SNOOKER_BUILD_APP)
         src/app/renderer/post_process.cpp
         src/app/renderer/scene_target.cpp
         src/app/renderer/table_mesh.cpp
+        src/app/renderer/cabinet_parts.cpp
+        src/app/renderer/tournament_cabinets.cpp
         src/app/renderer/ball_renderer.cpp
         src/app/renderer/cue_renderer.cpp
         src/app/renderer/club_scene.cpp
@@ -342,6 +345,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_camera_audio.cpp
         tests/test_room_sound.cpp
         tests/test_cut_sheet.cpp
+        tests/test_rounded_outline.cpp
         tests/test_shared_corners.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp

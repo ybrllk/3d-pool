@@ -125,7 +125,7 @@ uniform vec3 u_clothColor;
 uniform int u_clothEight;    // A faint 8 in the middle
 uniform vec4 u_room;          // half width, half length, floor, height; 0: not a part of the room
 uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = inlay line strength
-uniform vec4 u_railCaps;      // chrome pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none)
+uniform vec4 u_railCaps;      // metal pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none), z = how dark; w = radius of round corners (0 = square)
 uniform int u_markMode;
 uniform float u_lineZ;
 uniform float u_dRadius;
@@ -600,42 +600,59 @@ void main() {
             // Black lacquer rail with an inset champagne-gold line
             float ox = u_table.x + u_table.w - abs(P.x);
             float oz = u_table.y + u_table.w - abs(P.z);
-            float dEdge = min(ox, oz);
+            float dEdge = min(ox, oz), rd = u_railCaps.w;
+            bool flatTop = N.y > 0.98;
+            vec2 cr = vec2(rd) - vec2(ox, oz); // Past the start of a round corner on both sides
+            bool round_ = rd > 0.0 && cr.x > 0.0 && cr.y > 0.0;
+            if (round_) dEdge = rd - length(cr);
             float gold = lineMask(dEdge - 0.014, 0.0016) * step(0.9, u_railTop.w);
             vec3 wood = u_railTop.rgb;
             if (u_railTop.w > 0.0 && u_quality > 0) {
                 // Dark veneer: the grain runs along each rail, and they meet at a mitre
                 bool side = ox < oz;
                 vec2 g = side ? P.zx : P.xz;
+                if (rd > 0.0) g.y += P.y; // On down the side
                 float wave = vnoise(g * vec2(2.2, 26.0) + (side ? 7.0 : 31.0)) * 5.0;
                 float ring = 0.5 + 0.5 * sin(g.y * 330.0 + wave * 2.2);
                 float pore = vnoise(g * vec2(46.0, 900.0));
                 float fw = clamp(1.0 - length(fwidth(g * vec2(8.0, 330.0))) * 0.25, 0.0, 1.0);
                 float grain = mix(0.5, ring * 0.65 + pore * 0.35, fw);
-                wood = mix(u_railTop.rgb * 0.7, u_railTop.w > 0.9 ? vec3(0.052, 0.024, 0.012) : u_railTop.rgb * 1.7, grain * grain * 0.85);
-                wood *= 1.0 - 0.7 * lineMask(ox - oz, 0.0006) * step(max(ox, oz), u_table.w);
+                wood = mix(u_railTop.rgb * 0.7, u_railTop.w > 0.9 ? vec3(0.052, 0.024, 0.012) : u_railTop.rgb * 1.7, grain * grain * (u_railTop.w > 0.9 ? 0.85 : 0.42));
+                wood *= 1.0 - 0.7 * lineMask(ox - oz, 0.0006) * step(0.98, N.y) * step(max(ox, oz), u_table.w);
             }
             // The outer edge is rounded over
             vec3 out3 = ox < oz ? vec3(sign(P.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(P.z));
-            N = normalize(N + out3 * 0.9 * (1.0 - smoothstep(0.0, 0.006, dEdge)));
+            if (rd <= 0.0) N = normalize(N + out3 * 0.9 * (1.0 - smoothstep(0.0, 0.006, dEdge)));
             vec3 alb = mix(wood, toLinear(vec3(0.86, 0.70, 0.40)), gold);
             float rough = mix(0.54, 0.28, gold), metal = gold;
             // Chrome castings: an L over each corner of the rail, a plate across each waist
             float cap = 0.0;
-            if (u_railCaps.x > 0.0) cap = 1.0 - smoothstep(u_railCaps.x - 0.0015, u_railCaps.x, max(ox, oz));
-            if (u_railCaps.y > 0.0) cap = max(cap, 1.0 - smoothstep(u_railCaps.y - 0.0015, u_railCaps.y, abs(P.z)));
+            float reach = u_railCaps.x, waist = u_railCaps.y;
+            if (rd > 0.0) { reach += (0.055 - min(ox, oz)) * 0.55; waist += (0.055 - ox) * 0.45; } // Cut on the slant
+            if (u_railCaps.x > 0.0) cap = 1.0 - smoothstep(reach - 0.0015, reach, max(ox, oz));
+            if (u_railCaps.y > 0.0) cap = max(cap, 1.0 - smoothstep(waist - 0.0015, waist, abs(P.z)));
+            float lip = rd > 0.0 && u_railCaps.x > 0.0 ? 1.0 - smoothstep(0.0165, 0.0175, dEdge) : 0.0; // Metal along the edge all round
+            cap = max(cap, lip);
+            if (rd > 0.0 && cap > 0.0 && flatTop) { // Slightly domed towards the outside
+                vec2 o2 = round_ ? sign(P.xz) * cr / max(length(cr), 1e-4) : out3.xz;
+                N = normalize(N + vec3(o2.x, 0.0, o2.y) * 0.30 * (1.0 - smoothstep(0.010, 0.080, dEdge)));
+            }
             if (cap > 0.0) {
                 // A dark seam where the casting meets the rail
-                float seam = 1.0 - 0.75 * lineMask(min(abs(max(ox, oz) - u_railCaps.x), abs(abs(P.z) - u_railCaps.y)), 0.0012);
+                float seam = 1.0 - 0.75 * lineMask(min(abs(max(ox, oz) - reach), abs(abs(P.z) - waist)), 0.0012);
                 vec3 plate = vec3(0.62, 0.63, 0.65);
                 float dull = u_railCaps.z; // Brushed, not polished: fine scratches along the rail
                 if (dull > 0.0) plate = mix(plate, vec3(0.20, 0.205, 0.22), dull) * (0.93 + 0.14 * vnoise((ox < oz ? P.zx : P.xz) * vec2(12.0, 1400.0)) * clamp(1.0 - length(fwidth(P.xz)) * 900.0, 0.0, 1.0));
+                if (rd > 0.0) { // Satin: long soft scratches
+                    vec2 b2 = ox < oz ? P.zx : P.xz;
+                    plate *= 0.50 * (0.80 + 0.40 * vnoise(b2 * vec2(5.0, 420.0)) * clamp(1.0 - length(fwidth(P.xz)) * 260.0, 0.0, 1.0));
+                }
                 alb = mix(alb, plate * seam, cap);
-                rough = mix(rough, dull > 0.0 ? 0.52 : 0.24, cap);
+                rough = mix(rough, dull > 0.0 ? 0.40 : 0.24, cap);
                 metal = mix(metal, 0.9, cap);
             }
             // Rubbed down, not polished
-            color = shadeSurface(alb, rough, metal, (1.0 - max(gold, cap)) * 0.62, 0.10, P, N, V, shadow, ao);
+            color = shadeSurface(alb, rough, metal, (1.0 - max(gold, cap)) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
         }
     } else {
         vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);

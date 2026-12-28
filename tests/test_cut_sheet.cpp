@@ -1,4 +1,5 @@
 #include "app/renderer/cut_sheet.hpp"
+#include "app/renderer/rounded_outline.hpp"
 #include "core/table_geometry.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -18,7 +19,7 @@ double area(const std::array<SheetPoint, 3>& t) {
 TEST_CASE("The cloth over the slate has a round hole at each pocket and no other gap", "[renderer][sheet]") {
     for (const TableSpec& spec : {TableSpec::joyQ8Heyball(), TableSpec::americanNineFoot(), TableSpec::wpbsa12ftSnooker()}) {
         const TableGeometry geom(spec);
-        const float hx = static_cast<float>(spec.outerWidth * 0.5), hz = static_cast<float>(spec.outerLength * 0.5);
+        const float hx = static_cast<float>(spec.outerWidth * 0.5) - cabinetShape(spec.kind).clothIn, hz = static_cast<float>(spec.outerLength * 0.5) - cabinetShape(spec.kind).clothIn;
         std::vector<SheetHole> holes;
         for (const auto& p : geom.pockets())
             holes.push_back({{static_cast<float>(p.dropCenter.x), static_cast<float>(p.dropCenter.z)}, static_cast<float>(p.dropRadius + spec.pocketEdgeRadius)});
