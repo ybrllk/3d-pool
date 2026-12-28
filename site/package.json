@@ -1,0 +1,13 @@
+{
+  "name": "black-eight-playtest",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-timeout=30000 test/*.test.js",
+    "pages": "node test/page.mjs"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "playwright": "1.63.0"
+  }
+}
