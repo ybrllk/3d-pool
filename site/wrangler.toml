@@ -1,0 +1,21 @@
+# Black Eight's playtest site on Cloudflare. How to put it online: README.md
+name = "black-eight-playtest"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "blackeight.barryhuong.com", custom_domain = true }]
+
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "black-eight-playtest"
+database_id = "" # Given by Cloudflare when the database is made
+
+[triggers]
+crons = ["17 * * * *"] # Clears old counts of who posted when
+
+[observability]
+enabled = true

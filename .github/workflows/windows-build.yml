@@ -93,9 +93,27 @@ jobs:
 
   # The game that testers get from the site, and that their copies update to. Only when everything above has passed, only
   # from the development branch, and only when something in the game has changed (scripts/next_release.py).
+  site:
+    name: Playtest site (server and pages)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Check
+        run: npm test
+
   release:
     name: Publish the testers' version
-    needs: [test-linux, sanitizers-linux, gui-e2e-linux, build-windows]
+    needs: [test-linux, sanitizers-linux, gui-e2e-linux, build-windows, site]
     if: github.event_name == 'push' && github.ref == 'refs/heads/claude/wonderful-archimedes-2nlu2m'
     runs-on: windows-latest
     permissions:

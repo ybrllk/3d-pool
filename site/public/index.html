@@ -1,1 +1,56 @@
-<!doctype html><title>Black Eight</title>
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#17161a">
+<title>Black Eight</title>
+<meta property="og:title" content="You are invited to the playtest">
+<meta property="og:site_name" content="Black Eight">
+<meta property="og:image" content="https://blackeight.barryhuong.com/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<link rel="preload" href="/fonts/title.woff2" as="font" type="font/woff2" crossorigin>
+<script type="module" src="/js/page.js"></script>
+
+<main class="table">
+  <div class="cloth">
+    <button class="language" type="button" data-word="language"></button>
+    <section class="hero">
+      <h1><span>Black</span> <span>Eight</span></h1>
+      <i class="line"></i>
+      <div class="rack"></div>
+      <a class="white" href="/download"><span class="version"></span><span class="words"></span></a>
+      <div class="steps" aria-live="polite" hidden>
+        <template><div class="win flyout"><p data-word="uncommon"></p><i class="dots ring"></i><div class="menu"><span class="ring" data-word="keep"></span><span data-word="remove"></span></div></div></template>
+        <div class="win"><b data-word="protected"></b><u class="ring" data-word="moreInfo"></u><span class="go" data-word="dontRun"></span></div>
+        <div class="win"><b data-word="protected"></b><p data-word="app"></p><span class="go ring" data-word="runAnyway"></span><span class="go" data-word="dontRun"></span></div>
+      </div>
+    </section>
+    <section class="wall"></section>
+  </div>
+</main>
+
+<form class="new" novalidate>
+  <div class="drop">
+    <input type="file" name="file" accept="image/*" data-word="aria-label:addPicture">
+    <svg viewBox="0 0 74 60" aria-hidden="true" fill="none" stroke="#17161a" stroke-width="6" stroke-linejoin="round"><rect x="3" y="3" width="68" height="54" rx="11"/><circle cx="24" cy="21" r="3"/><path d="M8 50 28 32l12 11 11-10 16 15"/></svg>
+    <button class="away" type="button" data-word="aria-label:dropPicture" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+  </div>
+  <textarea name="text" maxlength="500" data-word="placeholder:ask aria-label:ask"></textarea>
+  <label class="mail">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 12h32v8H4zM7 22h26v14H7z" fill="#c21f26"/><path d="M17 12h6v24h-6z" fill="#f9a71b"/><path d="M20 12C8 12 8 2 14 4c4 1 6 8 6 8s2-7 6-8c6-2 6 8-6 8z" fill="none" stroke="#f9a71b" stroke-width="4"/></svg>
+    <input type="email" name="email" maxlength="254" autocomplete="email" data-word="placeholder:email aria-label:emailHidden">
+    <svg class="lock" viewBox="0 0 24 28" aria-hidden="true"><rect y="12" width="24" height="16" rx="4" fill="#17161a"/><path d="M6 13V8a6 6 0 0 1 12 0v5" fill="none" stroke="#17161a" stroke-width="4"/></svg>
+  </label>
+  <div class="row">
+    <input name="name" maxlength="24" autocomplete="nickname" data-word="placeholder:name aria-label:name">
+    <button class="post" name="post" data-word="post"></button>
+  </div>
+  <input class="site" name="site" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <p class="wrong" role="alert" hidden></p>
+</form>
+
+<dialog class="large" data-word="aria-label:open"></dialog>
+<noscript><a class="white" href="/download">Download for Windows</a></noscript>
