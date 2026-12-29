@@ -119,6 +119,36 @@ test("in Edge a third photo comes first", async () => {
     fine();
 });
 
+test("in Chrome a photo of its own warning comes first", async () => {
+    const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+    for (const [locale, blocked, through] of [["en-US", "Suspicious download blocked", "Download suspicious file"], ["zh-CN", "已阻止可疑下载操作", "下载可疑文件"]]) {
+        const page = await visit({ ...DESKTOP, locale, userAgent: chrome });
+        await page.click(".white");
+        assert.equal(await page.locator(".win").count(), 3);
+        const first = page.locator(".win").first();
+        assert.ok(await first.getByText(blocked).isVisible());
+        const button = first.getByText(through);
+        assert.ok(await button.isVisible());
+        const [photo, inside] = [await first.boundingBox(), await button.boundingBox()];
+        assert.ok(inside.x >= photo.x && inside.x + inside.width <= photo.x + photo.width, "the button's words are cut off");
+        fine();
+    }
+});
+
+test("in a narrow window the ball covers none of the photos", async () => {
+    const start = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+    for (const userAgent of [start, `${start} Edg/158.0.0.0`]) {
+        const page = await visit({ viewport: { width: 520, height: 900 }, userAgent });
+        await page.click(".white");
+        await page.waitForSelector(".hero.broken", { timeout: 8000 });
+        const last = await page.locator(".win").last().boundingBox();
+        assert.ok(last.y + last.height <= (await page.locator(".white").boundingBox()).y);
+        const title = await page.locator("h1").boundingBox();
+        assert.ok((await page.locator(".win").first().boundingBox()).y >= title.y + title.height * 0.9, "over the title");
+        fine();
+    }
+});
+
 test("no version to be had: the page works without its number", async () => {
     site.github.newest = null;
     const page = await visit();

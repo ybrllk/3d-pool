@@ -65,7 +65,9 @@ export function setTable(hero) {
 
     const words = white.querySelector(".words"), label = (key) => say(words, key);
     label(handheld ? "send" : "download");
-    if (/Edg\//.test(agent)) steps.prepend(steps.querySelector("template").content.cloneNode(true)); // Edge holds the file back first
+    // The browser holds the file back before Windows does. Only Chrome's own name ends like this; others add theirs
+    const browser = /Edg\//.test(agent) ? "edge" : / Chrome\/[\d.]+ Safari\/[\d.]+$/.test(agent) ? "chrome" : "";
+    if (browser) steps.prepend(steps.querySelector(`template.${browser}`).content.cloneNode(true));
     show(steps);
 
     white.addEventListener("click", async (event) => {

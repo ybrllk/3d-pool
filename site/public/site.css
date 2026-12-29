@@ -76,6 +76,15 @@ h1 { position: absolute; left: 0; top: calc(64 * var(--u)); font: calc(104 * var
 .flyout .menu { left: 34cqw; right: 6cqw; top: 30cqw; background: #fff; border-radius: 2cqw; box-shadow: 0 1cqw 5cqw #0004; padding: 3cqw 0; display: grid }
 .flyout .menu span { position: relative; justify-self: start; margin: 2.6cqw 8cqw }
 
+.bubble { background: #f3f3f3; color: #1f1f1f }
+.bubble > svg { top: 9cqw; left: 5cqw; width: 9cqw }
+.bubble b { left: 17cqw; top: 7.5cqw; font-size: 6cqw } .bubble p { left: 17cqw; top: 16cqw; white-space: nowrap }
+.bubble i { left: auto; right: 6cqw; top: 11cqw; width: 6cqw; height: 6cqw } .bubble i svg { display: block }
+.bubble::before { content: ""; position: absolute; inset: 38cqw 0 auto; border-top: 1px solid #c8cacd }
+.bubble .pills { inset: 53cqw 0 auto; padding-left: 7cqw; display: flex; gap: 3cqw; overflow-x: clip }
+.pills span { position: relative; flex: none; background: #0b57d0; color: #fff; border-radius: 99px; padding: 2.6cqw 4cqw; font: 500 5cqw / 1.2 var(--text); white-space: nowrap }
+.pills .ring { background: #d3e3fd; color: #1f1f1f; z-index: 1 }
+
 /* The wall */
 .wall { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: clamp(20px, 3vw, 44px); color: var(--white) }
 .column { flex: 1; min-width: 0; display: flow-root }
@@ -154,7 +163,8 @@ body:has(> .invite) .eight { visibility: hidden }
 .tall .white { font-size: calc(21.5 * var(--u)) } .tall .white .version { width: calc(38 * var(--u)); margin: calc(-6 * var(--u)) 0 calc(6 * var(--u)) }
 .tall .ob { box-shadow: calc(5 * var(--u)) calc(7 * var(--u)) calc(8 * var(--u)) #0a3d0a80 }
 .tall .steps { left: calc(50 * var(--u)); right: calc(50 * var(--u)); top: calc(170 * var(--u)); flex-direction: column; gap: calc(12 * var(--u)) }
-.tall .win { flex: none; width: 100%; aspect-ratio: 352 / 230 } .tall .steps:has(.flyout) { top: calc(110 * var(--u)); left: calc(75 * var(--u)); right: calc(75 * var(--u)) }
+.tall .win { flex: none; width: 100%; aspect-ratio: 352 / 230 } .tall .steps:has(.flyout, .bubble) { top: calc(152 * var(--u)); left: calc(75 * var(--u)); right: calc(75 * var(--u)) }
+.tall .bubble::before { top: 29cqw } .tall .bubble .pills { top: 40cqw }
 
 /* "Try again in a minute", and a page without scripts */
 body.again { background: #1d7d1c }
