@@ -187,6 +187,15 @@ else()
     target_compile_options(pool_app_logic PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+# What Windows shows about the game's file: its name, from branding.hpp, and the testers' number
+if(WIN32)
+    enable_language(RC)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/app/branding.hpp)
+    file(STRINGS src/app/branding.hpp POOL_NAME REGEX "kName = ")
+    string(REGEX REPLACE ".*\"(.+)\".*" "\\1" POOL_NAME "${POOL_NAME}")
+    configure_file(cmake/details.rc.in details.rc @ONLY)
+endif()
+
 # ---------------------------------------------------------------------------
 # pool_net: a match against a friend over a line (docs/superpowers/specs/2026-12-23-online-friend-design.md)
 # ---------------------------------------------------------------------------
@@ -307,6 +316,7 @@ if(SNOOKER_BUILD_APP)
     endif()
 
     if(WIN32)
+        target_sources(3d-pool PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/details.rc)
         if(MINGW)
             # Standalone single-file Windows .exe with zero external runtime DLLs
             target_link_options(3d-pool PRIVATE -static -static-libgcc -static-libstdc++ -mwindows)
@@ -345,6 +355,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_store.cpp
         tests/test_update.cpp
         tests/test_windows_update.cpp
+        tests/test_file_details.cpp
         tests/test_story.cpp
         tests/test_story_play.cpp
         tests/test_story_ui.cpp
@@ -387,6 +398,10 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_online_ui.cpp
     )
     target_link_libraries(pool_tests PRIVATE pool_app_logic pool_net pool_core Catch2::Catch2WithMain)
+    if(WIN32)
+        target_sources(pool_tests PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/details.rc)
+        target_link_libraries(pool_tests PRIVATE version) # Reads what the file says about itself
+    endif()
     include(CTest)
     include(Catch)
     catch_discover_tests(pool_tests)

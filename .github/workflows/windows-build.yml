@@ -153,6 +153,8 @@ jobs:
           scripts/check_dlls.ps1 out/Black.Eight.exe
           $asked = Start-Process out/Black.Eight.exe -ArgumentList '--dev' -Wait -PassThru
           if ($asked.ExitCode -ne 64) { Write-Error "--dev was not refused: $($asked.ExitCode)"; exit 1 }
+          $file = (Get-Item out/Black.Eight.exe).VersionInfo
+          if ($file.ProductName -ne 'Black Eight' -or $file.FileVersion -ne '${{ steps.next.outputs.number }}') { Write-Error "The file says it is $($file.ProductName) $($file.FileVersion)"; exit 1 }
       - name: Publish it, once both files are in
         if: steps.next.outputs.number != ''
         env:
