@@ -163,7 +163,7 @@ float V_SmithJoint(float NoV, float NoL, float a) {
     return 0.5 / max(gv + gl, 1e-5);
 }
 float pow5(float x) { float x2 = x * x; return x2 * x2 * x; }
-vec3 F_Schlick(vec3 f0, float VoH) { return f0 + (1.0 - f0) * pow5(1.0 - VoH); }
+vec3 F_Schlick(vec3 f0, float u) { return f0 + (vec3(clamp(50.0 * max(f0.r, max(f0.g, f0.b)), 0.0, 1.0)) - f0) * pow5(1.0 - u); } // What hardly shines does not at a glance either
 vec3 envBRDFApprox(vec3 f0, float rough, float NoV) {
     const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
     const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
@@ -501,6 +501,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
         float F = 0.045 + 0.955 * pow5(1.0 - NoV);
         if (g_cloth >= 0.0) { // The model: lit from the hall as well
+            F = min(F, 0.16); // Seen along the rail from behind the cue the wood stays red, not the pale of the room
             float side = max(dot(vec3(abs(N.x), N.y, abs(N.z)), vec3(0.690, 0.330, 0.644)), 0.0);
             col += diffuseColor * vec3(1.00, 0.88, 0.74) * side * ao * hall();
             col += hallSeen(R, 0.12) * hall() * F * ao * cc * 0.3;
