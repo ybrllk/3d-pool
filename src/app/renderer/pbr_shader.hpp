@@ -31,6 +31,7 @@ struct SceneLighting {
     Vector3 fillColor{0.55f, 0.52f, 0.48f};
     float exposure = 1.0f;
     int lamp = 0;         // rooms::Lamp: what the balls mirror
+    float around = 1.0f; // How much of its light the hall keeps, away from the table
     bool mirrors = false; // Balls and lacquer show the lamp, the cloth and each other
     std::array<Vector4, 8> glows{}; // Lights in the hall: x, y, z, size
     std::array<Vector3, 8> glowColors{};
@@ -94,7 +95,7 @@ private:
     Shader shader_{}, sheer_{};
     Texture2D white_{};
     int locSheerEmissive_ = -1, locSheerExposure_ = -1, locSheerTonemap_ = -1, locSheerResolution_ = -1, locSheerTime_ = -1;
-    int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locStored_ = -1, locEmissive_ = -1;
+    int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locStored_ = -1, locAround_ = -1, locEmissive_ = -1;
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;

@@ -25,6 +25,7 @@ SceneLighting lightIn(rooms::Room room) {
     out.exposure = l.exposure;
     out.lamp = static_cast<int>(l.lamp);
     out.mirrors = l.mirrors;
+    out.around = l.around;
     out.glowCount = l.count;
     for (std::size_t i = 0; i < l.glows.size(); ++i) {
         const rooms::Glow& g = l.glows[i];

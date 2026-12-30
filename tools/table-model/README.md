@@ -25,7 +25,7 @@ balls really hit. No graphics card needed.
 - `export.py` works out once, for every point, how open it is to the room, how much of the lamp it sees and how much lit cloth it
   sees. The strength and colour of the lamp and the colour of the cloth stay live. It keeps one quarter of the table, as the four
   are alike (the rods under the middle pockets run one way: half), and leaves out the faces from which no line of sight gets out of the table.
-- About 250,000 triangles are drawn, in quarters so that those out of view can be left out; each file is under 0.5 MB.
+- About 260,000 triangles are drawn, in quarters so that those out of view can be left out; each file is about 0.5 MB.
 - A picture made by Blender, with a hall, balls and a cue:
   `venv/bin/python build.py "$PWD"`, then `venv/bin/python render.py "$PWD" hero 800 32 "$PWD/out/hero.png"` (views are in `cams.json`).
 

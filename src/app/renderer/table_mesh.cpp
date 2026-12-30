@@ -849,12 +849,12 @@ struct PieceLook {
 };
 PieceLook lookOf(TablePiece piece) {
     switch (piece) {
-        case TablePiece::RailWood: return {{0.66f, 0.34f, 0.32f}, 0.45f, 0.0f, 1.0f, 0.0f, table_files::wood};
-        case TablePiece::Leather: return {{0.70f, 0.84f, 1.0f}, 0.62f, 0.0f, 0.0f, 0.00011f, table_files::leather};
-        case TablePiece::Silver: return {{0.76f, 0.88f, 1.0f}, 0.38f, 0.40f, 0.0f, 0.00002f, table_files::silver};
+        case TablePiece::RailWood: return {{0.62f, 0.30f, 0.14f}, 0.45f, 0.0f, 1.0f, 0.000001f, table_files::wood};
+        case TablePiece::Leather: return {{0.56f, 0.60f, 0.65f}, 0.62f, 0.0f, 0.0f, 0.00011f, table_files::leather};
+        case TablePiece::Silver: return {{0.80f, 0.84f, 0.90f}, 0.34f, 0.90f, 0.0f, 0.00002f, table_files::silver};
         case TablePiece::Gold: return {{0.80f, 0.50f, 0.17f}, 0.24f, 1.0f, 0.0f};
         case TablePiece::GoldSatin: return {{0.72f, 0.44f, 0.15f}, 0.36f, 1.0f, 0.0f};
-        case TablePiece::Panel: return {{0.13f, 0.006f, 0.010f}, 0.26f, 0.0f, 0.8f};
+        case TablePiece::Panel: return {{0.085f, 0.004f, 0.006f}, 0.26f, 0.0f, 0.8f};
         case TablePiece::BlackLacquer: return {{0.008f, 0.008f, 0.010f}, 0.22f, 0.0f, 0.6f};
         case TablePiece::PocketLining: return {{0.012f, 0.009f, 0.008f}, 0.62f, 0.0f, 0.0f};
         case TablePiece::Thread: return {{0.30f, 0.17f, 0.08f}, 0.70f, 0.0f, 0.0f};

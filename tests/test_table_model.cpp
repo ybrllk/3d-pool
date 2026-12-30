@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
@@ -193,6 +194,28 @@ TEST_CASE("The light worked out beforehand is darkest inside the pockets and ful
     CHECK(top / topN > 0.85);
     CHECK(deep / deepN < 0.25);
     CHECK(under / underN < 0.5); // The table itself keeps the lamp off its legs
+}
+
+TEST_CASE("The red panels have no black patches and no stripes", "[renderer][table_model]") {
+    for (const PocketSize size : kSizes) {
+        const auto m = tableModelFor(chinese(size));
+        REQUIRE(m.has_value());
+        std::map<int, std::array<int, 2>> open; // For each height in millimetres: the darkest and the lightest point
+        for (const auto& part : m->parts) {
+            if (part.piece != TablePiece::Panel) continue;
+            for (std::size_t i = 0; i < part.positions.size() / 3; ++i) {
+                const int light = part.light[i * 4];
+                auto [at, fresh] = open.try_emplace(static_cast<int>(std::lround(part.positions[i * 3 + 1] * 1000.0f)), std::array<int, 2>{light, light});
+                if (!fresh) at->second = {std::min(at->second[0], light), std::max(at->second[1], light)};
+            }
+        }
+        REQUIRE_FALSE(open.empty());
+        int widest = 0;
+        for (const auto& [height, range] : open) widest = std::max(widest, range[1] - range[0]);
+        CHECK(widest <= 20); // Its soft curve rises by 17 at most within a millimetre
+        for (auto a = open.begin(), b = std::next(a); b != open.end(); ++a, ++b)
+            if (b->first - a->first <= 2) CHECK(std::abs(b->second[0] - a->second[0]) <= 24); // No stripes either
+    }
 }
 
 TEST_CASE("A damaged table model is refused, not drawn", "[renderer][table_model]") {

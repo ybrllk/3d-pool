@@ -125,6 +125,7 @@ uniform int u_glowCount;
 uniform vec4 u_table;         // halfWidth, halfLength, cushionDepth, railOuter
 uniform vec3 u_clothColor;
 uniform int u_clothEight;    // A faint 8 in the middle
+uniform float u_around;      // How much of its light the hall keeps, away from the table
 uniform vec4 u_room;          // half width, half length, floor, height; 0: not a part of the room
 uniform vec4 u_railTop;       // rail top albedo (linear rgb), w = 1: polished wood, 0: plain
 uniform vec4 u_railCaps;      // metal pocket castings on the rail top: x = corner reach, y = waist half-length (0 = none), z = how dark; w = radius of round corners (0 = square)
@@ -140,6 +141,7 @@ uniform vec4 u_cueButt;
 out vec4 finalColor;
 
 const float PI = 3.14159265359;
+const float HALL = 2.6;
 
 float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -337,6 +339,9 @@ float lampFace(vec2 q, float soft) {
     return smoothstep(-soft, soft, inside) * mix(1.0, bars, 0.6);
 }
 
+float g_glare = 1.0; // How bright the lamp's own picture is
+float g_cloth = -1.0; // How much lit cloth P sees, where that was worked out beforehand
+
 // What a polished thing at P shows in direction R: the lamp, the cloth, the other balls, the hall.
 // `blur` spreads the lamp, in metres for each metre away: a satin finish has no hard picture of it.
 vec3 mirrored(vec3 P, vec3 R, vec4 self, float blur) {
@@ -348,7 +353,7 @@ vec3 mirrored(vec3 P, vec3 R, vec4 self, float blur) {
         if (dot(D, R) > 0.0) seen += u_glowColor[i] * exp(-off * off * 1.5) / (0.6 + size * 3.0);
     }
     float cut = 1e6;
-    if (R.y < -0.001) {
+    if (R.y < -0.001 && (g_cloth < 0.0 || P.y > 0.0)) { // Under the model's rails there is no cloth to see
         float t = P.y / -R.y;
         vec2 q = abs(P.xz + R.xz * t);
         if (q.x < u_table.x && q.y < u_table.y) {
@@ -377,12 +382,22 @@ vec3 mirrored(vec3 P, vec3 R, vec4 self, float blur) {
     if (R.y > 0.02 && cut > 1e5) {
         float t = (u_lightCenter.y - P.y) / R.y;
         vec2 q = (P.xz + R.xz * t - u_lightCenter.xz) / u_lightHalf;
-        if (max(abs(q.x), abs(q.y)) < 1.5 + 2.0 * blur) seen += u_lightRadiance * (u_lamp == 0 ? 2.6 : 4.2) * lampFace(q, 0.02 + (0.012 + blur) * t) * (blur > 0.0 ? 0.045 : 1.0);
+        if (max(abs(q.x), abs(q.y)) < 1.5 + 2.0 * blur) seen += u_lightRadiance * (u_lamp == 0 ? 2.6 : 4.2) * g_glare * lampFace(q, 0.02 + (g_glare < 1.0 ? 0.05 : 0.012 + blur) * t) * (blur > 0.0 ? 0.045 : 1.0);
     }
     return seen;
 }
 
-float g_cloth = -1.0; // How much lit cloth P sees, where that was worked out beforehand
+// What the hall's lights look like in a surface of the table model: a wide soft one high in each corner, a dim warm ceiling and
+// the carpet. The corners are alike, so one is enough.
+float hall() { return clamp(dot(u_ambTop, vec3(1.0)), 0.25, 0.40) * HALL; } // Dark rooms leave the gold brown, bright ones turn it white
+vec3 hallSeen(vec3 R, float rough) {
+    float narrow = mix(60.0, 3.0, clamp(rough * 1.6, 0.0, 1.0));
+    float box = exp((dot(vec3(abs(R.x), R.y, abs(R.z)), vec3(0.690, 0.330, 0.644)) - 1.0) * narrow);
+    float low = exp((dot(normalize(vec2(length(R.xz), R.y)), vec2(0.985, 0.174)) - 1.0) * narrow * 1.5); // A line of lit wall all round
+    vec3 far = R.y < 0.0 ? mix(vec3(0.050, 0.034, 0.024), vec3(0.090, 0.050, 0.036), -R.y) : mix(vec3(0.070, 0.056, 0.042), vec3(0.030, 0.027, 0.024), R.y);
+    return far + vec3(1.00, 0.88, 0.72) * box * (0.9 + 1.1 / (0.35 + rough)) + vec3(0.62, 0.42, 0.24) * low * 0.35;
+}
+
 float g_turn = 0.0; // How far the surface turns within a pixel: nothing on a flat one
 
 // ---------------------------------------------------------------- Lighting
@@ -391,7 +406,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     rough = clamp(rough, 0.03, 1.0);
     float a = rough * rough;
     float NoV = clamp(dot(N, V), 1e-4, 1.0);
-    vec3 f0 = mix(vec3(0.04), albedo, metal);
+    vec3 f0 = mix(vec3(g_cloth >= 0.0 && cc > 0.5 ? 0.003 : 0.04), albedo, metal); // Under a deep polish the wood itself hardly shines
     vec3 diffuseColor = albedo * (1.0 - metal);
 
     // Diffuse: exact polygon irradiance near the table; a point-source estimate further away,
@@ -485,7 +500,20 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         vec4 self = vec4(0.0);
         if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
         float F = 0.045 + 0.955 * pow5(1.0 - NoV);
+        if (g_cloth >= 0.0) { // The model: lit from the hall as well
+            float side = max(dot(vec3(abs(N.x), N.y, abs(N.z)), vec3(0.690, 0.330, 0.644)), 0.0);
+            col += diffuseColor * vec3(1.00, 0.88, 0.74) * side * ao * hall();
+            col += hallSeen(R, 0.12) * hall() * F * ao * cc * 0.3;
+        }
         return col + mirrored(P, R, self, ccRough > 0.08 && u_model != 2 ? 0.30 : 0.0) * F * mix(0.75, 1.0, ao) * (u_model == 2 ? 1.0 : cc);
+    }
+    if (g_cloth >= 0.0 && u_quality > 0) {
+        float side = max(dot(vec3(abs(N.x), N.y, abs(N.z)), vec3(0.690, 0.330, 0.644)), 0.0);
+        col += diffuseColor * vec3(1.00, 0.88, 0.74) * side * ao * hall();
+        float thin = smoothstep(0.15, 0.8, g_turn); // A gold line a pixel or two wide would glitter: it shows the average of all round it
+        vec3 around = mix(hallSeen(R, rough), vec3(0.34, 0.29, 0.23), thin);
+        col += around * hall() * envBRDFApprox(f0, rough, NoV) * mix(ao, 1.0, 0.25 + 0.5 * thin);
+        return cc > 0.0 ? col + hallSeen(R, 0.12) * 0.5 * hall() * (0.04 + 0.96 * pow5(1.0 - NoV)) * cc * ao : col;
     }
     vec3 envR = mix(u_ambBottom, u_ambTop * 1.6, smoothstep(-0.2, 0.6, R.y));
     col += envR * envBRDFApprox(f0, rough, NoV) * ao;
@@ -615,6 +643,7 @@ void main() {
         ballOcclusion(P, N, shadow, ao);
         if (clothRegion) {
             vec3 alb = clothAlbedo(P, slate);
+            if (u_stored.x > 0.5) alb = mix(vec3(dot(alb, vec3(0.2126, 0.7152, 0.0722))), alb, 0.85) * 0.85; // Wool, not paint
             // Soft occlusion along the cushion base and inside the pocket throats
             if (slate) {
                 float dx = u_table.x - abs(P.x), dz = u_table.y - abs(P.z);
@@ -732,7 +761,10 @@ void main() {
             ao = fragColor.r;
             shadow = fragColor.g;
             g_cloth = fragColor.b;
+            g_glare = 0.26; // Players aim along these rails
             if (N.y > 0.3 && P.y > -0.02) shadow *= cueShadow(P);
+            if (coat > 0.9 && u_stored.y > 0.0) alb *= mix(0.45, 1.45, tex.a); // The grain of the wood, deep under its polish
+            else if (metal > 0.5 && u_stored.y > 0.0) alb *= mix(0.62, 1.30, tex.a); // Brushed
             if (u_stored.y > 0.0) N = relief(P, N, (tex.a - 0.5) * u_stored.y);
         } else if (P.y < -0.25) {
             // Below the cabinet: the table body blocks the canopy (soft, widening with depth)
@@ -776,6 +808,7 @@ void main() {
         alpha *= colDiffuse.a;
     }
 
+    if (u_around < 1.0) color *= mix(1.0, u_around, smoothstep(0.1, 1.4, length(max(abs(P.xz) - (u_table.xy + vec2(u_table.w)), vec2(0.0)))));
     finalColor = vec4(toDisplay(color), alpha);
 }
 )GLSL";
@@ -829,6 +862,7 @@ bool PbrShader::init() {
     locCueTip_ = GetShaderLocation(s, "u_cueTip");
     locCueButt_ = GetShaderLocation(s, "u_cueButt");
     locLamp_ = GetShaderLocation(s, "u_lamp");
+    locAround_ = GetShaderLocation(s, "u_around");
     locMirrors_ = GetShaderLocation(s, "u_mirrors");
     locGlows_ = GetShaderLocation(s, "u_glows");
     locGlowColor_ = GetShaderLocation(s, "u_glowColor");
@@ -889,6 +923,7 @@ void PbrShader::beginFrame(const Camera3D& cam, const SceneLighting& light, cons
     SetShaderValue(s, locLamp_, &light.lamp, SHADER_UNIFORM_INT);
     const int mirrors = light.mirrors ? 1 : 0;
     SetShaderValue(s, locMirrors_, &mirrors, SHADER_UNIFORM_INT);
+    SetShaderValue(s, locAround_, &light.around, SHADER_UNIFORM_FLOAT);
     SetShaderValueV(s, locGlows_, light.glows.data(), SHADER_UNIFORM_VEC4, 8);
     SetShaderValueV(s, locGlowColor_, light.glowColors.data(), SHADER_UNIFORM_VEC3, 8);
     const int glowCount = std::clamp(quality == 0 ? std::min(light.glowCount, 4) : light.glowCount, 0, 8);

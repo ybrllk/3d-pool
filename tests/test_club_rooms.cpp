@@ -34,6 +34,8 @@ TEST_CASE("Club rooms: each has its word and its light", "[clubrooms]") {
         REQUIRE(l.count >= 0);
         REQUIRE(l.count <= kGlows);
         CHECK(l.exposure > 0.0f);
+        CHECK(l.around >= 0.6f); // However dim, the room can still be seen
+        CHECK(l.around <= 1.0f);
         // The cloth is lit about as brightly in all of them, and nearly white
         const float most = std::max({l.radiance.x, l.radiance.y, l.radiance.z}), least = std::min({l.radiance.x, l.radiance.y, l.radiance.z});
         CHECK(most <= 5.0f);
@@ -52,6 +54,8 @@ TEST_CASE("Club rooms: each has its word and its light", "[clubrooms]") {
     CHECK_FALSE(roomNamed(""));
     CHECK_FALSE(lightOf(Room::Plain).mirrors); // As it always was, until one is chosen
     CHECK(lightOf(Room::Plain).count == 0);
+    CHECK(lightOf(Room::Club).around < 1.0f); // The table stands out in the bar
+    CHECK(lightOf(Room::Arena).around == 1.0f);
 }
 
 TEST_CASE("Club rooms: chosen on the command line", "[clubrooms]") {

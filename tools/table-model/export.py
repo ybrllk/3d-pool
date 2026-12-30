@@ -83,6 +83,14 @@ light.energy = 0; o = objs["Cloth"]; o.data.materials.append(glow)
 for f in o.data.polygons: f.material_index = 1 if f.center.z > -.002 and f.normal.z > .5 else 0 # What the lamp shines on
 cloth = {n: smooth(o, bake(o, "LIGHT")) for n, o in objs.items()}
 
+# The panels lie close behind their mouldings, and single points of them came out black: they get one soft curve from top to bottom,
+# from the better lit points at each height
+P, _ = places(objs["Panel"]); mm = P[:, 2] * 1000; at = np.arange(np.floor(mm.min()), np.ceil(mm.max()) + 1)
+for a in (open_, lit, cloth):
+    v = a["Panel"]; near = lambda h, r: np.abs(at - h) <= r
+    best = np.array([np.percentile(v[k], 80) if (k := np.abs(mm - h) <= 2).any() else 0 for h in at])
+    best = np.array([best[near(h, 8)].max() for h in at]); a["Panel"] = np.interp(mm, at, [best[near(h, 8)].mean() for h in at])
+
 def clip(T, axis):
     "keep the half where axis >= 0; new corners on the cut are exact"
     d = T[:, :, axis]; keep = (d >= -1e-7).all(1); mix = ~keep & (d > 1e-7).any(1); out = [T[keep]]

@@ -36,6 +36,7 @@ struct Light {
     Xyz above{0.060f, 0.057f, 0.055f}, below{0.020f, 0.017f, 0.015f}; // The hall itself, from its ceiling and its floor
     Xyz fill{0.55f, 0.52f, 0.48f};
     float exposure = 1.0f;
+    float around = 1.0f; // How much of its light the hall keeps, away from the table
     bool mirrors = false; // Balls and lacquer show the lamp, the cloth and each other
     std::array<Glow, kGlows> glows{};
     int count = 0;

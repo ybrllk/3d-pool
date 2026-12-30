@@ -13,6 +13,7 @@ Light club() { // Warm: three shades, brass picture lamps, the bar at the far en
     l.above = {0.150f, 0.112f, 0.078f};
     l.below = {0.085f, 0.055f, 0.034f};
     l.fill = {1.05f, 0.82f, 0.58f};
+    l.around = 0.72f; // The table stands out
     l.mirrors = true;
     const Xyz warm{6.4f, 3.9f, 1.9f};
     l.glows = {{{{-1.9f, 2.0f, -8.0f}, 0.7f, {4.6f, 2.5f, 0.95f}}, {{1.9f, 2.0f, -8.0f}, 0.7f, {4.6f, 2.5f, 0.95f}},
