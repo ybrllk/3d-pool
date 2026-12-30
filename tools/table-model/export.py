@@ -3,6 +3,8 @@
 import bpy, bmesh, json, os, struct, sys, zlib
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 from order import order
 B, SIZE, OUT = sys.argv[1:4]
 SAMPLES = 128
@@ -98,6 +100,33 @@ def oct_(n):
     n = n / np.abs(n).sum(1, keepdims=True); x, y, z = n.T; sx, sz = np.where(x >= 0, 1, -1), np.where(z >= 0, 1, -1); low = y < 0
     return np.stack([np.where(low, (1 - np.abs(z)) * sx, x), np.where(low, (1 - np.abs(x)) * sz, z)], 1)
 
+# Everything but the floor, to look out from inside it
+co = []; fa = []; at = 0
+for o in objs.values():
+    v = np.empty(len(o.data.vertices) * 3, "f"); o.data.vertices.foreach_get("co", v); t = np.empty(len(o.data.loop_triangles) * 3, "i"); o.data.loop_triangles.foreach_get("vertices", t)
+    co.append(v.reshape(-1, 3)); fa.append(t.reshape(-1, 3) + at); at += len(o.data.vertices)
+solid = BVHTree.FromPolygons(np.concatenate(co).tolist(), np.concatenate(fa).tolist(), all_triangles=True)
+i = np.arange(400); up = (i + .5) / 400; way = np.stack([np.sqrt(1 - up * up) * np.cos(i * 2.39996), np.sqrt(1 - up * up) * np.sin(i * 2.39996), up], 1)
+def out(p, d):
+    "whether a look from there gets out. A face met from its front does not count: who looks in this way sees its back, which is not drawn"
+    p = Vector(p); d = Vector(d)
+    for _ in range(60):
+        hit, n, _, _ = solid.ray_cast(p, d)
+        if hit is None: return True
+        if n.dot(d) > 0: return False
+        p = hit + d * 2e-5
+    return False
+SPOTS = np.array([(1, 1, 1), (10, 1, 1), (1, 10, 1), (1, 1, 10), (6, 6, 1), (6, 1, 6), (1, 6, 6)], "f8"); SPOTS /= SPOTS.sum(1, keepdims=True)
+def seen(T):
+    "which triangles can be seen from outside the table: from the others, no look in 400 directions gets out"
+    keep = np.ones(len(T), bool); long_ = np.max([np.linalg.norm(T[:, i, :3] - T[:, (i + 1) % 3, :3], axis=1) for i in range(3)], 0)
+    for i in np.flatnonzero((T[:, :, 8] < .06).all(1) & (long_ < .03)): # The rest is open enough to be seen for certain
+        a, b, c = ((p[0], -p[2], p[1]) for p in T[i, :, :3].tolist()); n = np.cross(np.subtract(b, a), np.subtract(c, a)); n /= np.linalg.norm(n)
+        x = np.cross(n, (1, 0, 0) if abs(n[0]) < .7 else (0, 1, 0)); x /= np.linalg.norm(x); d = (way @ np.array([x, np.cross(n, x), n])).tolist()
+        spots = (SPOTS @ np.array([a, b, c]) + n * 2e-5).tolist() # Its middle may be inside another piece while an edge shows
+        keep[i] = any(out(p, k) for p in spots for k in d)
+    return keep
+
 blob = []; total = 0
 for n in ORDER:
     o = objs[n]; me = o.data; P, N = places(o); uv = np.zeros(len(me.loops) * 2, "f"); me.uv_layers.active.uv.foreach_get("vector", uv); uv = uv.reshape(-1, 2)
@@ -105,12 +134,11 @@ for n in ORDER:
     L = lit[n]; C = cloth[n]
     V = np.concatenate([P[:, [0]], P[:, [2]], -P[:, [1]], N[:, [0]], N[:, [2]], -N[:, [1]], uv[:, [0]], 1 - uv[:, [1]], open_[n][:, None], L[:, None], C[:, None]], 1)
     t = np.empty(len(me.loop_triangles) * 3, "i"); me.loop_triangles.foreach_get("loops", t); T = V[t].reshape(-1, 3, V.shape[1])
-    whole = len(T); edge = max(np.linalg.norm(T[:, i, :3] - T[:, (i + 1) % 3, :3], axis=1).max() for i in range(3))
-    long_ = np.max([np.linalg.norm(T[:, i, :3] - T[:, (i + 1) % 3, :3], axis=1) for i in range(3)], 0)
-    T = T[~((T[:, :, 8] < .03).all(1) & (long_ < .03))] # Shut in on all sides: nobody can ever see it
+    whole = len(T)
     T = clip(T, 0); one_way = n.endswith("_middle")
     if not one_way: T = clip(T, 2)
     area = np.linalg.norm(np.cross(T[:, 1, :3] - T[:, 0, :3], T[:, 2, :3] - T[:, 0, :3]), axis=1); T = T[area > 1e-10]
+    T = T[seen(T)]
     v = T.reshape(-1, 11)
     nn = v[:, 3:6]
     for ax in (0, 2):

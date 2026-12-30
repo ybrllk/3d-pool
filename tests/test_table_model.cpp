@@ -152,6 +152,32 @@ TEST_CASE("The cushions a player sees are the ones the balls hit, in every pocke
     }
 }
 
+TEST_CASE("Whoever looks down into a pocket sees its dark lining, not the carpet", "[renderer][table_model]") {
+    for (const PocketSize size : kSizes) {
+        const TableGeometry geom(chinese(size));
+        const auto m = tableModelFor(geom.spec());
+        REQUIRE(m.has_value());
+        int looks = 0, through = 0;
+        for (const auto& pocket : geom.pockets())
+            for (int i = 0; i < 60; ++i) { // Straight down, all over the hole
+                const double r = (pocket.dropRadius - 0.004) * std::sqrt((i + 0.5) / 60.0), turn = i * 2.39996;
+                const double x = pocket.dropCenter.x + r * std::cos(turn), z = pocket.dropCenter.z + r * std::sin(turn);
+                bool closed = false;
+                for (const auto& part : m->parts)
+                    for (std::size_t t = 0; t + 2 < part.indices.size() && !closed; t += 3) {
+                        const auto at = [&](std::size_t k, std::size_t axis) { return static_cast<double>(part.positions[part.indices[t + k] * std::size_t{3} + axis]); };
+                        // Its three sides, seen from above; only what looks up is drawn
+                        const auto side = [&](std::size_t from, std::size_t to) { return (at(to, 2) - at(from, 2)) * (x - at(from, 0)) - (at(to, 0) - at(from, 0)) * (z - at(from, 2)); };
+                        closed = side(0, 1) >= 0 && side(1, 2) >= 0 && side(2, 0) >= 0 && at(0, 1) > -0.3;
+                    }
+                ++looks;
+                if (!closed) ++through;
+            }
+        CHECK(looks == 360);
+        CHECK(through == 0);
+    }
+}
+
 TEST_CASE("The light worked out beforehand is darkest inside the pockets and fullest on top of the rails", "[renderer][table_model]") {
     const auto m = tableModelFor(chinese(PocketSize::Standard));
     REQUIRE(m.has_value());

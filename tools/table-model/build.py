@@ -342,6 +342,7 @@ for P in pockets:
     # the drop: lining, a cup, and three rods the balls roll out on
     n=48; rows=[[(bx+r*math.cos(2*PI*k/n),y,bz+r*math.sin(2*PI*k/n)) for k in range(n+1)] for r,y in((br-.0004,-.004),(br-.0004,-.060),(br-.002,-.100),(br-.010,-.128),(br-.028,-.140),(.0,-.142))]
     grid("Lining",rows,[[(k/n*2.4,j*.4) for k in range(n+1)] for j in range(6)],"liner",50,(0,1,0))
+    grid("Lining",[[(bx+r*math.cos(2*PI*k/n),-.0605,bz+r*math.sin(2*PI*k/n)) for k in range(n+1)] for r in(br-.0015,br+.004)],[[(k/n*2.4,j*.1) for k in range(n+1)] for j in range(2)],"liner",50,(0,1,0)) # Its lip: nothing to see between it and the bed
     z0,go,x=(sz*(HZ-.085),-sz,sx*(HX-.052)) if P["corner"] else (0,1,sx*(HX-.052))
     before=set(sc.objects)
     for k in(-1,0,1):
