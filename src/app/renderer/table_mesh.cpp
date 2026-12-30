@@ -5,14 +5,18 @@
 #include "app/renderer/tournament_cabinets.hpp"
 #include "app/renderer/mesh_builder.hpp"
 #include "app/renderer/procedural_textures.hpp"
+#include "app/renderer/table_model_data.hpp"
 
 #include <raymath.h>
 #include <rlgl.h>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
+#include <cstring>
 #include <numeric>
+#include <span>
 
 namespace snooker::renderer {
 
@@ -358,6 +362,9 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         const float ln = std::hypot(n.x, n.y);
         outward[i] = ln > 1e-6f ? V2{n.x / ln, n.y / ln} : n2;
     }
+
+    if (cn && showsTableModel(quality))
+        if (const auto model = tableModelFor(spec)) return initModel(*model, spec, pbr);
 
     // ------------------------------------------------------------------ Cloth (slate + cushions)
     MeshBuilder cloth;
@@ -828,18 +835,93 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
     if (xf || us) return; // Unbranded: no nameplates
 
     // ------------------------------------------------------------------ Nameplates
-    MeshBuilder plates;
-    {
-        const float y0 = full ? -0.045f : -0.044f, y1 = full ? -0.001f : -0.008f, hwp = full ? 0.068f : 0.056f, off = 0.0015f;
-        const float back = -shape.skin, zf = ohz + back + off, xl = ohx + back + off;
-        // Head and foot ends (facing +Z / -Z)
-        quadUV(plates, {-hwp, y0, zf}, {hwp, y0, zf}, {hwp, y1, zf}, {-hwp, y1, zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
-        quadUV(plates, {hwp, y0, -zf}, {-hwp, y0, -zf}, {-hwp, y1, -zf}, {hwp, y1, -zf}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
-        // Long sides, toward the head end (facing +X / -X)
-        const float zc = hl * 0.5f;
-        quadUV(plates, {xl, y0, zc + hwp}, {xl, y0, zc - hwp}, {xl, y1, zc - hwp}, {xl, y1, zc + hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
-        quadUV(plates, {-xl, y0, zc - hwp}, {-xl, y0, zc + hwp}, {-xl, y1, zc + hwp}, {-xl, y1, zc - hwp}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+    const float out = 0.0015f - shape.skin;
+    addPlates(full ? 0.068f : 0.056f, full ? -0.045f : -0.044f, full ? -0.001f : -0.008f, ohx + out, ohz + out, hl * 0.5f, pbr);
+}
+
+namespace {
+
+struct PieceLook {
+    Vector3 color; // Linear; multiplies the picture
+    float rough, metal, coat;
+    float relief = 0.0f;
+    std::span<const uint8_t> (*picture)() = nullptr;
+};
+PieceLook lookOf(TablePiece piece) {
+    switch (piece) {
+        case TablePiece::RailWood: return {{0.66f, 0.34f, 0.32f}, 0.45f, 0.0f, 1.0f, 0.0f, table_files::wood};
+        case TablePiece::Leather: return {{0.70f, 0.84f, 1.0f}, 0.62f, 0.0f, 0.0f, 0.00011f, table_files::leather};
+        case TablePiece::Silver: return {{0.76f, 0.88f, 1.0f}, 0.38f, 0.40f, 0.0f, 0.00002f, table_files::silver};
+        case TablePiece::Gold: return {{0.80f, 0.50f, 0.17f}, 0.24f, 1.0f, 0.0f};
+        case TablePiece::GoldSatin: return {{0.72f, 0.44f, 0.15f}, 0.36f, 1.0f, 0.0f};
+        case TablePiece::Panel: return {{0.13f, 0.006f, 0.010f}, 0.26f, 0.0f, 0.8f};
+        case TablePiece::BlackLacquer: return {{0.008f, 0.008f, 0.010f}, 0.22f, 0.0f, 0.6f};
+        case TablePiece::PocketLining: return {{0.012f, 0.009f, 0.008f}, 0.62f, 0.0f, 0.0f};
+        case TablePiece::Thread: return {{0.30f, 0.17f, 0.08f}, 0.70f, 0.0f, 0.0f};
+        case TablePiece::Pearl: return {{0.86f, 0.84f, 0.78f}, 0.16f, 0.0f, 1.0f};
+        case TablePiece::Underside: return {{0.004f, 0.004f, 0.004f}, 0.90f, 0.0f, 0.0f};
+        case TablePiece::Cloth:
+        case TablePiece::Count: break;
     }
+    return {{1.0f, 1.0f, 1.0f}, 0.9f, 0.0f, 0.0f}; // The cloth has a shading of its own
+}
+
+template <class T, class From> T* copied(const std::vector<From>& from) {
+    static_assert(sizeof(T) == sizeof(From));
+    T* to = static_cast<T*>(RL_MALLOC(from.size() * sizeof(T))); // UnloadMesh frees it
+    if (to != nullptr) std::memcpy(to, from.data(), from.size() * sizeof(T));
+    return to;
+}
+
+} // namespace
+
+void TableMesh::initModel(const TableModel& model, const TableSpec& spec, const PbrShader& pbr) {
+    std::array<Texture2D, static_cast<std::size_t>(TablePiece::Count)> pictures{};
+    for (const TableModelPart& part : model.parts) {
+        const PieceLook look = lookOf(part.piece);
+        Mesh mesh{};
+        mesh.vertexCount = static_cast<int>(part.positions.size() / 3);
+        mesh.triangleCount = static_cast<int>(part.indices.size() / 3);
+        mesh.vertices = copied<float>(part.positions);
+        mesh.normals = copied<float>(part.normals);
+        mesh.texcoords = copied<float>(part.uvs);
+        mesh.colors = copied<unsigned char>(part.light);
+        mesh.indices = copied<unsigned short>(part.indices);
+        UploadMesh(&mesh, false);
+        Texture2D& picture = pictures[static_cast<std::size_t>(part.piece)];
+        if (look.picture != nullptr && picture.id == 0) {
+            const auto file = look.picture();
+            picture = proctex::upload(LoadImageFromMemory(".png", file.data(), static_cast<int>(file.size())));
+            textures_.push_back(picture);
+        }
+        const bool cloth = part.piece == TablePiece::Cloth;
+        addBatch(mesh, cloth ? ShadingModel::Cloth : ShadingModel::Standard, picture, look.coat, pbr);
+        Batch& b = batches_.back();
+        b.stored = true;
+        b.box = boxAround(part.positions);
+        if (cloth) continue; // Its colour is the player's choice
+        b.rough = look.rough;
+        b.metal = look.metal;
+        b.relief = look.relief;
+        const Vector4 c{look.color.x, look.color.y, look.color.z, 1.0f};
+        const auto byte = [](float v) { return static_cast<unsigned char>(255.0f * (v <= 0.0031308f ? 12.92f * v : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f) + 0.5f); };
+        b.material.maps[MATERIAL_MAP_DIFFUSE].color = {byte(c.x), byte(c.y), byte(c.z), 255};
+    }
+
+    // The name, on the gold plates of the model (PLATE in tools/table-model/build.py)
+    constexpr float kPlateHalf = 0.0500f, kPlateTall = 0.0155f, kPlateY = -0.0233f, kPlateOut = 0.0038f;
+    addPlates(kPlateHalf, kPlateY - kPlateTall, kPlateY + kPlateTall, static_cast<float>(spec.outerWidth) * 0.5f + kPlateOut,
+              static_cast<float>(spec.outerLength) * 0.5f + kPlateOut, static_cast<float>(spec.halfLength()) * 0.5f, pbr);
+}
+
+void TableMesh::addPlates(float halfWide, float y0, float y1, float x, float z, float along, const PbrShader& pbr) {
+    MeshBuilder plates;
+    // Head and foot ends (facing +Z / -Z)
+    quadUV(plates, {-halfWide, y0, z}, {halfWide, y0, z}, {halfWide, y1, z}, {-halfWide, y1, z}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+    quadUV(plates, {halfWide, y0, -z}, {-halfWide, y0, -z}, {-halfWide, y1, -z}, {halfWide, y1, -z}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+    // Long sides, toward the head end (facing +X / -X)
+    quadUV(plates, {x, y0, along + halfWide}, {x, y0, along - halfWide}, {x, y1, along - halfWide}, {x, y1, along + halfWide}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
+    quadUV(plates, {-x, y0, along - halfWide}, {-x, y0, along + halfWide}, {-x, y1, along + halfWide}, {-x, y1, along - halfWide}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, kPlate);
     Image plate = proctex::nameplate(app::brand::kNameplate, 512, 166);
     ImageResize(&plate, 512, 256); // PbrShader::material
     Texture2D plateTex = proctex::upload(plate);
@@ -879,11 +961,21 @@ void TableMesh::drawNets(PbrShader& shader) const {
 }
 
 void TableMesh::draw(const Batch& b, PbrShader& shader) const {
+    if (b.stored && !mayBeSeen(b.box, std::bit_cast<std::array<float, 16>>(MatrixToFloatV(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection()))))) return;
     rlDisableBackfaceCulling();
     shader.setModel(b.model);
     shader.setSurfaceOverride(false);
     shader.setClearcoat(b.clearcoat, 0.05f);
+    if (b.stored) {
+        rlEnableBackfaceCulling(); // The model is closed, and its triangles all look outwards: half of them never show
+        shader.setSurfaceOverride(b.model == ShadingModel::Standard, b.rough, b.metal);
+        shader.setStoredLight(true, b.relief);
+    }
     DrawMesh(b.mesh, b.material, MatrixIdentity());
+    if (b.stored) {
+        shader.setSurfaceOverride(false);
+        shader.setStoredLight(false);
+    }
     shader.setClearcoat(0.0f);
     rlEnableBackfaceCulling();
 }

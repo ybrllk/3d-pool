@@ -83,6 +83,9 @@ public:
     // Overrides texcoord2 roughness/metallic for meshes without per-vertex surface data.
     void setSurfaceOverride(bool enabled, float roughness = 0.5f, float metallic = 0.0f);
     void setClearcoat(float amount, float roughness = 0.06f);
+    // For meshes whose vertex colours hold light worked out beforehand (TableModelPart::light) instead of a colour.
+    // `relief`: how deep the pattern in the picture's alpha is (m).
+    void setStoredLight(bool on, float relief = 0.0f);
     void setEmissive(Vector3 radiance);
     void setSheer(Vector3 radiance); // The light of what has the sheer material
     void setRoom(Vector4 room); // Half width, half length, floor, height while the room is drawn; all 0 for the rest
@@ -91,7 +94,7 @@ private:
     Shader shader_{}, sheer_{};
     Texture2D white_{};
     int locSheerEmissive_ = -1, locSheerExposure_ = -1, locSheerTonemap_ = -1, locSheerResolution_ = -1, locSheerTime_ = -1;
-    int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locEmissive_ = -1;
+    int locViewPos_ = -1, locModel_ = -1, locOverride_ = -1, locClearcoat_ = -1, locStored_ = -1, locEmissive_ = -1;
     int locLightCenter_ = -1, locLightHalf_ = -1, locLightRad_ = -1, locAmbTop_ = -1, locAmbBot_ = -1;
     int locFillDir_ = -1, locFillColor_ = -1;
     int locExposure_ = -1, locTonemap_ = -1, locResolution_ = -1, locQuality_ = -1, locTime_ = -1;

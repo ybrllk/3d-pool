@@ -1,4 +1,4 @@
-import numpy as np, sys, math
+import numpy as np, os, sys, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
@@ -15,6 +15,10 @@ def fbm(h,w,fy,fx,oc=5,g=.55):
     for i in range(oc): s=s+a*noise(h,w,fy*2**i,fx*2**i); a*=g
     return s/s.std()
 def save(n,a): Image.fromarray(np.clip(a*255+.5,0,255).astype(np.uint8)).save(f"{T}/{n}.png")
+def game(n,c,h,w,hh): # for the game: smaller, and how high the surface stands (about 2 deviations each way) in the alpha
+    a=np.concatenate([c if c.shape[-1]==3 else np.repeat(c[...,None],3,-1),(.5+.2*(h-h.mean())/h.std())[...,None]],-1); k=(a.shape[0]//hh,a.shape[1]//w)
+    a=a[:hh*k[0],:w*k[1]].reshape(hh,k[0],w,k[1],4).mean((1,3)); os.makedirs(f"{T}/game",exist_ok=True)
+    Image.fromarray(np.clip(a*255+.5,0,255).astype(np.uint8)).save(f"{T}/game/{n}.png",optimize=True)
 def normal(n,h,k):
     dx=(np.roll(h,-1,1)-np.roll(h,1,1))*k; dy=(np.roll(h,-1,0)-np.roll(h,1,0))*k
     v=np.stack([-dx,dy,np.ones_like(h)],-1); v/=np.linalg.norm(v,axis=-1,keepdims=True); save(n,v*.5+.5)
@@ -39,6 +43,8 @@ fig=noise(H,W,3,14)
 t=.42+.30*(rings-.5)+.10*fine+.07*fig
 c=mix((74,8,10),(150,24,22),t)*(1-.30*np.clip(pores,0,1))[...,None]
 save("wood",c); rough("wood_r",np.clip(.20+.04*fine+.10*pores,.1,.6)); normal("wood_n",-pores*.5+fine*.08,.35)
+from scipy.ndimage import zoom
+game("wood",zoom(c,(1,1024/W*1.0,1),order=1,mode="grid-wrap",grid_mode=True),zoom(-pores*.5+fine*.08,(1,1024/W),order=1,mode="grid-wrap",grid_mode=True),1024,256)
 # maple shaft, 1.0 x .1
 H,W=256,2048
 t=.5+.22*noise(H,W,40,2)+.12*noise(H,W,9,2)
@@ -52,10 +58,10 @@ cell=np.clip((d[:,1]-d[:,0]).reshape(N,N)*60,0,1); cell=gaussian_filter(cell,1.2
 h=cell+.15*noise(N,N,120,120)+.25*noise(N,N,8,8)
 sp=fbm(N,N,2,2,5)
 save("leather",mix((206,192,166),(243,235,218),.62+.13*sp+.25*(cell-.6)))
-normal("leather_n",h,1.5); rough("leather_r",np.clip(.58-.14*cell+.04*sp,.3,.8))
+game("leather",mix((206,192,166),(243,235,218),.62+.13*sp+.25*(cell-.6)),h,512,512); normal("leather_n",h,1.5); rough("leather_r",np.clip(.58-.14*cell+.04*sp,.3,.8))
 # brushed silver, streaks along x, .5 m
 s=noise(1024,1024,400,3); s2=noise(1024,1024,60,2)
-save("silver",mix((190,188,182),(232,230,224),.5+.12*s+.12*s2)); normal("silver_n",s,.16)
+save("silver",mix((190,188,182),(232,230,224),.5+.12*s+.12*s2)); normal("silver_n",s,.16); game("silver",mix((190,188,182),(232,230,224),.5+.08*s+.04*s2),s,512,512)
 a=np.stack([np.ones((N,N)),np.clip(.34+.05*s+.04*s2,.2,.6),np.ones((N,N))*.55],-1); save("silver_r",a)
 # floor: planks 2.4 m
 M=2048; img=np.zeros((M,M,3)); r=np.zeros((M,M)); hh=np.zeros((M,M)); rows=16; ph=M//rows

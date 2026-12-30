@@ -101,6 +101,7 @@ uniform vec3 viewPos;
 uniform int u_model;
 uniform vec3 u_override;      // x: enabled, y: roughness, z: metallic
 uniform vec2 u_clearcoat;     // x: amount, y: roughness
+uniform vec2 u_stored;        // x = 1: fragColor is light, not colour: how open to the room, share of the lamp, share of lit cloth. y: relief in the picture's alpha (m)
 uniform vec3 u_emissive;
 
 uniform vec3 u_lightCenter;
@@ -381,6 +382,7 @@ vec3 mirrored(vec3 P, vec3 R, vec4 self, float blur) {
     return seen;
 }
 
+float g_cloth = -1.0; // How much lit cloth P sees, where that was worked out beforehand
 float g_turn = 0.0; // How far the surface turns within a pixel: nothing on a flat one
 
 // ---------------------------------------------------------------- Lighting
@@ -398,13 +400,14 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     float away = dot(outside, outside);
     bool far = away > 0.36; // > 0.6 m beyond the cabinet
     float E = 0.0;
-    if (far) {
+    bool lampSeen = shadow > 0.002; // Under the table there is nothing to work out
+    if (far && lampSeen) {
         vec3 Lc = u_lightCenter - P;
         float d2 = max(dot(Lc, Lc), 1e-4);
         vec3 Ld = Lc * inversesqrt(d2);
         E = Ld.y > 0.0 ? 4.0 * u_lightHalf.x * u_lightHalf.y * Ld.y * max(dot(N, Ld), 0.0) / d2 : 0.0;
     }
-    if (away < 2.56) E = mix(rectIrradiance(P, N), E, far ? smoothstep(0.36, 2.56, away) : 0.0); // No edge where they meet
+    if (away < 2.56 && lampSeen) E = mix(rectIrradiance(P, N), E, far ? smoothstep(0.36, 2.56, away) : 0.0); // No edge where they meet
     vec3 col = diffuseColor / PI * u_lightRadiance * E * shadow;
     float matt = rough > 0.55 && cc <= 0.0 ? smoothstep(0.04, 0.36, away) : 0.0;
     vec3 dull = vec3(0.0);
@@ -426,7 +429,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     float dist = length(Lv);
     vec3 L = Lv / max(dist, 1e-4);
     float NoL = dot(N, L);
-    if (NoL > 0.0 && L.y > 0.0 && !(mirror && u_model == 2)) {
+    if (lampSeen && NoL > 0.0 && L.y > 0.0 && !(mirror && u_model == 2)) {
         vec3 H = normalize(L + V);
         float NoH = clamp(dot(N, H), 0.0, 1.0);
         float VoH = clamp(dot(V, H), 0.0, 1.0);
@@ -465,7 +468,9 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         }
     }
     // Green bounce from the lit cloth onto whatever sits just above it (balls, cue, cushion noses)
-    if (P.y > -0.005 && P.y < 0.30 && abs(P.x) < u_table.x + 0.05 && abs(P.z) < u_table.y + 0.05) {
+    if (g_cloth >= 0.0) {
+        col += diffuseColor * u_clothColor * u_lightRadiance * 0.5 * g_cloth;
+    } else if (P.y > -0.005 && P.y < 0.30 && abs(P.x) < u_table.x + 0.05 && abs(P.z) < u_table.y + 0.05) {
         float facing = max(-N.y, 0.0) * 0.75 + 0.25 * (1.0 - abs(N.y));
         float fade = 1.0 - smoothstep(0.05, 0.30, P.y);
         if (u_mirrors == 1) facing = 0.9 * (0.5 - 0.5 * N.y); // The share of the cloth it sees
@@ -623,6 +628,9 @@ void main() {
                 if (u_quality > 0) cushAO *= mix(0.60, 1.0, smoothstep(0.0, 0.14, edge)); // The rails keep some of the hall's light off
                 ao *= cushAO;
                 shadow *= mix(0.6, 1.0, cushAO);
+            } else if (u_stored.x > 0.5) {
+                ao *= fragColor.r;
+                shadow *= fragColor.g;
             } else if (u_quality > 0) {
                 ao *= mix(0.55, 1.0, smoothstep(0.0, 0.035, P.y)); // Down the face of the cushion
             }
@@ -633,6 +641,7 @@ void main() {
                 alb *= mix(0.25, 1.0, smoothstep(0.0006, 0.0030, tuck));
             }
             color = shadeCloth(alb, P, clothNormal(P, N), V, shadow, ao);
+            if (u_stored.x > 0.5 && !slate) color += alb * u_clothColor * u_lightRadiance * 0.5 * fragColor.b; // The bed lights the cushion
         } else {
             // Wood, satin metal or lacquer: the table says which
             float ox = u_table.x + u_table.w - abs(P.x);
@@ -698,7 +707,8 @@ void main() {
             color = shadeSurface(alb, rough, metal, (1.0 - cap) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
         }
     } else {
-        vec3 alb = toLinear((tex * colDiffuse * fragColor).rgb);
+        bool stored = u_stored.x > 0.5;
+        vec3 alb = toLinear((tex * colDiffuse * (stored ? vec4(1.0) : fragColor)).rgb);
         float rough = fragPBR.x;
         float metal = fragPBR.y;
         if (u_override.x > 0.5) { rough = u_override.y; metal = u_override.z; }
@@ -718,7 +728,13 @@ void main() {
             alb *= mix(0.10, 0.45, smoothstep(-0.20, -0.03, P.y)); // The deeper, the darker
         }
         float shadow = 1.0, ao = 1.0;
-        if (P.y < -0.25) {
+        if (stored) {
+            ao = fragColor.r;
+            shadow = fragColor.g;
+            g_cloth = fragColor.b;
+            if (N.y > 0.3 && P.y > -0.02) shadow *= cueShadow(P);
+            if (u_stored.y > 0.0) N = relief(P, N, (tex.a - 0.5) * u_stored.y);
+        } else if (P.y < -0.25) {
             // Below the cabinet: the table body blocks the canopy (soft, widening with depth)
             vec2 hO = u_table.xy + vec2(u_table.w);
             vec2 q = abs(P.xz) - hO;
@@ -792,6 +808,7 @@ bool PbrShader::init() {
     locModel_ = GetShaderLocation(s, "u_model");
     locOverride_ = GetShaderLocation(s, "u_override");
     locClearcoat_ = GetShaderLocation(s, "u_clearcoat");
+    locStored_ = GetShaderLocation(s, "u_stored");
     locEmissive_ = GetShaderLocation(s, "u_emissive");
     locRoom_ = GetShaderLocation(s, "u_room");
     locLightCenter_ = GetShaderLocation(s, "u_lightCenter");
@@ -937,6 +954,12 @@ void PbrShader::setClearcoat(float amount, float roughness) {
     if (!ready()) return;
     const Vector2 v{amount, roughness};
     SetShaderValue(shader_, locClearcoat_, &v, SHADER_UNIFORM_VEC2);
+}
+
+void PbrShader::setStoredLight(bool on, float relief) {
+    if (!ready()) return;
+    const Vector2 v{on ? 1.0f : 0.0f, relief};
+    SetShaderValue(shader_, locStored_, &v, SHADER_UNIFORM_VEC2);
 }
 
 void PbrShader::setRoom(Vector4 room) {

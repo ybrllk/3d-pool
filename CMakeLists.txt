@@ -64,6 +64,27 @@ endif()
 # pool_app_logic: Raylib-free app logic (camera rig, stroke, settings INI,
 # SFX synthesis, window policy) so the unit tests cover it headless
 # ---------------------------------------------------------------------------
+# The models and pictures of the Chinese table go into the program itself
+set(TABLE_FILES pro=pro.bin club=club.bin standard=standard.bin wood=wood.png leather=leather.png silver=silver.png)
+set(TABLE_PATHS "")
+set(TABLE_PAIRS "")
+foreach(file IN LISTS TABLE_FILES)
+    string(REPLACE "=" ";" file "${file}")
+    list(GET file 0 name)
+    list(GET file 1 path)
+    list(APPEND TABLE_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/assets/table/${path})
+    list(APPEND TABLE_PAIRS "${name}=${CMAKE_CURRENT_SOURCE_DIR}/assets/table/${path}")
+endforeach()
+string(REPLACE ";" "|" TABLE_PAIRS "${TABLE_PAIRS}")
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/table_model_data.cpp
+    COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_CURRENT_BINARY_DIR}/generated/table_model_data.cpp
+        -DHEADER=app/renderer/table_model_data.hpp -DSPACE=snooker::renderer::table_files "-DFILES=${TABLE_PAIRS}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS ${TABLE_PATHS} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    COMMENT "Putting the table models into the program"
+    VERBATIM)
+
 add_library(pool_app_logic STATIC
     src/app/input/camera_rig.cpp
     src/app/input/stroke_controller.cpp
@@ -103,6 +124,9 @@ add_library(pool_app_logic STATIC
     src/app/renderer/cut_sheet.cpp
     src/app/renderer/rounded_outline.cpp
     src/app/renderer/shared_corners.cpp
+    src/app/inflate.cpp
+    src/app/renderer/table_model.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/generated/table_model_data.cpp
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
     src/app/rooms/room_sound.cpp
@@ -378,6 +402,7 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_cut_sheet.cpp
         tests/test_rounded_outline.cpp
         tests/test_shared_corners.cpp
+        tests/test_table_model.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
         tests/test_vibration.cpp

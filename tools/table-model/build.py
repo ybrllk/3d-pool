@@ -3,7 +3,8 @@ import bpy, json, math, sys, random
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from shapely.geometry import Polygon, box, Point
-B=sys.argv[1]; g=json.load(open(B+"/geo.json"))
+B=sys.argv[1]; SIZE=sys.argv[2] if len(sys.argv)>2 else "pro"; GAME=len(sys.argv)>2 # build.py <here> [pro|club|standard]: with a size, only the table
+g=json.load(open(f"{B}/geo/{SIZE}.json"))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene; PI=math.pi
 HX,HZ=g["ow"]/2,g["ol"]/2; TOP=g["top"]; FL=g["floor"]; RND=.105; CX,CZ=g["w"]/2+.050,g["l"]/2+.050
@@ -156,21 +157,31 @@ for p in pockets:
     hole=Point(dx,dz).buffer(dr,quad_segs=24).union(Point(bx,bz).buffer(br+.006,quad_segs=24).intersection(half)).convex_hull
     bed=bed.difference(hole)
 plate("Bed",bed,0,.030,.010,"cloth",6,(.2,.2))
-cube("HeadLine",(0,.0002,g["head"]),(g["w"]/2,.0002,.0012),"line",0)
-tube("FootSpot",[(0,0,g["foot"]),(0,.0004,g["foot"])],.006,"line",24)
+if not GAME: cube("HeadLine",(0,.0002,g["head"]),(g["w"]/2,.0002,.0012),"line",0)
+if not GAME: tube("FootSpot",[(0,0,g["foot"]),(0,.0004,g["foot"])],.006,"line",24)
 # ---------------------------------------------------------------- cushions
 for ri,(ax,az,bx,bz,nx,nz) in enumerate(g["rails"]):
     def end(ex,ez):
         k=min(g["knuckles"],key=lambda k:abs(math.hypot(ex-k[0],ez-k[1])-k[2])+ (0 if abs((ex-k[0])*nx+(ez-k[1])*nz-k[2])<1e-3 else 9))
         t=min((w for w in g["throats"] if w[6]==k[3]),key=lambda w:abs(math.hypot(w[0]-k[0],w[1]-k[1])-k[2]))
         a0=math.atan2(ez-k[1],ex-k[0]); d=wrap(math.atan2(t[1]-k[1],t[0]-k[0])-a0)
-        l=math.hypot(t[2]-t[0],t[3]-t[1]); u=((t[2]-t[0])/l,(t[3]-t[1])/l); far=.06
-        return [((ex),(ez))]+arc((k[0],k[1]),k[2],a0,a0+d,16)[1:]+[(t[0]+u[0]*far*q/12,t[1]+u[1]*far*q/12) for q in range(1,13)]
+        l=math.hypot(t[2]-t[0],t[3]-t[1]); u=((t[2]-t[0])/l,(t[3]-t[1])/l); far=.11
+        return [((ex),(ez))]+arc((k[0],k[1]),k[2],a0,a0+d,16)[1:]+[(t[0]+u[0]*far*q/24,t[1]+u[1]*far*q/24) for q in range(1,25)]
     e0=end(ax,az)[::-1]; e1=end(bx,bz); n=60
     path=e0+[(ax+(bx-ax)*i/n,az+(bz-az)*i/n) for i in range(1,n)]+e1
     long=abs(nx)>.5
     deep=lambda p:(abs(p[0])-CX) if long else (abs(p[1])-CZ)
-    path=[p for p in path if deep(p)<-.0006]
+    keep=[]
+    for a,b in zip(path,path[1:]+[path[-1]]): # Up to the wood, not a step short of it
+        if deep(a)<-.0006: keep.append(a)
+        if (deep(a)<-.0006)!=(deep(b)<-.0006): t=(-.0006-deep(a))/(deep(b)-deep(a)); keep.append((a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t))
+    path=keep
+    # Round a tight jaw the foot cannot go further in than the middle of its circle
+    def room(p):
+        o=9
+        for k in g["knuckles"]: o=min(o,.55*k[2]+max(0,math.hypot(p[0]-k[0],p[1]-k[1])-k[2]-.0005)*.3)
+        return o
+    room=[room(p) for p in path]
     nrm=[]
     for i,p in enumerate(path):
         a,b=path[max(i-1,0)],path[min(i+1,len(path)-1)]; t=Vector((b[0]-a[0],b[1]-a[1])).normalized(); q=Vector((-t.y,t.x)); 
@@ -178,17 +189,19 @@ for ri,(ax,az,bx,bz,nx,nz) in enumerate(g["rails"]):
     s=1 if nrm[len(nrm)//2].dot(Vector((-nx,-nz)))>0 else -1; nrm=[q*s for q in nrm]
     ny=g["nose"]
     prof=[(.016,.0),(.011,.012),(.0062,.022),(.0030,.0290),(.0012,.0325),(.0003,.0350),(0,ny),(.0005,.0382),(.0018,.0396),(.0038,.0407)]
+    # A ball stops where its middle is a radius from the line; the nose is higher up, where the ball is narrower
+    reach=g["r"]-math.sqrt(g["r"]**2-(ny-g["r"])**2); prof=[(d-reach*min(1,y/ny),y) for d,y in prof]
     rows=[];uvs=[];L=0
     ls=[0]
     for a,b in zip(path,path[1:]): ls.append(ls[-1]+math.hypot(a[0]-b[0],a[1]-b[1]))
     cl=lambda x,z:(max(-CX,min(CX,x)),max(-CZ,min(CZ,z)))
     V=0
     for j,(d,y) in enumerate(prof):
-        rows.append([(*cl(p[0]+q.x*d,p[1]+q.y*d),y) for p,q in zip(path,nrm)]); uvs.append([(l/.2,V/.2) for l in ls]); V+=.004
+        rows.append([(*cl(p[0]+q.x*min(d,m),p[1]+q.y*min(d,m)),y) for p,q,m in zip(path,nrm,room)]); uvs.append([(l/.2,V/.2) for l in ls]); V+=.004
     for h in range(1,9):
         t=h/8; r=[]
         for p,q in zip(path,nrm):
-            a=cl(p[0]+q.x*.0038,p[1]+q.y*.0038); bk=(-nx*CX,a[1]) if long else (a[0],-nz*CZ)
+            a=cl(p[0]+q.x*prof[-1][0],p[1]+q.y*prof[-1][0]); bk=(-nx*CX,a[1]) if long else (a[0],-nz*CZ)
             r.append((a[0]+(bk[0]-a[0])*t,a[1]+(bk[1]-a[1])*t,.0407+(.0478-.0407)*math.sin(t*PI/2)))
         rows.append(r); uvs.append([(l/.2,(V+.045*t)/.2) for l in ls])
     rows=[[(x,y,z) for x,z,y in r] for r in rows]
@@ -196,12 +209,16 @@ for ri,(ax,az,bx,bz,nx,nz) in enumerate(g["rails"]):
 # ---------------------------------------------------------------- rails of polished wood, pearl diamonds
 outer=Polygon([(p[0],p[1]) for p in outline(HX,HZ,RND)])
 wood=outer.difference(box(-CX-.0008,-CZ-.0008,CX+.0008,CZ+.0008))
-cz,cx,sz_=1.2430,.6050,.066
-wood=wood.difference(box(-2,-sz_,2,sz_))
+past_=lambda q:max(abs(q[0])-CX,abs(q[1])-CZ)>=-.001
+cc=[q for p in pockets if p["corner"] for q in dense(p["cut"]) if past_(q)]; cm=[q for p in pockets if not p["corner"] for q in dense(p["cut"]) if past_(q)]
+cz=min(1.2430,min(abs(q[1]) for q in cc)-.013); cx=min(.6050,min(abs(q[0]) for q in cc)-.013); sz_=max(.066,max(abs(q[1]) for q in cm)+.013) # Wide enough for the cut
+print("LEATHER",cz,cx,sz_)
+LAP=.009 # The wood runs on under the end of the leather, so that no gap shows where they meet
+wood=wood.difference(box(-2,-sz_+LAP,2,sz_-LAP))
 for sx in(-1,1):
-    for sz in(-1,1): wood=wood.difference(box(*sorted((sx*cx,sx*2)),*sorted((sz*cz,sz*2))) if False else box(min(sx*cx,sx*2),min(sz*cz,sz*2),max(sx*cx,sx*2),max(sz*cz,sz*2)))
+    for sz in(-1,1): a,c=sorted((sx*(cx+LAP),sx*2)),sorted((sz*(cz+LAP),sz*2)); wood=wood.difference(box(a[0],c[0],a[1],c[1]))
 for pg in wood.geoms:
-    x0,z0,x1,z1=pg.bounds; plate("Rail",pg,TOP,.036,.0085 if True else 0,"wood",7,(1.2,.3),"z" if z1-z0>x1-x0 else None)
+    x0,z0,x1,z1=pg.bounds; plate("Rail",pg,TOP,.036,.0085,"wood",7,(1.2,.3),"z" if z1-z0>x1-x0 else None)
 def diamond(x,z,rot):
     a,b=.0115,.0062; a,b=(b,a) if rot else (a,b); plate("Diamond",Polygon([(x-a,z),(x,z-b),(x+a,z),(x,z+b)]),TOP+.0006,.004,.0004,"pearl",2)
 for sx in(-1,1):
@@ -213,6 +230,10 @@ ring("Groove",[(-.030,.0145),(-.012,.0145),(-.012,.006),(-.004,.006)],"black")
 band=[(-.004,.0065),(-.0015,.0060),(-.0005,.0035)]+[(-.0005+.0022*math.sin(PI*i/12),.0035-.0535*i/12) for i in range(13)]+[(-.0015,-.0525),(-.004,-.0535)]
 ring("SilverBand",band,"silver",uv=(.5,.12))
 for y in(.0010,-.0478): ring("BandBead",[(.0008,y+.0028)]+[(.0010+.0026*math.sin(PI*i/8),y+.0026*math.cos(PI*i/8)) for i in range(9)]+[(.0008,y-.0028)],"gold")
+PLATE=(.054,.0165,-.0233) # Half width, half height, middle: the game puts the name on these (kPlate* in table_mesh.cpp)
+for s in(-1,1):
+    cube("Plate",(0,PLATE[2],s*(HZ+.0012)),(PLATE[0],PLATE[1],.0022),"gold",.0010)
+    cube("PlateSide",(s*(HX+.0012),PLATE[2],g["l"]/4),(.0022,PLATE[1],PLATE[0]),"gold",.0010)["one_way"]=1
 ring("Lacquer",[(-.004,-.0535),(.001,-.0545),(.003,-.0575),(.003,-.0640),(.001,-.0675),(-.005,-.0690),(-.007,-.0720),(-.012,-.0755),(-.030,-.0775),(-.130,-.0775)],"black")
 ph=dict(hx=HX-.100,hz=HZ-.100,r=.035)
 ring("Panel",[(0,-.077),(0,-.190)],"panel",**ph)
@@ -322,48 +343,54 @@ for P in pockets:
     n=48; rows=[[(bx+r*math.cos(2*PI*k/n),y,bz+r*math.sin(2*PI*k/n)) for k in range(n+1)] for r,y in((br-.0004,-.004),(br-.0004,-.060),(br-.002,-.100),(br-.010,-.128),(br-.028,-.140),(.0,-.142))]
     grid("Lining",rows,[[(k/n*2.4,j*.4) for k in range(n+1)] for j in range(6)],"liner",50,(0,1,0))
     z0,go,x=(sz*(HZ-.085),-sz,sx*(HX-.052)) if P["corner"] else (0,1,sx*(HX-.052))
+    before=set(sc.objects)
     for k in(-1,0,1):
         dx=k*.024; lo=.012 if k==0 else 0
         pts=[(x+dx,-.075-(.125+lo)*math.sin(PI/2*i/14),z0-go*.045+go*.075*(1-math.cos(PI/2*i/14))) for i in range(15)]+[(x+dx,-.206-lo,z0+go*.22),(x+dx,-.212-lo,z0+go*.42),(x+dx,-.204-lo,z0+go*.438),(x+dx,-.190-lo,z0+go*.445)]
         tube("Rod",pts,.0040,"gold",12)
     tube("RodEnd",[(x-.030,-.194,z0+go*.445),(x+.030,-.194,z0+go*.445)],.0056,"gold",14)
     cube("Strap",(x,-.136,z0+go*.445),(.011,.060,.0016),"liner",.001,(.12,.12))
-# ---------------------------------------------------------------- balls and cue
-R=g["r"]; random.seed(5); cam=json.load(open(B+"/cams.json"))
-eye=Vector(cam["hero"]["pos"])
-def ball(b,x,z,q):
-    n,m=64,32; rows=[];uvs=[]
-    for j in range(m+1):
-        th=PI*j/m; rows.append([(R*math.sin(th)*math.cos(2*PI*k/n),R*math.cos(th),R*math.sin(th)*math.sin(2*PI*k/n)) for k in range(n+1)]); uvs.append([(1-k/n,1-j/m) for k in range(n+1)])
-    rows=[[tuple(q@Vector(p)+Vector((x,R,z))) for p in r] for r in rows]
-    o=grid(f"Ball{b}",rows,uvs,f"b{b}",60); c=Vector(G(x,R,z))
-    if sum((p.center-c).dot(p.normal) for p in o.data.polygons)<0: o.data.flip_normals()
-for b,x,z in g["balls"][:16]:
-    to=(eye-Vector((x,R,z))).normalized(); to=(to+Vector((random.uniform(-.5,.5),random.uniform(-.1,.55),random.uniform(-.4,.4)))).normalized()
-    face=Vector((0,0,1)) # u=.25 on the picture looks along +z here
-    q=face.rotation_difference(to); q=Quaternion(to,random.uniform(-.6,.6))@q; ball(b,x,z,q)
-cb=g["balls"][0]; a=math.radians(cam["cue"]["yaw"]); el=math.radians(5.5); d=Vector((math.sin(a)*math.cos(el),math.sin(el),math.cos(a)*math.cos(el)))
-tip=Vector((cb[1],R+.002,cb[2]))+d*(R+.016)
-def seg(n,a0,a1,r0,r1,m,k=2): tube(n,[tip+d*(a0+(a1-a0)*i/k) for i in range(k+1)],[r0+(r1-r0)*i/k for i in range(k+1)],m,32)
-seg("CueTip",0,.006,.0052,.0058,"tip"); seg("Ferrule",.006,.024,.0058,.0059,"ivory"); seg("Shaft",.024,.735,.0059,.0104,"maple",24)
-seg("Joint",.735,.750,.0106,.0107,"gold"); seg("Fore",.750,1.02,.0107,.0126,"black"); seg("Ring",1.02,1.026,.0129,.0129,"gold"); seg("Wrap",1.026,1.30,.0127,.0142,"liner"); seg("Ring",1.30,1.306,.0145,.0145,"gold"); seg("Butt",1.306,1.45,.0143,.0148,"black"); seg("Bumper",1.45,1.465,.0135,.012,"liner")
-# ---------------------------------------------------------------- hall
-def flat(n,x0,z0,x1,z1,y,m,s,whole=False):
-    v=[(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)]; uv=[(0,0),(1,0),(1,1),(0,1)] if whole else [(p[0]/s,p[2]/s) for p in v]
-    o=obj(n,v,[(0,1,2,3)],uv,m,0)
-    if o.data.polygons[0].normal.z<0: o.data.flip_normals()
-RM=(5.2,6.2); flat("Floor",-RM[0],-RM[1],RM[0],RM[1],FL-.004,"floor",2.4)
-flat("Carpet",-1.55,-2.2,1.55,2.2,FL+.0005,"carpet",1,True); cube("CarpetEdge",(0,FL-.003,0),(1.555,.003,2.205),"under",0)
-for i in range(4):
-    X=i%2==0; s=1 if i<2 else -1; w=RM[1] if X else RM[0]; f=RM[0] if X else RM[1]
-    def W(n,q,y,h,t,m,bv=.006,o=0): cube(n,(s*(f-o),y,q) if X else (q,y,s*(f-o)),(t,h[1],h[0]) if X else (h[0],h[1],t),m,bv,(1.2,.3))
-    W("Wall",0,FL+1.7,(w,1.7),.03,"wall",0); W("Wains",0,FL+.55,(w,.55),.03,"wains",0,.03); W("Rail2",0,FL+1.12,(w,.035),.055,"wains",.01,.04); W("Skirting",0,FL+.08,(w,.08),.045,"wains",.01,.04)
-    k=int(w*2/.9); 
-    for j in range(k): W("Raised",-w+(j+.5)*2*w/k,FL+.60,(w/k-.09,.36),.018,"wains",.012,.065)
+    if not P["corner"]:
+        for o in set(sc.objects)-before: o["one_way"]=1 # Runs to one end only: not the same on both halves
+def picture_scene():
+    global R,cam,eye,ball,seg,flat
+    # ---------------------------------------------------------------- balls and cue
+    R=g["r"]; random.seed(5); cam=json.load(open(B+"/cams.json"))
+    eye=Vector(cam["hero"]["pos"])
+    def ball(b,x,z,q):
+        n,m=64,32; rows=[];uvs=[]
+        for j in range(m+1):
+            th=PI*j/m; rows.append([(R*math.sin(th)*math.cos(2*PI*k/n),R*math.cos(th),R*math.sin(th)*math.sin(2*PI*k/n)) for k in range(n+1)]); uvs.append([(1-k/n,1-j/m) for k in range(n+1)])
+        rows=[[tuple(q@Vector(p)+Vector((x,R,z))) for p in r] for r in rows]
+        o=grid(f"Ball{b}",rows,uvs,f"b{b}",60); c=Vector(G(x,R,z))
+        if sum((p.center-c).dot(p.normal) for p in o.data.polygons)<0: o.data.flip_normals()
+    for b,x,z in g["balls"][:16]:
+        to=(eye-Vector((x,R,z))).normalized(); to=(to+Vector((random.uniform(-.5,.5),random.uniform(-.1,.55),random.uniform(-.4,.4)))).normalized()
+        face=Vector((0,0,1)) # u=.25 on the picture looks along +z here
+        q=face.rotation_difference(to); q=Quaternion(to,random.uniform(-.6,.6))@q; ball(b,x,z,q)
+    cb=g["balls"][0]; a=math.radians(cam["cue"]["yaw"]); el=math.radians(5.5); d=Vector((math.sin(a)*math.cos(el),math.sin(el),math.cos(a)*math.cos(el)))
+    tip=Vector((cb[1],R+.002,cb[2]))+d*(R+.016)
+    def seg(n,a0,a1,r0,r1,m,k=2): tube(n,[tip+d*(a0+(a1-a0)*i/k) for i in range(k+1)],[r0+(r1-r0)*i/k for i in range(k+1)],m,32)
+    seg("CueTip",0,.006,.0052,.0058,"tip"); seg("Ferrule",.006,.024,.0058,.0059,"ivory"); seg("Shaft",.024,.735,.0059,.0104,"maple",24)
+    seg("Joint",.735,.750,.0106,.0107,"gold"); seg("Fore",.750,1.02,.0107,.0126,"black"); seg("Ring",1.02,1.026,.0129,.0129,"gold"); seg("Wrap",1.026,1.30,.0127,.0142,"liner"); seg("Ring",1.30,1.306,.0145,.0145,"gold"); seg("Butt",1.306,1.45,.0143,.0148,"black"); seg("Bumper",1.45,1.465,.0135,.012,"liner")
+    # ---------------------------------------------------------------- hall
+    def flat(n,x0,z0,x1,z1,y,m,s,whole=False):
+        v=[(x0,y,z0),(x1,y,z0),(x1,y,z1),(x0,y,z1)]; uv=[(0,0),(1,0),(1,1),(0,1)] if whole else [(p[0]/s,p[2]/s) for p in v]
+        o=obj(n,v,[(0,1,2,3)],uv,m,0)
+        if o.data.polygons[0].normal.z<0: o.data.flip_normals()
+    RM=(5.2,6.2); flat("Floor",-RM[0],-RM[1],RM[0],RM[1],FL-.004,"floor",2.4)
+    flat("Carpet",-1.55,-2.2,1.55,2.2,FL+.0005,"carpet",1,True); cube("CarpetEdge",(0,FL-.003,0),(1.555,.003,2.205),"under",0)
+    for i in range(4):
+        X=i%2==0; s=1 if i<2 else -1; w=RM[1] if X else RM[0]; f=RM[0] if X else RM[1]
+        def W(n,q,y,h,t,m,bv=.006,o=0): cube(n,(s*(f-o),y,q) if X else (q,y,s*(f-o)),(t,h[1],h[0]) if X else (h[0],h[1],t),m,bv,(1.2,.3))
+        W("Wall",0,FL+1.7,(w,1.7),.03,"wall",0); W("Wains",0,FL+.55,(w,.55),.03,"wains",0,.03); W("Rail2",0,FL+1.12,(w,.035),.055,"wains",.01,.04); W("Skirting",0,FL+.08,(w,.08),.045,"wains",.01,.04)
+        k=int(w*2/.9); 
+        for j in range(k): W("Raised",-w+(j+.5)*2*w/k,FL+.60,(w/k-.09,.36),.018,"wains",.012,.065)
+if not GAME: picture_scene()
 # ---------------------------------------------------------------- join by material: few pieces for the game engine
 by={}
 for o in list(sc.objects):
-    if o.type=="MESH": by.setdefault(o.data.materials[0].name,[]).append(o)
+    if o.type=="MESH": by.setdefault(o.data.materials[0].name+("_middle" if "one_way" in o else ""),[]).append(o)
 tri=0
 for n,l in by.items():
     with bpy.context.temp_override(active_object=l[0],selected_editable_objects=l,selected_objects=l,object=l[0]): bpy.ops.object.join()
@@ -372,6 +399,7 @@ for n,l in by.items():
     k=l[0].modifiers.new("t","TRIANGULATE"); k.keep_custom_normals=True; apply(l[0])
     l[0].name=n; l[0].data.name=n; l[0].data.calc_loop_triangles(); tri+=len(l[0].data.loop_triangles)
 print("TRIANGLES",tri,"PIECES",len(by))
-bpy.ops.wm.save_as_mainfile(filepath=B+"/out/table.blend")
+bpy.ops.wm.save_as_mainfile(filepath=B+("/out/%s.blend"%SIZE if GAME else "/out/table.blend"))
+if GAME: sys.exit()
 for o in sc.objects: o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=B+"/out/table.glb",export_format="GLB",export_yup=True,export_apply=True,export_tangents=True,export_image_format="JPEG",export_image_quality=92)

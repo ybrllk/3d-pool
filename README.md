@@ -66,7 +66,7 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   Ctrl+drag any ball, and six saved positions, also from the middle of a match).
 - **Table and room:**
   - Chinese table: 2540 × 1260 mm play area, polished red rails with 18 sights, a silver band over a red panel,
-    six gold legs, white leather pockets with nets.
+    six gold legs, white leather pockets. Modelled in Blender (`tools/table-model`); Low shows a simpler one.
   - Each room has its own lamp and light; the cloth is lit equally well in all of them.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.

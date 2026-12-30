@@ -1,6 +1,8 @@
 #pragma once
 
 #include "app/renderer/pbr_shader.hpp"
+#include "app/renderer/table_model.hpp"
+#include "app/renderer/view_box.hpp"
 #include "core/table_geometry.hpp"
 
 #include <raylib.h>
@@ -23,6 +25,7 @@ TableStyle cabinetFor(TableKind kind, TableStyle chinese);
 
 // The table, built procedurally from the physics TableGeometry: the cushion nose,
 // knuckles, throats and pocket liners follow the exact collision contour. ~10 static draw calls.
+// The Chinese table is a model made from the same geometry (table_model.hpp), except on Low.
 class TableMesh {
 public:
     // quality 0..3 (Low..Ultra) controls tessellation.
@@ -52,6 +55,9 @@ private:
         ShadingModel model = ShadingModel::Standard;
         float clearcoat = 0.0f;
         bool loaded = false;
+        bool stored = false; // A part of the model: drawn with its own light and these, and only if it may be seen
+        ViewBox box;
+        float rough = 0.5f, metal = 0.0f, relief = 0.0f;
         bool underside = false; // Only seen from below it: from above it would be a whole hidden layer under the cloth
     };
 
@@ -65,6 +71,8 @@ private:
     TableStyle style_ = TableStyle::Tour;
 
     void draw(const Batch& batch, PbrShader& shader) const;
+    void addPlates(float halfWide, float y0, float y1, float x, float z, float along, const PbrShader& shader);
+    void initModel(const TableModel& model, const TableSpec& spec, const PbrShader& shader);
     void addBatch(Mesh mesh, ShadingModel model, Texture2D tex, float clearcoat, const PbrShader& shader);
 };
 
