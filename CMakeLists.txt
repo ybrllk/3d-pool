@@ -350,6 +350,14 @@ if(SNOOKER_BUILD_APP)
             target_link_libraries(3d-pool PRIVATE hid setupapi)
         endif()
     endif()
+
+    # The speed check on GitHub (scripts/run_e2e.py) measures the machine with it. No part of the game.
+    if(UNIX)
+        add_executable(speed-yardstick tools/speed_yardstick.cpp)
+        target_link_libraries(speed-yardstick PRIVATE raylib)
+        target_include_directories(speed-yardstick SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src)
+        target_compile_options(speed-yardstick PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------
@@ -438,6 +446,7 @@ if(SNOOKER_BUILD_TESTS)
         add_test(NAME core_math_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_core_math.py)
         add_test(NAME chinese_text_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_chinese_text.py)
         add_test(NAME release_check COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/test_next_release.py)
+        add_test(NAME speed_check_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_e2e.py --self-test)
     endif()
 endif()
 

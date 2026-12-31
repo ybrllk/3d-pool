@@ -137,7 +137,7 @@ Zero external `pip` dependencies (pure Python 3 standard library `struct` + `zli
   - Process exit code `0` within timeout.
   - Zero OpenGL / GLSL shader / crash error patterns in stdout/stderr.
   - Telemetry JSON contains all 11 contracted keys: `frame_count`, `p50_ms`, `p95_ms`, `p99_ms`, `max_ms`, `fixed_steps_total`, `viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`.
-  - Numeric invariants: `frame_count >= 30`, `fixed_steps_total >= 60`, finite monotonic `0 < p50_ms <= p95_ms <= p99_ms <= max_ms`, no catastrophic frame stalls (`p95_ms <= max_p95_ms`, `max_ms <= max_frame_ms`).
+  - Numeric invariants: `frame_count >= 30`, `fixed_steps_total >= 60`, finite monotonic `0 < p50_ms <= p95_ms <= p99_ms <= max_ms`, no catastrophic frame stalls (`p95_ms` at most 3.2 times what `speed-yardstick` takes for its fixed scene on the same machine, before and after the suite; `max_ms <= max_frame_ms`).
   - All 5 functional check groups (`viewport_checks`, `mode_checks`, `camera_checks`, `shot_checks`, `fullscreen_checks`) strictly evaluate to PASS.
 
 ### Visual Preview PNG Gallery (`--capture-previews <out_dir>`)

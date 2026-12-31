@@ -159,7 +159,7 @@ tests/
   test_camera_audio.cpp              # [M4] Camera damping, stroke micro-aim, settings IO & PCM synth tests
   e2e/                               # [E2E Track] Exclusive E2E test suite (Tiers 1-4 + AI soak + e2e_tests.cmake)
 scripts/
-  run_e2e.py                         # [E2E Track] xvfb-run Mesa GL E2E, fullscreen/resize, frame-pacing telemetry & preview PNG capture
+  run_e2e.py                         # (speed is judged by tools/speed_yardstick.cpp on the same machine) [E2E Track] xvfb-run Mesa GL E2E, fullscreen/resize, frame-pacing telemetry & preview PNG capture
   run_all_tests.sh                   # [E2E Track] Unified test & build verification runner
 ```
 

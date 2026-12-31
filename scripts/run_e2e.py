@@ -577,9 +577,22 @@ def _evaluate_check_field(name: str, value: Any) -> None:
     raise ValidationError(f"{name} has invalid/falsy check value: {value!r}")
 
 
+# How much longer than the yardstick (tools/speed_yardstick.cpp) one picture of the game may take, for 95 pictures in 100.
+# Measured with the game of 2026-12-31: 2.2 to 2.4. It fails when the game gets about 40% slower, on any machine.
+MAX_P95_RATIO = 3.2
+
+
+def machine_speed(measured: Sequence[float]) -> float:
+    """The yardstick's time on this machine (ms), from runs before and after the game: others may use it as well."""
+    if not measured or any(not _is_finite_number(v) or v <= 0.0 for v in measured):
+        raise ValidationError(f"The yardstick gave no time: {list(measured)!r}")
+    return sum(measured) / len(measured)
+
+
 def validate_telemetry_dict(
     data: Any,
-    max_p95_ms: float = 250.0,
+    yardstick_ms: float,
+    max_p95_ratio: float = MAX_P95_RATIO,
     max_frame_ms: float = 1500.0,
 ) -> dict[str, Any]:
     """Validate all 11 required telemetry keys, numeric invariants, stall bounds, and check fields."""
@@ -613,8 +626,11 @@ def validate_telemetry_dict(
         raise ValidationError(
             f"Frame time percentiles are not monotonic: p50={p50}, p95={p95}, p99={p99}, max={max_ms}"
         )
-    if p95 > max_p95_ms:
-        raise ValidationError(f"Frame pacing p95_ms={p95:.2f} exceeded budget {max_p95_ms:.2f} ms")
+    if p95 > yardstick_ms * max_p95_ratio:
+        raise ValidationError(
+            f"Frame pacing p95_ms={p95:.2f} is {p95 / yardstick_ms:.2f} times this machine's yardstick "
+            f"({yardstick_ms:.2f} ms), more than {max_p95_ratio:.2f}"
+        )
     if max_ms > max_frame_ms:
         raise ValidationError(f"Severe frame stall max_ms={max_ms:.2f} exceeded budget {max_frame_ms:.2f} ms")
 
@@ -703,6 +719,17 @@ def run_app_headless(
     return proc.returncode, output
 
 
+def run_yardstick(yardstick: Path, viewport: tuple[int, int], *, use_xvfb: bool) -> float:
+    if not yardstick.is_file():
+        raise ValidationError(f"{yardstick} is missing: build the target speed-yardstick")
+    rc, output = run_app_headless(yardstick, [str(viewport[0]), str(viewport[1])], viewport, use_xvfb=use_xvfb, timeout=300,
+                                  cwd=yardstick.parent, verbose=False)
+    found = re.search(r"^yardstick_ms=([0-9.]+)$", output, re.MULTILINE)
+    if rc != 0 or found is None:
+        raise ValidationError(f"The yardstick exited with code {rc}: {output[-400:]}")
+    return float(found.group(1))
+
+
 def run_e2e_suite(
     binary: Path,
     viewports: Sequence[tuple[int, int]],
@@ -710,7 +737,7 @@ def run_e2e_suite(
     *,
     use_xvfb: bool,
     timeout: int,
-    max_p95_ms: float,
+    max_p95_ratio: float,
     max_frame_ms: float,
     verbose: bool,
 ) -> None:
@@ -733,6 +760,8 @@ def run_e2e_suite(
             "--telemetry-out",
             str(tel_path),
         ]
+        yardstick = binary.resolve().parent / "speed-yardstick"
+        measured = [run_yardstick(yardstick, (w, h), use_xvfb=use_xvfb) for _ in range(2)]
         rc, output = run_app_headless(
             binary,
             args,
@@ -761,14 +790,18 @@ def run_e2e_suite(
             raise ValidationError(f"Viewport {w}x{h} produced invalid JSON in {tel_path}: {exc}") from exc
 
         try:
-            tel = validate_telemetry_dict(raw_json, max_p95_ms=max_p95_ms, max_frame_ms=max_frame_ms)
+            measured += [run_yardstick(yardstick, (w, h), use_xvfb=use_xvfb) for _ in range(2)]
+            yardstick_ms = machine_speed(measured)
+            tel = validate_telemetry_dict(raw_json, yardstick_ms, max_p95_ratio=max_p95_ratio, max_frame_ms=max_frame_ms)
         except ValidationError as exc:
             slow = "\n".join(line for line in output.splitlines() if line.startswith("[e2e]"))
             raise ValidationError(f"Viewport {w}x{h}: {exc}\nWhere it was:\n{slow}") from exc
         print(
             f"[run_e2e] PASS {w}x{h}: frames={tel['frame_count']} fixed_steps={tel['fixed_steps_total']} "
             f"p50={float(tel['p50_ms']):.1f}ms p95={float(tel['p95_ms']):.1f}ms "
-            f"p99={float(tel['p99_ms']):.1f}ms max={float(tel['max_ms']):.1f}ms checks=5/5"
+            f"p99={float(tel['p99_ms']):.1f}ms max={float(tel['max_ms']):.1f}ms checks=5/5 "
+            f"yardstick={yardstick_ms:.1f}ms ({', '.join(f'{v:.0f}' for v in measured)}) "
+            f"p95 is {float(tel['p95_ms']) / yardstick_ms:.2f} of {max_p95_ratio:.2f}"
         )
 
 
@@ -1010,50 +1043,60 @@ def run_self_test() -> int:
         "shot_checks": {"passed": 2, "failed": 0},
         "fullscreen_checks": [{"name": "toggle", "passed": True}],
     }
-    validate_telemetry_dict(good_tel)
+    validate_telemetry_dict(good_tel, 10.0)
 
     # 7. Missing key must FAIL
     bad_missing = dict(good_tel)
     del bad_missing["fullscreen_checks"]
-    _expect_validation_failure("missing telemetry key", lambda: validate_telemetry_dict(bad_missing))
+    _expect_validation_failure("missing telemetry key", lambda: validate_telemetry_dict(bad_missing, 10.0))
 
     # 8. NaN percentile must FAIL
     bad_nan = dict(good_tel, p95_ms=float("nan"))
-    _expect_validation_failure("NaN percentile", lambda: validate_telemetry_dict(bad_nan))
+    _expect_validation_failure("NaN percentile", lambda: validate_telemetry_dict(bad_nan, 10.0))
 
     # 9. Non-monotonic percentiles must FAIL
     bad_mono = dict(good_tel, p50_ms=30.0, p95_ms=20.0)
-    _expect_validation_failure("non-monotonic percentiles", lambda: validate_telemetry_dict(bad_mono))
+    _expect_validation_failure("non-monotonic percentiles", lambda: validate_telemetry_dict(bad_mono, 10.0))
 
     # 10. False / failing / empty checks must FAIL
     _expect_validation_failure(
         "false bool check",
-        lambda: validate_telemetry_dict(dict(good_tel, viewport_checks=False)),
+        lambda: validate_telemetry_dict(dict(good_tel, viewport_checks=False), 10.0),
     )
     _expect_validation_failure(
         "zero count check",
-        lambda: validate_telemetry_dict(dict(good_tel, mode_checks=0)),
+        lambda: validate_telemetry_dict(dict(good_tel, mode_checks=0), 10.0),
     )
     _expect_validation_failure(
         "failed subcheck",
-        lambda: validate_telemetry_dict(dict(good_tel, shot_checks={"passed": 1, "failed": 1})),
+        lambda: validate_telemetry_dict(dict(good_tel, shot_checks={"passed": 1, "failed": 1}), 10.0),
     )
     _expect_validation_failure(
         "empty check list",
-        lambda: validate_telemetry_dict(dict(good_tel, fullscreen_checks=[])),
+        lambda: validate_telemetry_dict(dict(good_tel, fullscreen_checks=[]), 10.0),
     )
 
     # 11. Frame stall & low frame_count must FAIL
     _expect_validation_failure(
         "frame stall max_ms",
-        lambda: validate_telemetry_dict(dict(good_tel, max_ms=2500.0), max_frame_ms=1500.0),
+        lambda: validate_telemetry_dict(dict(good_tel, max_ms=2500.0), 10.0, max_frame_ms=1500.0),
     )
     _expect_validation_failure(
         "low frame_count",
-        lambda: validate_telemetry_dict(dict(good_tel, frame_count=5)),
+        lambda: validate_telemetry_dict(dict(good_tel, frame_count=5), 10.0),
     )
 
-    print("[run_e2e --self-test] ALL 15 PNG & TELEMETRY VALIDATOR CHECKS PASSED.")
+    # 12. Speed: judged by the machine it ran on
+    slow_machine, slow_game = dict(good_tel, p95_ms=60.0, p99_ms=70.0), dict(good_tel, p95_ms=33.0)
+    validate_telemetry_dict(slow_machine, 20.0)
+    _expect_validation_failure("the same time on a fast machine", lambda: validate_telemetry_dict(slow_machine, 10.0))
+    _expect_validation_failure("a game that got slower", lambda: validate_telemetry_dict(slow_game, 10.0))
+    if machine_speed([10.0, 20.0]) != 15.0:
+        raise ValidationError("machine_speed is not the middle of its runs")
+    _expect_validation_failure("a yardstick without a time", lambda: machine_speed([]))
+    _expect_validation_failure("a yardstick that says 0", lambda: machine_speed([12.0, 0.0]))
+
+    print("[run_e2e --self-test] ALL 20 PNG & TELEMETRY VALIDATOR CHECKS PASSED.")
     return 0
 
 
@@ -1098,10 +1141,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Subprocess timeout per invocation in seconds (default: 1800; the suite takes 8 to 16 minutes on the GitHub machines, whichever one it gets). Guards against a hang; the frame-time budgets judge speed",
     )
     parser.add_argument(
-        "--max-p95-ms",
+        "--max-p95-ratio",
         type=float,
-        default=250.0,
-        help="Max allowed p95 frame time in ms (default: 250.0 for Mesa llvmpipe)",
+        default=MAX_P95_RATIO,
+        help=f"Max allowed p95 frame time, in times of the yardstick on the same machine (default: {MAX_P95_RATIO})",
     )
     parser.add_argument(
         "--max-frame-ms",
@@ -1167,7 +1210,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 tel_dir,
                 use_xvfb=use_xvfb,
                 timeout=args.timeout,
-                max_p95_ms=args.max_p95_ms,
+                max_p95_ratio=args.max_p95_ratio,
                 max_frame_ms=args.max_frame_ms,
                 verbose=args.verbose,
             )
