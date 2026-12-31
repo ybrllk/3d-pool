@@ -66,7 +66,10 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   Ctrl+drag any ball, and six saved positions, also from the middle of a match).
 - **Table and room:**
   - Chinese table: 2540 × 1260 mm play area, polished red rails with 18 sights, a silver band over a red panel,
-    six gold legs, white leather pockets. Modelled in Blender (`tools/table-model`); Low shows a simpler one.
+    six gold legs, white leather pockets.
+  - Snooker table: full size, dark red rails over a gold band, eight fluted gold legs, leather pockets.
+  - American table: black with metal round the rail, blue cloth, straight-cut pockets.
+  - All three are modelled in Blender (`tools/table-model`); Low shows simpler ones.
   - Each room has its own lamp and light; the cloth is lit equally well in all of them.
 - **Rendering:** a unified PBR shader (rect area light, clearcoat balls, cloth sheen, soft ball
   shadows). **Ultra** adds HDR bloom and FXAA.

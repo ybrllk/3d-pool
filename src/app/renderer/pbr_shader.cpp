@@ -484,7 +484,10 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     }
     // Green bounce from the lit cloth onto whatever sits just above it (balls, cue, cushion noses)
     if (g_cloth >= 0.0) {
-        col += diffuseColor * u_clothColor * u_lightRadiance * 0.5 * g_cloth;
+        // Blue light on blue wool would come out violet: some of the hall is mixed in
+        float blue = clamp(1.0 - u_clothColor.g / max(u_clothColor.b, 1e-4), 0.0, 1.0);
+        vec3 bounce = mix(u_clothColor, vec3(dot(u_clothColor, vec3(1.0 / 3.0))), min(1.2 * blue, 1.0));
+        col += diffuseColor * bounce * u_lightRadiance * 0.5 * g_cloth;
     } else if (P.y > -0.005 && P.y < 0.30 && abs(P.x) < u_table.x + 0.05 && abs(P.z) < u_table.y + 0.05) {
         float facing = max(-N.y, 0.0) * 0.75 + 0.25 * (1.0 - abs(N.y));
         float fade = 1.0 - smoothstep(0.05, 0.30, P.y);

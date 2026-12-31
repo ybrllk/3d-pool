@@ -1,7 +1,7 @@
 #pragma once
 
-// The Chinese table, modelled in Blender (tools/table-model) for each size of its pockets, with the light on it worked
-// out beforehand. Free of Raylib.
+// The Chinese, snooker and American tables, modelled in Blender (tools/table-model) for each size of their pockets, with
+// the light on them worked out beforehand. Free of Raylib.
 
 #include "core/types.hpp"
 
@@ -12,7 +12,14 @@
 
 namespace snooker::renderer {
 
-enum class TablePiece : uint8_t { Cloth, RailWood, Leather, Silver, Gold, GoldSatin, Panel, BlackLacquer, PocketLining, Thread, Pearl, Underside, Count };
+// What a piece is made of. The numbers stand in the files: new ones go before Count
+enum class TablePiece : uint8_t {
+    Cloth, RailWood, Leather, Silver, Gold, GoldSatin, Panel, BlackLacquer, PocketLining, Thread, Pearl, Underside, // Chinese
+    Mahogany, TanLeather, GoldPaint, DarkMould, Iron, Brass,                                                        // Snooker
+    Charcoal, Aluminium, Rubber, BlackSatin,                                                                        // American
+    Maple,                                                                                                          // Snooker: the long rest
+    Count
+};
 
 struct TableModelPart {
     TablePiece piece = TablePiece::Cloth;

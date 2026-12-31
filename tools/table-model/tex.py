@@ -131,3 +131,22 @@ for a in(0,180): box(a+20,a+160,58,64,(2.6,2.4,2.1),2)
 m=np.max(e,-1); ex=np.ceil(np.log2(np.maximum(m,1e-9))); rgb=np.clip(e/ (2.0**ex)[...,None]*256,0,255).astype(np.uint8)
 rgbe=np.dstack([rgb,(ex+128).astype(np.uint8)])
 open(f"{T}/room.hdr","wb").write(b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y %d +X %d\n"%(h,w)+rgbe.tobytes())
+# ---------------- the snooker and American tables: their cloths, dark mahogany, tan leather, a dark satin rail
+rng=np.random.default_rng(7)
+N=1024
+y,x=np.mgrid[0:N,0:N]/N
+tw=np.sin(2*np.pi*(150*x+150*y))*.5+np.sin(2*np.pi*(150*x-75*y))*.25
+fz=noise(N,N,190,190); fb=noise(N,N,30,160)+noise(N,N,160,30); sp=fbm(N,N,3,3,4)
+k=.5+.07*fz+.05*fb+.035*sp+.05*tw
+save("cloth_snooker",mix((3,78,17),(11,110,26),k)); save("cloth_blue",mix((3,60,138),(9,96,186),k))
+normal("cloth_fine_n",tw*.35+fz*.30+fb*.20,.34)
+H,W=768,3072 # dark mahogany, 1.2 x .3 m, grain along x
+warp=noise(H,W,2,1.6)*.10+noise(H,W,5,4)*.02; yy=np.mgrid[0:H,0:W][0]/H
+rings=(.5+.5*np.sin(2*np.pi*(7*yy+1.6*warp*6)))**1.5; fine=noise(H,W,170,5); pores=np.clip(noise(H,W,230,16)-1.4,0,2)
+c=mix((34,9,8),(88,28,20),.42+.32*(rings-.5)+.11*fine+.07*noise(H,W,3,14))*(1-.35*np.clip(pores,0,1))[...,None]; save("mahogany",c)
+rough("mahogany_r",np.clip(.22+.03*fine+.09*pores,.1,.6)); normal("mahogany_n",-pores*.5+fine*.08,.30)
+game("mahogany",zoom(c,(1,1024/W,1),order=1,mode="grid-wrap",grid_mode=True),zoom(-pores*.5+fine*.08,(1,1024/W),order=1,mode="grid-wrap",grid_mode=True),1024,256)
+a=np.asarray(Image.open(T+"/leather.png")).astype(float)/255; l=a.mean(-1); l=(l-l.mean())/l.std(); s2=fbm(a.shape[0],a.shape[1],2,2,5)
+save("tan",mix((168,118,70),(218,172,116),.60+.12*l+.05*s2))
+f=noise(N,N,260,260); g=noise(N,N,110,110) # dark satin rail top with a fine tooth
+save("charcoal",mix((30,31,34),(46,47,51),.5+.10*f+.06*sp)); rough("charcoal_r",np.clip(.40+.03*f,.2,.6)); normal("charcoal_n",f*.5+g*.4,.30)

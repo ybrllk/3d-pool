@@ -11,10 +11,10 @@
 namespace snooker::renderer {
 namespace {
 
-// The file: "BTM1", its size once unpacked, corner and middle mouth (m); then packed: number of parts, and for each its
+// The file: "BTM2", its size once unpacked, corner and middle mouth (m), reach (m); then packed: number of parts, and for each its
 // piece, its mirrors (1: across x = 0, 2: across z = 0), 2 spare bytes, points, lowest u and v, how far they reach,
 // indices; then columns, each number as the step from the one before and 16-bit ones split into low and high bytes:
-// x, y, z (1.5 m = 32767), normal (folded octahedron), u, v, open, lamp, cloth, indices.
+// x, y, z (the reach = 32767), normal (folded octahedron), u, v, open, lamp, cloth, indices.
 struct Reader {
     std::span<const uint8_t> in;
     std::size_t at = 0;
@@ -57,19 +57,20 @@ struct Reader {
     }
 };
 
-constexpr std::size_t kHead = 16;
+constexpr std::size_t kHead = 20;
 struct Head {
     uint32_t size = 0;
-    float corner = 0.0f, middle = 0.0f;
+    float corner = 0.0f, middle = 0.0f, reach = 0.0f;
 };
 std::optional<Head> readHead(std::span<const uint8_t> file) {
     Reader r{file};
-    const bool ours = r.one<std::array<char, 4>>() == std::array<char, 4>{'B', 'T', 'M', '1'};
+    const bool ours = r.one<std::array<char, 4>>() == std::array<char, 4>{'B', 'T', 'M', '2'};
     Head h;
     h.size = r.one<uint32_t>();
     h.corner = r.one<float>();
     h.middle = r.one<float>();
-    if (r.bad || !ours || h.size > 16u << 20) return std::nullopt;
+    h.reach = r.one<float>();
+    if (r.bad || !ours || h.size > 16u << 20 || !(h.reach > 0.0f && h.reach < 10.0f)) return std::nullopt;
     return h;
 }
 
@@ -113,7 +114,7 @@ std::optional<TableModel> readTableModel(std::span<const uint8_t> file) {
         part.indices = r.wide(corners);
         if (r.bad || std::any_of(part.indices.begin(), part.indices.end(), [&](uint16_t i) { return i >= n; })) return std::nullopt;
         for (uint32_t i = 0; i < n; ++i) {
-            for (std::size_t a = 0; a < 3; ++a) part.positions.push_back(signedOf(c[a][i]) * 1.5f);
+            for (std::size_t a = 0; a < 3; ++a) part.positions.push_back(signedOf(c[a][i]) * head->reach);
             float x = signedOf(c[3][i]), z = signedOf(c[4][i]);
             const float y = 1.0f - std::abs(x) - std::abs(z);
             if (y < 0.0f) { // Folded over from below
@@ -140,8 +141,17 @@ std::optional<TableModel> readTableModel(std::span<const uint8_t> file) {
 }
 
 std::optional<TableModel> tableModelFor(const TableSpec& spec) {
-    if (spec.kind != TableKind::Chinese) return std::nullopt;
-    for (const auto file : {table_files::pro(), table_files::club(), table_files::standard()}) {
+    using Files = std::array<std::span<const uint8_t>, 3>;
+    Files files;
+    switch (spec.kind) {
+        case TableKind::Chinese: files = {table_files::chinese_pro(), table_files::chinese_club(), table_files::chinese_standard()}; break;
+        case TableKind::Snooker:
+            if (std::abs(spec.playWidth - TableSpec::wpbsa12ftSnooker().playWidth) > 1e-5) return std::nullopt; // Full size only
+            files = {table_files::snooker_pro(), table_files::snooker_club(), table_files::snooker_standard()};
+            break;
+        case TableKind::American: files = {table_files::american_pro(), table_files::american_club(), table_files::american_standard()}; break;
+    }
+    for (const auto file : files) {
         const auto head = readHead(file);
         if (head && std::abs(head->corner - spec.cornerMouthWidth) < 1e-5 && std::abs(head->middle - spec.middleMouthWidth) < 1e-5) return readTableModel(file);
     }

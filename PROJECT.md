@@ -107,7 +107,7 @@ src/app/
   renderer/pbr_shader.hpp/.cpp       # [M3] Linear GLSL 330 GGX PBR + clearcoat + LED canopy + IBL + SDF cloth + ACES
   renderer/mesh_builder.hpp/.cpp     # [M3] Static material-batched procedural mesh accumulator
   renderer/procedural_textures.hpp/.cpp # [M3] Anti-aliased ball textures (1-15, 6-dot cue, snooker), cloth normal, wood, net, nameplate
-  renderer/table_model.hpp/.cpp      # Reads the Chinese table's model (assets/table, made by tools/table-model); no Raylib
+  renderer/table_model.hpp/.cpp      # Reads the tables' models (assets/table, made by tools/table-model); no Raylib
   inflate.hpp/.cpp                   # Unpacks it
   renderer/post_process.hpp/.cpp     # [M3] Ultra-tier RGBA16F HDR bloom/vignette FBO w/ resize rebuild
   renderer/ball_detail.hpp           # How finely a ball is built for its size on the screen (pure)
@@ -213,6 +213,7 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
 - **The Chinese table as a Blender model (2026-12-30):** `tools/table-model` builds it from `TableGeometry` for each pocket size, with the light
   on it worked out beforehand; `assets/table` goes into the program (`cmake/embed.cmake`), `renderer/table_model.*` reads it. Low keeps the
   procedural table. A change of the Chinese table's sizes needs the models built again (`tests/test_table_model.cpp` fails until then).
+- **Snooker and American tables as Blender models (2026-12-31):** made, stored and tested the same way, three pocket sizes each; the simple ones stay for Low.
 - **Open, for the owner:** a verdict on the room's sound and music, a server for room codes (ranked plays the computer until there is one), the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts

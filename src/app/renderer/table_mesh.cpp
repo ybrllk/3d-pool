@@ -363,7 +363,7 @@ void TableMesh::init(const TableGeometry& geom, PbrShader& pbr, int quality, Tab
         outward[i] = ln > 1e-6f ? V2{n.x / ln, n.y / ln} : n2;
     }
 
-    if (cn && showsTableModel(quality))
+    if (!xf && showsTableModel(quality))
         if (const auto model = tableModelFor(spec)) return initModel(*model, spec, pbr);
 
     // ------------------------------------------------------------------ Cloth (slate + cushions)
@@ -860,6 +860,17 @@ PieceLook lookOf(TablePiece piece) {
         case TablePiece::Thread: return {{0.30f, 0.17f, 0.08f}, 0.70f, 0.0f, 0.0f};
         case TablePiece::Pearl: return {{0.86f, 0.84f, 0.78f}, 0.16f, 0.0f, 1.0f};
         case TablePiece::Underside: return {{0.004f, 0.004f, 0.004f}, 0.90f, 0.0f, 0.0f};
+        case TablePiece::Mahogany: return {{0.75f, 0.50f, 0.40f}, 0.45f, 0.0f, 1.0f, 0.000001f, table_files::mahogany};
+        case TablePiece::TanLeather: return {{0.38f, 0.25f, 0.19f}, 0.62f, 0.0f, 0.0f, 0.00011f, table_files::leather};
+        case TablePiece::GoldPaint: return {{0.72f, 0.325f, 0.046f}, 0.36f, 0.62f, 0.4f};
+        case TablePiece::DarkMould: return {{0.030f, 0.010f, 0.008f}, 0.32f, 0.0f, 0.35f};
+        case TablePiece::Iron: return {{0.030f, 0.030f, 0.034f}, 0.34f, 0.9f, 0.0f};
+        case TablePiece::Brass: return {{0.78f, 0.52f, 0.20f}, 0.22f, 1.0f, 0.0f};
+        case TablePiece::Charcoal: return {{0.024f, 0.025f, 0.028f}, 0.40f, 0.0f, 0.25f};
+        case TablePiece::Aluminium: return {{0.80f, 0.84f, 0.90f}, 0.30f, 0.90f, 0.0f, 0.00002f, table_files::silver};
+        case TablePiece::Rubber: return {{0.012f, 0.012f, 0.013f}, 0.42f, 0.0f, 0.0f};
+        case TablePiece::BlackSatin: return {{0.011f, 0.011f, 0.013f}, 0.33f, 0.0f, 0.35f};
+        case TablePiece::Maple: return {{0.62f, 0.42f, 0.20f}, 0.24f, 0.0f, 0.7f};
         case TablePiece::Cloth:
         case TablePiece::Count: break;
     }
@@ -908,10 +919,14 @@ void TableMesh::initModel(const TableModel& model, const TableSpec& spec, const 
         b.material.maps[MATERIAL_MAP_DIFFUSE].color = {byte(c.x), byte(c.y), byte(c.z), 255};
     }
 
-    // The name, on the gold plates of the model (PLATE in tools/table-model/build.py)
-    constexpr float kPlateHalf = 0.0500f, kPlateTall = 0.0155f, kPlateY = -0.0233f, kPlateOut = 0.0038f;
-    addPlates(kPlateHalf, kPlateY - kPlateTall, kPlateY + kPlateTall, static_cast<float>(spec.outerWidth) * 0.5f + kPlateOut,
-              static_cast<float>(spec.outerLength) * 0.5f + kPlateOut, static_cast<float>(spec.halfLength()) * 0.5f, pbr);
+    const float x = static_cast<float>(spec.outerWidth) * 0.5f, z = static_cast<float>(spec.outerLength) * 0.5f, along = static_cast<float>(spec.halfLength()) * 0.5f;
+    if (spec.kind == TableKind::Chinese) { // The name, on the gold plates of the model (PLATE in tools/table-model/chinese.py)
+        constexpr float kHalf = 0.0500f, kTall = 0.0155f, kY = -0.0233f, kOut = 0.0038f;
+        addPlates(kHalf, kY - kTall, kY + kTall, x + kOut, z + kOut, along, pbr);
+    } else if (spec.kind == TableKind::Snooker) { // On the gold band (GoldBand in snooker.py), which bulges out to 8.4 mm behind the edge
+        constexpr float kHalf = 0.0600f, kTall = 0.0190f, kY = -0.0400f, kOut = -0.0078f;
+        addPlates(kHalf, kY - kTall, kY + kTall, x + kOut, z + kOut, along, pbr);
+    }
 }
 
 void TableMesh::addPlates(float halfWide, float y0, float y1, float x, float z, float along, const PbrShader& pbr) {
