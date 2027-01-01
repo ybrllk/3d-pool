@@ -368,6 +368,7 @@ void GameApp::shutdown() {
 
 void GameApp::rebuildScene() {
     scene_.setTableStyle(opts_.tableStyle == "xframe" ? renderer::TableStyle::XFrameRed : renderer::TableStyle::Tour);
+    syncBoard();
     scene_.setRoom(room());
     applyLooks();
     sceneReady_ = scene_.init(mc_.geometry(), mc_.config().ruleset, settings_.quality, GetRenderWidth(), GetRenderHeight());
@@ -835,7 +836,7 @@ void GameApp::bookRecords() {
 void GameApp::showWinningShot(int ball) {
     if (!winReplays_ || !settings_.winReplay) return;
     winShot_ = moments::winningShot(mc_.geometry(), mc_.replay(), ball,
-                                    static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight()));
+                                    static_cast<double>(std::max(1, GetScreenWidth())) / std::max(1, GetScreenHeight()), rooms::cameraRoom(room()));
     winPause_ = moments::kPause;
     skipReplay_ = false;
 }
@@ -1731,6 +1732,7 @@ void GameApp::updateCamera(double dt) {
     cam_.setTvCamera(settings_.tvCamera);
     cam_.setShotOverview(settings_.shotOverview);
     cam_.setFieldOfView(settings_.fieldOfView);
+    cam_.setRoom(rooms::cameraRoom(room()));
     const input::CameraInput in = camInput_;
     camInput_ = {};
     cam_.update(cameraContext(), in, dt);
@@ -2374,6 +2376,7 @@ void GameApp::drawUi() {
 // ============================================================================ 3D
 void GameApp::renderScene() {
     syncCues();
+    syncBoard(); // First, so that the room comes with it
     scene_.setRoom(room());
     renderer::SceneFrame f{};
     const auto showcase = showcaseCamera();

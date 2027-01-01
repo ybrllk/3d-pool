@@ -45,7 +45,8 @@ game, not affiliated with or endorsed by any table maker, federation or tour.
   screens give way to a rolling ball or a circle. One setting, "Screen animations", turns all of it off.
 - **Rooms:** five (`src/app/rooms/`), and every kind of match has its own: the arena for ranked matches, the club against the
   computer, for two at one PC, online and in the stories, the loft for practice, the studio for training, and in the career from the club up to
-  the arena. The pause menu picks another one, for that kind of match or for all.
+  the arena. The pause menu picks another one, for that kind of match or for all. The arena is modelled in Blender with its light saved
+  in it (`tools/room-model`); its screens show the names and the score of the match.
 - **Room sound:** a crowd that talks, hushes for a shot and claps, and two pieces of music, all synthesised by the game
   (`src/app/audio/room_synth.*`). Off until turned up in the settings.
 - **Training:** seven lessons (aim, stop, draw, follow, side spin, the safe circle, jump shots) and twelve drills with

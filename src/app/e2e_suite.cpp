@@ -379,6 +379,12 @@ private:
         a.startMatch(c);
         in(Place::Ranked, Room::Arena, "a ranked match: the arena");
         ok(a.watched(), "with people round it");
+        frames(1);
+        const auto onScreen = [&] { return a.boardShown_ && a.boardShown_->match && a.boardShown_->names == a.playerNames() && a.boardShown_->score == a.mc_.matchScore() && !a.boardShown_->length.empty(); };
+        ok(onScreen(), "both names and the score on the screens at its ends");
+        if (a.boardShown_) a.boardShown_->score = {8, 8};
+        frames(1);
+        ok(onScreen(), "painted again when the score is another");
         const auto quiet = [&] {
             const audio::RoomLevels playing = a.roomSound_.levels(1.0, 1.0);
             return !a.entranceOn() && playing.air > 0.0f && playing.music < 0.01f && playing.hall < 0.05f;

@@ -68,7 +68,7 @@ void SceneRenderer::buildRoom() {
     light_ = lightIn(room_);
     light_.canopyCenter.y = lampY_;
     for (Vector4& g : light_.glows) g.y += table_.floorY();
-    club_.init(pbr_, light_, table_.floorY(), preset_.level, room_);
+    club_.init(pbr_, light_, table_.floorY(), preset_.level, room_, tableKind_);
 }
 
 void SceneRenderer::shutdown() {
@@ -90,6 +90,7 @@ void SceneRenderer::unloadScene() {
 
 void SceneRenderer::setTable(const TableGeometry& geom, GameRulesetType mode) {
     ballRadius_ = geom.spec().ballRadius;
+    tableKind_ = geom.spec().kind;
     table_.init(geom, pbr_, preset_.level, cabinetFor(geom.spec().kind, style_));
     buildCloth(geom, mode);
     cloth_.railTop = table_.railTopShade();

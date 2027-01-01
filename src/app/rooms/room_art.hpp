@@ -14,12 +14,12 @@ using cues::Picture;
 
 enum class Art {
     Herringbone, Panelling, Rug, Leather, Bar, Fire,        // Club
-    Screen, Crowd, Ribbon, Beam,                            // Arena
+    Weave, Sign, Beam,                                      // Arena
     Brick, Concrete, Skyline, NeonEight, NeonShot, NeonName, // Loft
     Columns,                                                // Studio
     CanvasInk, CanvasKoi, CanvasRack, CanvasBlossom, CanvasSky, CanvasThunder // The pictures on the Club's walls
 };
-inline constexpr int kArts = 23;
+inline constexpr int kArts = 22;
 
 struct Size {
     float wide, high; // In centimetres on the wall

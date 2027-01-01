@@ -204,8 +204,8 @@ TEST_CASE("Club rooms: painted ahead, one at a time", "[clubrooms]") {
     }
     REQUIRE((p.ready(Room::Studio) && p.ready(Room::Arena)));
     CHECK(p.get(Art::Columns).rgba == evened(paint(Art::Columns, widthOf(Art::Columns)), false).rgba);
-    const Picture* kept = &p.get(Art::Ribbon);
-    CHECK(&p.get(Art::Ribbon) == kept);
+    const Picture* kept = &p.get(Art::Weave);
+    CHECK(&p.get(Art::Weave) == kept);
     // Never asked for before: painted while one waits
     CHECK(p.get(Art::Leather).w == widthOf(Art::Leather));
     p.now(Room::Loft);

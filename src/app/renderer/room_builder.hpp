@@ -50,6 +50,7 @@ struct ClubScene::Builder {
     const SceneLighting& light;
     float y0;
     int quality;
+    TableKind table = TableKind::Chinese;
 
     Wall wall(Side s) const { return {s, y0}; }
     std::array<Wall, 4> walls() const { return {wall(Side::Far), wall(Side::Near), wall(Side::Left), wall(Side::Right)}; }
@@ -112,7 +113,6 @@ struct ClubScene::Builder {
     void furnish(float floorUp = 0.008f);
     void furnishPlain();
     void furnishClub();
-    void furnishArena();
     void furnishLoft();
     void furnishStudio();
     void plain();
@@ -122,6 +122,7 @@ struct ClubScene::Builder {
     void studio();
     void shades();
     void ring();
+    void show(const RoomModelPart& part, Texture2D picture = {}, float across = 1.0f, float polish = 0.0f, float gain = 1.0f);
     void tubes();
     void panel(const Surface& metal, const Surface& trim);
 };

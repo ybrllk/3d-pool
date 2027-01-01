@@ -21,6 +21,7 @@
 #include "app/renderer/gpu_timer.hpp"
 #include "app/renderer/scene_renderer.hpp"
 #include "app/rooms/room_sound.hpp"
+#include "app/rooms/score_board.hpp"
 #include "app/text/language.hpp"
 #include "app/ui/hud.hpp"
 #include "app/ui/hud_layout.hpp"
@@ -194,6 +195,8 @@ private:
     void rebuildScene();
     rooms::Place place() const; // What kind of match is on the table
     rooms::Room room() const;   // Where it stands
+    void syncBoard();           // The arena's screens show the match
+    std::optional<rooms::ScoreBoard> boardShown_;
     void paintRoomsAhead();     // On other threads
     void applyQuality();
     void applyLooks();

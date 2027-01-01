@@ -156,7 +156,9 @@ void drawPadGlyphs(ImGuiIO& io, const PadGlyphs& g, ImFont* letters) {
     }
 }
 
-// Fonts that come with the computer, bold ones first as names are, for scripts the game has no letters for
+} // namespace
+
+// Bold ones first as names are
 std::vector<std::vector<char>> systemFonts() {
     std::vector<std::filesystem::path> files;
 #ifdef _WIN32
@@ -177,6 +179,7 @@ std::vector<std::vector<char>> systemFonts() {
     return out;
 }
 
+namespace {
 constexpr float kBodyGrow = 1.22f, kBoldGrow = 1.12f, kTitleGrow = 1.04f, kTitleDown = 0.04f;
 } // namespace
 

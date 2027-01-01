@@ -7,6 +7,7 @@
 #include <rlgl.h>
 
 #include <algorithm>
+#include <bit>
 
 namespace snooker::renderer {
 
@@ -195,90 +196,110 @@ void ClubScene::Builder::shades() {
 }
 
 // ------------------------------------------------------------------------------------------- the final
-void ClubScene::Builder::arena() {
-    MeshBuilder ground, steps, walls4, screens, people, strips, truss, beams, line, seam;
-    floor(ground, kW, kL, 0.0f, {{15, 17, 26, 255}, 0.24f, 0.0f}, 1.0f);
-    add(ground);
-    // The stage: a carpet with a line of light round it
-    MeshBuilder carpet;
-    carpet.box({0.0f, y0 + 0.03f, 0.0f}, {2.45f, 0.03f, 3.35f}, {{20, 32, 74, 255}, 0.93f, 0.0f});
-    add(carpet);
-    for (const float s : {-1.0f, 1.0f}) {
-        line.box({s * 2.46f, y0 + 0.03f, 0.0f}, {0.012f, 0.012f, 3.37f}, kShine);
-        line.box({0.0f, y0 + 0.03f, s * 3.36f}, {2.47f, 0.012f, 0.012f}, kShine);
+// One piece of a room from Blender. Its light is saved in its points, so it is shown as it is.
+void ClubScene::Builder::show(const RoomModelPart& part, Texture2D picture, float across, float polish, float gain) {
+    const auto count = part.positions.size() / 3;
+    Mesh mesh{};
+    mesh.vertexCount = static_cast<int>(count);
+    mesh.triangleCount = static_cast<int>(part.indices.size() / 3);
+    const auto room = [](std::size_t n) { return RL_MALLOC(n); }; // UnloadMesh frees it
+    mesh.vertices = static_cast<float*>(room(count * 3 * sizeof(float)));
+    mesh.colors = static_cast<unsigned char*>(room(count * 4));
+    mesh.indices = static_cast<unsigned short*>(room(part.indices.size() * sizeof(unsigned short)));
+    std::vector<float> at = part.positions;
+    for (std::size_t i = 1; i < at.size(); i += 3) at[i] += y0;
+    std::copy(at.begin(), at.end(), mesh.vertices);
+    std::copy(part.light.begin(), part.light.end(), mesh.colors);
+    std::copy(part.indices.begin(), part.indices.end(), mesh.indices);
+    if (picture.id != 0) { // Laid flat over it
+        mesh.texcoords = static_cast<float*>(room(count * 2 * sizeof(float)));
+        for (std::size_t i = 0; i < count; ++i) mesh.texcoords[2 * i] = at[3 * i] / across, mesh.texcoords[2 * i + 1] = at[3 * i + 2] / across;
     }
-    add(line, {}, 1.0f, false, false, {0.6f, 1.6f, 4.6f});
-    for (const Wall& w : walls()) w.sheet(walls4, -w.half(), w.half(), 0.0f, kH, 0.0f, {{12, 15, 28, 255}, 0.9f, 0.0f});
-    add(walls4);
-    ceiling({{7, 8, 14, 255}, 0.95f, 0.0f});
-
-    for (const Side side : {Side::Far, Side::Near}) {
-        const Wall w = wall(side);
-        w.sheet(screens, -5.6f, 5.6f, 0.75f, 4.11f, 0.12f, kPaint);
-        w.block(steps, -5.75f, 5.75f, 0.60f, 0.75f, 0.0f, 0.18f, kBlackMetal);
-        w.block(steps, -5.75f, 5.75f, 4.11f, 4.26f, 0.0f, 0.18f, kBlackMetal);
-        for (const float u : {-5.75f, 5.6f}) w.block(steps, u, u + 0.15f, 0.60f, 4.26f, 0.0f, 0.18f, kBlackMetal);
-    }
-    add(screens, art(Art::Screen), 0.85f);
-
-    // Four rows of people on either side, behind a ribbon of light
-    constexpr int kRows = 4;
-    for (const Side side : {Side::Left, Side::Right}) {
-        const Wall w = wall(side);
-        const float reach = 7.4f;
-        w.block(steps, -reach, reach, 0.0f, 0.86f, 0.0f, 2.86f, {{9, 11, 22, 255}, 0.7f, 0.0f});
-        w.sheet(strips, -reach, reach, 0.36f, 0.68f, 2.87f, kPaint, {0, 1}, {2.0f * reach / 1.6f, 0});
-        for (int row = 0; row < kRows; ++row) {
-            const auto r = static_cast<float>(row);
-            const float off = 2.55f - 0.62f * r, up = 0.62f + 0.42f * r;
-            w.sheet(people, -reach, reach, up, up + 1.1f, off, kPaint, {0.37f * r, 1}, {0.37f * r + 2.0f * reach / 4.0f, 0});
-            if (row > 0) w.block(steps, -reach, reach, 0.0f, up + 0.16f, 0.0f, off + 0.10f, {{9, 11, 22, 255}, 0.7f, 0.0f});
-        }
-        w.block(steps, -reach, reach, 0.94f, 0.97f, 2.80f, 2.84f, kChrome); // Hand rail
-    }
-    add(people, art(Art::Crowd), 0.95f);
-    add(strips, art(Art::Ribbon), 1.3f);
-
-    // Trusses with lamps, and their light in the haze
-    for (const float x : {-3.1f, 3.1f}) {
-        for (const float dy : {0.0f, 0.24f})
-            for (const float dx : {-0.12f, 0.12f}) truss.tube({{x + dx, y0 + 4.05f + dy, -kL}, {x + dx, y0 + 4.05f + dy, kL}}, 0.018f, 8, {{60, 62, 70, 255}, 0.35f, 1.0f});
-        for (int i = -4; i <= 4; ++i) {
-            const float z = 1.9f * static_cast<float>(i), toward = x > 0.0f ? -1.0f : 1.0f;
-            truss.lathe({x, y0 + 3.72f, z}, {{0.10f, 0.0f}, {0.11f, 0.04f}, {0.09f, 0.24f}, {0.02f, 0.30f}}, 16, kBlackMetal);
-            seam.lathe({x, y0 + 3.725f, z}, {{0.0f, 0.0f}, {0.092f, 0.0f}}, 16, kShine);
-            if (i % 2 == 0) { // Two sheets across each other
-                const Vector3 top{x, y0 + 3.72f, z}, foot{x + toward * 1.5f, y0 + 0.1f, z};
-                for (const Vector3 half : {Vector3{0, 0, 0.75f}, Vector3{0.68f, 0, 0}})
-                    beams.quad(Vector3Subtract(foot, half), Vector3Add(foot, half), Vector3Add(top, half), Vector3Subtract(top, half), {0, 1}, {1, 0}, kShine);
-            }
-        }
-    }
-    add(steps);
-    add(truss);
-    add(seam, {}, 1.0f, false, false, {7.0f, 8.0f, 9.5f});
-    ring();
-    add(beams, art(Art::Beam), 0.8f, false, true);
+    UploadMesh(&mesh, false);
+    Part p;
+    p.mesh = mesh;
+    p.material = shader.material();
+    p.texture = picture;
+    if (picture.id != 0) p.material.maps[MATERIAL_MAP_DIFFUSE].texture = picture;
+    const float bright = part.bright * gain;
+    p.glow = {bright, bright, bright};
+    p.polish = polish;
+    p.box = boxAround(at);
+    scene.parts_.push_back(p);
 }
 
-// A ring of light in a black frame
+void ClubScene::Builder::arena() {
+    const auto& model = arenaModel();
+    if (!model) return plain(); // Never: the file is part of the program, and a test reads it
+    for (const RoomModelPart& part : *model)
+        if (part.piece == RoomPiece::Floor) show(part, {}, 1.0f, 0.34f, 0.55f);
+    for (const RoomModelPart& part : *model) {
+        if (part.piece == carpetUnder(table)) show(part, art(Art::Weave), 0.64f, 0.0f, 1.9f);
+        else if (part.piece == RoomPiece::Still || part.piece == RoomPiece::Glow) show(part);
+    }
+    // What the lamps of the rig throw in the haze, hardly to be seen
+    MeshBuilder beams;
+    for (const float x : {-3.1f, 3.1f})
+        for (int i = -2; i <= 2; ++i) {
+            const float z = 3.8f * static_cast<float>(i), toward = x > 0.0f ? -1.0f : 1.0f;
+            const Vector3 top{x, y0 + 3.50f, z}, foot{x + toward * 1.5f, y0 + 0.1f, z * 0.8f};
+            for (const Vector3 half : {Vector3{0, 0, 0.75f}, Vector3{0.68f, 0, 0}})
+                beams.quad(Vector3Subtract(foot, half), Vector3Add(foot, half), Vector3Add(top, half), Vector3Subtract(top, half), {0, 1}, {1, 0}, kShine);
+        }
+    // The screens at both ends, dim and still, and the name on the scorer's desk
+    MeshBuilder screens, sign;
+    for (const Side side : {Side::Far, Side::Near}) wall(side).sheet(screens, -3.1f, 3.1f, 1.525f, 3.465f, 0.524f, kShine);
+    if (scene.boardPicture_.w > 0) scene.board_ = picture(scene.boardPicture_, false);
+    add(screens, scene.board_, scene.board_.id != 0 ? 0.40f : 0.01f);
+    wall(Side::Right).sheet(sign, -0.72f, 0.72f, 0.23f, 0.47f, kW - 3.609f, kShine);
+    add(sign, art(Art::Sign), 0.20f);
+    ring();
+    add(beams, art(Art::Beam), 0.05f, false, true);
+    MeshBuilder halo; // The blue line on the floor round the stage
+    const float hx = 2.506f, hz = 3.406f, wide = 0.34f, up = y0 - 0.050f;
+    for (const float s : {-1.0f, 1.0f}) {
+        halo.quad({s * (hx + wide), up, hz + wide}, {s * (hx + wide), up, -hz - wide}, {s * hx, up, -hz}, {s * hx, up, hz}, {0.5f, 1.0f}, {0.5f, 0.0f}, kShine);
+        halo.quad({-hx - wide, up, s * (hz + wide)}, {hx + wide, up, s * (hz + wide)}, {hx, up, s * hz}, {-hx, up, s * hz}, {0.5f, 1.0f}, {0.5f, 0.0f}, kShine);
+    }
+    add(halo, art(Art::Beam), 1.0f, false, true, {0.02f, 0.11f, 0.60f});
+}
+
+// A slim ring of soft white light with round corners, in a black frame
 void ClubScene::Builder::ring() {
     const Vector3 c = light.canopyCenter;
-    const float hx = light.canopyHalf.x, hz = light.canopyHalf.y, wide = 0.17f;
-    MeshBuilder frame, face, edge;
-    for (const float s : {-1.0f, 1.0f}) {
-        frame.box({c.x + s * (hx - wide * 0.5f), c.y + 0.05f, c.z}, {wide * 0.5f + 0.02f, 0.045f, hz + 0.02f}, kBlackMetal);
-        frame.box({c.x, c.y + 0.05f, c.z + s * (hz - wide * 0.5f)}, {hx + 0.02f, 0.045f, wide * 0.5f + 0.02f}, kBlackMetal);
-        const float x0 = c.x + s * hx, x1 = c.x + s * (hx - wide), z0 = c.z + s * hz, z1 = c.z + s * (hz - wide);
-        face.quad({x0, c.y, c.z - hz}, {x1, c.y, c.z - hz}, {x1, c.y, c.z + hz}, {x0, c.y, c.z + hz}, kShine);
-        face.quad({c.x - hx + wide, c.y, z0}, {c.x + hx - wide, c.y, z0}, {c.x + hx - wide, c.y, z1}, {c.x - hx + wide, c.y, z1}, kShine);
-        edge.box({c.x + s * (hx + 0.022f), c.y + 0.05f, c.z}, {0.002f, 0.007f, hz + 0.022f}, kShine);
-        edge.box({c.x, c.y + 0.05f, c.z + s * (hz + 0.022f)}, {hx + 0.022f, 0.007f, 0.002f}, kShine);
-    }
-    rods(frame, hx - 0.08f, hz - 0.08f, c.y + 0.09f, kChrome);
+    const float hx = light.canopyHalf.x, hz = light.canopyHalf.y, wide = 0.16f, rim = 0.03f, high = 0.10f;
+    constexpr int kRound = 8;
+    const auto loop = [&](float x, float z, float r, float up) {
+        std::vector<Vector3> out;
+        for (int q = 0; q < 4; ++q) {
+            const float sx = q == 0 || q == 3 ? 1.0f : -1.0f, sz = q < 2 ? 1.0f : -1.0f;
+            for (int i = 0; i <= kRound; ++i) {
+                const float a = PI * 0.5f * (static_cast<float>(q) + static_cast<float>(i) / kRound);
+                out.push_back({c.x + sx * (x - r) + r * std::cos(a), c.y + up, c.z + sz * (z - r) + r * std::sin(a)});
+            }
+        }
+        return out;
+    };
+    const auto band = [](MeshBuilder& mb, const std::vector<Vector3>& a, const std::vector<Vector3>& b, const Surface& s) {
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            const std::size_t j = (i + 1) % a.size();
+            mb.quad(a[i], a[j], b[j], b[i], s);
+        }
+    };
+    MeshBuilder frame, trim, face;
+    const auto out0 = loop(hx + rim, hz + rim, 0.16f, 0.0f), out1 = loop(hx + rim, hz + rim, 0.16f, high);
+    const auto in0 = loop(hx - wide - rim, hz - wide - rim, 0.07f, 0.0f), in1 = loop(hx - wide - rim, hz - wide - rim, 0.07f, high);
+    const auto face0 = loop(hx, hz, 0.14f, 0.006f), face1 = loop(hx - wide, hz - wide, 0.08f, 0.006f);
+    band(frame, out0, out1, kBlackMetal);
+    band(frame, out1, in1, kBlackMetal);
+    band(frame, in1, in0, kBlackMetal);
+    band(trim, out0, face0, kBlackMetal);
+    band(trim, in0, face1, kBlackMetal);
+    band(face, face0, face1, kShine);
+    rods(frame, hx - 0.10f, hz - 0.25f, c.y + high, kChrome);
     add(frame, {}, 0.0f, true);
+    add(trim, {}, 0.0f, true);
     add(face, {}, 1.4f, true, false, light.canopyRadiance);
-    add(edge, {}, 1.0f, true, false, {0.6f, 1.6f, 4.6f});
 }
 
 // ------------------------------------------------------------------------------------------- the loft
@@ -381,16 +402,16 @@ void ClubScene::Builder::studio() {
     panel({{246, 246, 248, 255}, 0.5f, 0.0f}, {{31, 79, 214, 255}, 0.4f, 0.0f});
 }
 
-void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room) {
+void ClubScene::init(PbrShader& shader, const SceneLighting& light, float floorY, int quality, rooms::Room room, TableKind table) {
     shutdown();
     pictures_.now(room);
-    Builder b{*this, shader, light, floorY, quality};
+    Builder b{*this, shader, light, floorY, quality, table};
     b.things.setRoundness(quality >= 2 ? 1.0f : 0.5f);
     b.lights.setRoundness(quality >= 2 ? 1.0f : 0.5f);
     switch (room) {
         case rooms::Room::Plain: b.plain(), b.furnishPlain(); break;
         case rooms::Room::Club: b.club(), b.furnishClub(); break;
-        case rooms::Room::Arena: b.arena(), b.furnishArena(); break;
+        case rooms::Room::Arena: b.arena(); break;
         case rooms::Room::Loft: b.loft(), b.furnishLoft(); break;
         case rooms::Room::Studio: b.studio(), b.furnishStudio(); break;
     }
@@ -406,6 +427,15 @@ void ClubScene::shutdown() {
         RL_FREE(p.material.maps);
     }
     parts_.clear();
+    board_ = {};
+}
+
+void ClubScene::setBoard(const rooms::Picture& picture) {
+    const bool fits = board_.id != 0 && board_.width == picture.w && board_.height == picture.h;
+    boardPicture_ = picture;
+    if (!fits) return;
+    UpdateTexture(board_, picture.rgba.data());
+    GenTextureMipmaps(&board_);
 }
 
 void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
@@ -415,15 +445,19 @@ void ClubScene::draw(PbrShader& shader, bool hideLamp) const {
     shader.setModel(ShadingModel::Standard);
     shader.setRoom(walls_);
     // Floor and walls are built first: from the back of the list, what stands before them hides them and they cost nothing there
-    bool shining = false;
+    bool shining = false, polished = false;
+    const auto view = std::bit_cast<std::array<float, 16>>(MatrixToFloatV(MatrixMultiply(rlGetMatrixModelview(), rlGetMatrixProjection())));
     for (auto p = parts_.rbegin(); p != parts_.rend(); ++p) {
-        if (p->clear || (p->lamp && hideLamp)) continue;
+        if (p->clear || (p->lamp && hideLamp) || (p->box && !mayBeSeen(*p->box, view))) continue;
         const bool shines = p->glow.x + p->glow.y + p->glow.z > 0.0f;
         if (shines) shader.setEmissive(p->glow);
         if (shines != shining) shader.setModel(shines ? ShadingModel::Emissive : ShadingModel::Standard);
         shining = shines;
+        if (p->polish > 0.0f || polished) shader.setSurfaceOverride(p->polish > 0.0f, p->polish);
+        polished = p->polish > 0.0f;
         DrawMesh(p->mesh, p->material, MatrixIdentity());
     }
+    if (polished) shader.setSurfaceOverride(false);
     rlDrawRenderBatchActive();
     rlDisableDepthMask();
     for (const Part& p : parts_) { // They lie over the rest

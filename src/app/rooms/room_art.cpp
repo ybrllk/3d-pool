@@ -1,5 +1,6 @@
 #include "app/rooms/room_art.hpp"
 
+#include "app/branding.hpp"
 #include "app/card/card_art.hpp"
 #include "app/card/card_items.hpp"
 #include "app/card/card_page.hpp"
@@ -190,22 +191,6 @@ void fire(Page& c) { // 200 by 170: a stone surround, embers and flames
 }
 
 // ------------------------------------------------------------------------------------------- arena
-void ball(Page& c, V2 at, float r, Rgb colour, const char* number, bool stripe = false) {
-    c.shaded({at.x - r, at.y - r}, {at.x + r, at.y + r}, [&](V2 p) { return std::hypot(p.x - at.x, p.y - at.y) - r; }, [&](V2 p) {
-        const float x = (p.x - at.x) / r, y = (p.y - at.y) / r, z = std::sqrt(std::max(0.0f, 1.0f - x * x - y * y));
-        const float light = std::clamp(0.30f + 0.85f * (-0.45f * x - 0.62f * y + 0.65f * z), 0.12f, 1.05f);
-        const float shine = std::pow(std::max(0.0f, -0.42f * x - 0.60f * y + 0.68f * z), 40.0f);
-        return blend(lit(stripe && std::fabs(y) > 0.52f ? hex(0xf4efe2) : colour, light), kWhite, 0.85f * shine);
-    });
-    if (!number || !*number) return;
-    c.disc(at, 0.46f * r, hex(0xf6f2e6));
-    const std::string s = number;
-    float w = 0.0f;
-    letters::textDistance(s, 0.0f, 0.0f, &w);
-    const float high = 0.52f * r;
-    c.shape({at.x - r, at.y - r}, {at.x + r, at.y + r}, [&](V2 p) { return (letters::textDistance(s, (p.x - at.x) / high + 0.5f * w, 0.5f - (p.y - at.y) / high) - 0.10f) * high; }, hex(0x101014));
-}
-
 void word(Page& c, const std::string& s, V2 middle, float high, float half, Rgb colour, float alpha = 1.0f) {
     float w = 0.0f;
     letters::textDistance(s, 0.0f, 0.0f, &w);
@@ -213,64 +198,21 @@ void word(Page& c, const std::string& s, V2 middle, float high, float half, Rgb 
             [&](V2 p) { return (letters::textDistance(s, (p.x - middle.x) / high + 0.5f * w, 0.5f - (p.y - middle.y) / high) - half) * high; }, colour, alpha);
 }
 
-void screen(Page& c) { // 1100 by 330, the wall behind the final
+void weave(Page& c) { // 64 by 64, a hard-wearing carpet: ribs of loops, turned the other way in every other square of 8 cm
     c.ground([](V2 p) {
-        const V2 q{p.x - 550.0f, p.y - 170.0f};
-        const float a = std::atan2(q.y, q.x), r = std::hypot(q.x, q.y);
-        const float ray = smooth(0.25f, 0.95f, 0.5f + 0.5f * std::sin(a * 18.0f + 0.5f * std::sin(a * 7.0f)));
-        const Rgb deep = along({{0.0f, hex(0x2f7bff)}, {0.28f, hex(0x1746c4)}, {0.62f, hex(0x0b1f66)}, {1.0f, hex(0x050a26)}}, r / 560.0f);
-        return blend(deep, hex(0x5fd0ff), 0.34f * ray * smooth(560.0f, 120.0f, r));
-    });
-    for (int side = -1; side <= 1; side += 2) { // Slanted bars in ball colours at the ends
-        constexpr std::array<Rgb, 4> kBars{hex(0xffc21a), hex(0xe0202c), hex(0x0f9a55), hex(0xff7a18)};
-        for (std::size_t i = 0; i < kBars.size(); ++i) {
-            const float s = static_cast<float>(side), x = 550.0f + s * (525.0f - 24.0f * static_cast<float>(i)), lean = 34.0f;
-            c.polygon({{x - 9.0f, 330}, {x + 9.0f, 330}, {x + 9.0f + lean, 0}, {x - 9.0f + lean, 0}}, kBars[i], 0.92f);
-        }
-    }
-    c.disc({550, 165}, 142.0f, hex(0x9fe6ff), 0.35f);
-    c.disc({550, 165}, 134.0f, hex(0x0a1236));
-    ball(c, {550, 165}, 126.0f, hex(0x18181c), "8");
-    word(c, "BLACK", {268, 166}, 84.0f, 0.088f, kWhite);
-    word(c, "EIGHT", {832, 166}, 84.0f, 0.088f, kWhite);
-    c.box({150, 236}, {392, 241}, hex(0xffc21a));
-    c.box({722, 236}, {962, 241}, hex(0xffc21a));
-    c.ground([&c](V2 p) { // Made of dots
-        const int x = std::clamp(static_cast<int>(p.x / 1100.0f * static_cast<float>(c.pic.w)), 0, c.pic.w - 1), y = std::clamp(static_cast<int>(p.y / 330.0f * static_cast<float>(c.pic.h)), 0, c.pic.h - 1);
-        const uint8_t* o = &c.pic.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(c.pic.w) + static_cast<std::size_t>(x)) * 4];
-        const float dx = std::fmod(p.x, 100.0f), dy = std::fmod(p.y, 110.0f); // The seams between its cabinets
-        return lit({o[0], o[1], o[2]}, dx < 0.6f || dy < 0.6f ? 0.72f : 1.0f);
+        const bool turned = (static_cast<int>(p.x / 8.0f) + static_cast<int>(p.y / 8.0f)) % 2 != 0;
+        const float across = turned ? p.y : p.x, row = (turned ? p.x : p.y) / 0.5f;
+        const int j = static_cast<int>(std::floor(row));
+        const float x = across + 0.5f * static_cast<float>(j % 2), i = std::floor(x), fx = x - i - 0.5f, fy = row - static_cast<float>(j) - 0.5f;
+        const int id = wrap(static_cast<int>(i), 64) + 64 * wrap(j, 128) + (turned ? 8192 : 0);
+        const float loop = std::sqrt(std::max(0.0f, 1.0f - 2.6f * fx * fx - 3.2f * fy * fy));
+        return lit(hex(0xe6e4e1), (turned ? 0.92f : 1.0f) * (0.52f + 0.40f * loop + 0.16f * (hash(id) - 0.5f) + 0.05f * noise(p.x * 0.25f, p.y * 0.25f, 16, 16, 9)));
     });
 }
 
-void crowd(Page& c) { // 400 by 110: one row, seen from the table
-    c.ground([](V2 p) { return along({{0.0f, hex(0x04060f)}, {1.0f, hex(0x0b1024)}}, p.y / 110.0f); });
-    for (int row = 0; row < 2; ++row)
-        for (int n = -1; n < 9; ++n) {
-            const int seed = wrap(n, 8) + 50 * row;
-            if (hash(seed + 900) > 0.93f) continue;
-            const float x = 25.0f + 50.0f * static_cast<float>(n) + (row ? 25.0f : 0.0f) + 7.0f * (hash(seed + 300) - 0.5f), y = 44.0f + 16.0f * static_cast<float>(row) - 9.0f * hash(seed + 301);
-            const Rgb cloth = blend(hex(0x10162c), hex(0x2b3355), hash(seed + 302)), skin = blend(hex(0x2c2430), hex(0x5a4a55), hash(seed + 303));
-            const auto body = [&](V2 p) { return ellipse(p, {x, y + 48.0f}, {21.0f, 34.0f}); };
-            const auto head = [&](V2 p) { return ellipse(p, {x, y}, {8.6f, 11.0f}); };
-            c.shape({x - 24, y - 20}, {x + 24, 112}, [&](V2 p) { return std::min(body(p), head(p)) - 1.0f; }, hex(0x3b63c8), 0.55f); // Light from behind
-            c.shaded({x - 24, y}, {x + 24, 112}, body, [&](V2 p) { return lit(cloth, 1.0f - 0.5f * smooth(y + 20.0f, 108.0f, p.y)); });
-            c.shape({x - 12, y - 14}, {x + 12, y + 14}, head, skin);
-            c.shape({x - 12, y - 14}, {x + 12, y + 2}, [&](V2 p) { return std::max(ellipse(p, {x, y - 1.5f}, {9.4f, 11.4f}), p.y - y + 3.0f); }, blend(hex(0x0a0910), hex(0x2a1c18), hash(seed + 304))); // Hair
-        }
-    c.box({0, 106}, {400, 110}, hex(0x02030a));
-}
-
-void ribbon(Page& c) { // 160 by 34, along the front of the stands
-    constexpr std::array<Rgb, 4> kBalls{hex(0xffc21a), hex(0x2f7bff), hex(0xe0202c), hex(0x0f9a55)};
-    c.ground([](V2 p) { return blend(hex(0x0a2a9a), hex(0x2f7bff), 0.5f + 0.5f * std::sin(p.x / 160.0f * 2.0f * kPi)); });
-    c.box({0, 0}, {160, 2}, hex(0x9fe6ff));
-    c.box({0, 32}, {160, 34}, hex(0x9fe6ff));
-    for (std::size_t i = 0; i < kBalls.size(); ++i) {
-        const float x = 20.0f + 40.0f * static_cast<float>(i);
-        c.disc({x, 17}, 9.0f, kWhite);
-        c.disc({x, 17}, 7.6f, kBalls[i]);
-    }
+void sign(Page& c) { // 180 by 30: small, on the scorer's desk
+    c.ground([](V2) { return hex(0x131316); });
+    word(c, app::brand::kNameplate, {90, 15}, 15.0f, 0.075f, hex(0xe8e8ea));
 }
 
 void beam(Page& c) { // 100 by 400: from a point at the top, fading as it falls
@@ -279,7 +221,7 @@ void beam(Page& c) { // 100 by 400: from a point at the top, fading as it falls
             const float down = (static_cast<float>(y) + 0.5f) / static_cast<float>(c.pic.h), off = std::fabs((static_cast<float>(x) + 0.5f) / static_cast<float>(c.pic.w) - 0.5f) * 2.0f;
             const float half = 0.10f + 0.80f * down, in = 1.0f - smooth(0.35f * half, half, off);
             uint8_t* o = &c.pic.rgba[(static_cast<std::size_t>(y) * static_cast<std::size_t>(c.pic.w) + static_cast<std::size_t>(x)) * 4];
-            o[0] = 190, o[1] = 215, o[2] = 255;
+            o[0] = 236, o[1] = 242, o[2] = 255;
             o[3] = static_cast<uint8_t>(std::lround(255.0f * 0.30f * in * std::pow(1.0f - down, 1.6f)));
         }
 }
@@ -390,7 +332,7 @@ void neonShot(Page& c, float unit) { // 320 by 170: a cue, a ball, and where it 
 }
 
 void neonName(Page& c, float unit) { // 460 by 130
-    const std::string name = "BLACK EIGHT";
+    const std::string name = app::brand::kNameplate;
     float w = 0.0f;
     letters::textDistance(name, 0.0f, 0.0f, &w);
     const float high = 380.0f / w;
@@ -435,7 +377,7 @@ void columns(Page& c) { // 1500 by 460, as on the home screen
 
 Size sizeOf(Art art) {
     constexpr Size kCanvas{104.0f * card::kWide / card::kHigh, 104.0f}; // Of a card
-    constexpr std::array<Size, kArts> kSizes{{{80, 80}, {200, 460}, {360, 540}, {40, 40}, {640, 300}, {200, 170}, {1100, 330}, {400, 110}, {160, 34}, {100, 400},
+    constexpr std::array<Size, kArts> kSizes{{{80, 80}, {200, 460}, {360, 540}, {40, 40}, {640, 300}, {200, 170}, {64, 64}, {180, 30}, {100, 400},
                                               {100, 60}, {300, 300}, {1200, 330}, {220, 220}, {320, 170}, {460, 130}, {1500, 460},
                                               kCanvas, kCanvas, kCanvas, kCanvas, kCanvas, kCanvas}};
     return kSizes[static_cast<std::size_t>(art)];
@@ -443,7 +385,7 @@ Size sizeOf(Art art) {
 
 bool repeats(Art art) {
     switch (art) {
-        case Art::Herringbone: case Art::Panelling: case Art::Leather: case Art::Crowd: case Art::Ribbon: case Art::Brick: case Art::Concrete: return true;
+        case Art::Herringbone: case Art::Panelling: case Art::Leather: case Art::Weave: case Art::Brick: case Art::Concrete: return true;
         default: return false;
     }
 }
@@ -451,14 +393,14 @@ bool repeats(Art art) {
 bool clear(Art art) { return art == Art::Beam || art == Art::NeonEight || art == Art::NeonShot || art == Art::NeonName; }
 
 int widthOf(Art art) {
-    constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 2048, 1024, 256, 128, 512, 1024, 2048, 512, 640, 1024, 2048, 512, 512, 512, 512, 512, 512};
+    constexpr std::array<int, kArts> kWidths{1024, 512, 1024, 256, 2048, 512, 512, 768, 128, 512, 1024, 2048, 512, 640, 1024, 2048, 512, 512, 512, 512, 512, 512};
     return kWidths[static_cast<std::size_t>(art)];
 }
 
 std::span<const Art> artOf(Room room) {
     static constexpr Art kClub[] = {Art::Herringbone, Art::Panelling, Art::Rug, Art::Leather, Art::Bar, Art::Fire,
                                     Art::CanvasInk, Art::CanvasKoi, Art::CanvasRack, Art::CanvasBlossom, Art::CanvasSky, Art::CanvasThunder};
-    static constexpr Art kArena[] = {Art::Screen, Art::Crowd, Art::Ribbon, Art::Beam};
+    static constexpr Art kArena[] = {Art::Weave, Art::Sign, Art::Beam};
     static constexpr Art kLoft[] = {Art::Brick, Art::Concrete, Art::Skyline, Art::NeonEight, Art::NeonShot, Art::NeonName};
     static constexpr Art kStudio[] = {Art::Columns};
     switch (room) {
@@ -492,9 +434,8 @@ Picture paint(Art art, int width) {
         case Art::Leather: leather(c); break;
         case Art::Bar: bar(c); break;
         case Art::Fire: fire(c); break;
-        case Art::Screen: screen(c); break;
-        case Art::Crowd: crowd(c); break;
-        case Art::Ribbon: ribbon(c); break;
+        case Art::Weave: weave(c); break;
+        case Art::Sign: sign(c); break;
         case Art::Beam: beam(c); break;
         case Art::Brick: brick(c); break;
         case Art::Concrete: concrete(c); break;

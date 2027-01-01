@@ -2,11 +2,30 @@
 
 #include "app/game_app.hpp"
 
+#include "app/ui/board_paint.hpp"
+
 #include <utility>
 
 namespace snooker::app {
 
 bool GameApp::watched() const { return screen_ == Screen::Playing && !mc_.isPractice() && !drilling(); }
+
+void GameApp::syncBoard() {
+    if (room() != rooms::Room::Arena) return;
+    rooms::ScoreBoard b;
+    if (watched()) {
+        const auto& cfg = mc_.config();
+        const auto& r = mc_.rulesState();
+        b.match = true;
+        b.names = playerNames();
+        const bool oneFrame = r.targetPoints <= 0 && cfg.bestOfFrames <= 1;
+        b.score = oneFrame && r.ruleset == GameRulesetType::Snooker ? r.scores : mc_.matchScore();
+        b.length = r.targetPoints > 0 ? text::trf("First to {0}", {std::to_string(r.targetPoints)}) : oneFrame ? std::string(text::tr("Single frame")) : ui::matchLengthText(cfg.bestOfFrames);
+    }
+    if (boardShown_ == b) return;
+    scene_.setBoard(ui::paintBoard(b));
+    boardShown_ = std::move(b);
+}
 
 void GameApp::soundRoom(double dt) {
     rooms::Now now;

@@ -7,6 +7,7 @@
 #include "app/audio/sfx_synth.hpp"
 #include "app/input/aim_helper.hpp"
 #include "app/input/camera_rig.hpp"
+#include "app/rooms/room_looks.hpp"
 #include "app/renderer/ball_detail.hpp"
 #include "app/input/cursor_policy.hpp"
 #include "app/input/esc_router.hpp"
@@ -670,6 +671,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
     struct Table {
         double halfLength, halfWidth;
     };
+    for (const rooms::Room room : {rooms::Room::Club, rooms::Room::Arena}) // The arena keeps the camera out of its stands
     for (const Size sz : {Size{1024, 768}, Size{1280, 720}, Size{1600, 900}, Size{1920, 1200}, Size{2560, 1080}, Size{3840, 2160}}) {
         const ui::HudInsets hud = ui::hudInsets(sz.w, sz.h);
         // The insets really cover the HUD: the bar and its line on top, the gauge on the right
@@ -682,6 +684,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
         CHECK(ui::promptTop(bar, s, true) + ui::ScoreBarLayout::kPromptHeight * s <= hud.top * sz.h);
         CHECK(ui::promptTop(bar, s, false) >= bar.bottom + ui::ScoreBarLayout::kInfoHeight * s);
         for (const Table t : {Table{1.41, 0.77}, Table{3.909 * 0.5, 2.118 * 0.5}}) { // 9-ft, 12-ft
+            const RoomBounds bounds = rooms::cameraRoom(room);
             CameraContext c = ctxAt();
             c.aspect = static_cast<double>(sz.w) / sz.h;
             c.tableHalfLength = t.halfLength;
@@ -708,7 +711,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
                 CHECK(widest > 0.2); // And the table still fills what is left
             };
             CAPTURE(sz.w, sz.h, t.halfLength);
-            CameraRig top;
+            CameraRig top; top.setRoom(bounds);
             top.setMode(CameraMode::TopDown);
             top.snap(c);
             check(top.pose());
@@ -719,7 +722,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
                 shown.aimTop = ui::aimTop(sz.w, sz.h);
                 shown.tvYaw = end;
                 shown.simulating = true;
-                CameraRig tv;
+                CameraRig tv; tv.setRoom(bounds);
                 tv.setTvCamera(true);
                 tv.snap(shown);
                 REQUIRE(tv.onTv());
@@ -749,7 +752,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
                 CameraContext q = c;
                 q.aimYaw = yaw;
                 q.insets = {beside.left, beside.top, beside.right, beside.bottom};
-                CameraRig rig;
+                CameraRig rig; rig.setRoom(bounds);
                 rig.snap(q);
                 q.question = true;
                 for (int i = 0; i < 240; ++i) rig.update(q, {}, 1.0 / 60.0);
@@ -768,7 +771,7 @@ TEST_CASE("Whole-table views keep every corner clear of the match HUD", "[camera
             // The pull-back after a shot, whichever way it was played
             for (const double yaw : {0.0, 0.7, 1.57, 2.6, -2.0}) {
                 CAPTURE(yaw);
-                CameraRig rig;
+                CameraRig rig; rig.setRoom(bounds);
                 c.aimYaw = yaw;
                 c.simulating = false;
                 rig.snap(c);

@@ -243,63 +243,6 @@ void ClubScene::Builder::furnishClub() {
         for (const float z : {-3.9f, 3.9f}) shadow(x, z, 0.46f, 1.68f, 0.25f, 0.6f);
 }
 
-// ------------------------------------------------------------------------------------------- the final
-void ClubScene::Builder::furnishArena() {
-    const Surface navy{{24, 34, 78, 255}, 0.6f, 0.0f}, white{{214, 216, 224, 255}, 0.4f, 0.0f}, water{{150, 190, 214, 255}, 0.08f, 0.0f}, grey{{70, 74, 86, 255}, 0.45f, 0.0f};
-    // Where the players sit, each with a table of their own, on one side
-    for (const float s : {-1.0f, 1.0f}) {
-        armchair(-3.85f, 1.05f * s, PI * 0.5f, navy, kBlackMetal);
-        roundTable(-3.85f, 1.95f * s, 0.55f, 0.26f, white, kChrome);
-        glass(-3.92f, 0.55f, 1.90f * s, water);
-        pillar(-3.78f, 2.03f * s, 0.55f, {{0.0f, 0.0f}, {0.034f, 0.0f}, {0.034f, 0.15f}, {0.014f, 0.19f}, {0.014f, 0.215f}, {0.0f, 0.215f}}, water, 14);
-        things.box({-3.62f, y0 + 0.565f, 2.02f * s}, {0.07f, 0.012f, 0.05f}, white); // A towel
-    }
-    // The scorer's desk on the other
-    things.box({3.95f, y0 + 0.40f, 0.0f}, {0.32f, 0.40f, 1.15f}, {{16, 22, 52, 255}, 0.5f, 0.0f});
-    things.box({3.95f, y0 + 0.82f, 0.0f}, {0.37f, 0.02f, 1.22f}, grey);
-    shadow(3.95f, 0.0f, 0.36f, 1.2f, 0.35f, 0.6f);
-    for (const float z : {-0.55f, 0.55f}) {
-        things.box({3.90f, y0 + 1.03f, z}, {0.015f, 0.15f, 0.25f}, kBlackMetal);
-        things.box({3.90f, y0 + 0.87f, z}, {0.05f, 0.03f, 0.05f}, kBlackMetal);
-        lights.box({3.918f, y0 + 1.03f, z}, {0.002f, 0.135f, 0.235f}, {{120, 170, 255, 255}, 0.5f, 0.0f});
-        chair(4.42f, z, -PI * 0.5f, navy);
-    }
-    MeshBuilder edge;
-    edge.box({3.626f, y0 + 0.62f, 0.0f}, {0.003f, 0.012f, 1.15f}, kShine);
-    // Cameras at the corners of the stage
-    for (const float x : {-3.7f, 3.7f})
-        for (const float z : {-5.7f, 5.7f}) {
-            const float yaw = std::atan2(-x, -z), c = std::cos(yaw), s = std::sin(yaw);
-            for (int i = 0; i < 3; ++i) {
-                const float a = 2.0944f * static_cast<float>(i) + yaw;
-                things.tube({{x + 0.42f * std::sin(a), y0, z + 0.42f * std::cos(a)}, {x, y0 + 1.12f, z}}, 0.018f, 8, grey);
-            }
-            pillar(x, z, 1.10f, {{0.05f, 0.0f}, {0.05f, 0.14f}, {0.0f, 0.14f}}, kBlackMetal, 14);
-            things.box({x, y0 + 1.36f, z}, {0.10f, 0.12f, 0.24f}, kBlackMetal, yaw);
-            things.box({x + 0.34f * s, y0 + 1.37f, z + 0.34f * c}, {0.055f, 0.055f, 0.12f}, grey, yaw);
-            things.box({x + 0.02f * s, y0 + 1.51f, z + 0.02f * c}, {0.02f, 0.035f, 0.10f}, grey, yaw);
-            lights.box({x + 0.10f * s, y0 + 1.53f, z + 0.10f * c}, {0.012f, 0.012f, 0.012f}, {{255, 40, 40, 255}, 0.5f, 0.0f});
-            shadow(x, z, 0.45f, 0.45f, 0.35f, 0.4f, true);
-        }
-    // The cup, on its stand under the far screen
-    things.box({0.0f, y0 + 0.46f, -7.7f}, {0.26f, 0.46f, 0.26f}, {{14, 18, 40, 255}, 0.3f, 0.0f});
-    things.box({0.0f, y0 + 0.93f, -7.7f}, {0.29f, 0.015f, 0.29f}, kGold);
-    pillar(0.0f, -7.7f, 0.945f, {{0.0f, 0.0f}, {0.13f, 0.0f}, {0.13f, 0.06f}, {0.05f, 0.10f}, {0.035f, 0.17f}, {0.06f, 0.21f}, {0.17f, 0.36f}, {0.20f, 0.52f}, {0.205f, 0.53f}, {0.19f, 0.53f}, {0.0f, 0.36f}}, kGold, 36);
-    for (const float s : {-1.0f, 1.0f})
-        things.tube({{s * 0.16f, y0 + 1.30f, -7.7f}, {s * 0.27f, y0 + 1.36f, -7.7f}, {s * 0.29f, y0 + 1.45f, -7.7f}, {s * 0.20f, y0 + 1.46f, -7.7f}}, 0.014f, 10, kGold);
-    shadow(0.0f, -7.7f, 0.28f, 0.28f, 0.3f, 0.6f);
-    washFloor(0.0f, -7.6f, 1.6f, 1.2f, {0.55f, 0.42f, 0.20f});
-    wash(wall(Side::Far), 0.0f, 1.3f, 1.3f, 1.2f, {0.24f, 0.18f, 0.09f});
-    // Lines of light along the floor of the stands, and what they throw
-    for (const float s : {-1.0f, 1.0f}) {
-        edge.box({s * 4.62f, y0 + 0.03f, 0.0f}, {0.006f, 0.012f, 7.4f}, kShine);
-        for (const float z : {-5.0f, 0.0f, 5.0f}) washFloor(s * 4.3f, z, 1.1f, 3.4f, {0.02f, 0.09f, 0.34f});
-    }
-    add(edge, {}, 1.0f, false, false, {0.6f, 1.6f, 4.6f});
-    add(lights, {}, 2.2f);
-    for (const float s : {-1.0f, 1.0f}) things.tube({{s * 4.68f, y0 + 1.12f, -7.4f}, {s * 4.68f, y0 + 1.12f, 7.4f}}, 0.018f, 10, kChrome);
-}
-
 // ------------------------------------------------------------------------------------------- the loft
 void ClubScene::Builder::furnishLoft() {
     const Surface oak{{120, 84, 54, 255}, 0.5f, 0.0f}, pot{{54, 52, 62, 255}, 0.6f, 0.0f}, leather{{122, 70, 40, 255}, 0.5f, 0.0f}, cola{{70, 24, 20, 255}, 0.1f, 0.0f};

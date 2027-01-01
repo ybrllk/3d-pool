@@ -56,6 +56,7 @@ public:
     void setTableStyle(TableStyle style) { style_ = style; }
     // The room it stands in. At once when the scene is up.
     void setRoom(rooms::Room room);
+    void setBoard(const rooms::Picture& picture) { club_.setBoard(picture); } // The arena's screens
     rooms::Room room() const { return room_; }
     void expectRoom(rooms::Room room) { club_.expect(room); } // Its pictures are painted on another thread meanwhile
     bool roomPainted(rooms::Room room) const { return club_.painted(room); }
@@ -92,6 +93,7 @@ private:
     BallRenderer balls_;
     CueRenderer cue_;
     ClubScene club_;
+    TableKind tableKind_ = TableKind::Chinese;
     PostProcess post_;
     Texture2D glow_{}; // Behind the cue on show
     SceneTarget target_;

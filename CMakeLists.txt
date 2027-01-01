@@ -64,31 +64,40 @@ endif()
 # pool_app_logic: Raylib-free app logic (camera rig, stroke, settings INI,
 # SFX synthesis, window policy) so the unit tests cover it headless
 # ---------------------------------------------------------------------------
-# The models and pictures of the tables go into the program itself: one source file for each table and one for the pictures
+# The models of the tables and the arena and their pictures go into the program itself: one source file for each, and one for the pictures
 set(TABLE_FILES_pictures wood=wood.png mahogany=mahogany.png leather=leather.png silver=silver.png)
 foreach(table chinese snooker american)
     set(TABLE_FILES_${table} ${table}_pro=${table}_pro.bin ${table}_club=${table}_club.bin ${table}_standard=${table}_standard.bin)
 endforeach()
+set(TABLE_FILES_arena arena=arena.bin)
 set(TABLE_SOURCES "")
-foreach(group pictures chinese snooker american)
+foreach(group pictures chinese snooker american arena)
+    set(FOLDER assets/table)
+    set(HEADER app/renderer/table_model_data.hpp)
+    set(SPACE snooker::renderer::table_files)
+    if(group STREQUAL "arena")
+        set(FOLDER assets/room)
+        set(HEADER app/renderer/room_model.hpp)
+        set(SPACE snooker::renderer::room_files)
+    endif()
     set(TABLE_PATHS "")
     set(TABLE_PAIRS "")
     foreach(file IN LISTS TABLE_FILES_${group})
         string(REPLACE "=" ";" file "${file}")
         list(GET file 0 name)
         list(GET file 1 path)
-        list(APPEND TABLE_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/assets/table/${path})
-        list(APPEND TABLE_PAIRS "${name}=${CMAKE_CURRENT_SOURCE_DIR}/assets/table/${path}")
+        list(APPEND TABLE_PATHS ${CMAKE_CURRENT_SOURCE_DIR}/${FOLDER}/${path})
+        list(APPEND TABLE_PAIRS "${name}=${CMAKE_CURRENT_SOURCE_DIR}/${FOLDER}/${path}")
     endforeach()
     string(REPLACE ";" "|" TABLE_PAIRS "${TABLE_PAIRS}")
     set(TABLE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/table_${group}.cpp)
     add_custom_command(
         OUTPUT ${TABLE_SOURCE}
         COMMAND ${CMAKE_COMMAND} -DOUT=${TABLE_SOURCE}
-            -DHEADER=app/renderer/table_model_data.hpp -DSPACE=snooker::renderer::table_files "-DFILES=${TABLE_PAIRS}"
+            -DHEADER=${HEADER} -DSPACE=${SPACE} "-DFILES=${TABLE_PAIRS}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
         DEPENDS ${TABLE_PATHS} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-        COMMENT "Putting the table models into the program: ${group}"
+        COMMENT "Putting the models into the program: ${group}"
         VERBATIM)
     list(APPEND TABLE_SOURCES ${TABLE_SOURCE})
 endforeach()
@@ -128,12 +137,14 @@ add_library(pool_app_logic STATIC
     src/app/opening/opening.cpp
     src/app/rooms/letters.cpp
     src/app/rooms/room_art.cpp
+    src/app/rooms/score_board.cpp
     src/app/rooms/room_shade.cpp
     src/app/renderer/cut_sheet.cpp
     src/app/renderer/rounded_outline.cpp
     src/app/renderer/shared_corners.cpp
     src/app/inflate.cpp
     src/app/renderer/table_model.cpp
+    src/app/renderer/room_model.cpp
     ${TABLE_SOURCES}
     src/app/rooms/room_choice.cpp
     src/app/rooms/room_looks.cpp
@@ -292,6 +303,7 @@ if(SNOOKER_BUILD_APP)
         src/app/game_app.cpp
         src/app/gl_probe.cpp
         src/app/ui/imgui_raylib.cpp
+        src/app/ui/board_paint.cpp
         src/app/ui/hud.cpp
         src/app/ui/menus.cpp
         src/app/ui/career_screen.cpp
@@ -419,6 +431,8 @@ if(SNOOKER_BUILD_TESTS)
         tests/test_rounded_outline.cpp
         tests/test_shared_corners.cpp
         tests/test_table_model.cpp
+        tests/test_room_model.cpp
+        tests/test_score_board.cpp
         tests/test_text.cpp
         tests/test_gamepad.cpp
         tests/test_vibration.cpp

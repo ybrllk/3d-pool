@@ -8,8 +8,12 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace snooker::ui {
+
+// Fonts that come with the computer, for scripts the game has no letters for. Reads them anew each time.
+std::vector<std::vector<char>> systemFonts();
 
 // Lightweight, self-contained Dear ImGui <-> Raylib 5.5 (OpenGL 3.3 / rlgl) backend
 class ImGuiRaylibBackend {

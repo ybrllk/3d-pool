@@ -15,7 +15,7 @@ enum class ShadingModel : int {
     Ball = 2,     // Phenolic resin with clearcoat, texture albedo
     Unlit = 3,    // Overlays: aim lines, ghost ball (alpha from colDiffuse)
     RailTop = 4,  // Position-based: cloth-covered cushion tops, black lacquer rail, gold inlay
-    Emissive = 5, // LED canopy panel
+    Emissive = 5, // It shines, or its light is saved in it. With a surface override: a polished floor
     Net = 6,      // Woven pocket net (clear between the threads)
     Cue = 7       // A painted cue handle: the picture's alpha is its finish (cues/cue_art.hpp)
 };

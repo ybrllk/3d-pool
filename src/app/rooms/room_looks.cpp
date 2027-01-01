@@ -24,17 +24,17 @@ Light club() { // Warm: three shades, brass picture lamps, the bar at the far en
     return l;
 }
 
-Light arena() { // Cold and dark, all eyes on the table
+Light arena() { // A final on television: dark and still, soft white light on the table alone
     Light l;
     l.lamp = Lamp::Ring;
-    l.radiance = {4.7f, 4.8f, 5.0f};
-    l.above = {0.040f, 0.052f, 0.098f};
-    l.below = {0.010f, 0.014f, 0.032f};
-    l.fill = {0.40f, 0.45f, 0.60f};
+    l.radiance = {4.8f, 4.75f, 4.65f};
+    l.above = {0.058f, 0.058f, 0.061f};
+    l.below = {0.017f, 0.017f, 0.018f};
+    l.fill = {0.46f, 0.46f, 0.47f};
     l.mirrors = true;
-    const Xyz wall{0.9f, 2.0f, 6.4f}, strip{0.5f, 1.2f, 4.2f};
-    l.glows = {{{{-2.6f, 2.1f, -8.6f}, 1.2f, wall}, {{2.6f, 2.1f, -8.6f}, 1.2f, wall}, {{-2.6f, 2.1f, 8.6f}, 1.2f, wall}, {{2.6f, 2.1f, 8.6f}, 1.2f, wall},
-                {{-4.7f, 0.55f, -2.6f}, 0.25f, strip}, {{4.7f, 0.55f, -2.6f}, 0.25f, strip}, {{-4.7f, 0.55f, 2.6f}, 0.25f, strip}, {{4.7f, 0.55f, 2.6f}, 0.25f, strip}}};
+    const Xyz screen{0.34f, 0.37f, 0.42f}, wall{0.42f, 0.41f, 0.39f}; // The screens at the ends, the lit wall behind the people
+    l.glows = {{{{-1.7f, 2.5f, -8.4f}, 0.9f, screen}, {{1.7f, 2.5f, -8.4f}, 0.9f, screen}, {{-1.7f, 2.5f, 8.4f}, 0.9f, screen}, {{1.7f, 2.5f, 8.4f}, 0.9f, screen},
+                {{-7.3f, 3.2f, -3.0f}, 1.2f, wall}, {{7.3f, 3.2f, -3.0f}, 1.2f, wall}, {{-7.3f, 3.2f, 3.0f}, 1.2f, wall}, {{7.3f, 3.2f, 3.0f}, 1.2f, wall}}};
     l.count = 8;
     return l;
 }
@@ -79,6 +79,12 @@ std::optional<Room> roomNamed(std::string_view word) {
 const Light& lightOf(Room room) {
     static const std::array<Light, kRooms> kAll{Light{}, club(), arena(), loft(), studio()};
     return kAll[static_cast<std::size_t>(room)];
+}
+
+input::RoomBounds cameraRoom(Room room) {
+    input::RoomBounds b;
+    if (room == Room::Arena) b.halfX = 4.55, b.halfZ = 7.05; // tools/room-model/export.py leaves out what cannot be seen from there
+    return b;
 }
 
 } // namespace snooker::rooms

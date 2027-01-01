@@ -636,6 +636,7 @@ void main() {
     if (u_model == 5) {
         color = u_emissive * toLinear((tex * fragColor).rgb);
         alpha = tex.a * fragColor.a;
+        if (u_override.x > 0.5) color += hallGlow(P, vec3(0.0, 1.0, 0.0), V, vec3(0.0), vec3(0.04), u_override.y * u_override.y); // A polished floor
     } else if (u_model == 1 || u_model == 4) {
         bool slate = P.y < 0.002;
         bool clothRegion = true;

@@ -118,11 +118,13 @@ src/app/
   renderer/cabinet_parts.hpp/.cpp    # Soft skins and mouldings that cabinets are made of
   renderer/tournament_cabinets.hpp/.cpp # Cabinets of the full-size snooker table and the American one
   renderer/shared_corners.hpp/.cpp   # Corners that triangles have in common, for the graphics card (pure)
+  renderer/room_model.hpp/.cpp       # Reads the arena's model (assets/room, made by tools/room-model); no Raylib
   renderer/table_mesh.hpp/.cpp       # [M3] Rails, cushions and pockets, with the cabinet of each table
   renderer/ball_renderer.hpp/.cpp    # [M3] Dynamic-radius PBR clearcoat balls + contact shadows + interpolated poses
   renderer/cue_renderer.hpp/.cpp     # [M3] Tapered cue mesh (dynamic ballRadius) + Full/Short/Pro aim assist
   renderer/club_scene.hpp/.cpp       # [M3] Dimmed modern billiards arena + suspended rectangular LED canopy
   ui/imgui_raylib.hpp/.cpp           # [M5] ImGui v1.91.6 backend (fixed lifecycle order, focus, DPI, dual fonts, broadcast theme)
+  rooms/score_board.hpp/.cpp         # What stands where on the arena's screens; ui/board_paint.* paints it
   ui/theme.hpp/.cpp                  # Colours, shared shapes and ImGui style ("Ball colours", chosen by the user 2026-12-22)
   moments/positions.hpp/.cpp         # Table positions the player kept to practise, one file each
   ui/positions_model.hpp/.cpp        # The words of that sheet
@@ -214,6 +216,9 @@ M1 to M5 and the Linux and Windows builds are done, with everything the README l
   on it worked out beforehand; `assets/table` goes into the program (`cmake/embed.cmake`), `renderer/table_model.*` reads it. Low keeps the
   procedural table. A change of the Chinese table's sizes needs the models built again (`tests/test_table_model.cpp` fails until then).
 - **Snooker and American tables as Blender models (2026-12-31):** made, stored and tested the same way, three pocket sizes each; the simple ones stay for Low.
+- **The arena as a Blender model (2027-01-01):** a final on television, dark and calm. `tools/room-model` builds and lights it, the game
+  shows the saved light (130,000 triangles, no light worked out while playing, the same on Low) with live names and score on the
+  screens. Design: `docs/superpowers/specs/2027-01-01-arena-design.md`. The club is the next room, if the owner likes this one.
 - **Open, for the owner:** a verdict on the room's sound and music, a server for room codes (ranked plays the computer until there is one), the Steam account with Golden Eights, a play test.
 
 ## Interface Contracts

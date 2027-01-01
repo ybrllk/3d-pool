@@ -3,6 +3,8 @@
 // The rooms the table can stand in, and how each is lit. Raylib-free and unit-tested. What is painted on their walls is
 // in room_art.hpp, what they are built of in renderer/club_scene.cpp.
 
+#include "app/input/camera_rig.hpp"
+
 #include <array>
 #include <optional>
 #include <string_view>
@@ -43,5 +45,6 @@ struct Light {
 };
 
 const Light& lightOf(Room room);
+input::RoomBounds cameraRoom(Room room); // Where the camera can go: in the arena not among the people
 
 } // namespace snooker::rooms
