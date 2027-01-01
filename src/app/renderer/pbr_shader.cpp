@@ -398,15 +398,20 @@ vec3 hallSeen(vec3 R, float rough) {
     return far + vec3(1.00, 0.88, 0.72) * box * (0.9 + 1.1 / (0.35 + rough)) + vec3(0.62, 0.42, 0.24) * low * 0.35;
 }
 
+vec3 g_glow = vec3(0.0); // What the hall's lamps add, before anything is in their way
 float g_turn = 0.0; // How far the surface turns within a pixel: nothing on a flat one
 
 // ---------------------------------------------------------------- Lighting
+vec3 headOn(vec3 albedo, float metal, float cc) { // What it mirrors seen straight on
+    return mix(vec3(g_cloth >= 0.0 && cc > 0.5 ? 0.003 : 0.04), albedo, metal); // Under a deep polish the wood itself hardly shines
+}
+
 vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough,
                   vec3 P, vec3 N, vec3 V, float shadow, float ao) {
     rough = clamp(rough, 0.03, 1.0);
     float a = rough * rough;
     float NoV = clamp(dot(N, V), 1e-4, 1.0);
-    vec3 f0 = mix(vec3(g_cloth >= 0.0 && cc > 0.5 ? 0.003 : 0.04), albedo, metal); // Under a deep polish the wood itself hardly shines
+    vec3 f0 = headOn(albedo, metal, cc);
     vec3 diffuseColor = albedo * (1.0 - metal);
 
     // Diffuse: exact polygon irradiance near the table; a point-source estimate further away,
@@ -432,7 +437,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
         vec3 Lf0 = normalize(u_fillDir);
         dull += diffuseColor / PI * u_fillColor * clamp((dot(N, Lf0) + 0.35) / 1.35, 0.0, 1.0) * ao;
         dull += diffuseColor * mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5) * ao;
-        if (u_glowCount > 0) dull += hallGlow(P, N, V, diffuseColor, f0, a) * ao;
+        dull += g_glow * ao;
         if (matt >= 1.0) return dull;
     }
     bool mirror = u_mirrors == 1 && u_quality > 0 && !far && metal < 0.5 && (u_model == 2 || (cc > 0.5 && ccRough < 0.12));
@@ -498,7 +503,7 @@ vec3 shadeSurface(vec3 albedo, float rough, float metal, float cc, float ccRough
     // Ambient arena: hemisphere diffuse + split-sum specular of a dim room
     vec3 amb = mix(u_ambBottom, u_ambTop, N.y * 0.5 + 0.5);
     col += diffuseColor * amb * ao;
-    if (u_glowCount > 0) col += hallGlow(P, N, V, diffuseColor, f0, a) * ao;
+    col += g_glow * ao;
     if (mirror) {
         vec4 self = vec4(0.0);
         if (u_model == 2) self.w = u_ballCount > 0 ? u_balls[0].w : 0.028;
@@ -623,8 +628,13 @@ void main() {
     if (facing < 0.0 && u_model != 1) // Two-sided lighting for flat hand-built parts. On the rim of a round one the normal
         N = facing > -1.5 * g_turn ? normalize(N - V * facing) : -N; // only leans too far, and turned over it would light up
     vec3 P = fragPos;
-    vec3 color;
+    vec3 color = vec3(0.0);
     float alpha = 1.0;
+    // What shadeSurface is asked to shade. It and hallGlow are called in one place: a driver copies them out at every call and
+    // compiles each copy
+    bool surface = true, polished = false;
+    vec3 alb = vec3(0.0);
+    float rough = 0.5, metal = 0.0, coat = 0.0, coatRough = 0.1, shadow = 1.0, ao = 1.0;
 
     if (u_model == 3) {
         // Unlit overlay: colours already in display space
@@ -634,9 +644,11 @@ void main() {
     }
 
     if (u_model == 5) {
+        surface = false;
         color = u_emissive * toLinear((tex * fragColor).rgb);
         alpha = tex.a * fragColor.a;
-        if (u_override.x > 0.5) color += hallGlow(P, vec3(0.0, 1.0, 0.0), V, vec3(0.0), vec3(0.04), u_override.y * u_override.y); // A polished floor
+        polished = u_override.x > 0.5;
+        if (polished) { N = vec3(0.0, 1.0, 0.0); rough = u_override.y; }
     } else if (u_model == 1 || u_model == 4) {
         bool slate = P.y < 0.002;
         bool clothRegion = true;
@@ -644,10 +656,10 @@ void main() {
             float cw = u_table.z;
             clothRegion = abs(P.x) < u_table.x + cw && abs(P.z) < u_table.y + cw;
         }
-        float shadow, ao;
         ballOcclusion(P, N, shadow, ao);
         if (clothRegion) {
-            vec3 alb = clothAlbedo(P, slate);
+            surface = false;
+            alb = clothAlbedo(P, slate);
             if (u_stored.x > 0.5) alb = mix(vec3(dot(alb, vec3(0.2126, 0.7152, 0.0722))), alb, 0.85) * 0.85; // Wool, not paint
             // Soft occlusion along the cushion base and inside the pocket throats
             if (slate) {
@@ -704,8 +716,8 @@ void main() {
             // The outer edge is rounded over
             vec3 out3 = ox < oz ? vec3(sign(P.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(P.z));
             if (rd <= 0.0) N = normalize(N + out3 * 0.9 * (1.0 - smoothstep(0.0, 0.006, dEdge)));
-            vec3 alb = wood;
-            float rough = 0.54, metal = 0.0;
+            alb = wood;
+            rough = 0.54;
             // Chrome castings: an L over each corner of the rail, a plate across each waist
             float cap = 0.0;
             float reach = u_railCaps.x, waist = u_railCaps.y;
@@ -738,15 +750,16 @@ void main() {
                 shadow *= cueShadow(P);
             }
             // Rubbed down, not polished
-            color = shadeSurface(alb, rough, metal, (1.0 - cap) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22), 0.10, P, N, V, shadow, ao);
+            coat = (1.0 - cap) * (rd <= 0.0 ? 0.62 : flatTop ? (u_railTop.w > 0.0 ? 0.36 : 0.62) : 0.22);
         }
     } else {
         bool stored = u_stored.x > 0.5;
-        vec3 alb = toLinear((tex * colDiffuse * (stored ? vec4(1.0) : fragColor)).rgb);
-        float rough = fragPBR.x;
-        float metal = fragPBR.y;
+        alb = toLinear((tex * colDiffuse * (stored ? vec4(1.0) : fragColor)).rgb);
+        rough = fragPBR.x;
+        metal = fragPBR.y;
         if (u_override.x > 0.5) { rough = u_override.y; metal = u_override.z; }
-        float coat = u_clearcoat.x;
+        coat = u_clearcoat.x;
+        coatRough = u_clearcoat.y;
         if (u_model == 7) {
             // Lacquer, then thread, then metal
             float m = clamp(tex.a * 2.0 - 1.0, 0.0, 1.0), l = clamp(1.0 - tex.a * 2.0, 0.0, 1.0);
@@ -761,7 +774,6 @@ void main() {
             alpha = min(f.x, f.y) > 0.13 ? 0.0 : 1.0; // Without `discard` anywhere, the card may skip what is hidden
             alb *= mix(0.10, 0.45, smoothstep(-0.20, -0.03, P.y)); // The deeper, the darker
         }
-        float shadow = 1.0, ao = 1.0;
         if (stored) {
             ao = fragColor.r;
             shadow = fragColor.g;
@@ -800,7 +812,15 @@ void main() {
                 shadow *= mix(0.45, 1.0, near);
             }
         }
-        color = shadeSurface(alb, rough, metal, coat, u_clearcoat.y, P, N, V, shadow, ao);
+        alpha *= colDiffuse.a;
+    }
+    if ((surface || polished) && u_glowCount > 0) {
+        float r = clamp(rough, 0.03, 1.0);
+        g_glow = hallGlow(P, N, V, alb * (1.0 - metal), headOn(alb, metal, coat), r * r);
+        if (polished) color += g_glow;
+    }
+    if (surface) {
+        color = shadeSurface(alb, rough, metal, coat, coatRough, P, N, V, shadow, ao);
         if (u_model == 2 && u_quality > 0) {
             // Light goes a little way into the resin and comes out beside where it went in: past the edge of the shadow, at
             // the rim, and up from the lit cloth
@@ -810,7 +830,6 @@ void main() {
             vec3 deep = pow(max(alb, vec3(0.004)), vec3(0.70, 0.86, 0.95));
             color += (deep * (0.30 * max(round_ * round_ - 0.65 * max(lit, 0.0), 0.0) + 0.045 * rim * rim * sqrt(rim)) + u_clothColor * alb * 0.5 * max(-N.y, 0.0)) * u_lightRadiance * ao;
         }
-        alpha *= colDiffuse.a;
     }
 
     if (u_around < 1.0) color *= mix(1.0, u_around, smoothstep(0.1, 1.4, length(max(abs(P.xz) - (u_table.xy + vec2(u_table.w)), vec2(0.0)))));
